@@ -15,7 +15,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.AddHSV(hue: 30);
             
-        Assert.AreEqual(HSVColor.Create(210, 0.5f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(210, 0.5f, 0.5f), result);
     }
 
     [TestMethod]
@@ -24,7 +24,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.AddHSV(hue: 220);
 
-        Assert.AreEqual(HSVColor.Create(40, 0.5f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(40, 0.5f, 0.5f), result);
     }
 
     [TestMethod]
@@ -33,7 +33,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.AddHSV(saturation: 0.3f);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.8f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.8f, 0.5f), result);
     }
 
     [TestMethod]
@@ -42,7 +42,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.AddHSV(saturation: 0.8f);
 
-        Assert.AreEqual(HSVColor.Create(180, 1.0f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 1.0f, 0.5f), result);
     }
 
     [TestMethod]
@@ -51,7 +51,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.AddHSV(value: 0.3f);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.5f, 0.8f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.5f, 0.8f), result);
     }
 
     [TestMethod]
@@ -60,7 +60,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.AddHSV(value: 0.8f);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.5f, 1.0f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.5f, 1.0f), result);
     }
 
     #endregion
@@ -73,7 +73,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SubtractHSV(hue: 30);
 
-        Assert.AreEqual(HSVColor.Create(150, 0.5f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(150, 0.5f, 0.5f), result);
     }
 
     [TestMethod]
@@ -82,7 +82,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SubtractHSV(hue: 220);
 
-        Assert.AreEqual(HSVColor.Create(320, 0.5f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(320, 0.5f, 0.5f), result);
     }
 
     [TestMethod]
@@ -91,7 +91,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SubtractHSV(saturation: 0.3f);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.2f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.2f, 0.5f), result);
     }
 
     [TestMethod]
@@ -100,7 +100,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SubtractHSV(saturation: 0.8f);
 
-        Assert.AreEqual(HSVColor.Create(180, 0, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0, 0.5f), result);
     }
 
     [TestMethod]
@@ -109,7 +109,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SubtractHSV(value: 0.3f);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.5f, 0.2f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.5f, 0.2f), result);
     }
 
     [TestMethod]
@@ -118,7 +118,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SubtractHSV(value: 0.8f);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.5f, 0), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.5f, 0), result);
     }
 
     #endregion
@@ -131,7 +131,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.MultiplyHSV(hue: 1.5f);
 
-        Assert.AreEqual(HSVColor.Create(270, 0.5f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(270, 0.5f, 0.5f), result);
     }
 
     [TestMethod]
@@ -140,7 +140,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.MultiplyHSV(hue: 3);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.5f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.5f, 0.5f), result);
     }
 
     [TestMethod]
@@ -149,7 +149,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.2f, 0.2f);
         Core.Color result = baseColor.MultiplyHSV(saturation: 3);
 
-        Assert.AreEqual(HSVColor.Create(180,0.6f, 0.2f), result);
+        ColorAssert.AreClose(HSVColor.Create(180,0.6f, 0.2f), result);
     }
 
     [TestMethod]
@@ -158,7 +158,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.MultiplyHSV(saturation: 3);
 
-        Assert.AreEqual(HSVColor.Create(180, 1.0f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 1.0f, 0.5f), result);
     }
 
     [TestMethod]
@@ -167,7 +167,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.2f, 0.2f);
         Core.Color result = baseColor.MultiplyHSV(value: 3);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.2f,0.6f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.2f,0.6f), result);
     }
 
     [TestMethod]
@@ -176,7 +176,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.MultiplyHSV(value: 3);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.5f, 1.0f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.5f, 1.0f), result);
     }
 
     #endregion
@@ -189,7 +189,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.DivideHSV(hue: 30);
 
-        Assert.AreEqual(HSVColor.Create(6, 0.5f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(6, 0.5f, 0.5f), result);
     }
 
     [TestMethod]
@@ -198,7 +198,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180,0.6f,0.6f);
         Core.Color result = baseColor.DivideHSV(saturation: 2);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.3f,0.6f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.3f,0.6f), result);
     }
 
     [TestMethod]
@@ -207,7 +207,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180,0.6f,0.6f);
         Core.Color result = baseColor.DivideHSV(value: 2);
 
-        Assert.AreEqual(HSVColor.Create(180,0.6f, 0.3f), result);
+        ColorAssert.AreClose(HSVColor.Create(180,0.6f, 0.3f), result);
     }
 
     #endregion
@@ -220,7 +220,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SetHSV(hue: 30);
 
-        Assert.AreEqual(HSVColor.Create(30, 0.5f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(30, 0.5f, 0.5f), result);
     }
 
     [TestMethod]
@@ -229,7 +229,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SetHSV(hue: 440);
 
-        Assert.AreEqual(HSVColor.Create(80, 0.5f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(80, 0.5f, 0.5f), result);
     }
 
     [TestMethod]
@@ -238,7 +238,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SetHSV(hue: -30);
 
-        Assert.AreEqual(HSVColor.Create(330, 0.5f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(330, 0.5f, 0.5f), result);
     }
 
     [TestMethod]
@@ -247,7 +247,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SetHSV(saturation: 0.3f);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.3f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.3f, 0.5f), result);
     }
 
     [TestMethod]
@@ -256,7 +256,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SetHSV(saturation: 2);
 
-        Assert.AreEqual(HSVColor.Create(180, 1.0f, 0.5f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 1.0f, 0.5f), result);
     }
 
     [TestMethod]
@@ -265,7 +265,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SetHSV(value: 0.3f);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.5f, 0.3f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.5f, 0.3f), result);
     }
 
     [TestMethod]
@@ -274,7 +274,7 @@ public class HSVColorTest
         Core.Color baseColor = HSVColor.Create(180, 0.5f, 0.5f);
         Core.Color result = baseColor.SetHSV(value: 2);
 
-        Assert.AreEqual(HSVColor.Create(180, 0.5f, 1.0f), result);
+        ColorAssert.AreClose(HSVColor.Create(180, 0.5f, 1.0f), result);
     }
 
     #endregion

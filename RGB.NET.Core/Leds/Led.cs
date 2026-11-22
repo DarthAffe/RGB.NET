@@ -85,9 +85,9 @@ public sealed class Led : Placeable
         set
         {
             if (RequestedColor.HasValue)
-                RequestedColor = RequestedColor.Value + value;
+                RequestedColor = Color.Blend(RequestedColor.Value, value);
             else
-                RequestedColor = _color + value;
+                RequestedColor = Color.Blend(_color, value);
         }
     }
 

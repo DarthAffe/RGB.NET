@@ -70,7 +70,7 @@ public static class RGBColor
     /// <param name="b">The blue value to add.</param>
     /// <returns>The new color after the modification.</returns>
     public static Color AddRGB(this Color color, int r = 0, int g = 0, int b = 0)
-        => new(color.A, color.GetR() + r, color.GetG() + g, color.GetB() + b);
+        => new(color.A, ToPercentage(color.GetR() + r), ToPercentage(color.GetG() + g), ToPercentage(color.GetB() + b));
 
     /// <summary>
     /// Adds the specified RGB-percent values to this color.
@@ -90,7 +90,7 @@ public static class RGBColor
     /// <param name="a">The alpha value to add.</param>
     /// <returns>The new color after the modification.</returns>
     public static Color AddA(this Color color, int a)
-        => new(color.GetA() + a, color.R, color.G, color.B);
+        => new(ToPercentage(color.GetA() + a), color.R, color.G, color.B);
 
     /// <summary>
     /// Adds the specified alpha-percent value to this color.
@@ -114,7 +114,7 @@ public static class RGBColor
     /// <param name="b">The blue value to subtract.</param>
     /// <returns>The new color after the modification.</returns>
     public static Color SubtractRGB(this Color color, int r = 0, int g = 0, int b = 0)
-        => new(color.A, color.GetR() - r, color.GetG() - g, color.GetB() - b);
+        => new(color.A, ToPercentage(color.GetR() - r), ToPercentage(color.GetG() - g), ToPercentage(color.GetB() - b));
 
     /// <summary>
     /// Subtracts the specified RGB values to this color.
@@ -134,7 +134,7 @@ public static class RGBColor
     /// <param name="a">The alpha value to subtract.</param>
     /// <returns>The new color after the modification.</returns>
     public static Color SubtractA(this Color color, int a)
-        => new(color.GetA() - a, color.R, color.G, color.B);
+        => new(ToPercentage(color.GetA() - a), color.R, color.G, color.B);
 
     /// <summary>
     /// Subtracts the specified alpha-percent value to this color.
@@ -206,7 +206,7 @@ public static class RGBColor
     /// <param name="b">The blue value to set.</param>
     /// <returns>The new color after the modification.</returns>
     public static Color SetRGB(this Color color, byte? r = null, byte? g = null, byte? b = null)
-        => new(color.A, r ?? color.GetR(), g ?? color.GetG(), b ?? color.GetB());
+        => new(color.A, r?.GetPercentageFromByteValue() ?? color.R, g?.GetPercentageFromByteValue() ?? color.G, b?.GetPercentageFromByteValue() ?? color.B);
 
     /// <summary>
     /// Sets the specified RGB value of this color.
@@ -217,7 +217,7 @@ public static class RGBColor
     /// <param name="b">The blue value to set.</param>
     /// <returns>The new color after the modification.</returns>
     public static Color SetRGB(this Color color, int? r = null, int? g = null, int? b = null)
-        => new(color.A, r ?? color.GetR(), g ?? color.GetG(), b ?? color.GetB());
+        => new(color.A, r.HasValue ? ToPercentage(r.Value) : color.R, g.HasValue ? ToPercentage(g.Value) : color.G, b.HasValue ? ToPercentage(b.Value) : color.B);
 
     /// <summary>
     /// Sets the specified RGB value of this color.
@@ -236,7 +236,7 @@ public static class RGBColor
     /// <param name="color">The color to modify.</param>
     /// <param name="a">The alpha value to set.</param>
     /// <returns>The new color after the modification.</returns>
-    public static Color SetA(this Color color, int a) => new(a, color.R, color.G, color.B);
+    public static Color SetA(this Color color, int a) => new(ToPercentage(a), color.R, color.G, color.B);
 
     /// <summary>
     /// Sets the specified alpha value of this color.
@@ -285,11 +285,17 @@ public static class RGBColor
         byte[] data = ConversionHelper.HexToBytes(span);
         return data.Length switch
         {
-            3 => new Color(data[0], data[1], data[2]),
-            4 => new Color(data[0], data[1], data[2], data[3]),
+            3 => Color.FromRgb(data[0], data[1], data[2]),
+            4 => Color.FromArgb(data[0], data[1], data[2], data[3]),
             _ => throw new ArgumentException($"Invalid hex string '{hexString}'", nameof(hexString))
         };
     }
+
+    #endregion
+
+    #region Helper
+
+    private static float ToPercentage(int value) => ((byte)value.Clamp(0, byte.MaxValue)).GetPercentageFromByteValue();
 
     #endregion
 }

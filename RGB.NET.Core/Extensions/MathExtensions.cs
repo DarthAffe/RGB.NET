@@ -84,7 +84,7 @@ public static class FloatExtensions
     }
 
     /// <summary>
-    /// Converts a normalized float value in the range [0..1] to a byte [0..255].
+    /// Converts a normalized float value in the range [0..1] to a byte [0..255], rounded to the nearest value.
     /// </summary>
     /// <param name="percentage">The normalized float value to convert.</param>
     /// <returns>The byte value.</returns>
@@ -95,7 +95,7 @@ public static class FloatExtensions
         if (float.IsNaN(percentage) || (percentage <= 0)) return 0;
         if (percentage >= 1.0f) return byte.MaxValue;
 
-        return (byte)(percentage * 256.0f);
+        return (byte)((percentage * 255.0f) + 0.5f);
     }
 
     /// <summary>
@@ -104,8 +104,7 @@ public static class FloatExtensions
     /// <param name="value">The byte value to convert.</param>
     /// <returns>The normalized float value.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static float GetPercentageFromByteValue(this byte value)
-        => value == 255 ? 1.0f : (value / 256.0f);
+    public static float GetPercentageFromByteValue(this byte value) => value / 255.0f;
 
     #endregion
 }

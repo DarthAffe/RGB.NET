@@ -28,7 +28,7 @@ public class ColorBenchmark
     {
         for (int i = 0; i < COUNT; i++)
         {
-            _background[i] = new Color((byte)i, (byte)(i * 2), (byte)(i * 3));
+            _background[i] = Color.FromRgb((byte)i, (byte)(i * 2), (byte)(i * 3));
             _foreground[i] = new Color((i % 100) / 100f, (i % 7) / 7f, (i % 11) / 11f, (i % 13) / 13f);
         }
     }
@@ -37,7 +37,7 @@ public class ColorBenchmark
     public void Blend()
     {
         for (int i = 0; i < COUNT; i++)
-            _result[i] = _background[i] + _foreground[i];
+            _result[i] = Color.Blend(_background[i], _foreground[i]);
     }
 
     [Benchmark]
