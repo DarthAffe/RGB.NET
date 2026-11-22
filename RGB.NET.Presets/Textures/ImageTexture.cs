@@ -68,7 +68,7 @@ public sealed class ImageTexture : ITexture
     /// <param name="width">The with of the region.</param>
     /// <param name="height">The height of the region.</param>
     /// <returns>The sampled color.</returns>
-    public Color this[int x, int y, int width, int height] => Image[x, y, width, height].Average().ToColor();
+    public Color this[int x, int y, int width, int height] => Image.Slice(x, y, width, height).Average().ToColor();
 
     #endregion
 

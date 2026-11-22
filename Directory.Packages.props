@@ -4,20 +4,20 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageVersion Include="Google.Protobuf" Version="3.31.1" />
-    <PackageVersion Include="Grpc.Net.Client" Version="2.71.0" />
-    <PackageVersion Include="Grpc.Tools" Version="2.72.0" />
-    <PackageVersion Include="HidSharp" Version="2.1.0" />
-    <PackageVersion Include="HPPH" Version="1.0.0" />
-    <PackageVersion Include="LibUsbDotNet" Version="3.0.87-alpha" />
+    <PackageVersion Include="Google.Protobuf" Version="3.36.2" />
+    <PackageVersion Include="Grpc.Net.Client" Version="2.85.0" />
+    <PackageVersion Include="Grpc.Tools" Version="2.85.0" />
+    <PackageVersion Include="HidSharp" Version="2.6.4" />
+    <PackageVersion Include="HPPH" Version="2.0.0" />
+    <PackageVersion Include="LibUsbDotNet" Version="3.0.224" />
     <PackageVersion Include="OpenRGB.NET" Version="3.1.1" />
     <PackageVersion Include="Sanford.Multimedia.Midi.Standard" Version="6.6.0" />
-    <PackageVersion Include="System.IO.Ports" Version="9.0.1" />
+    <PackageVersion Include="System.IO.Ports" Version="10.0.15" />
   </ItemGroup>
 
   <ItemGroup Label="Tests">
-    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
-    <PackageVersion Include="MSTest.TestAdapter" Version="3.7.3" />
-    <PackageVersion Include="MSTest.TestFramework" Version="3.7.3" />
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="MSTest.TestAdapter" Version="4.5.3" />
+    <PackageVersion Include="MSTest.TestFramework" Version="4.5.3" />
   </ItemGroup>
 </Project>
