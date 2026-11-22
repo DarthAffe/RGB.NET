@@ -1,0 +1,3 @@
+﻿<Project>
+  <!-- Stops the import of the root Directory.Build.targets, tests aren't packages. -->
+</Project>
