@@ -21,8 +21,7 @@ jobs:
       with:
         dotnet-version: |
           10.0.x
-          9.0.x
-          8.0.x
+          11.0.x
     - name: Restore dependencies
       run: dotnet restore
     - name: Build
@@ -35,17 +34,11 @@ jobs:
         name: RGB.NET-NET10
         path: bin/net10.0/RGB.NET.*.dll
         if-no-files-found: error
-    - name: Upload a Build Artifact NET9
+    - name: Upload a Build Artifact NET11
       uses: actions/upload-artifact@v4.3.1
       with:
-        name: RGB.NET-NET9
-        path: bin/net9.0/RGB.NET.*.dll
-        if-no-files-found: error
-    - name: Upload a Build Artifact NET8
-      uses: actions/upload-artifact@v4.3.1
-      with:
-        name: RGB.NET-NET8
-        path: bin/net8.0/RGB.NET.*.dll
+        name: RGB.NET-NET11
+        path: bin/net11.0/RGB.NET.*.dll
         if-no-files-found: error
     - name: Upload Nuget Build Artifact
       uses: actions/upload-artifact@v4.3.1
