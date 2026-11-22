@@ -22,7 +22,6 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
 
     private readonly IList<IRGBDevice> _devices = [];
     private readonly IList<IUpdateTrigger> _updateTriggers = [];
-    private readonly List<ILedGroup> _ledGroups = [];
 
     /// <summary>
     /// Gets a readonly list containing all loaded <see cref="IRGBDevice"/>.
@@ -142,7 +141,6 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
         try
         {
             bool flushLeds = customData[CustomUpdateDataIndex.FLUSH_LEDS] as bool? ?? false;
-            bool render = customData[CustomUpdateDataIndex.RENDER] as bool? ?? true;
             bool updateDevices = customData[CustomUpdateDataIndex.UPDATE_DEVICES] as bool? ?? true;
 
             lock (UpdateTriggers)
@@ -151,17 +149,6 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
                     OnUpdating(updateTrigger, customData);
 
                     // ReSharper disable ForCanBeConvertedToForeach - 'for' has a performance benefit (no enumerator allocation) here and since 'Update' is considered a hot path it's optimized
-                    if (render)
-                        lock (_ledGroups)
-                        {
-                            // Render brushes
-                            for (int i = 0; i < _ledGroups.Count; i++)
-                            {
-                                try { Render(_ledGroups[i]); }
-                                catch (Exception ex) { OnException(ex); }
-                            }
-                        }
-
                     if (updateDevices)
                         for (int i = 0; i < _devices.Count; i++)
                         {
@@ -193,79 +180,6 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
         foreach (IUpdateTrigger updateTrigger in _updateTriggers)
             try { updateTrigger.Dispose(); }
             catch { /* We do what we can */}
-
-        _ledGroups.Clear();
-    }
-
-    /// <summary>
-    /// Renders a ledgroup.
-    /// </summary>
-    /// <param name="ledGroup">The led group to render.</param>
-    /// <exception cref="ArgumentException">Thrown if the <see cref="IBrush.CalculationMode"/> of the Brush is not valid.</exception>
-    private void Render(ILedGroup ledGroup)
-    {
-        IBrush? brush = ledGroup.Brush;
-
-        if ((brush == null) || !brush.IsEnabled) return;
-
-        using (ledGroup.ToListUnsafe(out IList<Led> leds))
-        {
-            IEnumerable<(RenderTarget renderTarget, Color color)> render;
-            switch (brush.CalculationMode)
-            {
-                case RenderMode.Relative:
-                    Rectangle brushRectangle = new(leds);
-                    Point offset = new(-brushRectangle.Location.X, -brushRectangle.Location.Y);
-                    brushRectangle = brushRectangle.SetLocation(new Point(0, 0));
-                    render = brush.Render(brushRectangle, leds.Select(led => new RenderTarget(led, led.AbsoluteBoundary.Translate(offset))));
-                    break;
-                case RenderMode.Absolute:
-                    render = brush.Render(Boundary, leds.Select(led => new RenderTarget(led, led.AbsoluteBoundary)));
-                    break;
-                default:
-                    throw new ArgumentException($"The CalculationMode '{brush.CalculationMode}' is not valid.");
-            }
-
-            foreach ((RenderTarget renderTarget, Color c) in render)
-                renderTarget.Led.Color = c;
-        }
-    }
-
-    /// <summary>
-    /// Attaches the specified <see cref="ILedGroup"/>.
-    /// </summary>
-    /// <param name="ledGroup">The <see cref="ILedGroup"/> to attach.</param>
-    /// <returns><c>true</c> if the <see cref="ILedGroup"/> could be attached; otherwise, <c>false</c>.</returns>
-    public bool Attach(ILedGroup ledGroup)
-    {
-        lock (_ledGroups)
-        {
-            if (ledGroup.Surface != null) return false;
-
-            ledGroup.Surface = this;
-            _ledGroups.Add(ledGroup);
-            _ledGroups.Sort((group1, group2) => group1.ZIndex.CompareTo(group2.ZIndex));
-            ledGroup.OnAttach();
-
-            return true;
-        }
-    }
-
-    /// <summary>
-    /// Detaches the specified <see cref="ILedGroup"/>.
-    /// </summary>
-    /// <param name="ledGroup">The <see cref="ILedGroup"/> to detache.</param>
-    /// <returns><c>true</c> if the <see cref="ILedGroup"/> could be detached; <c>false</c> otherwise.</returns>
-    public bool Detach(ILedGroup ledGroup)
-    {
-        lock (_ledGroups)
-        {
-            if (!_ledGroups.Remove(ledGroup)) return false;
-            ledGroup.OnDetach();
-            ledGroup.Surface = null;
-
-            return true;
-        }
     }
 
     /// <summary>
