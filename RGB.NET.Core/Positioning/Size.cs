@@ -9,8 +9,10 @@ namespace RGB.NET.Core;
 /// <summary>
 /// Represents a size consisting of a width and a height.
 /// </summary>
+/// <param name="Width">The width component value of this <see cref="Size"/>.</param>
+/// <param name="Height">The height component value of this <see cref="Size"/>.</param>
 [DebuggerDisplay("[Width: {Width}, Height: {Height}]")]
-public readonly struct Size : IEquatable<Size>
+public readonly record struct Size(float Width, float Height)
 {
     #region Constants
 
@@ -22,45 +24,28 @@ public readonly struct Size : IEquatable<Size>
 
     #endregion
 
-    #region Properties & Fields
-
-    /// <summary>
-    /// Gets or sets the width component value of this <see cref="Size"/>.
-    /// </summary>
-    public float Width { get; }
-
-    /// <summary>
-    /// Gets or sets the height component value of this <see cref="Size"/>.
-    /// </summary>
-    public float Height { get; }
-
-    #endregion
-
     #region Constructors
 
-    /// <inheritdoc />
     /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Core.Size" /> using the provided size to define a square.
+    /// Initializes a new instance of the <see cref="Size" /> using the provided size to define a square.
     /// </summary>
-    /// <param name="size">The size used for the <see cref="P:RGB.NET.Core.Size.Width" /> component value and the <see cref="P:RGB.NET.Core.Size.Height" /> component value.</param>
+    /// <param name="size">The size used for the <see cref="Width" /> component value and the <see cref="Height" /> component value.</param>
     public Size(float size)
         : this(size, size)
     { }
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="Size"/> class using the provided values.
-    /// </summary>
-    /// <param name="width">The size used for the <see cref="Width"/> component value.</param>
-    /// <param name="height">The size used for the <see cref="Height"/> component value.</param>
-    public Size(float width, float height)
-    {
-        this.Width = width;
-        this.Height = height;
-    }
-
     #endregion
 
     #region Methods
+
+    /// <summary>
+    /// Tests whether the specified <see cref="Size"/> is equal to this <see cref="Size"/> within the specified tolerance.
+    /// </summary>
+    /// <param name="other">The size to test.</param>
+    /// <param name="tolerance">The maximum difference allowed per component.</param>
+    /// <returns><c>true</c> if <paramref name="other" /> is close to this <see cref="Size" />; otherwise, <c>false</c>.</returns>
+    public bool IsCloseTo(Size other, float tolerance = FloatExtensions.TOLERANCE)
+        => (MathF.Abs(Width - other.Width) <= tolerance) && (MathF.Abs(Height - other.Height) <= tolerance);
 
     /// <summary>
     /// Converts the <see cref="Width"/> and <see cref="Height"/> of this <see cref="Size"/> to a human-readable string.
@@ -68,57 +53,9 @@ public readonly struct Size : IEquatable<Size>
     /// <returns>A string that contains the <see cref="Width"/> and <see cref="Height"/>  of this <see cref="Size"/>. For example "[Width: 100, Height: 20]".</returns>
     public override string ToString() => $"[Width: {Width}, Height: {Height}]";
 
-    /// <summary>
-    /// Tests whether the specified <see cref="Size" /> is equivalent to this <see cref="Size" />.
-    /// </summary>
-    /// <param name="other">The size to test.</param>
-    /// <returns><c>true</c> if <paramref name="other" /> is equivalent to this <see cref="Size" />; otherwise, <c>false</c>.</returns>
-    public bool Equals(Size other) => ((float.IsNaN(Width) && float.IsNaN(other.Width)) || Width.EqualsInTolerance(other.Width))
-                                   && ((float.IsNaN(Height) && float.IsNaN(other.Height)) || Height.EqualsInTolerance(other.Height));
-
-    /// <summary>
-    /// Tests whether the specified object is a <see cref="Size" /> and is equivalent to this <see cref="Size" />.
-    /// </summary>
-    /// <param name="obj">The object to test.</param>
-    /// <returns><c>true</c> if <paramref name="obj" /> is a <see cref="Size" /> equivalent to this <see cref="Size" />; otherwise, <c>false</c>.</returns>
-    public override bool Equals(object? obj) => obj is Size other && Equals(other);
-
-    /// <summary>
-    /// Returns a hash code for this <see cref="Size" />.
-    /// </summary>
-    /// <returns>An integer value that specifies the hash code for this <see cref="Size" />.</returns>
-    public override int GetHashCode() => HashCode.Combine(Width, Height);
-
-    /// <summary>
-    /// Deconstructs the size into the width and height value.
-    /// </summary>
-    /// <param name="width">The width.</param>
-    /// <param name="height">The height.</param>
-    public void Deconstruct(out float width, out float height)
-    {
-        width = Width;
-        height = Height;
-    }
-
     #endregion
 
     #region Operators
-
-    /// <summary>
-    /// Returns a value that indicates whether two specified <see cref="Size" /> are equal.
-    /// </summary>
-    /// <param name="size1">The first <see cref="Size" /> to compare.</param>
-    /// <param name="size2">The second <see cref="Size" /> to compare.</param>
-    /// <returns><c>true</c> if <paramref name="size1" /> and <paramref name="size2" /> are equal; otherwise, <c>false</c>.</returns>
-    public static bool operator ==(Size size1, Size size2) => size1.Equals(size2);
-
-    /// <summary>
-    /// Returns a value that indicates whether two specified <see cref="Size" /> are equal.
-    /// </summary>
-    /// <param name="size1">The first <see cref="Size" /> to compare.</param>
-    /// <param name="size2">The second <see cref="Size" /> to compare.</param>
-    /// <returns><c>true</c> if <paramref name="size1" /> and <paramref name="size2" /> are not equal; otherwise, <c>false</c>.</returns>
-    public static bool operator !=(Size size1, Size size2) => !(size1 == size2);
 
     /// <summary>
     /// Returns a new <see cref="Size"/> representing the addition of the two provided <see cref="Size"/>.

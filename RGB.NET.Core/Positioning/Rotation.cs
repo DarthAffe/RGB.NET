@@ -8,13 +8,14 @@ namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents an angular rotation.
+/// The angle is normalized to [0..360[, so -90° and 270° are the same rotation.
 /// </summary>
 [DebuggerDisplay("[{" + nameof(Degrees) + "}°]")]
-public readonly struct Rotation : IEquatable<Rotation>
+public readonly record struct Rotation
 {
     #region Constants
 
-    private const float TWO_PI = MathF.PI * 2.0f;
+    private const float FULL_CIRCLE = 360.0f;
     private const float RADIANS_DEGREES_CONVERSION = 180.0f / MathF.PI;
     private const float DEGREES_RADIANS_CONVERSION = MathF.PI / 180.0f;
 
@@ -30,7 +31,7 @@ public readonly struct Rotation : IEquatable<Rotation>
     /// <summary>
     /// Gets the angle in radians.
     /// </summary>
-    public float Radians { get; }
+    public float Radians => Degrees * DEGREES_RADIANS_CONVERSION;
 
     /// <summary>
     /// Gets a bool indicating if the rotation is > 0.
@@ -46,13 +47,14 @@ public readonly struct Rotation : IEquatable<Rotation>
     /// </summary>
     /// <param name="degrees">The rotation in degrees.</param>
     public Rotation(float degrees)
-        : this(degrees, degrees * DEGREES_RADIANS_CONVERSION)
-    { }
-
-    private Rotation(float degrees, float radians)
     {
-        this.Degrees = degrees % 360.0f;
-        this.Radians = radians % TWO_PI;
+        float normalized = degrees % FULL_CIRCLE;
+        if (normalized < 0) normalized += FULL_CIRCLE;
+
+        // tiny negative values round up to exactly 360 and -0 would print as "-0"
+        if ((normalized >= FULL_CIRCLE) || (normalized == 0)) normalized = 0;
+
+        this.Degrees = normalized;
     }
 
     #endregion
@@ -71,47 +73,30 @@ public readonly struct Rotation : IEquatable<Rotation>
     /// </summary>
     /// <param name="radians">The angle in radians.</param>
     /// <returns>The new rotation.</returns>
-    public static Rotation FromRadians(float radians) => new(radians * RADIANS_DEGREES_CONVERSION, radians);
+    public static Rotation FromRadians(float radians) => new(radians * RADIANS_DEGREES_CONVERSION);
 
     /// <summary>
-    /// Tests whether the specified <see cref="Rotation" /> is equivalent to this <see cref="Rotation" />.
+    /// Tests whether the specified <see cref="Rotation"/> is equal to this <see cref="Rotation"/> within the specified tolerance.
+    /// The comparison wraps around, so 359.9° is close to 0°.
     /// </summary>
     /// <param name="other">The rotation to test.</param>
-    /// <returns><c>true</c> if <paramref name="other" /> is equivalent to this <see cref="Rotation" />; otherwise, <c>false</c>.</returns>
-    public bool Equals(Rotation other) => Degrees.EqualsInTolerance(other.Degrees);
+    /// <param name="tolerance">The maximum difference in degrees allowed.</param>
+    /// <returns><c>true</c> if <paramref name="other" /> is close to this <see cref="Rotation" />; otherwise, <c>false</c>.</returns>
+    public bool IsCloseTo(Rotation other, float tolerance = FloatExtensions.TOLERANCE)
+    {
+        float difference = MathF.Abs(Degrees - other.Degrees);
+        return MathF.Min(difference, FULL_CIRCLE - difference) <= tolerance;
+    }
 
     /// <summary>
-    /// Tests whether the specified object is a <see cref="Rotation" /> and is equivalent to this <see cref="Rotation" />.
+    /// Converts the <see cref="Degrees"/> of this <see cref="Rotation"/> to a human-readable string.
     /// </summary>
-    /// <param name="obj">The object to test.</param>
-    /// <returns><c>true</c> if <paramref name="obj" /> is a <see cref="Rotation" /> equivalent to this <see cref="Rotation" />; otherwise, <c>false</c>.</returns>
-    public override bool Equals(object? obj) => obj is Rotation other && Equals(other);
-
-    /// <summary>
-    /// Returns a hash code for this <see cref="Rotation" />.
-    /// </summary>
-    /// <returns>An integer value that specifies the hash code for this <see cref="Rotation" />.</returns>
-    public override int GetHashCode() => Degrees.GetHashCode();
+    /// <returns>A string that contains the <see cref="Degrees"/> of this <see cref="Rotation"/>. For example "[90°]".</returns>
+    public override string ToString() => $"[{Degrees}°]";
 
     #endregion
 
     #region Operators
-
-    /// <summary>
-    /// Returns a value that indicates whether two specified <see cref="Rotation" /> are equal.
-    /// </summary>
-    /// <param name="rotation1">The first <see cref="Rotation" /> to compare.</param>
-    /// <param name="rotation2">The second <see cref="Rotation" /> to compare.</param>
-    /// <returns><c>true</c> if <paramref name="rotation1" /> and <paramref name="rotation2" /> are equal; otherwise, <c>false</c>.</returns>
-    public static bool operator ==(Rotation rotation1, Rotation rotation2) => rotation1.Equals(rotation2);
-
-    /// <summary>
-    /// Returns a value that indicates whether two specified <see cref="Rotation" /> are equal.
-    /// </summary>
-    /// <param name="rotation1">The first <see cref="Rotation" /> to compare.</param>
-    /// <param name="rotation2">The second <see cref="Rotation" /> to compare.</param>
-    /// <returns><c>true</c> if <paramref name="rotation1" /> and <paramref name="rotation2" /> are not equal; otherwise, <c>false</c>.</returns>
-    public static bool operator !=(Rotation rotation1, Rotation rotation2) => !(rotation1 == rotation2);
 
     /// <summary>
     /// Returns a new <see cref="Rotation"/> representing the addition of the <see cref="Rotation"/> and the provided value.
