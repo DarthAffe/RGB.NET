@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="OpenRGB.NET" Version="3.1.1" />
+    <PackageReference Include="OpenRGB.NET" />
   </ItemGroup>
 
   <ItemGroup>

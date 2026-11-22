@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="HPPH" Version="1.0.0" />
+    <PackageReference Include="HPPH" />
   </ItemGroup>
 
   <ItemGroup>
