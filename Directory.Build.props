@@ -18,7 +18,6 @@
     <PackageLicenseExpression>LGPL-2.1-only</PackageLicenseExpression>
     <RepositoryType>Github</RepositoryType>
     <RepositoryUrl>https://github.com/DarthAffe/RGB.NET</RepositoryUrl>
-    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
 
     <PackageReleaseNotes></PackageReleaseNotes>
 

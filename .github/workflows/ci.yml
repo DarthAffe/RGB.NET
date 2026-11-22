@@ -13,44 +13,22 @@ on:
 
 jobs:
   build:
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ github.event.inputs.version }}-prerelease.${{ github.event.inputs.increment }}
+      pack: true
 
+  publish:
+    needs: build
     runs-on: windows-latest
 
     steps:
-    - uses: actions/checkout@v4.1.1
-      with:
-        fetch-depth: 0
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v5
-      with:
-        dotnet-version: |
-          10.0.x
-          11.0.x
-    - name: Restore dependencies
-      run: dotnet restore
-    - name: Build
-      run: dotnet build --no-restore --configuration Release /p:Version=${{ github.event.inputs.version }}-prerelease.${{ github.event.inputs.increment }}
-    - name: Test
-      run: dotnet test --no-build --verbosity normal --configuration Release
-    - name: Upload a Build Artifact NET10
-      uses: actions/upload-artifact@v4.3.1
-      with:
-        name: RGB.NET-NET10
-        path: bin/net10.0/RGB.NET.*.dll
-        if-no-files-found: error
-    - name: Upload a Build Artifact NET11
-      uses: actions/upload-artifact@v4.3.1
-      with:
-        name: RGB.NET-NET11
-        path: bin/net11.0/RGB.NET.*.dll
-        if-no-files-found: error
-    - name: Upload Nuget Build Artifact
-      uses: actions/upload-artifact@v4.3.1
+    - name: Download Nuget Build Artifact
+      uses: actions/download-artifact@v8
       with:
         name: RGB.NET-Nugets
-        path: bin/*nupkg
-        if-no-files-found: error
+        path: nugets
     - name: Nuget Push
-      run: dotnet nuget push **\*.nupkg --skip-duplicate --api-key ${{ secrets.NUGET_TOKEN }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push nugets\*.nupkg --skip-duplicate --api-key ${{ secrets.NUGET_TOKEN }} --source https://api.nuget.org/v3/index.json
     - name: Symbols Push
-      run: dotnet nuget push **\*.snupkg --skip-duplicate --api-key ${{ secrets.NUGET_TOKEN }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push nugets\*.snupkg --skip-duplicate --api-key ${{ secrets.NUGET_TOKEN }} --source https://api.nuget.org/v3/index.json
