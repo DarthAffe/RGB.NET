@@ -1,0 +1,3 @@
+﻿<Project>
+  <!-- Stops the import of the root Directory.Build.targets, benchmarks aren't packages. -->
+</Project>
