@@ -2,30 +2,9 @@
   <Folder Name="/Benchmarks/">
     <Project Path="Benchmarks/RGB.NET.Benchmarks/RGB.NET.Benchmarks.csproj" />
   </Folder>
-  <Folder Name="/Devices/">
-    <Project Path="RGB.NET.Devices.Asus/RGB.NET.Devices.Asus.csproj" />
-    <Project Path="RGB.NET.Devices.CoolerMaster/RGB.NET.Devices.CoolerMaster.csproj" />
-    <Project Path="RGB.NET.Devices.Corsair/RGB.NET.Devices.Corsair.csproj" />
-    <Project Path="RGB.NET.Devices.Corsair_Legacy/RGB.NET.Devices.Corsair_Legacy.csproj" />
-    <Project Path="RGB.NET.Devices.Debug/RGB.NET.Devices.Debug.csproj" />
-    <Project Path="RGB.NET.Devices.DMX/RGB.NET.Devices.DMX.csproj" />
-    <Project Path="RGB.NET.Devices.Logitech/RGB.NET.Devices.Logitech.csproj" />
-    <Project Path="RGB.NET.Devices.Msi/RGB.NET.Devices.Msi.csproj" />
-    <Project Path="RGB.NET.Devices.Novation/RGB.NET.Devices.Novation.csproj" />
-    <Project Path="RGB.NET.Devices.OpenRGB/RGB.NET.Devices.OpenRGB.csproj" />
-    <Project Path="RGB.NET.Devices.PicoPi/RGB.NET.Devices.PicoPi.csproj" />
-    <Project Path="RGB.NET.Devices.Razer/RGB.NET.Devices.Razer.csproj" />
-    <Project Path="RGB.NET.Devices.SteelSeries/RGB.NET.Devices.SteelSeries.csproj" />
-    <Project Path="RGB.NET.Devices.WLED/RGB.NET.Devices.WLED.csproj" />
-    <Project Path="RGB.NET.Devices.Wooting/RGB.NET.Devices.Wooting.csproj" />
-    <Project Path="RGB.NET.Devices.WS281X/RGB.NET.Devices.WS281X.csproj" />
-  </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/RGB.NET.Core.Tests/RGB.NET.Core.Tests.csproj" />
-    <Project Path="Tests/RGB.NET.Presets.Tests/RGB.NET.Presets.Tests.csproj" />
   </Folder>
   <Project Path="RGB.NET.Core/RGB.NET.Core.csproj" />
   <Project Path="RGB.NET.HID/RGB.NET.HID.csproj" />
-  <Project Path="RGB.NET.Layout/RGB.NET.Layout.csproj" />
-  <Project Path="RGB.NET.Presets/RGB.NET.Presets.csproj" />
 </Solution>
