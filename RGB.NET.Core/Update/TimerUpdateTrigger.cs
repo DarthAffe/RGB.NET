@@ -6,17 +6,15 @@ using System.Threading.Tasks;
 
 namespace RGB.NET.Core;
 
-/// <inheritdoc />
+/// <inheritdoc cref="IUpdateTrigger" />
 /// <summary>
 /// Represents an update trigger that triggers in a set interval.
 /// </summary>
-public sealed class TimerUpdateTrigger : AbstractUpdateTrigger
+public sealed class TimerUpdateTrigger : AbstractBindable, IUpdateTrigger
 {
     #region Properties & Fields
 
     private readonly Lock _lock = new();
-
-    private readonly CustomUpdateData? _customUpdateData;
 
     /// <summary>
     /// Gets or sets the update loop of this trigger.
@@ -46,7 +44,17 @@ public sealed class TimerUpdateTrigger : AbstractUpdateTrigger
     /// <summary>
     /// Gets the time it took the last update-loop cycle to run.
     /// </summary>
-    public override double LastUpdateTime { get; protected set; }
+    public double LastUpdateTime { get; private set; }
+
+    /// <inheritdoc />
+    public bool IsRunning => _updateTask != null;
+
+    #endregion
+
+    #region Events
+
+    /// <inheritdoc />
+    public event UpdateRequestedHandler? UpdateRequested;
 
     #endregion
 
@@ -59,21 +67,6 @@ public sealed class TimerUpdateTrigger : AbstractUpdateTrigger
     public TimerUpdateTrigger(bool autostart = true)
     {
         if (autostart)
-            // ReSharper disable once VirtualMemberCallInConstructor - HACK DarthAffe 01.06.2021: I've no idea how to correctly handle that case, for now just disable it 
-            Start();
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="TimerUpdateTrigger"/> class.
-    /// </summary>
-    /// <param name="customUpdateData">The update-data passed on each update triggered.</param>
-    /// <param name="autostart">A value indicating if the trigger should automatically <see cref="Start"/> right after construction.</param>
-    public TimerUpdateTrigger(CustomUpdateData? customUpdateData, bool autostart = true)
-    {
-        this._customUpdateData = customUpdateData;
-
-        if (autostart)
-            // ReSharper disable once VirtualMemberCallInConstructor - HACK DarthAffe 01.06.2021: I've no idea how to correctly handle that case, for now just disable it 
             Start();
     }
 
@@ -84,7 +77,7 @@ public sealed class TimerUpdateTrigger : AbstractUpdateTrigger
     /// <summary>
     /// Starts the trigger if needed, causing it to performing updates.
     /// </summary>
-    public override void Start()
+    public void Start()
     {
         lock (_lock)
         {
@@ -125,21 +118,30 @@ public sealed class TimerUpdateTrigger : AbstractUpdateTrigger
         }
     }
 
+    /// <inheritdoc />
+    public Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        Stop();
+        return Task.CompletedTask;
+    }
+
     private void UpdateLoop()
     {
-        OnStartup();
-
         using (TimerHelper.RequestHighResolutionTimer())
             while (!_updateToken.IsCancellationRequested)
                 LastUpdateTime = TimerHelper.Execute(TimerExecute, UpdateFrequency * 1000);
     }
 
-    private void TimerExecute() => OnUpdate(_customUpdateData);
+    private void TimerExecute() => UpdateRequested?.Invoke(this, new UpdateRequest());
 
     /// <inheritdoc />
-    public override void Dispose()
+    public void Dispose() => Stop();
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync()
     {
         Stop();
+        return ValueTask.CompletedTask;
     }
 
     #endregion

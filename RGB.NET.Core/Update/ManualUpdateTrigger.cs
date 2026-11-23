@@ -1,29 +1,50 @@
-﻿// ReSharper disable MemberCanBePrivate.Global
-
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace RGB.NET.Core;
 
-/// <inheritdoc />
 /// <summary>
-/// Represents an update trigger that is manully triggered by calling <see cref="TriggerUpdate"/>.
+/// Represents an update trigger that requests an update every time <see cref="Request"/> is called.
 /// </summary>
-public sealed class ManualUpdateTrigger : AbstractUpdateTrigger
+/// <remarks>
+/// Updates are requested on a dedicated thread. Requests made while an update is running are merged into one,
+/// with the flags of all of them. Requests made while the trigger isn't running are kept until it's started.
+/// </remarks>
+public sealed class ManualUpdateTrigger : IUpdateTrigger
 {
+    #region Constants
+
+    // set together with the flags, so a request without flags is still pending
+    private const long PENDING = 1L << 32;
+
+    #endregion
+
     #region Properties & Fields
 
-    private readonly AutoResetEvent _mutex = new(false);
-    private Task? UpdateTask { get; set; }
-    private CancellationTokenSource? UpdateTokenSource { get; set; }
-    private CancellationToken UpdateToken { get; set; }
+    private readonly Lock _lock = new();
+    private readonly ILogger _logger;
 
-    private CustomUpdateData? _customUpdateData;
+    private long _pending;
+    private volatile Run? _run;
+    private bool _isDisposed;
+
+    /// <inheritdoc />
+    public bool IsRunning => _run != null;
 
     /// <summary>
-    /// Gets the time it took the last update-loop cycle to run.
+    /// Gets or sets the time dispose waits for the thread to stop.
     /// </summary>
-    public override double LastUpdateTime { get; protected set; }
+    internal TimeSpan StopTimeout { get; set; } = TimeSpan.FromSeconds(5);
+
+    #endregion
+
+    #region Events
+
+    /// <inheritdoc />
+    public event UpdateRequestedHandler? UpdateRequested;
 
     #endregion
 
@@ -32,9 +53,10 @@ public sealed class ManualUpdateTrigger : AbstractUpdateTrigger
     /// <summary>
     /// Initializes a new instance of the <see cref="ManualUpdateTrigger"/> class.
     /// </summary>
-    public ManualUpdateTrigger()
+    /// <param name="logger">The logger to write to.</param>
+    public ManualUpdateTrigger(ILogger? logger = null)
     {
-        Start();
+        this._logger = logger ?? NullLogger.Instance;
     }
 
     #endregion
@@ -42,55 +64,131 @@ public sealed class ManualUpdateTrigger : AbstractUpdateTrigger
     #region Methods
 
     /// <summary>
-    /// Starts the trigger if needed, causing it to performing updates.
+    /// Requests an update. The flags are merged with the ones of requests that are still pending.
     /// </summary>
-    public override void Start()
+    /// <param name="flags">The options of the update.</param>
+    public void Request(UpdateFlags flags = UpdateFlags.None)
     {
-        if (UpdateTask == null)
-        {
-            UpdateTokenSource?.Dispose();
-            UpdateTokenSource = new CancellationTokenSource();
-            UpdateTask = Task.Factory.StartNew(UpdateLoop, (UpdateToken = UpdateTokenSource.Token), TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        }
+        Interlocked.Or(ref _pending, PENDING | (uint)flags);
+        _run?.Signal.Set();
     }
-
-    /// <summary>
-    /// Stops the trigger if running, causing it to stop performing updates.
-    /// </summary>
-    private void Stop()
-    {
-        if (UpdateTask != null)
-        {
-            UpdateTokenSource?.Cancel();
-            // ReSharper disable once MethodSupportsCancellation
-            UpdateTask.Wait();
-            UpdateTask.Dispose();
-            UpdateTask = null;
-        }
-    }
-
-    /// <summary>
-    /// Triggers an update.
-    /// </summary>
-    public void TriggerUpdate(CustomUpdateData? updateData = null)
-    {
-        _customUpdateData = updateData;
-        _mutex.Set();
-    }
-
-    private void UpdateLoop()
-    {
-        OnStartup();
-
-        while (!UpdateToken.IsCancellationRequested)
-            if (_mutex.WaitOne(100))
-                LastUpdateTime = TimerHelper.Execute(TimerExecute);
-    }
-
-    private void TimerExecute() => OnUpdate(_customUpdateData);
 
     /// <inheritdoc />
-    public override void Dispose() => Stop();
+    public void Start()
+    {
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            if (_run != null) return;
+
+            Run run = new();
+            run.Thread = new Thread(() => Loop(run))
+            {
+                IsBackground = true,
+                Name = "RGB.NET manual update trigger"
+            };
+            _run = run;
+            run.Thread.Start();
+        }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// If called from an update request, the trigger stops after it returns.
+    /// </remarks>
+    public Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        Run? run;
+        lock (_lock)
+        {
+            run = _run;
+            _run = null;
+        }
+
+        if (run == null) return Task.CompletedTask;
+
+        run.IsStopRequested = true;
+        run.Signal.Set();
+
+        if (Thread.CurrentThread == run.Thread) return Task.CompletedTask;
+        return run.Exited.Task.WaitAsync(cancellationToken);
+    }
+
+    private void Loop(Run run)
+    {
+        try
+        {
+            while (!run.IsStopRequested)
+            {
+                run.Signal.Reset();
+
+                long pending = Interlocked.Exchange(ref _pending, 0);
+                if ((pending & PENDING) == 0)
+                {
+                    run.Signal.Wait();
+                    continue;
+                }
+
+                try
+                {
+                    UpdateRequested?.Invoke(this, new UpdateRequest((UpdateFlags)(uint)pending));
+                }
+                catch (Exception ex)
+                {
+                    _logger.UpdateTriggerFailed(ex, nameof(ManualUpdateTrigger));
+                }
+            }
+        }
+        finally
+        {
+            run.Exited.TrySetResult();
+        }
+    }
+
+    /// <inheritdoc />
+    /// <summary>
+    /// Stops the trigger and waits up to five seconds for the thread to exit.
+    /// </summary>
+    public void Dispose()
+    {
+        MarkDisposed();
+
+        if (!StopAsync().Wait(StopTimeout))
+            _logger.UpdateTriggerStopTimedOut(nameof(ManualUpdateTrigger), StopTimeout);
+    }
+
+    /// <inheritdoc />
+    /// <summary>
+    /// Stops the trigger and waits up to five seconds for the thread to exit.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        MarkDisposed();
+
+        try
+        {
+            await StopAsync().WaitAsync(StopTimeout).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            _logger.UpdateTriggerStopTimedOut(nameof(ManualUpdateTrigger), StopTimeout);
+        }
+    }
+
+    private void MarkDisposed()
+    {
+        lock (_lock)
+            _isDisposed = true;
+    }
 
     #endregion
+
+    private sealed class Run
+    {
+        // never disposed, a late request must not throw
+        public ManualResetEventSlim Signal { get; } = new(false);
+        public TaskCompletionSource Exited { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Thread? Thread { get; set; }
+        public volatile bool IsStopRequested;
+    }
 }

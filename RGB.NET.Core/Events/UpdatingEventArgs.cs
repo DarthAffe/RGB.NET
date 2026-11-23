@@ -24,9 +24,9 @@ public class UpdatingEventArgs : EventArgs
     public IUpdateTrigger? Trigger { get; }
 
     /// <summary>
-    /// Gets the custom-data provided by the trigger for this update.
+    /// Gets the options of this update.
     /// </summary>
-    public ICustomUpdateData CustomData { get; }
+    public UpdateFlags Flags { get; }
 
     #endregion
 
@@ -38,12 +38,12 @@ public class UpdatingEventArgs : EventArgs
     /// </summary>
     /// <param name="deltaTime">The elapsed time (in seconds) since the last update.</param>
     /// <param name="trigger">The trigger causing this update.</param>
-    /// <param name="customData">The custom-data provided by the trigger for this update.</param>
-    public UpdatingEventArgs(double deltaTime, IUpdateTrigger? trigger, ICustomUpdateData customData)
+    /// <param name="flags">The options of this update.</param>
+    public UpdatingEventArgs(double deltaTime, IUpdateTrigger? trigger, UpdateFlags flags)
     {
         this.DeltaTime = deltaTime;
         this.Trigger = trigger;
-        this.CustomData = customData;
+        this.Flags = flags;
     }
 
     #endregion

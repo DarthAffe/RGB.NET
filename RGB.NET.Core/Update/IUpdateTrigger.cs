@@ -1,29 +1,33 @@
 ﻿using System;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace RGB.NET.Core;
 
 /// <summary>
-/// Represents a trigger causing an update.
+/// Represents a trigger causing updates.
 /// </summary>
-public interface IUpdateTrigger : IDisposable
+public interface IUpdateTrigger : IAsyncDisposable, IDisposable
 {
     /// <summary>
-    /// Gets the time spent for the last update.
+    /// Gets a bool indicating if the trigger is started.
     /// </summary>
-    double LastUpdateTime { get; }
+    bool IsRunning { get; }
 
     /// <summary>
-    /// Occurs when the trigger is starting up.
+    /// Occurs when the trigger requests an update.
     /// </summary>
-    event EventHandler<CustomUpdateData>? Starting;
+    event UpdateRequestedHandler? UpdateRequested;
 
     /// <summary>
-    /// Occurs when the trigger wants to cause an update.
-    /// </summary>
-    event EventHandler<CustomUpdateData>? Update;
-
-    /// <summary>
-    /// Starts the update trigger.
+    /// Starts the trigger. Does nothing if it's already running.
     /// </summary>
     void Start();
+
+    /// <summary>
+    /// Stops the trigger. The returned task completes after the last update request has returned.
+    /// </summary>
+    /// <param name="cancellationToken">The token to cancel waiting for the trigger.</param>
+    /// <returns>A task that completes when the trigger is stopped.</returns>
+    Task StopAsync(CancellationToken cancellationToken = default);
 }

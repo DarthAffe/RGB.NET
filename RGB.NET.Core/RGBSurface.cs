@@ -129,25 +129,24 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
     #region Methods
 
     /// <summary>
-    /// Perform a full update for all devices. Updates only dirty <see cref="Led"/> by default, or all <see cref="Led"/>, if flushLeds is set to true.
+    /// Performs an update of all devices on the calling thread.
     /// </summary>
-    /// <param name="flushLeds">Specifies whether all <see cref="Led"/>, (including clean ones) should be updated.</param>
-    //public void Update(bool flushLeds = false) => Update(null, new CustomUpdateData((CustomUpdateDataIndex.FLUSH_LEDS, flushLeds)));
-    public void Update(bool flushLeds = false) => Update(null, flushLeds ? DefaultCustomUpdateData.FLUSH : DefaultCustomUpdateData.NO_FLUSH);
+    /// <param name="flags">The options of the update.</param>
+    public void Update(UpdateFlags flags = UpdateFlags.None) => Update(null, flags);
 
-    private void Update(object? updateTrigger, ICustomUpdateData customData) => Update(updateTrigger as IUpdateTrigger, customData);
+    private void OnUpdateRequested(IUpdateTrigger sender, in UpdateRequest request) => Update(sender, request.Flags);
 
-    private void Update(IUpdateTrigger? updateTrigger, ICustomUpdateData customData)
+    private void Update(IUpdateTrigger? updateTrigger, UpdateFlags flags)
     {
         try
         {
-            bool flushLeds = customData[CustomUpdateDataIndex.FLUSH_LEDS] as bool? ?? false;
-            bool updateDevices = customData[CustomUpdateDataIndex.UPDATE_DEVICES] as bool? ?? true;
+            bool flushLeds = (flags & UpdateFlags.FlushLeds) != 0;
+            bool updateDevices = (flags & UpdateFlags.SkipCommit) == 0;
 
             lock (UpdateTriggers)
                 lock (Devices)
                 {
-                    OnUpdating(updateTrigger, customData);
+                    OnUpdating(updateTrigger, flags);
 
                     // ReSharper disable ForCanBeConvertedToForeach - 'for' has a performance benefit (no enumerator allocation) here and since 'Update' is considered a hot path it's optimized
                     if (updateDevices)
@@ -252,7 +251,7 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
         if (!_updateTriggers.Contains(updateTrigger))
         {
             _updateTriggers.Add(updateTrigger);
-            updateTrigger.Update += Update;
+            updateTrigger.UpdateRequested += OnUpdateRequested;
         }
     }
 
@@ -263,7 +262,7 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
     public void UnregisterUpdateTrigger(IUpdateTrigger updateTrigger)
     {
         if (_updateTriggers.Remove(updateTrigger))
-            updateTrigger.Update -= Update;
+            updateTrigger.UpdateRequested -= OnUpdateRequested;
     }
 
     /// <summary>
@@ -282,13 +281,13 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
     /// <summary>
     /// Handles the needed event-calls before updating.
     /// </summary>
-    private void OnUpdating(IUpdateTrigger? trigger, ICustomUpdateData customData)
+    private void OnUpdating(IUpdateTrigger? trigger, UpdateFlags flags)
     {
         try
         {
             double deltaTime = _deltaTimeCounter.Elapsed.TotalSeconds;
             _deltaTimeCounter.Restart();
-            Updating?.Invoke(new UpdatingEventArgs(deltaTime, trigger, customData));
+            Updating?.Invoke(new UpdatingEventArgs(deltaTime, trigger, flags));
         }
         catch { /* Well ... that's not my fault */ }
     }
