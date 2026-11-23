@@ -10,4 +10,8 @@
   <ItemGroup>
     <PackageReference Include="HPPH" />
   </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RGB.NET.Core.Tests" />
+  </ItemGroup>
 </Project>
