@@ -109,14 +109,14 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// </summary>
     /// <param name="name">The name of the loop, used for the thread and in logs.</param>
     /// <param name="timeProvider">The time provider used for all deadlines. <see cref="TimeProvider.System"/> if <c>null</c>.</param>
-    /// <param name="logger">The logger to write to.</param>
-    public DeviceUpdateLoop(string name, TimeProvider? timeProvider = null, ILogger? logger = null)
+    /// <param name="loggerFactory">The logger factory used to create the logger of this loop.</param>
+    public DeviceUpdateLoop(string name, TimeProvider? timeProvider = null, ILoggerFactory? loggerFactory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
         this.Name = name;
         this._timeProvider = timeProvider ?? TimeProvider.System;
-        this._logger = logger ?? NullLogger.Instance;
+        this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<DeviceUpdateLoop>();
         this._timestampTicksPerTimeSpanTick = (double)_timeProvider.TimestampFrequency / TimeSpan.TicksPerSecond;
     }
 

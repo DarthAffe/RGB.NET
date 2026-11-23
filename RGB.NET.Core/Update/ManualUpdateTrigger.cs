@@ -53,10 +53,10 @@ public sealed class ManualUpdateTrigger : IUpdateTrigger
     /// <summary>
     /// Initializes a new instance of the <see cref="ManualUpdateTrigger"/> class.
     /// </summary>
-    /// <param name="logger">The logger to write to.</param>
-    public ManualUpdateTrigger(ILogger? logger = null)
+    /// <param name="loggerFactory">The logger factory used to create the logger of this trigger.</param>
+    public ManualUpdateTrigger(ILoggerFactory? loggerFactory = null)
     {
-        this._logger = logger ?? NullLogger.Instance;
+        this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<ManualUpdateTrigger>();
     }
 
     #endregion

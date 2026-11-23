@@ -537,7 +537,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             if (_ownedTrigger != null)
                 _ownedTrigger.Interval = interval;
             else
-                _ownedTrigger = new TimerUpdateTrigger(interval, _timeProvider, _loggerFactory.CreateLogger<TimerUpdateTrigger>());
+                _ownedTrigger = new TimerUpdateTrigger(interval, _timeProvider, _loggerFactory);
 
             trigger = _ownedTrigger;
         }

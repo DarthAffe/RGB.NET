@@ -90,14 +90,14 @@ public sealed class TimerUpdateTrigger : IUpdateTrigger
     /// </summary>
     /// <param name="interval">The time between two updates.</param>
     /// <param name="timeProvider">The time provider used for all deadlines. <see cref="TimeProvider.System"/> if <c>null</c>.</param>
-    /// <param name="logger">The logger to write to.</param>
-    public TimerUpdateTrigger(TimeSpan interval, TimeProvider? timeProvider = null, ILogger? logger = null)
+    /// <param name="loggerFactory">The logger factory used to create the logger of this trigger.</param>
+    public TimerUpdateTrigger(TimeSpan interval, TimeProvider? timeProvider = null, ILoggerFactory? loggerFactory = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
 
         this._intervalTicks = interval.Ticks;
         this._timeProvider = timeProvider ?? TimeProvider.System;
-        this._logger = logger ?? NullLogger.Instance;
+        this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<TimerUpdateTrigger>();
         this._timestampTicksPerTimeSpanTick = (double)_timeProvider.TimestampFrequency / TimeSpan.TicksPerSecond;
     }
 
@@ -110,10 +110,10 @@ public sealed class TimerUpdateTrigger : IUpdateTrigger
     /// </summary>
     /// <param name="updatesPerSecond">The number of updates per second.</param>
     /// <param name="timeProvider">The time provider used for all deadlines. <see cref="TimeProvider.System"/> if <c>null</c>.</param>
-    /// <param name="logger">The logger to write to.</param>
+    /// <param name="loggerFactory">The logger factory used to create the logger of this trigger.</param>
     /// <returns>The trigger.</returns>
-    public static TimerUpdateTrigger FromRate(double updatesPerSecond, TimeProvider? timeProvider = null, ILogger? logger = null)
-        => new(GetInterval(updatesPerSecond), timeProvider, logger);
+    public static TimerUpdateTrigger FromRate(double updatesPerSecond, TimeProvider? timeProvider = null, ILoggerFactory? loggerFactory = null)
+        => new(GetInterval(updatesPerSecond), timeProvider, loggerFactory);
 
     /// <summary>
     /// Calculates the interval for the specified number of updates per second.
