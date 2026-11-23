@@ -13,4 +13,7 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 1002, Level = LogLevel.Error, Message = "A handler of '{Event}' failed ({Count} failures since the last report).")]
     public static partial void FrameHandlerFailed(this ILogger logger, Exception exception, string @event, int count);
+
+    [LoggerMessage(EventId = 1003, Level = LogLevel.Error, Message = "A handler of '{Event}' failed.")]
+    public static partial void SurfaceEventHandlerFailed(this ILogger logger, Exception exception, string @event);
 }

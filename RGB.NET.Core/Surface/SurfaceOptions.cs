@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 
 namespace RGB.NET.Core;
 
@@ -14,6 +15,12 @@ public sealed class SurfaceOptions
     /// By default the colors are kept between frames.
     /// </summary>
     public bool ClearBeforeRender { get; set; }
+
+    /// <summary>
+    /// Gets or sets the context <see cref="RGBSurface.DevicesChanged"/> and <see cref="RGBSurface.LayoutChanged"/> are posted to, for example the one of the UI thread.
+    /// If <c>null</c> they are raised on the thread that made the change. The frame events are never posted.
+    /// </summary>
+    public SynchronizationContext? EventContext { get; set; }
 
     /// <summary>
     /// Gets or sets the time provider used for the frame timing and the surface-owned trigger.

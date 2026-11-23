@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -32,6 +33,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     private readonly ILogger _logger;
     private readonly TimeProvider _timeProvider;
     private readonly LogThrottle _logThrottle;
+    private readonly SynchronizationContext? _eventContext;
     private readonly bool _clearBeforeRender;
 
     private readonly SurfaceUpdatingEventArgs _updatingArgs = new();
@@ -44,6 +46,8 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     private long _frameNumber;
     private long _firstFrameTimestamp;
     private long _lastFrameTimestamp;
+    private int _frameDepth;
+    private List<Action>? _deferredEvents;
     private volatile bool _isDisposed;
 
     /// <summary>
@@ -110,12 +114,16 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// <summary>
     /// Occurs when a device was attached or detached.
     /// </summary>
+    /// <remarks>
+    /// It's raised on the thread that made the change, or posted to the <see cref="SurfaceOptions.EventContext"/>, but never inside a frame.
+    /// </remarks>
     public event EventHandler<DevicesChangedEventArgs>? DevicesChanged;
 
     /// <summary>
     /// Occurs when a device was attached or detached, or a device moved or its LEDs were reconfigured.
     /// </summary>
     /// <remarks>
+    /// It's raised on the thread that made the change, or posted to the <see cref="SurfaceOptions.EventContext"/>, but never inside a frame.
     /// LEDs moved inside their device only increase the <see cref="LayoutVersion"/>.
     /// </remarks>
     public event EventHandler<SurfaceLayoutChangedEventArgs>? LayoutChanged;
@@ -135,6 +143,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         ArgumentNullException.ThrowIfNull(options.TimeProvider);
 
         this._clearBeforeRender = options.ClearBeforeRender;
+        this._eventContext = options.EventContext;
         this._timeProvider = options.TimeProvider;
         this._loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
 
@@ -161,41 +170,64 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
 
     private void RunFrame(IUpdateTrigger? trigger, UpdateFlags flags)
     {
+        List<Action>? deferredEvents = null;
         lock (_frameLock)
         {
             if (_isDisposed) return;
 
-            ImmutableArray<IRGBDevice> devices = Devices;
-            ImmutableArray<ISurfaceRenderer> renderers = Renderers;
-            FrameTime time = NextFrameTime();
-
-            EventHandler<SurfaceUpdatingEventArgs>? updating = Updating;
-            if (updating != null)
+            _frameDepth++;
+            try
             {
-                _updatingArgs.Set(trigger, flags, time);
-                try { updating(this, _updatingArgs); }
-                catch (Exception ex) { LogHandlerFailed(ex, nameof(Updating)); }
+                RenderFrame(trigger, flags);
             }
-
-            if ((flags & UpdateFlags.SkipRender) == 0)
+            finally
             {
-                if (_clearBeforeRender)
-                    foreach (IRGBDevice device in devices)
-                        ((RGBDevice)device).Slots.Requested.AsSpan().Fill(Color.Transparent);
-
-                Render(new FrameContext(this, time, flags, devices.AsSpan()), renderers);
+                // a frame started from inside a frame leaves the events to the outer one
+                if (--_frameDepth == 0)
+                {
+                    deferredEvents = _deferredEvents;
+                    _deferredEvents = null;
+                }
             }
+        }
 
-            if ((flags & UpdateFlags.SkipCommit) == 0)
-                Commit(devices, (flags & UpdateFlags.FlushLeds) != 0);
+        if (deferredEvents != null)
+            foreach (Action raise in deferredEvents)
+                raise();
+    }
 
-            EventHandler<SurfaceUpdatedEventArgs>? updated = Updated;
-            if (updated != null)
-            {
-                _updatedArgs.Set(trigger, flags, time);
-                try { updated(this, _updatedArgs); }
-                catch (Exception ex) { LogHandlerFailed(ex, nameof(Updated)); }
-            }
+    private void RenderFrame(IUpdateTrigger? trigger, UpdateFlags flags)
+    {
+        ImmutableArray<IRGBDevice> devices = Devices;
+        ImmutableArray<ISurfaceRenderer> renderers = Renderers;
+        FrameTime time = NextFrameTime();
+
+        EventHandler<SurfaceUpdatingEventArgs>? updating = Updating;
+        if (updating != null)
+        {
+            _updatingArgs.Set(trigger, flags, time);
+            try { updating(this, _updatingArgs); }
+            catch (Exception ex) { LogHandlerFailed(ex, nameof(Updating)); }
+        }
+
+        if ((flags & UpdateFlags.SkipRender) == 0)
+        {
+            if (_clearBeforeRender)
+                foreach (IRGBDevice device in devices)
+                    ((RGBDevice)device).Slots.Requested.AsSpan().Fill(Color.Transparent);
+
+            Render(new FrameContext(this, time, flags, devices.AsSpan()), renderers);
+        }
+
+        if ((flags & UpdateFlags.SkipCommit) == 0)
+            Commit(devices, (flags & UpdateFlags.FlushLeds) != 0);
+
+        EventHandler<SurfaceUpdatedEventArgs>? updated = Updated;
+        if (updated != null)
+        {
+            _updatedArgs.Set(trigger, flags, time);
+            try { updated(this, _updatedArgs); }
+            catch (Exception ex) { LogHandlerFailed(ex, nameof(Updated)); }
         }
     }
 
@@ -274,8 +306,8 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             layoutVersion = Interlocked.Increment(ref _layoutVersion);
         }
 
-        DevicesChanged?.Invoke(this, DevicesChangedEventArgs.CreateDevicesAddedArgs(device));
-        LayoutChanged?.Invoke(this, new SurfaceLayoutChangedEventArgs(layoutVersion));
+        RaiseStructuralEvent(DevicesChanged, DevicesChangedEventArgs.CreateDevicesAddedArgs(device), nameof(DevicesChanged));
+        RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(layoutVersion), nameof(LayoutChanged));
     }
 
     /// <summary>
@@ -300,8 +332,8 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         }
 
         _logThrottle.Forget(device);
-        DevicesChanged?.Invoke(this, DevicesChangedEventArgs.CreateDevicesRemovedArgs(device));
-        LayoutChanged?.Invoke(this, new SurfaceLayoutChangedEventArgs(layoutVersion));
+        RaiseStructuralEvent(DevicesChanged, DevicesChangedEventArgs.CreateDevicesRemovedArgs(device), nameof(DevicesChanged));
+        RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(layoutVersion), nameof(LayoutChanged));
         return true;
     }
 
@@ -310,9 +342,46 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// </summary>
     internal void OnDeviceLayoutChanged() => Interlocked.Increment(ref _layoutVersion);
 
-    private void DeviceOnBoundaryChanged(object? sender, EventArgs args) => LayoutChanged?.Invoke(this, new SurfaceLayoutChangedEventArgs(LayoutVersion));
+    private void DeviceOnBoundaryChanged(object? sender, EventArgs args)
+        => RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(LayoutVersion), nameof(LayoutChanged));
 
-    private void DeviceOnLedsChanged(object? sender, LedsChangedEventArgs args) => LayoutChanged?.Invoke(this, new SurfaceLayoutChangedEventArgs(LayoutVersion));
+    private void DeviceOnLedsChanged(object? sender, LedsChangedEventArgs args)
+        => RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(LayoutVersion), nameof(LayoutChanged));
+
+    private void RaiseStructuralEvent<TArgs>(EventHandler<TArgs>? handler, TArgs args, string eventName)
+    {
+        if (handler == null) return;
+
+        // the frame lock is only held by this thread if the change was made from inside a frame
+        if (_frameLock.IsHeldByCurrentThread)
+            (_deferredEvents ??= []).Add(() => DispatchStructuralEvent(handler, args, eventName));
+        else
+            DispatchStructuralEvent(handler, args, eventName);
+    }
+
+    private void DispatchStructuralEvent<TArgs>(EventHandler<TArgs> handler, TArgs args, string eventName)
+    {
+        SynchronizationContext? context = _eventContext;
+        if (context == null)
+            InvokeStructuralEvent(handler, args, eventName);
+        else
+            context.Post(_ => InvokeStructuralEvent(handler, args, eventName), null);
+    }
+
+    private void InvokeStructuralEvent<TArgs>(EventHandler<TArgs> handler, TArgs args, string eventName)
+    {
+        foreach (EventHandler<TArgs> invocation in Delegate.EnumerateInvocationList(handler))
+        {
+            try
+            {
+                invocation(this, args);
+            }
+            catch (Exception ex)
+            {
+                _logger.SurfaceEventHandlerFailed(ex, eventName);
+            }
+        }
+    }
 
     /// <summary>
     /// Adds the specified renderer. Does nothing if it's already added.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -503,6 +504,112 @@ public class RGBSurfaceTest
     }
 
     #endregion
+
+    #region Structural Events
+
+    [TestMethod]
+    public void StructuralEventsArePostedToTheEventContext()
+    {
+        QueueSynchronizationContext context = new();
+        using RGBSurface surface = new(new SurfaceOptions { EventContext = context });
+        TestDevice device = TestDevice.CreateRow(1);
+        List<string> events = [];
+        surface.DevicesChanged += (_, _) => events.Add("devices");
+        surface.LayoutChanged += (_, _) => events.Add("layout");
+        surface.Updating += (_, _) => events.Add("updating");
+
+        surface.Attach(device);
+        Assert.IsEmpty(events);
+
+        surface.Update();
+        CollectionAssert.AreEqual(new[] { "updating" }, events);
+
+        context.RunAll();
+        CollectionAssert.AreEqual(new[] { "updating", "devices", "layout" }, events);
+    }
+
+    [TestMethod]
+    public void FailingStructuralHandlerIsLoggedAndTheOthersAreCalled()
+    {
+        TestLogger logger = new();
+        using RGBSurface surface = new(null, logger);
+        bool isCalled = false;
+        surface.DevicesChanged += (_, _) => throw new InvalidOperationException("Test");
+        surface.DevicesChanged += (_, _) => isCalled = true;
+
+        surface.Attach(TestDevice.CreateRow(1));
+
+        Assert.IsTrue(isCalled);
+        Assert.AreEqual(1, logger.Count(1003));
+    }
+
+    [TestMethod]
+    public void LayoutChangesInsideAFrameAreRaisedAfterIt()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(1);
+        surface.Attach(device);
+        List<string> events = [];
+        bool canOtherThreadUpdate = false;
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext _) => device.Location += new Point(1, 0)));
+        surface.Updated += (_, _) => events.Add("updated");
+        surface.LayoutChanged += (_, _) =>
+        {
+            events.Add("layout");
+            canOtherThreadUpdate = Task.Run(() => surface.Update(UpdateFlags.SkipRender)).Wait(TIMEOUT);
+        };
+
+        surface.Update();
+
+        CollectionAssert.AreEqual(new[] { "updated", "layout", "updated" }, events);
+        Assert.IsTrue(canOtherThreadUpdate);
+    }
+
+    [TestMethod]
+    public void NestedFrameLeavesTheEventsToTheOuterFrame()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(1);
+        surface.Attach(device);
+        List<string> events = [];
+        int depth = 0;
+        surface.Updating += (_, _) =>
+        {
+            if (++depth == 1)
+                surface.Update(UpdateFlags.SkipCommit);
+        };
+        bool isMoved = false;
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext _) =>
+        {
+            // moves the device only in the nested frame
+            if ((depth == 2) && !isMoved)
+            {
+                isMoved = true;
+                device.Location += new Point(1, 0);
+            }
+        }));
+        surface.Updated += (_, _) => events.Add("updated");
+        surface.LayoutChanged += (_, _) => events.Add("layout");
+
+        surface.Update();
+
+        CollectionAssert.AreEqual(new[] { "updated", "updated", "layout" }, events);
+    }
+
+    #endregion
+
+    private sealed class QueueSynchronizationContext : SynchronizationContext
+    {
+        private readonly ConcurrentQueue<(SendOrPostCallback callback, object state)> _posted = new();
+
+        public override void Post(SendOrPostCallback d, object state) => _posted.Enqueue((d, state));
+
+        public void RunAll()
+        {
+            while (_posted.TryDequeue(out (SendOrPostCallback callback, object state) posted))
+                posted.callback(posted.state);
+        }
+    }
 
     private sealed class TestRenderer(int order, TestRenderer.RenderAction render) : ISurfaceRenderer
     {
