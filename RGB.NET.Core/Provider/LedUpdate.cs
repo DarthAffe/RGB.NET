@@ -1,5 +1,4 @@
 ﻿using System.Diagnostics;
-using HPPH;
 
 namespace RGB.NET.Core.Provider;
 
@@ -26,7 +25,7 @@ public readonly struct LedUpdate<TKey>
     /// <summary>
     /// Gets the color to write.
     /// </summary>
-    public ColorBGRA Color { get; }
+    public Color Color { get; }
 
     #endregion
 
@@ -38,7 +37,7 @@ public readonly struct LedUpdate<TKey>
     /// <param name="slot">The slot of the LED on its device.</param>
     /// <param name="key">The key the device uses to address the LED.</param>
     /// <param name="color">The color to write.</param>
-    public LedUpdate(int slot, TKey key, ColorBGRA color)
+    public LedUpdate(int slot, TKey key, Color color)
     {
         this.Slot = slot;
         this.Key = key;

@@ -1,6 +1,4 @@
-﻿using HPPH;
-
-namespace RGB.NET.Core;
+﻿namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents one configuration of the LEDs of a device together with the arrays holding one entry per slot.
@@ -33,9 +31,9 @@ internal sealed class SlotSet
     public Color[] Corrected { get; }
 
     /// <summary>
-    /// Gets the last colors handed to the update queue.
+    /// Gets the last colors handed to the update queue, after the color corrections and rounded to its resolution.
     /// </summary>
-    public ColorBGRA[] Output { get; }
+    public Color[] Output { get; }
 
     /// <summary>
     /// Gets the scratch bitset of the slots changed in a commit.
@@ -60,7 +58,7 @@ internal sealed class SlotSet
         this.Leds = leds;
         this.Requested = new Color[leds.Count];
         this.Corrected = new Color[leds.Count];
-        this.Output = new ColorBGRA[leds.Count];
+        this.Output = new Color[leds.Count];
         this.Changed = new ulong[Bitset.GetWordCount(leds.Count)];
     }
 

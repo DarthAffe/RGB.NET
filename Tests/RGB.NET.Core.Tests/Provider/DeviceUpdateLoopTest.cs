@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using HPPH;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -73,7 +72,7 @@ public class DeviceUpdateLoopTest
 
         public void StageAndSignal()
         {
-            StageAll(new ColorBGRA[SLOT_COUNT]);
+            StageAll(new Core.Color[SLOT_COUNT]);
             Signal();
         }
 

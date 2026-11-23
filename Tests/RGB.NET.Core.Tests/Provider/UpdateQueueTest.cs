@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HPPH;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Provider;
 
@@ -12,7 +11,7 @@ public class UpdateQueueTest
 {
     #region Test Types
 
-    private sealed record RecordedBatch((int Slot, string Key, ColorBGRA Color)[] Changed, string[] Keys, ColorBGRA[] Colors, bool IsFlush, bool IsHeartbeat);
+    private sealed record RecordedBatch((int Slot, string Key, Core.Color Color)[] Changed, string[] Keys, Core.Color[] Colors, bool IsFlush, bool IsHeartbeat);
 
     private sealed class TestQueue : UpdateQueue<string>
     {
@@ -50,9 +49,9 @@ public class UpdateQueueTest
 
     #region Helper
 
-    private static readonly ColorBGRA RED = new(0, 0, 255, 255);
-    private static readonly ColorBGRA GREEN = new(0, 255, 0, 255);
-    private static readonly ColorBGRA BLUE = new(255, 0, 0, 255);
+    private static readonly Core.Color RED = new(1, 1, 0, 0);
+    private static readonly Core.Color GREEN = new(1, 0, 1, 0);
+    private static readonly Core.Color BLUE = new(1, 0, 0, 1);
 
     private static TestQueue CreateQueue(int slotCount = 4)
     {
@@ -62,11 +61,11 @@ public class UpdateQueueTest
         return queue;
     }
 
-    private static void Stage(TestQueue queue, int slotCount, params (int slot, ColorBGRA color)[] changes)
+    private static void Stage(TestQueue queue, int slotCount, params (int slot, Core.Color color)[] changes)
     {
-        ColorBGRA[] colors = new ColorBGRA[slotCount];
+        Core.Color[] colors = new Core.Color[slotCount];
         ulong[] changed = new ulong[Bitset.GetWordCount(slotCount)];
-        foreach ((int slot, ColorBGRA color) in changes)
+        foreach ((int slot, Core.Color color) in changes)
         {
             colors[slot] = color;
             Bitset.Set(changed, slot);
@@ -173,7 +172,7 @@ public class UpdateQueueTest
 
         RecordedBatch batch = queue.Batches[1];
         Assert.IsTrue(batch.IsFlush);
-        CollectionAssert.AreEqual(new[] { (0, "K0", default(ColorBGRA)), (1, "K1", GREEN), (2, "K2", default(ColorBGRA)), (3, "K3", default(ColorBGRA)) }, batch.Changed);
+        CollectionAssert.AreEqual(new[] { (0, "K0", default(Core.Color)), (1, "K1", GREEN), (2, "K2", default(Core.Color)), (3, "K3", default(Core.Color)) }, batch.Changed);
 
         queue.Process(false);
         Assert.HasCount(2, queue.Batches);
@@ -311,7 +310,7 @@ public class UpdateQueueTest
 
         CollectionAssert.AreEqual(new[] { 0, 63, 64, 199 }, queue.Batches.Single().Changed.Select(x => x.Slot).ToArray());
 
-        queue.StageAll(new ColorBGRA[200]);
+        queue.StageAll(new Core.Color[200]);
         queue.Process(false);
         Assert.HasCount(200, queue.Batches[1].Changed);
     }

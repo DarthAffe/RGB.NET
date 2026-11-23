@@ -1,7 +1,6 @@
 ﻿// ReSharper disable MemberCanBePrivate.Global
 
 using System.Diagnostics;
-using HPPH;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
@@ -85,9 +84,9 @@ public sealed class Led : Placeable
     }
 
     /// <summary>
-    /// Gets the last value handed to the device, after the color corrections.
+    /// Gets the last value handed to the device, after the color corrections and rounded to the resolution of the device.
     /// </summary>
-    public ColorBGRA Output
+    public Color Output
     {
         get
         {

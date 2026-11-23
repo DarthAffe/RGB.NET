@@ -1,5 +1,4 @@
 ﻿using System;
-using HPPH;
 
 namespace RGB.NET.Core.Provider;
 
@@ -30,7 +29,7 @@ public readonly ref struct UpdateBatch<TKey>
     /// <summary>
     /// Gets the latest colors of all LEDs that can be sent in the order of <see cref="Keys"/>.
     /// </summary>
-    public ReadOnlySpan<ColorBGRA> Colors { get; }
+    public ReadOnlySpan<Color> Colors { get; }
 
     /// <summary>
     /// Gets a value indicating whether all LEDs are part of <see cref="Changed"/>, because the device has to be written completely.
@@ -54,7 +53,7 @@ public readonly ref struct UpdateBatch<TKey>
     /// <param name="colors">The latest colors of all LEDs that can be sent in the order of <paramref name="keys"/>.</param>
     /// <param name="isFlush">A value indicating whether all LEDs are part of <paramref name="changed"/>.</param>
     /// <param name="isHeartbeat">A value indicating whether the batch is a keep-alive.</param>
-    public UpdateBatch(ReadOnlySpan<LedUpdate<TKey>> changed, ReadOnlySpan<TKey> keys, ReadOnlySpan<ColorBGRA> colors, bool isFlush, bool isHeartbeat)
+    public UpdateBatch(ReadOnlySpan<LedUpdate<TKey>> changed, ReadOnlySpan<TKey> keys, ReadOnlySpan<Color> colors, bool isFlush, bool isHeartbeat)
     {
         if (keys.Length != colors.Length) throw new ArgumentException("Keys and colors need to have the same length.", nameof(colors));
 

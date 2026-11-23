@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HPPH;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Tests.TestDevices;
 
@@ -16,6 +15,14 @@ public class RGBDeviceTest
     {
         public void Apply(Span<Core.Color> colors) => colors.Multiply(0.5f);
     }
+
+    #endregion
+
+    #region Methods
+
+    private static Core.Color Snap(Core.Color color, int resolution = 255)
+        => new(MathF.Round(color.A * resolution) / resolution, MathF.Round(color.R * resolution) / resolution,
+               MathF.Round(color.G * resolution) / resolution, MathF.Round(color.B * resolution) / resolution);
 
     #endregion
 
@@ -162,11 +169,11 @@ public class RGBDeviceTest
         device.Commit(false);
         TestBatch batch = device.TestQueue.Write();
 
-        ColorBGRA expected = new Core.Color(1, 0.5f, 0.5f, 0.5f).ToColorBGRA();
+        Core.Color expected = Snap(new Core.Color(1, 0.5f, 0.5f, 0.5f));
         Assert.AreEqual(expected, device.Leds[0].Output);
         Assert.AreEqual(new Core.Color(1, 1, 1, 1), device.Leds[0].Color);
         Assert.IsFalse(batch.IsFlush);
-        CollectionAssert.AreEqual(new[] { (0, (int)LedId.Keyboard_Escape, expected), (1, (int)LedId.Keyboard_Escape + 1, default(ColorBGRA)) }, batch.Changed);
+        CollectionAssert.AreEqual(new[] { (0, (int)LedId.Keyboard_Escape, expected) }, batch.Changed);
     }
 
     [TestMethod]
@@ -177,6 +184,7 @@ public class RGBDeviceTest
         device.Commit(false);
         Assert.IsTrue(device.TestQueue.Write().IsFlush);
 
+        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
         device.Commit(false);
         Assert.IsFalse(device.TestQueue.Write().IsFlush);
 
@@ -185,6 +193,142 @@ public class RGBDeviceTest
         TestBatch batch = device.TestQueue.Write();
         Assert.IsTrue(batch.IsFlush);
         Assert.HasCount(3, batch.Changed);
+    }
+
+    [TestMethod]
+    public void UnchangedOutputIsNotStaged()
+    {
+        TestDevice device = TestDevice.CreateRow(2);
+        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Commit(false);
+        device.TestQueue.Write();
+
+        device.Commit(false);
+        Assert.IsFalse(device.TestQueue.HasPendingUpdate);
+
+        // the same byte value after quantization
+        device.Leds[0].Color = new Core.Color(1, 0.999f, 0, 0);
+        device.Commit(false);
+        Assert.IsFalse(device.TestQueue.HasPendingUpdate);
+        Assert.IsNull(device.TestQueue.Write());
+    }
+
+    [TestMethod]
+    public void OnlyChangedSlotsAreStaged()
+    {
+        // long enough for a second bitset word
+        TestDevice device = TestDevice.CreateRow(70);
+        device.Commit(false);
+        device.TestQueue.Write();
+
+        int[] changed = [0, 3, 9, 31, 63, 64, 66, 69];
+        foreach (int slot in changed)
+            device.Leds[slot].Color = new Core.Color(1, 0, 0, slot / 100f);
+        device.Commit(false);
+        TestBatch batch = device.TestQueue.Write();
+
+        Assert.IsFalse(batch.IsFlush);
+        CollectionAssert.AreEqual(changed, batch.Changed.Select(x => x.Slot).ToArray());
+        foreach (int slot in changed)
+            Assert.AreEqual(Snap(new Core.Color(1, 0, 0, slot / 100f)), device.Leds[slot].Output);
+    }
+
+    [TestMethod]
+    public void ColorsAreRoundedToTheResolutionOfTheQueue()
+    {
+        foreach (int resolution in new[] { 255, 100, 65535 })
+        {
+            TestDevice device = TestDevice.CreateRow(2, colorResolution: resolution);
+            device.Leds[0].Color = new Core.Color(1, 0.5f, 0.25f, 0.123456f);
+            device.Commit(false);
+            TestBatch batch = device.TestQueue.Write();
+
+            Core.Color output = batch.Colors[0];
+            Assert.AreEqual(Snap(new Core.Color(1, 0.5f, 0.25f, 0.123456f), resolution), output);
+            foreach (float component in new[] { output.A, output.R, output.G, output.B })
+                Assert.AreEqual(MathF.Round(component * resolution), component * resolution, 0.01f, $"resolution {resolution}");
+        }
+    }
+
+    [TestMethod]
+    public void ChangesBelowTheResolutionAreNotSent()
+    {
+        TestDevice device8 = TestDevice.CreateRow(1);
+        TestDevice device16 = TestDevice.CreateRow(1, colorResolution: 65535);
+        foreach (TestDevice device in new[] { device8, device16 })
+        {
+            device.Leds[0].Color = new Core.Color(1, 0.5f, 0, 0);
+            device.Commit(false);
+            device.TestQueue.Write();
+
+            // less than an 8 bit step
+            device.Leds[0].Color = new Core.Color(1, 0.501f, 0, 0);
+            device.Commit(false);
+        }
+
+        Assert.IsNull(device8.TestQueue.Write());
+        Assert.AreEqual(Snap(new Core.Color(1, 0.501f, 0, 0), 65535), device16.TestQueue.Write().Changed.Single().Color);
+    }
+
+    [TestMethod]
+    public void QueueRejectsInvalidResolutions()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TestDevice.CreateRow(1, colorResolution: 0));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => TestDevice.CreateRow(1, colorResolution: 65536));
+    }
+
+    [TestMethod]
+    public void TransparentSlotsAreNotSentAndKeepTheirOutput()
+    {
+        TestDevice device = TestDevice.CreateRow(20);
+        Core.Color red = new(1, 1, 0, 0);
+        device.Leds[1].Color = new Core.Color(1, 1, 0, 0);
+        device.Leds[17].Color = new Core.Color(1, 1, 0, 0);
+        device.Commit(false);
+        device.TestQueue.Write();
+
+        device.Leds[1].Color = new Core.Color(0, 0, 1, 0);
+        device.Leds[17].Color = new Core.Color(0.001f, 0, 1, 0);
+        device.Leds[2].Color = new Core.Color(0, 1, 1, 1);
+        device.Commit(false);
+
+        Assert.IsNull(device.TestQueue.Write());
+        Assert.AreEqual(red, device.Leds[1].Output);
+        Assert.AreEqual(red, device.Leds[17].Output);
+        Assert.AreEqual(default(Core.Color), device.Leds[2].Output);
+
+        device.RequestFlush();
+        device.Commit(false);
+        TestBatch batch = device.TestQueue.Write();
+        Assert.IsTrue(batch.IsFlush);
+        Assert.AreEqual(red, batch.Colors[1]);
+        Assert.AreEqual(red, batch.Colors[17]);
+    }
+
+    [TestMethod]
+    public void FrameCommittedIsRaisedAfterEachCommit()
+    {
+        TestDevice device = TestDevice.CreateRow(3);
+        List<(DeviceFrameCommittedEventArgs Args, bool IsFlush, int ChangedCount, bool[] IsChanged, Core.Color[] Output)> events = [];
+        device.FrameCommitted += (_, args) => events.Add((args, args.IsFlush, args.ChangedCount, [.. Enumerable.Range(0, args.Leds.Count).Select(args.IsChanged)], args.Output.ToArray()));
+
+        device.Leds[1].Color = new Core.Color(1, 0, 0, 1);
+        device.Commit(false);
+        device.Commit(false);
+
+        Assert.HasCount(2, events);
+        Assert.AreSame(events[0].Args, events[1].Args);
+        Assert.AreSame(device, events[0].Args.Device);
+        Assert.AreSame(device.Leds, events[0].Args.Leds);
+
+        Assert.IsTrue(events[0].IsFlush);
+        Assert.AreEqual(1, events[0].ChangedCount);
+        CollectionAssert.AreEqual(new[] { false, true, false }, events[0].IsChanged);
+        CollectionAssert.AreEqual(new[] { default, new Core.Color(1, 0, 0, 1), default }, events[0].Output);
+
+        Assert.IsFalse(events[1].IsFlush);
+        Assert.AreEqual(0, events[1].ChangedCount);
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => events[1].Args.IsChanged(3));
     }
 
     [TestMethod]

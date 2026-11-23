@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using HPPH;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core.Tests.TestDevices;
@@ -28,9 +27,9 @@ internal sealed class TestProvider : IRGBDeviceProvider
     public void Dispose() { }
 }
 
-internal sealed record TestBatch((int Slot, int Key, ColorBGRA Color)[] Changed, int[] Keys, ColorBGRA[] Colors, bool IsFlush);
+internal sealed record TestBatch((int Slot, int Key, Core.Color Color)[] Changed, int[] Keys, Core.Color[] Colors, bool IsFlush);
 
-internal sealed class TestQueue(DeviceUpdateLoop loop) : UpdateQueue<int>(loop)
+internal sealed class TestQueue(DeviceUpdateLoop loop, int colorResolution) : UpdateQueue<int>(loop, colorResolution)
 {
     public List<TestBatch> Batches { get; } = [];
 
@@ -68,12 +67,12 @@ internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
         this._isSendable = isSendable;
     }
 
-    public static TestDevice Create(Action<LedCollection.Builder> initializeLeds, Func<LedId, bool> isSendable = null, string hardwareKey = "test")
+    public static TestDevice Create(Action<LedCollection.Builder> initializeLeds, Func<LedId, bool> isSendable = null, string hardwareKey = "test", int colorResolution = 255)
     {
         DeviceUpdateLoop loop = new("Test");
         loop.StopAsync();
 
-        TestDevice device = new(new DeviceId("Test", hardwareKey), new TestDeviceInfo(), new TestQueue(loop), initializeLeds, isSendable ?? (_ => true));
+        TestDevice device = new(new DeviceId("Test", hardwareKey), new TestDeviceInfo(), new TestQueue(loop, colorResolution), initializeLeds, isSendable ?? (_ => true));
         TestProvider provider = new();
         provider.DeviceList.Add(device);
         device.Provider = provider;
@@ -84,12 +83,12 @@ internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
     /// <summary>
     /// Creates a device with the specified number of LEDs in a row, 10x10 each, starting at Keyboard_Escape.
     /// </summary>
-    public static TestDevice CreateRow(int ledCount, Func<LedId, bool> isSendable = null, string hardwareKey = "test")
+    public static TestDevice CreateRow(int ledCount, Func<LedId, bool> isSendable = null, string hardwareKey = "test", int colorResolution = 255)
         => Create(leds =>
         {
             for (int i = 0; i < ledCount; i++)
                 leds.Add(LedId.Keyboard_Escape + i, new Point(i * 10, 0), new Size(10, 10));
-        }, isSendable, hardwareKey);
+        }, isSendable, hardwareKey, colorResolution);
 
     protected override void InitializeLeds(LedCollection.Builder leds) => _initializeLeds(leds);
 

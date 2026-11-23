@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Threading;
-using HPPH;
 
 namespace RGB.NET.Core.Provider;
 
@@ -16,6 +15,20 @@ namespace RGB.NET.Core.Provider;
 public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     where TKey : notnull
 {
+    #region Constants
+
+    /// <summary>
+    /// The resolution of devices with 8 bits per channel.
+    /// </summary>
+    public const int DEFAULT_COLOR_RESOLUTION = byte.MaxValue;
+
+    /// <summary>
+    /// The highest supported resolution, 16 bits per channel.
+    /// </summary>
+    public const int MAX_COLOR_RESOLUTION = ushort.MaxValue;
+
+    #endregion
+
     #region Properties & Fields
 
     private readonly Lock _lock = new();
@@ -35,6 +48,15 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
                 return Bitset.Any(_table.StagedDirty);
         }
     }
+
+    /// <summary>
+    /// Gets the number of steps between 0 and 1 the device can show per channel, for example 255 for 8 bits per channel.
+    /// </summary>
+    /// <remarks>
+    /// Colors are rounded to these steps before they are compared with the last output, so changes the device can't show aren't sent.
+    /// Multiplying a color handed to <see cref="Update"/> by this value and rounding it gives back the exact step.
+    /// </remarks>
+    public int ColorResolution { get; }
 
     /// <summary>
     /// Gets or sets the name used in logs.
@@ -80,11 +102,15 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     /// Initializes a new instance of the <see cref="UpdateQueue{TKey}"/> class.
     /// </summary>
     /// <param name="loop">The loop writing this queue.</param>
-    protected UpdateQueue(DeviceUpdateLoop loop)
+    /// <param name="colorResolution">The number of steps between 0 and 1 the device can show per channel, from 1 to <see cref="MAX_COLOR_RESOLUTION"/>.</param>
+    protected UpdateQueue(DeviceUpdateLoop loop, int colorResolution = DEFAULT_COLOR_RESOLUTION)
     {
         ArgumentNullException.ThrowIfNull(loop);
+        ArgumentOutOfRangeException.ThrowIfLessThan(colorResolution, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(colorResolution, MAX_COLOR_RESOLUTION);
 
         this._loop = loop;
+        this.ColorResolution = colorResolution;
         this.Name = GetType().Name;
     }
 
@@ -148,7 +174,7 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     /// </summary>
     /// <param name="colors">The output colors of all slots of the device.</param>
     /// <param name="changedSlots">The bitset of the slots that changed.</param>
-    internal void Stage(ReadOnlySpan<ColorBGRA> colors, ReadOnlySpan<ulong> changedSlots)
+    internal void Stage(ReadOnlySpan<Color> colors, ReadOnlySpan<ulong> changedSlots)
     {
         lock (_lock)
         {
@@ -172,7 +198,7 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     /// Stages the colors of all slots. The next batch is a flush.
     /// </summary>
     /// <param name="colors">The output colors of all slots of the device.</param>
-    internal void StageAll(ReadOnlySpan<ColorBGRA> colors)
+    internal void StageAll(ReadOnlySpan<Color> colors)
     {
         lock (_lock)
         {
@@ -302,8 +328,8 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
         public readonly int[] Slots;
         public readonly int[] Entries;
         public readonly TKey[] Keys;
-        public readonly ColorBGRA[] Staged;
-        public readonly ColorBGRA[] Colors;
+        public readonly Color[] Staged;
+        public readonly Color[] Colors;
         public readonly LedUpdate<TKey>[] Changed;
         public ulong[] StagedDirty;
         public ulong[] WorkingDirty;
@@ -317,8 +343,8 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
             this.Slots = [.. slots];
             this.Keys = [.. keys];
             this.Entries = new int[slotCount];
-            this.Staged = new ColorBGRA[slots.Length];
-            this.Colors = new ColorBGRA[slots.Length];
+            this.Staged = new Color[slots.Length];
+            this.Colors = new Color[slots.Length];
             this.Changed = new LedUpdate<TKey>[slots.Length];
             this.StagedDirty = new ulong[Bitset.GetWordCount(slots.Length)];
             this.WorkingDirty = new ulong[StagedDirty.Length];

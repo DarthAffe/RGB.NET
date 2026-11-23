@@ -73,6 +73,14 @@ public interface IRGBDevice : IPlaceable
     /// </summary>
     event EventHandler<LedsChangedEventArgs>? LedsChanged;
 
+    /// <summary>
+    /// Occurs on the frame thread after each commit of this device, with the colors handed to the update queue.
+    /// </summary>
+    /// <remarks>
+    /// The args are reused for every commit, so they are only valid during the handler.
+    /// </remarks>
+    event EventHandler<DeviceFrameCommittedEventArgs>? FrameCommitted;
+
     #endregion
 
     #region Methods

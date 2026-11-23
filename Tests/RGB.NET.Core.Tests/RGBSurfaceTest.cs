@@ -19,7 +19,7 @@ public class RGBSurfaceTest
 
         surface.Update();
 
-        Assert.AreEqual(new Core.Color(1, 0, 0, 1).ToColorBGRA(), device1.Leds[1].Output);
+        Assert.AreEqual(new Core.Color(1, 0, 0, 1), device1.Leds[1].Output);
         Assert.HasCount(2, device1.TestQueue.Write().Changed);
         Assert.HasCount(3, device2.TestQueue.Write().Changed);
     }
