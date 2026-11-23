@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="HPPH" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
   <ItemGroup>

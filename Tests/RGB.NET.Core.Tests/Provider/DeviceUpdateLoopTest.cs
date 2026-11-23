@@ -1,0 +1,395 @@
+using System;
+using System.Collections.Concurrent;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using HPPH;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core.Provider;
+
+namespace RGB.NET.Core.Tests.Provider;
+
+[TestClass]
+public class DeviceUpdateLoopTest
+{
+    #region Constants
+
+    // only a safety net against hanging tests, nothing waits for it to pass
+    private static readonly TimeSpan TEST_TIMEOUT = TimeSpan.FromSeconds(10);
+
+    private const int SLOT_COUNT = 4;
+
+    #endregion
+
+    #region Test Types
+
+    private sealed class LoopQueue : UpdateQueue<int>
+    {
+        public BlockingCollection<bool> Writes { get; } = new();
+        public ConcurrentQueue<UpdateResult> Results { get; } = new();
+        public Exception NextException { get; set; }
+        public ManualResetEventSlim Gate { get; set; }
+        public ManualResetEventSlim Entered { get; } = new();
+        public Action DuringUpdate { get; set; }
+        public bool IsWriting { get; private set; }
+        public bool WasDisposedWhileWriting { get; private set; }
+
+        public LoopQueue(DeviceUpdateLoop loop)
+            : base(loop)
+        {
+            int[] slots = [.. Enumerable.Range(0, SLOT_COUNT)];
+            Configure(SLOT_COUNT, slots, slots);
+        }
+
+        protected override UpdateResult Update(in UpdateBatch<int> batch)
+        {
+            IsWriting = true;
+            try
+            {
+                Entered.Set();
+                Gate?.Wait(TEST_TIMEOUT);
+                DuringUpdate?.Invoke();
+
+                Writes.Add(batch.IsHeartbeat);
+
+                if (NextException != null)
+                {
+                    Exception exception = NextException;
+                    NextException = null;
+                    throw exception;
+                }
+
+                return Results.TryDequeue(out UpdateResult result) ? result : UpdateResult.Ok;
+            }
+            finally
+            {
+                IsWriting = false;
+            }
+        }
+
+        protected override void Dispose(bool disposing) => WasDisposedWhileWriting = IsWriting;
+
+        public void StageAndSignal()
+        {
+            StageAll(new ColorBGRA[SLOT_COUNT]);
+            Signal();
+        }
+
+        public bool NextWrite()
+        {
+            if (!Writes.TryTake(out bool isHeartbeat, TEST_TIMEOUT)) Assert.Fail("The queue wasn't written.");
+            return isHeartbeat;
+        }
+    }
+
+    private sealed class LoopProbe
+    {
+        private readonly BlockingCollection<TimeSpan?> _waits = new();
+
+        public LoopProbe(DeviceUpdateLoop loop) => loop.Waiting += _waits.Add;
+
+        public TimeSpan? NextWait()
+        {
+            if (!_waits.TryTake(out TimeSpan? wait, TEST_TIMEOUT)) Assert.Fail("The loop didn't wait.");
+            return wait;
+        }
+    }
+
+    private sealed class TestLogger : ILogger
+    {
+        public ConcurrentQueue<(int EventId, LogLevel Level, Exception Exception)> Entries { get; } = new();
+
+        public IDisposable BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
+            => Entries.Enqueue((eventId.Id, logLevel, exception));
+
+        public int Count(int eventId) => Entries.Count(x => x.EventId == eventId);
+    }
+
+    #endregion
+
+    #region Tests
+
+    [TestMethod]
+    public void ThreadStartsWithTheFirstSignal()
+    {
+        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        LoopQueue queue = new(loop);
+
+        Assert.IsFalse(loop.IsRunning);
+
+        queue.StageAndSignal();
+
+        Assert.IsTrue(loop.IsRunning);
+        queue.NextWrite();
+    }
+
+    [TestMethod]
+    public void StagedChangesAreWritten()
+    {
+        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+
+        queue.StageAndSignal();
+
+        Assert.IsFalse(queue.NextWrite());
+        Assert.IsNull(probe.NextWait());
+        Assert.IsEmpty(queue.Writes);
+    }
+
+    [TestMethod]
+    public void MinUpdateIntervalIsEnforced()
+    {
+        FakeTimeProvider time = new();
+        using DeviceUpdateLoop loop = new("Test", time) { MinUpdateInterval = TimeSpan.FromMilliseconds(100) };
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+
+        queue.StageAndSignal();
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+
+        time.Advance(TimeSpan.FromMilliseconds(30));
+        queue.StageAndSignal();
+        Assert.AreEqual(TimeSpan.FromMilliseconds(70), probe.NextWait());
+
+        time.Advance(TimeSpan.FromMilliseconds(69));
+        Assert.IsEmpty(queue.Writes);
+
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+    }
+
+    [TestMethod]
+    [DataRow(100, null, 100)]
+    [DataRow(100, 50, 100)]
+    [DataRow(100, 200, 200)]
+    [DataRow(0, 50, 50)]
+    public void QueuesCanOnlyMakeTheIntervalLonger(int loopInterval, int? queueInterval, int expected)
+    {
+        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider()) { MinUpdateInterval = TimeSpan.FromMilliseconds(loopInterval) };
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop) { MinUpdateInterval = queueInterval.HasValue ? TimeSpan.FromMilliseconds(queueInterval.Value) : null };
+
+        queue.StageAndSignal();
+        queue.NextWrite();
+        probe.NextWait();
+
+        queue.StageAndSignal();
+        Assert.AreEqual(TimeSpan.FromMilliseconds(expected), probe.NextWait());
+    }
+
+    [TestMethod]
+    public void HeartbeatIsSentAfterTheInterval()
+    {
+        FakeTimeProvider time = new();
+        using DeviceUpdateLoop loop = new("Test", time) { HeartbeatInterval = TimeSpan.FromSeconds(1) };
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+
+        queue.StageAndSignal();
+        Assert.IsFalse(queue.NextWrite());
+        Assert.AreEqual(TimeSpan.FromSeconds(1), probe.NextWait());
+
+        time.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsTrue(queue.NextWrite());
+        Assert.AreEqual(TimeSpan.FromSeconds(1), probe.NextWait());
+    }
+
+    [TestMethod]
+    public void NoHeartbeatBeforeTheFirstWrite()
+    {
+        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider()) { HeartbeatInterval = TimeSpan.FromSeconds(1) };
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+
+        queue.Signal();
+
+        Assert.IsNull(probe.NextWait());
+        Assert.IsEmpty(queue.Writes);
+    }
+
+    [TestMethod]
+    public void FailedWritesAreRetriedAfterTheRetryDelay()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        using DeviceUpdateLoop loop = new("Test", time, logger);
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+        queue.Results.Enqueue(UpdateResult.Retry);
+
+        queue.StageAndSignal();
+        queue.NextWrite();
+        Assert.AreEqual(loop.RetryDelay, probe.NextWait());
+        Assert.AreEqual(1, queue.ConsecutiveFailures);
+        Assert.AreEqual(1, logger.Count(3010));
+
+        time.Advance(loop.RetryDelay);
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+        Assert.AreEqual(0, queue.ConsecutiveFailures);
+        Assert.AreEqual(1, queue.FailureCount);
+        Assert.AreEqual(1, logger.Count(3012));
+    }
+
+    [TestMethod]
+    public void OnlyTheFirstFailureInARowIsLogged()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        using DeviceUpdateLoop loop = new("Test", time, logger);
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+        queue.Results.Enqueue(UpdateResult.Retry);
+        queue.Results.Enqueue(UpdateResult.DeviceGone);
+        queue.Results.Enqueue(UpdateResult.Retry);
+
+        queue.StageAndSignal();
+        for (int i = 0; i < 3; i++)
+        {
+            queue.NextWrite();
+            probe.NextWait();
+            time.Advance(loop.RetryDelay);
+        }
+
+        queue.NextWrite();
+        probe.NextWait();
+        Assert.AreEqual(3, queue.FailureCount);
+        Assert.AreEqual(1, logger.Count(3010));
+    }
+
+    [TestMethod]
+    public void ExceptionsDoNotStopTheLoop()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        using DeviceUpdateLoop loop = new("Test", time, logger);
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop) { NextException = new InvalidOperationException() };
+
+        queue.StageAndSignal();
+        queue.NextWrite();
+        Assert.AreEqual(loop.RetryDelay, probe.NextWait());
+
+        time.Advance(loop.RetryDelay);
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+
+        Assert.IsTrue(loop.IsRunning);
+        Assert.AreEqual(0, queue.ConsecutiveFailures);
+        Assert.IsInstanceOfType<InvalidOperationException>(logger.Entries.Single(x => x.EventId == 3011).Exception);
+    }
+
+    [TestMethod]
+    public async Task StopAsyncWaitsForTheRunningWrite()
+    {
+        DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        using ManualResetEventSlim gate = new();
+        LoopQueue queue = new(loop) { Gate = gate };
+
+        queue.StageAndSignal();
+        Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
+
+        Task stop = loop.StopAsync();
+        Assert.IsFalse(stop.IsCompleted);
+
+        gate.Set();
+        await stop.WaitAsync(TEST_TIMEOUT);
+        Assert.IsFalse(loop.IsRunning);
+    }
+
+    [TestMethod]
+    public async Task StopAsyncFromTheLoopThreadDoesNotDeadlock()
+    {
+        DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        bool? stopCompleted = null;
+        LoopQueue queue = new(loop);
+        queue.DuringUpdate = () => stopCompleted = loop.StopAsync().IsCompleted;
+
+        queue.StageAndSignal();
+        queue.NextWrite();
+        await loop.StopAsync().WaitAsync(TEST_TIMEOUT);
+
+        Assert.IsTrue(stopCompleted);
+        Assert.IsFalse(loop.IsRunning);
+    }
+
+    [TestMethod]
+    public async Task SignalAfterStopIsIgnored()
+    {
+        DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        LoopQueue queue = new(loop);
+
+        await loop.StopAsync();
+        queue.StageAndSignal();
+
+        Assert.IsFalse(loop.IsRunning);
+        Assert.IsEmpty(queue.Writes);
+    }
+
+    [TestMethod]
+    public void DisposeLogsAWarningIfTheLoopDoesNotStop()
+    {
+        TestLogger logger = new();
+        DeviceUpdateLoop loop = new("Test", new FakeTimeProvider(), logger) { StopTimeout = TimeSpan.FromMilliseconds(10) };
+        using ManualResetEventSlim gate = new();
+        LoopQueue queue = new(loop) { Gate = gate };
+
+        queue.StageAndSignal();
+        Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
+
+        loop.Dispose();
+        Assert.AreEqual(1, logger.Count(3002));
+
+        gate.Set();
+    }
+
+    [TestMethod]
+    public void DisposingAQueueWaitsForItsRunningWrite()
+    {
+        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        using ManualResetEventSlim gate = new();
+        LoopQueue queue = new(loop) { Gate = gate };
+
+        queue.StageAndSignal();
+        Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
+
+        Task dispose = Task.Run(queue.Dispose);
+        Assert.IsFalse(dispose.Wait(50));
+
+        gate.Set();
+        Assert.IsTrue(dispose.Wait(TEST_TIMEOUT));
+
+        Assert.IsFalse(queue.WasDisposedWhileWriting);
+    }
+
+    [TestMethod]
+    public void RegisteringOnADisposedLoopThrows()
+    {
+        DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        loop.Dispose();
+
+        Assert.ThrowsExactly<ObjectDisposedException>(() => new LoopQueue(loop));
+    }
+
+    [TestMethod]
+    public void InvalidSettingsThrow()
+    {
+        using DeviceUpdateLoop loop = new("Test");
+
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => loop.MinUpdateInterval = TimeSpan.FromSeconds(-1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => loop.RetryDelay = TimeSpan.FromSeconds(-1));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => loop.HeartbeatInterval = TimeSpan.Zero);
+        Assert.ThrowsExactly<ArgumentException>(() => new DeviceUpdateLoop(" "));
+    }
+
+    #endregion
+}

@@ -22,6 +22,10 @@ public class UpdateQueueTest
         public Action DuringUpdate { get; set; }
         public int RebindCount { get; private set; }
 
+        public TestQueue()
+            : base(new DeviceUpdateLoop("Test"))
+        { }
+
         protected override UpdateResult Update(in UpdateBatch<string> batch)
         {
             Batches.Add(new RecordedBatch([.. batch.Changed.ToArray().Select(x => (x.Slot, x.Key, x.Color))],

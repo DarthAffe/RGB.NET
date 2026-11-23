@@ -13,25 +13,79 @@ namespace RGB.NET.Core.Provider;
 /// Only LEDs with a key are part of the queue.
 /// </remarks>
 /// <typeparam name="TKey">The type of the key the device uses to address its LEDs.</typeparam>
-public abstract class UpdateQueue<TKey> : IDisposable
+public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     where TKey : notnull
 {
     #region Properties & Fields
 
     private readonly Lock _lock = new();
+    private readonly DeviceUpdateLoop _loop;
     private SlotTable _table = new(0, [], []);
     private bool _isFlushPending;
+    private bool _isRegistered;
 
     /// <summary>
-    /// Gets a value indicating whether there are staged changes or a pending flush.
+    /// Gets a value indicating whether there are staged changes.
     /// </summary>
     internal bool HasPendingUpdate
     {
         get
         {
             lock (_lock)
-                return _isFlushPending || Bitset.Any(_table.StagedDirty);
+                return Bitset.Any(_table.StagedDirty);
         }
+    }
+
+    /// <summary>
+    /// Gets or sets the name used in logs.
+    /// </summary>
+    internal string Name { get; set; }
+
+    /// <summary>
+    /// Gets or sets the minimum time between two writes, <c>null</c> if only the limit of the loop applies.
+    /// </summary>
+    internal TimeSpan? MinUpdateInterval { get; set; }
+
+    /// <summary>
+    /// Gets the number of failed writes since the last successful one.
+    /// </summary>
+    internal int ConsecutiveFailures { get; private set; }
+
+    /// <summary>
+    /// Gets the number of all failed writes.
+    /// </summary>
+    internal long FailureCount { get; private set; }
+
+    string IUpdateLoopQueue.Name => Name;
+    TimeSpan? IUpdateLoopQueue.MinUpdateInterval => MinUpdateInterval;
+    bool IUpdateLoopQueue.HasPendingUpdate => HasPendingUpdate;
+
+    int IUpdateLoopQueue.ConsecutiveFailures
+    {
+        get => ConsecutiveFailures;
+        set => ConsecutiveFailures = value;
+    }
+
+    long IUpdateLoopQueue.FailureCount
+    {
+        get => FailureCount;
+        set => FailureCount = value;
+    }
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateQueue{TKey}"/> class.
+    /// </summary>
+    /// <param name="loop">The loop writing this queue.</param>
+    protected UpdateQueue(DeviceUpdateLoop loop)
+    {
+        ArgumentNullException.ThrowIfNull(loop);
+
+        this._loop = loop;
+        this.Name = GetType().Name;
     }
 
     #endregion
@@ -55,6 +109,7 @@ public abstract class UpdateQueue<TKey> : IDisposable
 
     /// <summary>
     /// Sets the LEDs that can be sent. All staged changes are dropped.
+    /// The first call adds the queue to its loop.
     /// </summary>
     /// <param name="slotCount">The number of slots of the device.</param>
     /// <param name="slots">The slots of the LEDs that can be sent in ascending order.</param>
@@ -75,8 +130,18 @@ public abstract class UpdateQueue<TKey> : IDisposable
         {
             _table = table;
             _isFlushPending = false;
+
+            if (_isRegistered) return;
+            _isRegistered = true;
         }
+
+        _loop.Register(this);
     }
+
+    /// <summary>
+    /// Tells the loop that there are staged changes.
+    /// </summary>
+    internal void Signal() => _loop.Signal();
 
     /// <summary>
     /// Stages the changed colors.
@@ -138,6 +203,8 @@ public abstract class UpdateQueue<TKey> : IDisposable
         OnRebind();
         RequestFlush();
     }
+
+    UpdateResult IUpdateLoopQueue.Process(bool isHeartbeat) => Process(isHeartbeat);
 
     /// <summary>
     /// Takes the staged changes and writes them to the device.
@@ -210,8 +277,21 @@ public abstract class UpdateQueue<TKey> : IDisposable
         _isFlushPending = true;
     }
 
-    /// <inheritdoc />
-    public virtual void Dispose() => GC.SuppressFinalize(this);
+    /// <summary>
+    /// Removes the queue from its loop and releases its resources. A running write is finished first.
+    /// </summary>
+    public void Dispose()
+    {
+        _loop.Unregister(this);
+        Dispose(true);
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>
+    /// Releases the resources of the queue. Called after the queue was removed from its loop, so it's no longer written.
+    /// </summary>
+    /// <param name="disposing"><c>true</c> if called from <see cref="Dispose()"/>.</param>
+    protected virtual void Dispose(bool disposing) { }
 
     #endregion
 
