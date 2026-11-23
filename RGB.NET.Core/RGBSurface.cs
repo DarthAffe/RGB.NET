@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Linq;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
 
@@ -48,7 +49,7 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
         get
         {
             lock (Devices)
-                return _devices.SelectMany(x => x);
+                return _devices.SelectMany(x => x.Leds);
         }
     }
 
@@ -152,7 +153,7 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
                     if (updateDevices)
                         for (int i = 0; i < _devices.Count; i++)
                         {
-                            try { _devices[i].Update(flushLeds); }
+                            try { ((RGBDevice)_devices[i]).Commit(flushLeds); }
                             catch (Exception ex) { OnException(ex); }
                         }
                     // ReSharper restore ForCanBeConvertedToForeach

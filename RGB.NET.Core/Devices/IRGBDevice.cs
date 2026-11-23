@@ -1,22 +1,22 @@
 ﻿using System;
-using System.Collections.Generic;
 
 namespace RGB.NET.Core;
 
-/// <inheritdoc cref="IEnumerable{Led}" />
-/// <inheritdoc cref="IBindable" />
-/// <inheritdoc cref="IDisposable" />
 /// <summary>
 /// Represents a generic RGB-device.
 /// </summary>
-public interface IRGBDevice : IEnumerable<Led>, IPlaceable, IBindable, IDisposable
+/// <remarks>
+/// The interface has internal members, so it's only implemented by devices derived from <see cref="Provider.RGBDevice{TDeviceInfo,TKey}"/>.
+/// Devices are owned and disposed by their provider.
+/// </remarks>
+public interface IRGBDevice : IPlaceable
 {
     #region Properties
 
     /// <summary>
-    /// Gets the surface this device is attached to.
+    /// Gets the stable id of the device. Use it to persist settings and layouts.
     /// </summary>
-    RGBSurface? Surface { get; internal set; }
+    DeviceId Id { get; }
 
     /// <summary>
     /// Gets generic information about the <see cref="IRGBDevice"/>.
@@ -24,69 +24,82 @@ public interface IRGBDevice : IEnumerable<Led>, IPlaceable, IBindable, IDisposab
     IRGBDeviceInfo DeviceInfo { get; }
 
     /// <summary>
+    /// Gets the provider owning this device.
+    /// </summary>
+    IRGBDeviceProvider Provider { get; }
+
+    /// <summary>
+    /// Gets the surface this device is attached to.
+    /// </summary>
+    RGBSurface? Surface { get; internal set; }
+
+    /// <summary>
+    /// Gets the connection state of the device.
+    /// </summary>
+    DeviceConnectionState ConnectionState { get; }
+
+    /// <summary>
+    /// Gets the LEDs of the device in slot order.
+    /// </summary>
+    LedCollection Leds { get; }
+
+    /// <summary>
     /// Gets the color corrections applied to this device.
     /// </summary>
     ColorCorrectionCollection ColorCorrections { get; }
 
+    /// <summary>
+    /// Gets or sets the minimum time between two writes to this device. <c>null</c> uses the limit of the provider.
+    /// The limit of the provider can only be made longer.
+    /// </summary>
+    TimeSpan? MinUpdateInterval { get; set; }
+
+    /// <summary>
+    /// Gets or sets some custom metadata of this device, for example set by a layout.
+    /// </summary>
+    object? LayoutMetadata { get; set; }
+
     #endregion
 
-    #region Indexer
+    #region Events
 
     /// <summary>
-    /// Gets the <see cref="Led"/> with the specified <see cref="LedId"/>.
+    /// Occurs when the <see cref="ConnectionState"/> changed.
     /// </summary>
-    /// <param name="ledId">The <see cref="LedId"/> of the <see cref="Led"/> to get.</param>
-    /// <returns>The <see cref="Led"/> with the specified <see cref="LedId"/> or null if no <see cref="Led"/> is found.</returns>
-    Led? this[LedId ledId] { get; }
+    event EventHandler<DeviceConnectionChangedEventArgs>? ConnectionChanged;
 
     /// <summary>
-    /// Gets the <see cref="Led" /> at the specified physical location.
+    /// Occurs once after <see cref="ConfigureLeds"/> changed the LEDs.
     /// </summary>
-    /// <param name="location">The <see cref="Point"/> to get the location from.</param>
-    /// <returns>The <see cref="Led"/> at the specified <see cref="Point"/> or null if no location is found.</returns>
-    Led? this[Point location] { get; }
-
-    /// <summary>
-    /// Gets a list of <see cref="Led" /> inside the specified <see cref="Rectangle"/>.
-    /// </summary>
-    /// <param name="referenceRect">The <see cref="Rectangle"/> to check.</param>
-    /// <param name="minOverlayPercentage">The minimal percentage overlay a <see cref="Led"/> must have with the <see cref="Rectangle" /> to be taken into the list.</param>
-    /// <returns>A enumerable of leds inside the specified rectangle.</returns>
-    IEnumerable<Led> this[Rectangle referenceRect, double minOverlayPercentage = 0.5] { get; }
+    event EventHandler<LedsChangedEventArgs>? LedsChanged;
 
     #endregion
 
     #region Methods
 
     /// <summary>
-    /// Perform an update for all dirty <see cref="Led"/>, or all <see cref="Led"/> if flushLeds is set to true.
+    /// Sets the colors of all LEDs for the next update, one color per slot.
     /// </summary>
-    /// <param name="flushLeds">Specifies whether all <see cref="Led"/> (including clean ones) should be updated.</param>
-    void Update(bool flushLeds = false);
+    /// <param name="colors">The colors in slot order. The length has to match the number of LEDs.</param>
+    void Submit(ReadOnlySpan<Color> colors);
 
     /// <summary>
-    /// Adds a led to the device.
+    /// Sends all LEDs with the next update, not only the changed ones.
     /// </summary>
-    /// <param name="ledId">The id of the led.</param>
-    /// <param name="location">The location of the led on the device.</param>
-    /// <param name="size">The size of the led.</param>
-    /// <param name="customData">Custom data saved on the led.</param>
-    /// <returns>The newly added led or <c>null</c> if a led with this id is already added.</returns>
-    Led? AddLed(LedId ledId, Point location, Size size, object? customData = null);
+    void RequestFlush();
 
     /// <summary>
-    /// Removes the led with the specified id from the device.
+    /// Adds, removes or re-places LEDs in one step. LEDs that stay keep their identity, but might get a new <see cref="Led.Index"/>.
     /// </summary>
-    /// <param name="ledId">The id of the led to remove.</param>
-    /// <returns>The removed led or <c>null</c> if there was no led with the specified id.</returns>
-    Led? RemoveLed(LedId ledId);
+    /// <param name="configure">The action configuring the LEDs.</param>
+    void ConfigureLeds(Action<LedCollection.Builder> configure);
 
     #endregion
 }
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a generic RGB-device with an known device-info type.
+/// Represents a generic RGB-device with a known device-info type.
 /// </summary>
 public interface IRGBDevice<out TDeviceInfo> : IRGBDevice
     where TDeviceInfo : IRGBDeviceInfo

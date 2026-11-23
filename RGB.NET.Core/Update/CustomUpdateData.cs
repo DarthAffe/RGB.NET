@@ -27,7 +27,7 @@ public static class CustomUpdateDataIndex
     public const string UPDATE_DEVICES = "updateDevices";
 
     /// <summary>
-    /// Used by <see cref="DeviceUpdateTrigger"/> to indicate heatbeat updates.
+    /// Used by device update loops to indicate heatbeat updates.
     /// </summary>
     public const string HEARTBEAT = "heartbeat";
 }

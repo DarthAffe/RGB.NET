@@ -13,21 +13,6 @@ public static class SurfaceExtensions
     #region Methods
 
     /// <summary>
-    /// Initializes the specifiec device provider and attaches all devices.
-    /// </summary>
-    /// <param name="surface">The surface to attach the devices to.</param>
-    /// <param name="deviceProvider">The device provider to load.</param>
-    /// <param name="loadFilter"><see cref="RGBDeviceType"/>-flags to filter the devices to load.</param>
-    /// <param name="throwExceptions">Specifies if exceptions should be thrown or silently be ignored.</param>
-    public static void Load(this RGBSurface surface, IRGBDeviceProvider deviceProvider, RGBDeviceType loadFilter = RGBDeviceType.All, bool throwExceptions = false)
-    {
-        if (!deviceProvider.IsInitialized)
-            deviceProvider.Initialize(loadFilter, throwExceptions);
-
-        surface.Attach(deviceProvider.Devices);
-    }
-
-    /// <summary>
     /// Attaches the specified devices to the surface.
     /// </summary>
     /// <param name="surface">The surface the devices are attached to.</param>

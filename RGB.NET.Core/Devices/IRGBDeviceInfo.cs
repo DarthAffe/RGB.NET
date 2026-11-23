@@ -13,7 +13,7 @@ public interface IRGBDeviceInfo
     RGBDeviceType DeviceType { get; }
 
     /// <summary>
-    /// Unique name of the <see cref="IRGBDevice"/>.
+    /// Gets the name of the <see cref="IRGBDevice"/>, unique per provider. It's meant for display only, use <see cref="IRGBDevice.Id"/> to identify a device.
     /// </summary>
     string DeviceName { get; }
 
@@ -26,11 +26,6 @@ public interface IRGBDeviceInfo
     /// Gets the model-name of the <see cref="IRGBDevice"/>.
     /// </summary>
     string Model { get; }
-
-    /// <summary>
-    /// Gets custom metadata added to the layout.
-    /// </summary>
-    object? LayoutMetadata { get; set; }
 
     #endregion
 }

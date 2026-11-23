@@ -1,0 +1,236 @@
+﻿using System;
+using System.Collections;
+using System.Collections.Frozen;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
+using RGB.NET.Core.Provider;
+
+namespace RGB.NET.Core;
+
+/// <summary>
+/// Represents the immutable set of LEDs of a device in slot order.
+/// </summary>
+public sealed class LedCollection : IReadOnlyList<Led>
+{
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets a collection without LEDs.
+    /// </summary>
+    public static LedCollection Empty { get; } = new([]);
+
+    private readonly ImmutableArray<Led> _leds;
+    private readonly FrozenDictionary<LedId, Led> _ledsById;
+
+    /// <inheritdoc />
+    public int Count => _leds.Length;
+
+    #endregion
+
+    #region Indexer
+
+    /// <summary>
+    /// Gets the <see cref="Led"/> in the specified slot.
+    /// </summary>
+    /// <param name="index">The slot of the LED.</param>
+    public Led this[int index] => _leds[index];
+
+    /// <summary>
+    /// Gets the <see cref="Led"/> with the specified <see cref="LedId"/>.
+    /// </summary>
+    /// <param name="id">The id of the LED.</param>
+    /// <returns>The LED or <c>null</c> if the device has no LED with this id.</returns>
+    public Led? this[LedId id] => _ledsById.GetValueOrDefault(id);
+
+    #endregion
+
+    #region Constructors
+
+    internal LedCollection(ImmutableArray<Led> leds)
+    {
+        this._leds = leds;
+        this._ledsById = leds.ToFrozenDictionary(x => x.Id);
+    }
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Gets the <see cref="Led"/> with the specified <see cref="LedId"/>.
+    /// </summary>
+    /// <param name="id">The id of the LED.</param>
+    /// <param name="led">The LED if it was found.</param>
+    /// <returns><c>true</c> if the device has a LED with this id; otherwise, <c>false</c>.</returns>
+    public bool TryGet(LedId id, [NotNullWhen(true)] out Led? led) => _ledsById.TryGetValue(id, out led);
+
+    /// <summary>
+    /// Gets the first <see cref="Led"/> containing the specified location.
+    /// </summary>
+    /// <param name="location">The location relative to the device.</param>
+    /// <returns>The LED or <c>null</c> if no LED contains the location.</returns>
+    public Led? At(Point location)
+    {
+        foreach (Led led in _leds)
+            if (led.Boundary.Contains(location))
+                return led;
+
+        return null;
+    }
+
+    /// <summary>
+    /// Gets all LEDs that are covered by the specified area by at least <paramref name="minOverlap"/>.
+    /// </summary>
+    /// <param name="area">The area relative to the device.</param>
+    /// <param name="minOverlap">The part of the LED that needs to be inside the area, from 0 to 1.</param>
+    /// <returns>The LEDs in slot order.</returns>
+    public ImmutableArray<Led> Intersecting(in Rectangle area, float minOverlap = 0.5f)
+    {
+        ImmutableArray<Led>.Builder leds = ImmutableArray.CreateBuilder<Led>();
+        foreach (Led led in _leds)
+            if (led.Boundary.CalculateIntersectPercentage(area) >= minOverlap)
+                leds.Add(led);
+
+        return leds.DrainToImmutable();
+    }
+
+    /// <summary>
+    /// Returns an enumerator over the LEDs in slot order.
+    /// </summary>
+    /// <returns>The enumerator.</returns>
+    public ImmutableArray<Led>.Enumerator GetEnumerator() => _leds.GetEnumerator();
+
+    /// <inheritdoc />
+    IEnumerator<Led> IEnumerable<Led>.GetEnumerator() => ((IEnumerable<Led>)_leds).GetEnumerator();
+
+    /// <inheritdoc />
+    IEnumerator IEnumerable.GetEnumerator() => ((IEnumerable)_leds).GetEnumerator();
+
+    #endregion
+
+    /// <summary>
+    /// Represents the changes to the LEDs of a device, applied in one step by <see cref="IRGBDevice.ConfigureLeds"/>.
+    /// </summary>
+    /// <remarks>
+    /// It's only valid during the call to <see cref="IRGBDevice.ConfigureLeds"/>.
+    /// </remarks>
+    public sealed class Builder
+    {
+        #region Properties & Fields
+
+        private readonly RGBDevice _device;
+        private readonly List<Led> _leds;
+        private readonly Dictionary<LedId, Led> _ledsById;
+        private readonly List<Led> _added = [];
+        private readonly List<Led> _removed = [];
+        private bool _isCompleted;
+
+        /// <summary>
+        /// Gets the number of LEDs.
+        /// </summary>
+        public int Count => _leds.Count;
+
+        /// <summary>
+        /// Gets the LEDs that were added.
+        /// </summary>
+        internal ImmutableArray<Led> Added => [.. _added];
+
+        /// <summary>
+        /// Gets the LEDs that were removed.
+        /// </summary>
+        internal ImmutableArray<Led> Removed => [.. _removed];
+
+        #endregion
+
+        #region Indexer
+
+        /// <summary>
+        /// Gets the <see cref="Led"/> with the specified <see cref="LedId"/>.
+        /// </summary>
+        /// <param name="id">The id of the LED.</param>
+        /// <returns>The LED or <c>null</c> if there is no LED with this id.</returns>
+        public Led? this[LedId id] => _ledsById.GetValueOrDefault(id);
+
+        #endregion
+
+        #region Constructors
+
+        internal Builder(RGBDevice device, LedCollection leds)
+        {
+            this._device = device;
+            this._leds = [.. leds];
+            this._ledsById = new Dictionary<LedId, Led>(leds._ledsById);
+        }
+
+        #endregion
+
+        #region Methods
+
+        /// <summary>
+        /// Adds a new <see cref="Led"/>. New LEDs get the slots after all existing ones, in the order they are added.
+        /// </summary>
+        /// <param name="id">The id of the LED.</param>
+        /// <param name="location">The location of the LED relative to the device.</param>
+        /// <param name="size">The size of the LED.</param>
+        /// <returns>The new LED.</returns>
+        public Led Add(LedId id, Point location, Size size)
+        {
+            ThrowIfCompleted();
+            if (id == LedId.Invalid) throw new ArgumentException("The id of a LED can't be invalid.", nameof(id));
+            if (_ledsById.ContainsKey(id)) throw new ArgumentException($"The device already has a LED '{id}'.", nameof(id));
+
+            Led led = new(_device, id, location, size);
+            _leds.Add(led);
+            _ledsById.Add(id, led);
+            _added.Add(led);
+            return led;
+        }
+
+        /// <summary>
+        /// Removes the <see cref="Led"/> with the specified <see cref="LedId"/>.
+        /// </summary>
+        /// <param name="id">The id of the LED.</param>
+        /// <returns><c>true</c> if the LED was removed; otherwise, <c>false</c>.</returns>
+        public bool Remove(LedId id)
+        {
+            ThrowIfCompleted();
+            if (!_ledsById.Remove(id, out Led? led)) return false;
+
+            _leds.Remove(led);
+            if (_added.Remove(led))
+                led.ReleaseParent();
+            else
+                _removed.Add(led);
+
+            return true;
+        }
+
+        /// <summary>
+        /// Completes the builder and creates the new collection.
+        /// </summary>
+        /// <returns>The LEDs in slot order.</returns>
+        internal LedCollection Complete()
+        {
+            _isCompleted = true;
+            return new LedCollection([.. _leds]);
+        }
+
+        /// <summary>
+        /// Completes the builder without applying the changes.
+        /// </summary>
+        internal void Discard()
+        {
+            _isCompleted = true;
+            foreach (Led led in _added)
+                led.ReleaseParent();
+        }
+
+        private void ThrowIfCompleted()
+        {
+            if (_isCompleted) throw new InvalidOperationException("The builder can only be used inside ConfigureLeds.");
+        }
+
+        #endregion
+    }
+}

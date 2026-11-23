@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HPPH;
+using RGB.NET.Core.Provider;
+
+namespace RGB.NET.Core.Tests.TestDevices;
+
+internal sealed class TestDeviceInfo : IRGBDeviceInfo
+{
+    public RGBDeviceType DeviceType => RGBDeviceType.Unknown;
+    public string DeviceName { get; init; } = "Test Device";
+    public string Manufacturer => "Test";
+    public string Model => "Test";
+}
+
+internal sealed class TestProvider : IRGBDeviceProvider
+{
+    public List<IRGBDevice> DeviceList { get; } = [];
+    public IReadOnlyList<IRGBDevice> Devices => DeviceList;
+
+    public event EventHandler<DevicesChangedEventArgs> DevicesChanged
+    {
+        add { }
+        remove { }
+    }
+
+    public void Dispose() { }
+}
+
+internal sealed record TestBatch((int Slot, int Key, ColorBGRA Color)[] Changed, int[] Keys, ColorBGRA[] Colors, bool IsFlush);
+
+internal sealed class TestQueue(DeviceUpdateLoop loop) : UpdateQueue<int>(loop)
+{
+    public List<TestBatch> Batches { get; } = [];
+
+    protected override UpdateResult Update(in UpdateBatch<int> batch)
+    {
+        Batches.Add(new TestBatch([.. batch.Changed.ToArray().Select(x => (x.Slot, x.Key, x.Color))], batch.Keys.ToArray(), batch.Colors.ToArray(), batch.IsFlush));
+        return UpdateResult.Ok;
+    }
+
+    /// <summary>
+    /// Writes the staged changes, <c>null</c> if there were none.
+    /// </summary>
+    public TestBatch Write()
+    {
+        int count = Batches.Count;
+        Process(false);
+        return Batches.Count > count ? Batches[^1] : null;
+    }
+}
+
+/// <summary>
+/// A device whose queue sits on a stopped loop, so commits only stage and tests write with <see cref="TestQueue.Write"/>.
+/// </summary>
+internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
+{
+    private readonly Action<LedCollection.Builder> _initializeLeds;
+    private readonly Func<LedId, bool> _isSendable;
+
+    public TestQueue TestQueue => (TestQueue)Queue;
+
+    private TestDevice(DeviceId id, TestDeviceInfo info, TestQueue queue, Action<LedCollection.Builder> initializeLeds, Func<LedId, bool> isSendable)
+        : base(id, info, queue)
+    {
+        this._initializeLeds = initializeLeds;
+        this._isSendable = isSendable;
+    }
+
+    public static TestDevice Create(Action<LedCollection.Builder> initializeLeds, Func<LedId, bool> isSendable = null, string hardwareKey = "test")
+    {
+        DeviceUpdateLoop loop = new("Test");
+        loop.StopAsync();
+
+        TestDevice device = new(new DeviceId("Test", hardwareKey), new TestDeviceInfo(), new TestQueue(loop), initializeLeds, isSendable ?? (_ => true));
+        TestProvider provider = new();
+        provider.DeviceList.Add(device);
+        device.Provider = provider;
+        device.Initialize();
+        return device;
+    }
+
+    /// <summary>
+    /// Creates a device with the specified number of LEDs in a row, 10x10 each, starting at Keyboard_Escape.
+    /// </summary>
+    public static TestDevice CreateRow(int ledCount, Func<LedId, bool> isSendable = null, string hardwareKey = "test")
+        => Create(leds =>
+        {
+            for (int i = 0; i < ledCount; i++)
+                leds.Add(LedId.Keyboard_Escape + i, new Point(i * 10, 0), new Size(10, 10));
+        }, isSendable, hardwareKey);
+
+    protected override void InitializeLeds(LedCollection.Builder leds) => _initializeLeds(leds);
+
+    protected override bool TryResolveKey(LedId id, out int key)
+    {
+        key = (int)id;
+        return _isSendable(id);
+    }
+}
