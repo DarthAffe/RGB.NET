@@ -1,4 +1,9 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Tests.TestDevices;
 
@@ -7,6 +12,16 @@ namespace RGB.NET.Core.Tests;
 [TestClass]
 public class RGBSurfaceTest
 {
+    #region Constants
+
+    private static readonly TimeSpan TIMEOUT = TimeSpan.FromSeconds(10);
+    private static readonly Core.Color RED = new(1, 1, 0, 0);
+    private static readonly Core.Color GREEN = new(1, 0, 1, 0);
+
+    #endregion
+
+    #region Frame
+
     [TestMethod]
     public void UpdateCommitsAllAttachedDevices()
     {
@@ -15,11 +30,11 @@ public class RGBSurfaceTest
         TestDevice device2 = TestDevice.CreateRow(3, hardwareKey: "2");
         surface.Attach(device1);
         surface.Attach(device2);
-        device1.Leds[1].Color = new Core.Color(1, 0, 0, 1);
+        device1.Leds[1].Color = RED;
 
         surface.Update();
 
-        Assert.AreEqual(new Core.Color(1, 0, 0, 1), device1.Leds[1].Output);
+        Assert.AreEqual(RED, device1.Leds[1].Output);
         Assert.HasCount(2, device1.TestQueue.Write().Changed);
         Assert.HasCount(3, device2.TestQueue.Write().Changed);
     }
@@ -30,7 +45,7 @@ public class RGBSurfaceTest
         using RGBSurface surface = new();
         TestDevice device = TestDevice.CreateRow(2);
         surface.Attach(device);
-        device.Leds[0].Color = new Core.Color(1, 0, 0, 1);
+        device.Leds[0].Color = RED;
 
         surface.Update(UpdateFlags.SkipCommit);
 
@@ -55,36 +70,446 @@ public class RGBSurfaceTest
     }
 
     [TestMethod]
-    public void RegisteredTriggerUpdatesTheSurface()
+    public void RenderersRunInOrderAndTheirColorsAreCommitted()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(2);
+        surface.Attach(device);
+        List<string> calls = [];
+        TestRenderer late = new(1, (in FrameContext _) => calls.Add("late"));
+        TestRenderer first = new(0, (in FrameContext context) =>
+        {
+            calls.Add("first");
+            context.GetColors(device)[0] = RED;
+        });
+        TestRenderer second = new(0, (in FrameContext context) =>
+        {
+            calls.Add("second");
+            context.GetColors(device)[1] = GREEN;
+        });
+        surface.AddRenderer(late);
+        surface.AddRenderer(first);
+        surface.AddRenderer(second);
+
+        surface.Update();
+
+        CollectionAssert.AreEqual(new[] { "first", "second", "late" }, calls);
+        CollectionAssert.AreEqual(new ISurfaceRenderer[] { first, second, late }, surface.Renderers.ToArray());
+        Assert.AreEqual(RED, device.Leds[0].Output);
+        Assert.AreEqual(GREEN, device.Leds[1].Output);
+    }
+
+    [TestMethod]
+    public void RendererSeesTheFrame()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(2);
+        surface.Attach(device);
+        (RGBSurface surface, UpdateFlags flags, int devices, long frame) seen = default;
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext context) => seen = (context.Surface, context.Flags, context.Devices.Length, context.Time.FrameNumber)));
+
+        surface.Update(UpdateFlags.FlushLeds);
+
+        Assert.AreEqual((surface, UpdateFlags.FlushLeds, 1, 1L), seen);
+    }
+
+    [TestMethod]
+    public void SkipRenderSkipsTheRenderers()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(1);
+        surface.Attach(device);
+        device.Leds[0].Color = RED;
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext context) => context.GetColors(device)[0] = GREEN));
+
+        surface.Update(UpdateFlags.SkipRender);
+
+        Assert.AreEqual(RED, device.Leds[0].Output);
+    }
+
+    [TestMethod]
+    public void ColorsAreKeptBetweenFramesByDefault()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(1);
+        surface.Attach(device);
+        device.Leds[0].Color = RED;
+        Core.Color seen = default;
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext context) => seen = context.GetColors(device)[0]));
+
+        surface.Update();
+
+        Assert.AreEqual(RED, seen);
+    }
+
+    [TestMethod]
+    public void ClearBeforeRenderResetsTheColors()
+    {
+        using RGBSurface surface = new(new SurfaceOptions { ClearBeforeRender = true });
+        TestDevice device = TestDevice.CreateRow(1);
+        surface.Attach(device);
+        device.Leds[0].Color = RED;
+        Core.Color seen = RED;
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext context) => seen = context.GetColors(device)[0]));
+
+        surface.Update();
+
+        Assert.AreEqual(Core.Color.Transparent, seen);
+    }
+
+    [TestMethod]
+    public void FailingRendererIsLoggedThrottledAndTheFrameContinues()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        using RGBSurface surface = new(new SurfaceOptions { TimeProvider = time }, logger);
+        TestDevice device = TestDevice.CreateRow(1);
+        surface.Attach(device);
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext _) => throw new InvalidOperationException("Test")));
+        surface.AddRenderer(new TestRenderer(1, (in FrameContext context) => context.GetColors(device)[0] = RED));
+
+        surface.Update();
+        surface.Update();
+        time.Advance(TimeSpan.FromSeconds(9));
+        surface.Update();
+
+        Assert.AreEqual(RED, device.Leds[0].Output);
+        Assert.AreEqual(1, logger.Count(1000));
+
+        time.Advance(TimeSpan.FromSeconds(1));
+        surface.Update();
+
+        Assert.AreEqual(2, logger.Count(1000));
+    }
+
+    [TestMethod]
+    public void FailingFrameHandlerIsLoggedAndTheFrameContinues()
+    {
+        TestLogger logger = new();
+        using RGBSurface surface = new(null, logger);
+        TestDevice device = TestDevice.CreateRow(1);
+        surface.Attach(device);
+        device.Leds[0].Color = RED;
+        surface.Updating += (_, _) => throw new InvalidOperationException("Test");
+        bool isUpdated = false;
+        surface.Updated += (_, _) => isUpdated = true;
+
+        surface.Update();
+
+        Assert.AreEqual(RED, device.Leds[0].Output);
+        Assert.IsTrue(isUpdated);
+        Assert.AreEqual(1, logger.Count(1002));
+    }
+
+    [TestMethod]
+    public void FrameTimeIsMeasuredFromTheFirstFrame()
+    {
+        FakeTimeProvider time = new();
+        using RGBSurface surface = new(new SurfaceOptions { TimeProvider = time });
+        List<FrameTime> frames = [];
+        surface.Updating += (_, args) => frames.Add(args.Time);
+
+        time.Advance(TimeSpan.FromSeconds(5));
+        surface.Update();
+        time.Advance(TimeSpan.FromMilliseconds(16));
+        surface.Update();
+        time.Advance(TimeSpan.FromMilliseconds(10));
+        surface.Update();
+
+        CollectionAssert.AreEqual(new[]
+        {
+            new FrameTime(1, TimeSpan.Zero, TimeSpan.Zero),
+            new FrameTime(2, TimeSpan.FromMilliseconds(16), TimeSpan.FromMilliseconds(16)),
+            new FrameTime(3, TimeSpan.FromMilliseconds(10), TimeSpan.FromMilliseconds(26))
+        }, frames);
+    }
+
+    [TestMethod]
+    public void FrameArgsAreReused()
+    {
+        using RGBSurface surface = new();
+        List<object> args = [];
+        List<(IUpdateTrigger trigger, UpdateFlags flags)> frames = [];
+        surface.Updating += (_, e) =>
+        {
+            args.Add(e);
+            frames.Add((e.Trigger, e.Flags));
+        };
+        surface.Updated += (_, e) => args.Add(e);
+
+        surface.Update(UpdateFlags.FlushLeds);
+        surface.Update();
+
+        Assert.AreSame(args[0], args[2]);
+        Assert.AreSame(args[1], args[3]);
+        CollectionAssert.AreEqual(new (IUpdateTrigger, UpdateFlags)[] { (null, UpdateFlags.FlushLeds), (null, UpdateFlags.None) }, frames);
+    }
+
+    [TestMethod]
+    public void UpdateAfterDisposeThrows()
+    {
+        RGBSurface surface = new();
+        surface.Dispose();
+
+        Assert.ThrowsExactly<ObjectDisposedException>(() => surface.Update());
+    }
+
+    #endregion
+
+    #region Renderers
+
+    [TestMethod]
+    public void GetOrAddRendererCreatesOnlyOnce()
+    {
+        using RGBSurface surface = new();
+        int created = 0;
+
+        TestRenderer renderer1 = surface.GetOrAddRenderer(s =>
+        {
+            created++;
+            Assert.AreSame(surface, s);
+            return new TestRenderer(0, (in FrameContext _) => { });
+        });
+        TestRenderer renderer2 = surface.GetOrAddRenderer(_ => new TestRenderer(0, (in FrameContext _) => { }));
+
+        Assert.AreSame(renderer1, renderer2);
+        Assert.AreEqual(1, created);
+        Assert.HasCount(1, surface.Renderers);
+    }
+
+    [TestMethod]
+    public void AddAndRemoveRenderer()
+    {
+        using RGBSurface surface = new();
+        TestRenderer renderer = new(0, (in FrameContext _) => { });
+
+        surface.AddRenderer(renderer);
+        surface.AddRenderer(renderer);
+        Assert.HasCount(1, surface.Renderers);
+
+        Assert.IsTrue(surface.RemoveRenderer(renderer));
+        Assert.IsFalse(surface.RemoveRenderer(renderer));
+        Assert.IsEmpty(surface.Renderers);
+    }
+
+    #endregion
+
+    #region Triggers
+
+    [TestMethod]
+    public void AddedTriggerIsStartedAndRequestsFrames()
     {
         using RGBSurface surface = new();
         TestDevice device = TestDevice.CreateRow(2);
         surface.Attach(device);
         using ManualUpdateTrigger trigger = new();
-        surface.RegisterUpdateTrigger(trigger);
+        using BlockingCollection<(IUpdateTrigger trigger, UpdateFlags flags)> updates = [];
+        surface.Updating += (_, args) => updates.Add((args.Trigger, args.Flags));
 
-        using System.Collections.Concurrent.BlockingCollection<UpdatingEventArgs> updates = [];
-        surface.Updating += updates.Add;
-        trigger.Start();
+        surface.AddUpdateTrigger(trigger);
+        Assert.IsTrue(trigger.IsRunning);
 
         UpdateFlags custom = (UpdateFlags)(1 << 16);
         trigger.Request(UpdateFlags.SkipCommit | custom);
 
-        Assert.IsTrue(updates.TryTake(out UpdatingEventArgs args, System.TimeSpan.FromSeconds(10)));
-        Assert.AreSame(trigger, args.Trigger);
-        Assert.AreEqual(UpdateFlags.SkipCommit | custom, args.Flags);
+        Assert.IsTrue(updates.TryTake(out (IUpdateTrigger trigger, UpdateFlags flags) update, TIMEOUT));
+        Assert.AreSame(trigger, update.trigger);
+        Assert.AreEqual(UpdateFlags.SkipCommit | custom, update.flags);
+    }
+
+    [TestMethod]
+    public async Task ForeignTriggersAreNotStoppedByTheSurface()
+    {
+        await using ManualUpdateTrigger trigger = new();
+        RGBSurface surface = new();
+        surface.AddUpdateTrigger(trigger);
+        surface.AddUpdateTrigger(trigger);
+        Assert.HasCount(1, surface.UpdateTriggers);
+
+        Assert.IsTrue(surface.RemoveUpdateTrigger(trigger));
+        Assert.IsFalse(surface.RemoveUpdateTrigger(trigger));
+        Assert.IsTrue(trigger.IsRunning);
+
+        surface.AddUpdateTrigger(trigger);
+        await surface.DisposeAsync();
+
+        Assert.IsTrue(trigger.IsRunning);
+        Assert.IsEmpty(surface.UpdateTriggers);
+    }
+
+    [TestMethod]
+    public async Task StartUpdatingCreatesOneOwnedTimer()
+    {
+        RGBSurface surface = new(new SurfaceOptions { TimeProvider = new FakeTimeProvider() });
+
+        TimerUpdateTrigger trigger = surface.StartUpdating(30);
+        Assert.IsTrue(trigger.IsRunning);
+
+        Assert.AreSame(trigger, surface.StartUpdating(50));
+        Assert.AreEqual(TimeSpan.FromMilliseconds(20), trigger.Interval);
+        Assert.HasCount(1, surface.UpdateTriggers);
+
+        await surface.DisposeAsync();
+
+        Assert.IsFalse(trigger.IsRunning);
+        Assert.ThrowsExactly<ObjectDisposedException>(trigger.Start);
+    }
+
+    [TestMethod]
+    public void RemovingTheOwnedTimerDisposesIt()
+    {
+        using RGBSurface surface = new(new SurfaceOptions { TimeProvider = new FakeTimeProvider() });
+        TimerUpdateTrigger trigger = surface.StartUpdating();
+
+        Assert.IsTrue(surface.RemoveUpdateTrigger(trigger));
+
+        Assert.IsFalse(trigger.IsRunning);
+        Assert.ThrowsExactly<ObjectDisposedException>(trigger.Start);
+        Assert.AreNotSame(trigger, surface.StartUpdating());
+    }
+
+    #endregion
+
+    #region Devices & Layout
+
+    [TestMethod]
+    public void AttachAndDetachRaiseEvents()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(2);
+        List<(IRGBDevice device, DevicesChangedEventArgs.DevicesChangedAction action)> devicesChanged = [];
+        List<long> layoutChanged = [];
+        surface.DevicesChanged += (_, args) => devicesChanged.Add((args.Device, args.Action));
+        surface.LayoutChanged += (_, args) => layoutChanged.Add(args.LayoutVersion);
+
+        surface.Attach(device);
+        Assert.AreSame(surface, device.Surface);
+        Assert.IsTrue(surface.Detach(device));
+        Assert.IsNull(device.Surface);
+        Assert.IsFalse(surface.Detach(device));
+
+        CollectionAssert.AreEqual(new[] { ((IRGBDevice)device, DevicesChangedEventArgs.DevicesChangedAction.Added), (device, DevicesChangedEventArgs.DevicesChangedAction.Removed) }, devicesChanged);
+        CollectionAssert.AreEqual(new[] { 1L, 2L }, layoutChanged);
+        Assert.IsEmpty(surface.Devices);
+    }
+
+    [TestMethod]
+    public void DeviceCanOnlyBeAttachedOnce()
+    {
+        using RGBSurface surface = new();
+        using RGBSurface other = new();
+        TestDevice device = TestDevice.CreateRow(1);
+        surface.Attach(device);
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => surface.Attach(device));
+        Assert.ThrowsExactly<InvalidOperationException>(() => other.Attach(device));
+        Assert.HasCount(1, surface.Devices);
+    }
+
+    [TestMethod]
+    public void LayoutVersionIncreasesOnLayoutChanges()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(2);
+        surface.Attach(device);
+        List<long> layoutChanged = [];
+        surface.LayoutChanged += (_, args) => layoutChanged.Add(args.LayoutVersion);
+
+        long version = surface.LayoutVersion;
+        device.Location = new Point(5, 5);
+        Assert.IsGreaterThan(version, surface.LayoutVersion);
+        Assert.HasCount(1, layoutChanged);
+
+        version = surface.LayoutVersion;
+        device.Leds[0].Location = new Point(2, 2);
+        Assert.IsGreaterThan(version, surface.LayoutVersion);
+
+        version = surface.LayoutVersion;
+        device.ConfigureLeds(leds => leds.Add(LedId.Keyboard_A, new Point(20, 0), new Size(10, 10)));
+        Assert.IsGreaterThan(version, surface.LayoutVersion);
+        Assert.IsGreaterThan(1, layoutChanged.Count);
+    }
+
+    [TestMethod]
+    public void DetachedDeviceDoesntChangeTheLayoutVersion()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(2);
+        surface.Attach(device);
+        surface.Detach(device);
+        long version = surface.LayoutVersion;
+
+        device.Location = new Point(5, 5);
+
+        Assert.AreEqual(version, surface.LayoutVersion);
+    }
+
+    [TestMethod]
+    public void BoundaryContainsAllDevicesAndFollowsChanges()
+    {
+        using RGBSurface surface = new();
+        Assert.AreEqual(new Rectangle(), surface.Boundary);
+
+        TestDevice device1 = TestDevice.CreateRow(2, hardwareKey: "1");
+        TestDevice device2 = TestDevice.CreateRow(3, hardwareKey: "2");
+        device2.Location = new Point(100, 50);
+        surface.Attach(device1);
+        surface.Attach(device2);
+
+        Assert.AreEqual(new Rectangle(0, 0, 130, 60), surface.Boundary);
+
+        device2.Location = new Point(200, 0);
+
+        Assert.AreEqual(new Rectangle(0, 0, 230, 10), surface.Boundary);
     }
 
     [TestMethod]
     public void LedsContainsTheLedsOfAllDevices()
     {
         using RGBSurface surface = new();
+        Assert.AreEqual(0, surface.Leds.Count);
+        Assert.IsEmpty(surface.Leds);
+
         TestDevice device1 = TestDevice.CreateRow(2, hardwareKey: "1");
+        TestDevice empty = TestDevice.Create(_ => { }, hardwareKey: "empty");
         TestDevice device2 = TestDevice.CreateRow(3, hardwareKey: "2");
         surface.Attach(device1);
+        surface.Attach(empty);
         surface.Attach(device2);
 
-        CollectionAssert.AreEqual(device1.Leds.Concat(device2.Leds).ToArray(), surface.Leds.ToArray());
-        Assert.AreSame(surface, device1.Surface);
+        List<Led> leds = [];
+        foreach (Led led in surface.Leds)
+            leds.Add(led);
+
+        Led[] expected = [.. device1.Leds, .. device2.Leds];
+        CollectionAssert.AreEqual(expected, leds);
+        CollectionAssert.AreEqual(expected, surface.Leds.ToArray());
+        Assert.AreEqual(5, surface.Leds.Count);
+    }
+
+    [TestMethod]
+    public void DisposeDetachesAllDevices()
+    {
+        RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(1);
+        surface.Attach(device);
+
+        surface.Dispose();
+        surface.Dispose();
+
+        Assert.IsNull(device.Surface);
+        Assert.IsEmpty(surface.Devices);
+        Assert.ThrowsExactly<ObjectDisposedException>(() => surface.Attach(device));
+    }
+
+    #endregion
+
+    private sealed class TestRenderer(int order, TestRenderer.RenderAction render) : ISurfaceRenderer
+    {
+        public delegate void RenderAction(in FrameContext context);
+
+        public int Order => order;
+
+        public void Render(in FrameContext context) => render(in context);
     }
 }

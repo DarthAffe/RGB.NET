@@ -303,6 +303,13 @@ public abstract class RGBDevice : Placeable, IRGBDevice
         ConnectionChanged?.Invoke(this, new DeviceConnectionChangedEventArgs(this, oldState, state, reason, exception));
     }
 
+    /// <inheritdoc />
+    protected override void OnLayoutChanged()
+    {
+        base.OnLayoutChanged();
+        Surface?.OnDeviceLayoutChanged();
+    }
+
     /// <summary>
     /// Converts the <see cref="Id"/> of this device to a human-readable string.
     /// </summary>

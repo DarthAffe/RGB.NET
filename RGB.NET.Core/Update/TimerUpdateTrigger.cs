@@ -113,10 +113,18 @@ public sealed class TimerUpdateTrigger : IUpdateTrigger
     /// <param name="logger">The logger to write to.</param>
     /// <returns>The trigger.</returns>
     public static TimerUpdateTrigger FromRate(double updatesPerSecond, TimeProvider? timeProvider = null, ILogger? logger = null)
+        => new(GetInterval(updatesPerSecond), timeProvider, logger);
+
+    /// <summary>
+    /// Calculates the interval for the specified number of updates per second.
+    /// </summary>
+    /// <param name="updatesPerSecond">The number of updates per second.</param>
+    /// <returns>The interval.</returns>
+    internal static TimeSpan GetInterval(double updatesPerSecond)
     {
         if (!double.IsFinite(updatesPerSecond) || (updatesPerSecond <= 0)) throw new ArgumentOutOfRangeException(nameof(updatesPerSecond), "The number of updates per second needs to be positive.");
 
-        return new TimerUpdateTrigger(TimeSpan.FromTicks(Math.Max(1, (long)Math.Round(TimeSpan.TicksPerSecond / updatesPerSecond))), timeProvider, logger);
+        return TimeSpan.FromTicks(Math.Max(1, (long)Math.Round(TimeSpan.TicksPerSecond / updatesPerSecond)));
     }
 
     /// <inheritdoc />

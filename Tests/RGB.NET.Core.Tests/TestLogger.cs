@@ -5,7 +5,7 @@ using Microsoft.Extensions.Logging;
 
 namespace RGB.NET.Core.Tests;
 
-internal sealed class TestLogger : ILogger
+internal sealed class TestLogger : ILogger, ILoggerFactory
 {
     public ConcurrentQueue<(int EventId, LogLevel Level, Exception Exception)> Entries { get; } = new();
 
@@ -17,4 +17,10 @@ internal sealed class TestLogger : ILogger
         => Entries.Enqueue((eventId.Id, logLevel, exception));
 
     public int Count(int eventId) => Entries.Count(x => x.EventId == eventId);
+
+    public ILogger CreateLogger(string categoryName) => this;
+
+    public void AddProvider(ILoggerProvider provider) { }
+
+    public void Dispose() { }
 }

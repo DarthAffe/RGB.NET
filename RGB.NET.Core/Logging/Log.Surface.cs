@@ -1,0 +1,16 @@
+using System;
+using Microsoft.Extensions.Logging;
+
+namespace RGB.NET.Core;
+
+internal static partial class Log
+{
+    [LoggerMessage(EventId = 1000, Level = LogLevel.Error, Message = "Renderer '{Renderer}' failed and was skipped for this frame ({Count} failures since the last report).")]
+    public static partial void RendererFailed(this ILogger logger, Exception exception, string renderer, int count);
+
+    [LoggerMessage(EventId = 1001, Level = LogLevel.Error, Message = "Committing device '{Device}' failed ({Count} failures since the last report).")]
+    public static partial void DeviceCommitFailed(this ILogger logger, Exception exception, DeviceId device, int count);
+
+    [LoggerMessage(EventId = 1002, Level = LogLevel.Error, Message = "A handler of '{Event}' failed ({Count} failures since the last report).")]
+    public static partial void FrameHandlerFailed(this ILogger logger, Exception exception, string @event, int count);
+}

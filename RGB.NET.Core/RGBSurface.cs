@@ -1,113 +1,124 @@
-﻿// ReSharper disable MemberCanBePrivate.Global
-// ReSharper disable UnusedMember.Global
-
-using System;
-using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Diagnostics;
+﻿using System;
+using System.Collections.Immutable;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
 
-/// <inheritdoc cref="AbstractBindable" />
-/// <inheritdoc cref="IDisposable" />
 /// <summary>
 /// Represents a RGB-surface containing multiple devices.
 /// </summary>
-public sealed class RGBSurface : AbstractBindable, IDisposable
+/// <remarks>
+/// A frame runs on the thread of the trigger requesting it, or on the thread calling <see cref="Update"/>, and only one frame runs at a time.
+/// The collections are snapshots that are replaced on every change, so they can be used from any thread without locking.
+/// </remarks>
+public sealed class RGBSurface : IAsyncDisposable, IDisposable
 {
+    #region Constants
+
+    private static readonly TimeSpan LOG_INTERVAL = TimeSpan.FromSeconds(10);
+
+    #endregion
+
     #region Properties & Fields
 
-    private readonly Stopwatch _deltaTimeCounter;
+    private readonly Lock _collectionLock = new();
+    private readonly Lock _frameLock = new();
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger _logger;
+    private readonly TimeProvider _timeProvider;
+    private readonly LogThrottle _logThrottle;
+    private readonly bool _clearBeforeRender;
 
-    private readonly IList<IRGBDevice> _devices = [];
-    private readonly IList<IUpdateTrigger> _updateTriggers = [];
+    private readonly SurfaceUpdatingEventArgs _updatingArgs = new();
+    private readonly SurfaceUpdatedEventArgs _updatedArgs = new();
 
-    /// <summary>
-    /// Gets a readonly list containing all loaded <see cref="IRGBDevice"/>.
-    /// This collection should be locked when enumerated in a multi-threaded application.
-    /// </summary>
-    public IReadOnlyList<IRGBDevice> Devices { get; }
-
-    /// <summary>
-    /// Gets a readonly list containing all registered <see cref="IUpdateTrigger"/>.
-    /// This collection should be locked when enumerated in a multi-threaded application.
-    /// </summary>
-    public IReadOnlyList<IUpdateTrigger> UpdateTriggers { get; }
-
-    /// <summary>
-    /// Gets a copy of the <see cref="Rectangle"/> representing this <see cref="RGBSurface"/>.
-    /// </summary>
-    public Rectangle Boundary { get; private set; } = new(new Point(0, 0), new Size(0, 0));
+    private ImmutableArray<int> _rendererOrders = [];
+    private TimerUpdateTrigger? _ownedTrigger;
+    private BoundaryCache? _boundary;
+    private long _layoutVersion;
+    private long _frameNumber;
+    private long _firstFrameTimestamp;
+    private long _lastFrameTimestamp;
+    private volatile bool _isDisposed;
 
     /// <summary>
-    /// Gets a list of all <see cref="Led"/> on this <see cref="RGBSurface"/>.
+    /// Gets the attached devices.
     /// </summary>
-    public IEnumerable<Led> Leds
+    public ImmutableArray<IRGBDevice> Devices { get; private set; } = [];
+
+    /// <summary>
+    /// Gets the renderers in the order they run.
+    /// </summary>
+    public ImmutableArray<ISurfaceRenderer> Renderers { get; private set; } = [];
+
+    /// <summary>
+    /// Gets the triggers requesting frames of this surface.
+    /// </summary>
+    public ImmutableArray<IUpdateTrigger> UpdateTriggers { get; private set; } = [];
+
+    /// <summary>
+    /// Gets the LEDs of all attached devices.
+    /// </summary>
+    public SurfaceLeds Leds => new(Devices);
+
+    /// <summary>
+    /// Gets a number that is increased every time the layout of this surface changes:
+    /// a device is attached or detached, or a device or LED is placed differently or reconfigured.
+    /// </summary>
+    /// <remarks>
+    /// Renderers compare it once per frame to know when to rebuild their caches.
+    /// </remarks>
+    public long LayoutVersion => Interlocked.Read(ref _layoutVersion);
+
+    /// <summary>
+    /// Gets the smallest rectangle containing all attached devices.
+    /// </summary>
+    public Rectangle Boundary
     {
         get
         {
-            lock (Devices)
-                return _devices.SelectMany(x => x.Leds);
+            long layoutVersion = LayoutVersion;
+            BoundaryCache? cache = Volatile.Read(ref _boundary);
+            if ((cache != null) && (cache.LayoutVersion == layoutVersion)) return cache.Boundary;
+
+            ImmutableArray<IRGBDevice> devices = Devices;
+            Rectangle boundary = devices.Length == 0 ? new Rectangle() : new Rectangle(devices.Select(x => x.Boundary));
+            Volatile.Write(ref _boundary, new BoundaryCache(layoutVersion, boundary));
+            return boundary;
         }
     }
 
     #endregion
 
-    #region EventHandler
-
-    /// <summary>
-    /// Represents the event-handler of the <see cref="Exception"/>-event.
-    /// </summary>
-    /// <param name="args">The arguments provided by the event.</param>
-    public delegate void ExceptionEventHandler(ExceptionEventArgs args);
-
-    /// <summary>
-    /// Represents the event-handler of the <see cref="Updating"/>-event.
-    /// </summary>
-    /// <param name="args">The arguments provided by the event.</param>
-    public delegate void UpdatingEventHandler(UpdatingEventArgs args);
-
-    /// <summary>
-    /// Represents the event-handler of the <see cref="Updated"/>-event.
-    /// </summary>
-    /// <param name="args">The arguments provided by the event.</param>
-    public delegate void UpdatedEventHandler(UpdatedEventArgs args);
-
-    /// <summary>
-    /// Represents the event-handler of the <see cref="SurfaceLayoutChanged"/>-event.
-    /// </summary>
-    /// <param name="args">The arguments provided by the event.</param>
-    public delegate void SurfaceLayoutChangedEventHandler(SurfaceLayoutChangedEventArgs args);
-
-    #endregion
-
     #region Events
 
-    // ReSharper disable EventNeverSubscribedTo.Global
+    /// <summary>
+    /// Occurs on the frame thread at the start of every frame.
+    /// </summary>
+    public event EventHandler<SurfaceUpdatingEventArgs>? Updating;
 
     /// <summary>
-    /// Occurs when a catched exception is thrown inside the <see cref="RGBSurface"/>.
+    /// Occurs on the frame thread at the end of every frame.
     /// </summary>
-    public event ExceptionEventHandler? Exception;
+    public event EventHandler<SurfaceUpdatedEventArgs>? Updated;
 
     /// <summary>
-    /// Occurs when the <see cref="RGBSurface"/> starts updating.
+    /// Occurs when a device was attached or detached.
     /// </summary>
-    public event UpdatingEventHandler? Updating;
+    public event EventHandler<DevicesChangedEventArgs>? DevicesChanged;
 
     /// <summary>
-    /// Occurs when the <see cref="RGBSurface"/> update is done.
+    /// Occurs when a device was attached or detached, or a device moved or its LEDs were reconfigured.
     /// </summary>
-    public event UpdatedEventHandler? Updated;
-
-    /// <summary>
-    /// Occurs when the layout of this <see cref="RGBSurface"/> changed.
-    /// </summary>
-    public event SurfaceLayoutChangedEventHandler? SurfaceLayoutChanged;
-
-    // ReSharper restore EventNeverSubscribedTo.Global
+    /// <remarks>
+    /// LEDs moved inside their device only increase the <see cref="LayoutVersion"/>.
+    /// </remarks>
+    public event EventHandler<SurfaceLayoutChangedEventArgs>? LayoutChanged;
 
     #endregion
 
@@ -116,12 +127,19 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
     /// <summary>
     /// Initializes a new instance of the <see cref="RGBSurface"/> class.
     /// </summary>
-    public RGBSurface()
+    /// <param name="options">The options of the surface.</param>
+    /// <param name="loggerFactory">The logger factory used for the surface and the triggers it creates.</param>
+    public RGBSurface(SurfaceOptions? options = null, ILoggerFactory? loggerFactory = null)
     {
-        _deltaTimeCounter = Stopwatch.StartNew();
+        options ??= new SurfaceOptions();
+        ArgumentNullException.ThrowIfNull(options.TimeProvider);
 
-        Devices = new ReadOnlyCollection<IRGBDevice>(_devices);
-        UpdateTriggers = new ReadOnlyCollection<IUpdateTrigger>(_updateTriggers);
+        this._clearBeforeRender = options.ClearBeforeRender;
+        this._timeProvider = options.TimeProvider;
+        this._loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
+
+        _logger = _loggerFactory.CreateLogger<RGBSurface>();
+        _logThrottle = new LogThrottle(_timeProvider, LOG_INTERVAL);
     }
 
     #endregion
@@ -129,180 +147,401 @@ public sealed class RGBSurface : AbstractBindable, IDisposable
     #region Methods
 
     /// <summary>
-    /// Performs an update of all devices on the calling thread.
+    /// Renders and commits one frame on the calling thread.
     /// </summary>
-    /// <param name="flags">The options of the update.</param>
-    public void Update(UpdateFlags flags = UpdateFlags.None) => Update(null, flags);
-
-    private void OnUpdateRequested(IUpdateTrigger sender, in UpdateRequest request) => Update(sender, request.Flags);
-
-    private void Update(IUpdateTrigger? updateTrigger, UpdateFlags flags)
+    /// <param name="flags">The options of the frame.</param>
+    public void Update(UpdateFlags flags = UpdateFlags.None)
     {
-        try
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+
+        RunFrame(null, flags);
+    }
+
+    private void OnUpdateRequested(IUpdateTrigger sender, in UpdateRequest request) => RunFrame(sender, request.Flags);
+
+    private void RunFrame(IUpdateTrigger? trigger, UpdateFlags flags)
+    {
+        lock (_frameLock)
         {
-            bool flushLeds = (flags & UpdateFlags.FlushLeds) != 0;
-            bool updateDevices = (flags & UpdateFlags.SkipCommit) == 0;
+            if (_isDisposed) return;
 
-            lock (UpdateTriggers)
-                lock (Devices)
-                {
-                    OnUpdating(updateTrigger, flags);
+            ImmutableArray<IRGBDevice> devices = Devices;
+            ImmutableArray<ISurfaceRenderer> renderers = Renderers;
+            FrameTime time = NextFrameTime();
 
-                    // ReSharper disable ForCanBeConvertedToForeach - 'for' has a performance benefit (no enumerator allocation) here and since 'Update' is considered a hot path it's optimized
-                    if (updateDevices)
-                        for (int i = 0; i < _devices.Count; i++)
-                        {
-                            try { ((RGBDevice)_devices[i]).Commit(flushLeds); }
-                            catch (Exception ex) { OnException(ex); }
-                        }
-                    // ReSharper restore ForCanBeConvertedToForeach
+            EventHandler<SurfaceUpdatingEventArgs>? updating = Updating;
+            if (updating != null)
+            {
+                _updatingArgs.Set(trigger, flags, time);
+                try { updating(this, _updatingArgs); }
+                catch (Exception ex) { LogHandlerFailed(ex, nameof(Updating)); }
+            }
 
-                    OnUpdated();
-                }
-        }
-        catch (Exception ex)
-        {
-            OnException(ex);
+            if ((flags & UpdateFlags.SkipRender) == 0)
+            {
+                if (_clearBeforeRender)
+                    foreach (IRGBDevice device in devices)
+                        ((RGBDevice)device).Slots.Requested.AsSpan().Fill(Color.Transparent);
+
+                Render(new FrameContext(this, time, flags, devices.AsSpan()), renderers);
+            }
+
+            if ((flags & UpdateFlags.SkipCommit) == 0)
+                Commit(devices, (flags & UpdateFlags.FlushLeds) != 0);
+
+            EventHandler<SurfaceUpdatedEventArgs>? updated = Updated;
+            if (updated != null)
+            {
+                _updatedArgs.Set(trigger, flags, time);
+                try { updated(this, _updatedArgs); }
+                catch (Exception ex) { LogHandlerFailed(ex, nameof(Updated)); }
+            }
         }
     }
 
-    /// <inheritdoc />
-    public void Dispose()
+    private FrameTime NextFrameTime()
     {
-        List<IRGBDevice> devices;
-        lock (Devices)
-            devices = [.._devices];
+        long now = _timeProvider.GetTimestamp();
+        if (++_frameNumber == 1)
+        {
+            _firstFrameTimestamp = now;
+            _lastFrameTimestamp = now;
+        }
 
+        FrameTime time = new(_frameNumber, _timeProvider.GetElapsedTime(_lastFrameTimestamp, now), _timeProvider.GetElapsedTime(_firstFrameTimestamp, now));
+        _lastFrameTimestamp = now;
+        return time;
+    }
+
+    private void Render(in FrameContext context, ImmutableArray<ISurfaceRenderer> renderers)
+    {
+        foreach (ISurfaceRenderer renderer in renderers)
+        {
+            try
+            {
+                renderer.Render(in context);
+            }
+            catch (Exception ex)
+            {
+                if (_logThrottle.Hit(renderer, out int count))
+                    _logger.RendererFailed(ex, renderer.GetType().Name, count);
+            }
+        }
+    }
+
+    private void Commit(ImmutableArray<IRGBDevice> devices, bool flush)
+    {
         foreach (IRGBDevice device in devices)
-            try { Detach(device); }
-            catch { /* We do what we can */}
+        {
+            try
+            {
+                ((RGBDevice)device).Commit(flush);
+            }
+            catch (Exception ex)
+            {
+                if (_logThrottle.Hit(device, out int count))
+                    _logger.DeviceCommitFailed(ex, device.Id, count);
+            }
+        }
+    }
 
-        foreach (IUpdateTrigger updateTrigger in _updateTriggers)
-            try { updateTrigger.Dispose(); }
-            catch { /* We do what we can */}
+    private void LogHandlerFailed(Exception exception, string eventName)
+    {
+        // throttled per event, the handlers behind it might change every frame
+        if (_logThrottle.Hit(eventName, out int count))
+            _logger.FrameHandlerFailed(exception, eventName, count);
     }
 
     /// <summary>
-    /// Attaches the specified <see cref="IRGBDevice"/>.
+    /// Attaches the specified device to this surface.
     /// </summary>
-    /// <param name="device">The <see cref="IRGBDevice"/> to attach.</param>
+    /// <param name="device">The device to attach.</param>
+    /// <exception cref="InvalidOperationException">Thrown if the device is already attached to a surface.</exception>
     public void Attach(IRGBDevice device)
     {
-        lock (Devices)
+        ArgumentNullException.ThrowIfNull(device);
+
+        long layoutVersion;
+        lock (_collectionLock)
         {
-            if (string.IsNullOrWhiteSpace(device.DeviceInfo.DeviceName)) throw new RGBDeviceException($"The device '{device.DeviceInfo.Manufacturer} {device.DeviceInfo.Model}' has no valid name.");
-            if (device.Surface != null) throw new RGBSurfaceException($"The device '{device.DeviceInfo.DeviceName}' is already attached to a surface.");
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            if (device.Surface != null) throw new InvalidOperationException($"The device '{device.Id}' is already attached to a surface.");
 
             device.Surface = this;
             device.BoundaryChanged += DeviceOnBoundaryChanged;
-
-            _devices.Add(device);
-            OnSurfaceLayoutChanged(SurfaceLayoutChangedEventArgs.FromAddedDevice(device));
+            device.LedsChanged += DeviceOnLedsChanged;
+            Devices = Devices.Add(device);
+            layoutVersion = Interlocked.Increment(ref _layoutVersion);
         }
+
+        DevicesChanged?.Invoke(this, DevicesChangedEventArgs.CreateDevicesAddedArgs(device));
+        LayoutChanged?.Invoke(this, new SurfaceLayoutChangedEventArgs(layoutVersion));
     }
 
     /// <summary>
-    /// Detaches the specified <see cref="IRGBDevice"/>.
+    /// Detaches the specified device from this surface.
     /// </summary>
-    /// <param name="device">The <see cref="IRGBDevice"/> to detache.</param>
-    /// <returns><c>true</c> if the <see cref="IRGBDevice"/> could be detached; <c>false</c> otherwise.</returns>
-    public void Detach(IRGBDevice device)
+    /// <param name="device">The device to detach.</param>
+    /// <returns><c>true</c> if the device was detached; <c>false</c> if it wasn't attached to this surface.</returns>
+    public bool Detach(IRGBDevice device)
     {
-        lock (Devices)
-        {
-            if (!_devices.Contains(device)) throw new RGBSurfaceException($"The device '{device.DeviceInfo.DeviceName}' is not attached to this surface.");
+        ArgumentNullException.ThrowIfNull(device);
 
+        long layoutVersion;
+        lock (_collectionLock)
+        {
+            if (!Devices.Contains(device)) return false;
+
+            Devices = Devices.Remove(device);
             device.BoundaryChanged -= DeviceOnBoundaryChanged;
+            device.LedsChanged -= DeviceOnLedsChanged;
             device.Surface = null;
-
-            _devices.Remove(device);
-
-            OnSurfaceLayoutChanged(SurfaceLayoutChangedEventArgs.FromRemovedDevice(device));
+            layoutVersion = Interlocked.Increment(ref _layoutVersion);
         }
+
+        _logThrottle.Forget(device);
+        DevicesChanged?.Invoke(this, DevicesChangedEventArgs.CreateDevicesRemovedArgs(device));
+        LayoutChanged?.Invoke(this, new SurfaceLayoutChangedEventArgs(layoutVersion));
+        return true;
     }
 
-    // ReSharper restore UnusedMember.Global
+    /// <summary>
+    /// Called by an attached device inside its layout lock when its placement or LEDs changed.
+    /// </summary>
+    internal void OnDeviceLayoutChanged() => Interlocked.Increment(ref _layoutVersion);
 
-    private void DeviceOnBoundaryChanged(object? sender, EventArgs args)
-        => OnSurfaceLayoutChanged((sender is IRGBDevice device) ? SurfaceLayoutChangedEventArgs.FromChangedDevice(device) : SurfaceLayoutChangedEventArgs.Misc());
+    private void DeviceOnBoundaryChanged(object? sender, EventArgs args) => LayoutChanged?.Invoke(this, new SurfaceLayoutChangedEventArgs(LayoutVersion));
 
-    private void OnSurfaceLayoutChanged(SurfaceLayoutChangedEventArgs args)
+    private void DeviceOnLedsChanged(object? sender, LedsChangedEventArgs args) => LayoutChanged?.Invoke(this, new SurfaceLayoutChangedEventArgs(LayoutVersion));
+
+    /// <summary>
+    /// Adds the specified renderer. Does nothing if it's already added.
+    /// </summary>
+    /// <param name="renderer">The renderer to add.</param>
+    public void AddRenderer(ISurfaceRenderer renderer)
     {
-        UpdateSurfaceRectangle();
+        ArgumentNullException.ThrowIfNull(renderer);
 
-        SurfaceLayoutChanged?.Invoke(args);
-    }
-
-    private void UpdateSurfaceRectangle()
-    {
-        lock (Devices)
+        lock (_collectionLock)
         {
-            Rectangle devicesRectangle = new(_devices.Select(d => d.Boundary));
-            Boundary = Boundary.SetSize(new Size(devicesRectangle.Location.X + devicesRectangle.Size.Width, devicesRectangle.Location.Y + devicesRectangle.Size.Height));
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            if (Renderers.Contains(renderer)) return;
+
+            InsertRenderer(renderer);
         }
     }
 
     /// <summary>
-    /// Registers the provided <see cref="IUpdateTrigger"/>.
+    /// Removes the specified renderer.
     /// </summary>
-    /// <param name="updateTrigger">The <see cref="IUpdateTrigger"/> to register.</param>
-    public void RegisterUpdateTrigger(IUpdateTrigger updateTrigger)
+    /// <param name="renderer">The renderer to remove.</param>
+    /// <returns><c>true</c> if the renderer was removed; <c>false</c> if it wasn't added.</returns>
+    public bool RemoveRenderer(ISurfaceRenderer renderer)
     {
-        if (!_updateTriggers.Contains(updateTrigger))
+        ArgumentNullException.ThrowIfNull(renderer);
+
+        lock (_collectionLock)
         {
-            _updateTriggers.Add(updateTrigger);
-            updateTrigger.UpdateRequested += OnUpdateRequested;
+            int index = Renderers.IndexOf(renderer);
+            if (index < 0) return false;
+
+            Renderers = Renderers.RemoveAt(index);
+            _rendererOrders = _rendererOrders.RemoveAt(index);
+        }
+
+        _logThrottle.Forget(renderer);
+        return true;
+    }
+
+    /// <summary>
+    /// Gets the first renderer of the specified type, or adds the one created by the factory if there is none.
+    /// </summary>
+    /// <typeparam name="T">The type of the renderer.</typeparam>
+    /// <param name="factory">The factory creating the renderer.</param>
+    /// <returns>The renderer.</returns>
+    public T GetOrAddRenderer<T>(Func<RGBSurface, T> factory)
+        where T : class, ISurfaceRenderer
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+
+        lock (_collectionLock)
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+
+            foreach (ISurfaceRenderer renderer in Renderers)
+                if (renderer is T existing)
+                    return existing;
+
+            T created = factory(this) ?? throw new InvalidOperationException("The factory didn't create a renderer.");
+            InsertRenderer(created);
+            return created;
         }
     }
 
-    /// <summary>
-    /// Unregisters the provided <see cref="IUpdateTrigger"/>.
-    /// </summary>
-    /// <param name="updateTrigger">The <see cref="IUpdateTrigger"/> to unregister.</param>
-    public void UnregisterUpdateTrigger(IUpdateTrigger updateTrigger)
+    private void InsertRenderer(ISurfaceRenderer renderer)
     {
-        if (_updateTriggers.Remove(updateTrigger))
-            updateTrigger.UpdateRequested -= OnUpdateRequested;
+        int order = renderer.Order;
+        int index = _rendererOrders.Length;
+        while ((index > 0) && (_rendererOrders[index - 1] > order))
+            index--;
+
+        Renderers = Renderers.Insert(index, renderer);
+        _rendererOrders = _rendererOrders.Insert(index, order);
     }
 
     /// <summary>
-    /// Handles the needed event-calls for an exception.
+    /// Adds the specified trigger and starts it if it isn't running. Does nothing if it's already added.
     /// </summary>
-    /// <param name="ex">The exception previously thrown.</param>
-    private void OnException(Exception ex)
+    /// <remarks>
+    /// The trigger is still owned by the caller, the surface doesn't stop or dispose it.
+    /// </remarks>
+    /// <param name="trigger">The trigger to add.</param>
+    public void AddUpdateTrigger(IUpdateTrigger trigger)
     {
+        ArgumentNullException.ThrowIfNull(trigger);
+
+        lock (_collectionLock)
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            if (UpdateTriggers.Contains(trigger)) return;
+
+            UpdateTriggers = UpdateTriggers.Add(trigger);
+            trigger.UpdateRequested += OnUpdateRequested;
+        }
+
         try
         {
-            Exception?.Invoke(new ExceptionEventArgs(ex));
+            if (!trigger.IsRunning)
+                trigger.Start();
         }
-        catch { /* Well ... that's not my fault */ }
+        catch
+        {
+            RemoveUpdateTrigger(trigger);
+            throw;
+        }
     }
 
     /// <summary>
-    /// Handles the needed event-calls before updating.
+    /// Removes the specified trigger. The trigger keeps running unless it was created by <see cref="StartUpdating"/>.
     /// </summary>
-    private void OnUpdating(IUpdateTrigger? trigger, UpdateFlags flags)
+    /// <param name="trigger">The trigger to remove.</param>
+    /// <returns><c>true</c> if the trigger was removed; <c>false</c> if it wasn't added.</returns>
+    public bool RemoveUpdateTrigger(IUpdateTrigger trigger)
     {
-        try
+        ArgumentNullException.ThrowIfNull(trigger);
+
+        bool isOwned;
+        lock (_collectionLock)
         {
-            double deltaTime = _deltaTimeCounter.Elapsed.TotalSeconds;
-            _deltaTimeCounter.Restart();
-            Updating?.Invoke(new UpdatingEventArgs(deltaTime, trigger, flags));
+            if (!UpdateTriggers.Contains(trigger)) return false;
+
+            UpdateTriggers = UpdateTriggers.Remove(trigger);
+            trigger.UpdateRequested -= OnUpdateRequested;
+
+            isOwned = trigger == _ownedTrigger;
+            if (isOwned)
+                _ownedTrigger = null;
         }
-        catch { /* Well ... that's not my fault */ }
+
+        if (isOwned)
+            trigger.Dispose();
+
+        return true;
     }
 
     /// <summary>
-    /// Handles the needed event-calls after an update.
+    /// Starts updating this surface with a timer owned by the surface. If the timer already exists, only its rate is changed.
     /// </summary>
-    private void OnUpdated()
+    /// <remarks>
+    /// The timer is disposed together with the surface or when it's removed with <see cref="RemoveUpdateTrigger"/>.
+    /// </remarks>
+    /// <param name="updatesPerSecond">The number of frames per second.</param>
+    /// <returns>The timer.</returns>
+    public TimerUpdateTrigger StartUpdating(double updatesPerSecond = 30)
     {
-        try
+        TimeSpan interval = TimerUpdateTrigger.GetInterval(updatesPerSecond);
+
+        TimerUpdateTrigger trigger;
+        lock (_collectionLock)
         {
-            Updated?.Invoke(new UpdatedEventArgs());
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+
+            if (_ownedTrigger != null)
+                _ownedTrigger.Interval = interval;
+            else
+                _ownedTrigger = new TimerUpdateTrigger(interval, _timeProvider, _loggerFactory.CreateLogger<TimerUpdateTrigger>());
+
+            trigger = _ownedTrigger;
         }
-        catch { /* Well ... that's not my fault */ }
+
+        AddUpdateTrigger(trigger);
+        if (!trigger.IsRunning)
+            trigger.Start();
+
+        return trigger;
+    }
+
+    /// <summary>
+    /// Stops the timer created by <see cref="StartUpdating"/> and detaches all devices.
+    /// Triggers and providers that weren't created by the surface are not stopped.
+    /// </summary>
+    public void Dispose()
+    {
+        if (!BeginDispose(out TimerUpdateTrigger? ownedTrigger)) return;
+
+        ownedTrigger?.Dispose();
+        EndDispose();
+    }
+
+    /// <summary>
+    /// Stops the timer created by <see cref="StartUpdating"/> and detaches all devices.
+    /// Triggers and providers that weren't created by the surface are not stopped.
+    /// </summary>
+    /// <returns>A task that completes when the surface is disposed.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        if (!BeginDispose(out TimerUpdateTrigger? ownedTrigger)) return;
+
+        if (ownedTrigger != null)
+            await ownedTrigger.DisposeAsync().ConfigureAwait(false);
+
+        EndDispose();
+    }
+
+    private bool BeginDispose(out TimerUpdateTrigger? ownedTrigger)
+    {
+        lock (_collectionLock)
+        {
+            ownedTrigger = null;
+            if (_isDisposed) return false;
+
+            _isDisposed = true;
+            foreach (IUpdateTrigger trigger in UpdateTriggers)
+                trigger.UpdateRequested -= OnUpdateRequested;
+
+            UpdateTriggers = [];
+            ownedTrigger = _ownedTrigger;
+            _ownedTrigger = null;
+            return true;
+        }
+    }
+
+    private void EndDispose()
+    {
+        // waits for a frame that is still running
+        lock (_frameLock) { }
+
+        foreach (IRGBDevice device in Devices)
+            Detach(device);
+
+        lock (_collectionLock)
+        {
+            Renderers = [];
+            _rendererOrders = [];
+        }
     }
 
     #endregion
+
+    private sealed record BoundaryCache(long LayoutVersion, Rectangle Boundary);
 }
