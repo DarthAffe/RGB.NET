@@ -116,16 +116,6 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     public static Color FromScRgb(float r, float g, float b, float a = 1.0f) => new(a, r, g, b);
 
     /// <summary>
-    /// Creates a new <see cref="Color"/> from HSV values.
-    /// </summary>
-    /// <param name="hue">The hue in degrees.</param>
-    /// <param name="saturation">The saturation in the range [0..1].</param>
-    /// <param name="value">The value in the range [0..1].</param>
-    /// <param name="a">The alpha component value in the range [0..1].</param>
-    /// <returns>The color created from the values.</returns>
-    public static Color FromHsv(float hue, float saturation, float value, float a = 1.0f) => HSVColor.Create(a, hue, saturation, value);
-
-    /// <summary>
     /// Creates a new <see cref="Color"/> from a HPPH color.
     /// </summary>
     /// <typeparam name="T">The type of the color.</typeparam>
@@ -297,7 +287,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     public string ToString(string? format, IFormatProvider? formatProvider = null)
         => IsPercentageFormat(format)
                ? string.Create(formatProvider, $"[A: {A}, R: {R}, G: {G}, B: {B}]")
-               : string.Create(CultureInfo.InvariantCulture, $"#{this.GetA():X2}{this.GetR():X2}{this.GetG():X2}{this.GetB():X2}");
+               : string.Create(CultureInfo.InvariantCulture, $"#{this.A8:X2}{this.R8:X2}{this.G8:X2}{this.B8:X2}");
 
     /// <summary>
     /// Tries to format this <see cref="Color"/> into the provided span of characters.
@@ -311,7 +301,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
         => IsPercentageFormat(format)
                ? destination.TryWrite(provider, $"[A: {A}, R: {R}, G: {G}, B: {B}]", out charsWritten)
-               : destination.TryWrite(CultureInfo.InvariantCulture, $"#{this.GetA():X2}{this.GetR():X2}{this.GetG():X2}{this.GetB():X2}", out charsWritten);
+               : destination.TryWrite(CultureInfo.InvariantCulture, $"#{this.A8:X2}{this.R8:X2}{this.G8:X2}{this.B8:X2}", out charsWritten);
 
     /// <summary>
     /// Tries to format this <see cref="Color"/> as UTF-8 into the provided span of bytes.
@@ -325,7 +315,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
         => IsPercentageFormat(format)
                ? Utf8.TryWrite(utf8Destination, provider, $"[A: {A}, R: {R}, G: {G}, B: {B}]", out bytesWritten)
-               : Utf8.TryWrite(utf8Destination, CultureInfo.InvariantCulture, $"#{this.GetA():X2}{this.GetR():X2}{this.GetG():X2}{this.GetB():X2}", out bytesWritten);
+               : Utf8.TryWrite(utf8Destination, CultureInfo.InvariantCulture, $"#{this.A8:X2}{this.R8:X2}{this.G8:X2}{this.B8:X2}", out bytesWritten);
 
     private static bool IsPercentageFormat(ReadOnlySpan<char> format)
     {

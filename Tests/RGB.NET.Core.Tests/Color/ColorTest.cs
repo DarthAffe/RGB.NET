@@ -216,10 +216,10 @@ public class ColorTest
     {
         Core.Color color = Core.Color.FromRgb(10, 120, 255);
 
-        Assert.AreEqual(255, color.GetA(), "A is not 255");
-        Assert.AreEqual(10, color.GetR(), "R is not 10");
-        Assert.AreEqual(120, color.GetG(), "G is not 120");
-        Assert.AreEqual(255, color.GetB(), "B is not 255");
+        Assert.AreEqual(255, color.A8, "A is not 255");
+        Assert.AreEqual(10, color.R8, "R is not 10");
+        Assert.AreEqual(120, color.G8, "G is not 120");
+        Assert.AreEqual(255, color.B8, "B is not 255");
     }
 
     [TestMethod]
@@ -227,10 +227,10 @@ public class ColorTest
     {
         Core.Color color = Core.Color.FromArgb(200, 10, 120, 255);
 
-        Assert.AreEqual(200, color.GetA(), "A is not 200");
-        Assert.AreEqual(10, color.GetR(), "R is not 10");
-        Assert.AreEqual(120, color.GetG(), "G is not 120");
-        Assert.AreEqual(255, color.GetB(), "B is not 255");
+        Assert.AreEqual(200, color.A8, "A is not 200");
+        Assert.AreEqual(10, color.R8, "R is not 10");
+        Assert.AreEqual(120, color.G8, "G is not 120");
+        Assert.AreEqual(255, color.B8, "B is not 255");
     }
 
     [TestMethod]
@@ -350,14 +350,14 @@ public class ColorTest
     public void AsVector128Test() => Assert.AreEqual(Vector128.Create(0.1f, 0.2f, 0.3f, 0.4f), new Core.Color(0.1f, 0.2f, 0.3f, 0.4f).AsVector128());
 
     [TestMethod]
-    public void DesconstructTest()
+    public void ByteValuesTest()
     {
-        (byte a, byte r, byte g, byte b) = Core.Color.FromArgb(255, 120, 13, 1).GetRGBBytes();
+        Core.Color color = Core.Color.FromArgb(255, 120, 13, 1);
 
-        Assert.AreEqual(255, a, $"A doesn't equal the color. ({a} != 255)");
-        Assert.AreEqual(120, r, $"R doesn't equal the color. ({r} != 120)");
-        Assert.AreEqual(13, g, $"G doesn't equal the color. ({g} != 13)");
-        Assert.AreEqual(1, b, $"B doesn't equal the color. ({b} != 1)");
+        Assert.AreEqual(255, color.A8, $"A doesn't equal the color. ({color.A8} != 255)");
+        Assert.AreEqual(120, color.R8, $"R doesn't equal the color. ({color.R8} != 120)");
+        Assert.AreEqual(13, color.G8, $"G doesn't equal the color. ({color.G8} != 13)");
+        Assert.AreEqual(1, color.B8, $"B doesn't equal the color. ({color.B8} != 1)");
     }
 
     [TestMethod]
@@ -376,22 +376,22 @@ public class ColorTest
         for (int i = 0; i <= byte.MaxValue; i++)
         {
             Core.Color color = Core.Color.FromArgb((byte)i, (byte)i, (byte)i, (byte)i);
-            Assert.AreEqual((byte)i, color.GetA(), $"A doesn't round-trip {i}");
-            Assert.AreEqual((byte)i, color.GetR(), $"R doesn't round-trip {i}");
-            Assert.AreEqual((byte)i, color.GetG(), $"G doesn't round-trip {i}");
-            Assert.AreEqual((byte)i, color.GetB(), $"B doesn't round-trip {i}");
+            Assert.AreEqual((byte)i, color.A8, $"A doesn't round-trip {i}");
+            Assert.AreEqual((byte)i, color.R8, $"R doesn't round-trip {i}");
+            Assert.AreEqual((byte)i, color.G8, $"G doesn't round-trip {i}");
+            Assert.AreEqual((byte)i, color.B8, $"B doesn't round-trip {i}");
         }
     }
 
     [TestMethod]
     public void PercentToByteRoundsToNearestTest()
     {
-        Assert.AreEqual(0, new Core.Color(0.4f / 255.0f, 0, 0, 0).GetA());
-        Assert.AreEqual(1, new Core.Color(0.6f / 255.0f, 0, 0, 0).GetA());
-        Assert.AreEqual(128, new Core.Color(0.5f, 0, 0, 0).GetA());
-        Assert.AreEqual(191, new Core.Color(0.75f, 0, 0, 0).GetA());
-        Assert.AreEqual(254, new Core.Color(254.4f / 255.0f, 0, 0, 0).GetA());
-        Assert.AreEqual(255, new Core.Color(254.6f / 255.0f, 0, 0, 0).GetA());
+        Assert.AreEqual(0, new Core.Color(0.4f / 255.0f, 0, 0, 0).A8);
+        Assert.AreEqual(1, new Core.Color(0.6f / 255.0f, 0, 0, 0).A8);
+        Assert.AreEqual(128, new Core.Color(0.5f, 0, 0, 0).A8);
+        Assert.AreEqual(191, new Core.Color(0.75f, 0, 0, 0).A8);
+        Assert.AreEqual(254, new Core.Color(254.4f / 255.0f, 0, 0, 0).A8);
+        Assert.AreEqual(255, new Core.Color(254.6f / 255.0f, 0, 0, 0).A8);
     }
 
     [TestMethod]
