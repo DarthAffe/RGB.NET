@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.Intrinsics;
+using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Color;
@@ -18,14 +21,6 @@ public class ColorTest
         Assert.AreEqual(0, transparent.R, "R is not 0");
         Assert.AreEqual(0, transparent.G, "G is not 0");
         Assert.AreEqual(0, transparent.B, "B is not 0");
-    }
-
-    [TestMethod]
-    public void ToStringTest()
-    {
-        Core.Color color = Core.Color.FromArgb(255, 120, 13, 1);
-
-        Assert.AreEqual("[A: 255, R: 120, G: 13, B: 1]", color.ToString());
     }
 
     #region HashCode
@@ -409,6 +404,144 @@ public class ColorTest
             Assert.AreEqual((byte)i, (value * (1 + 1E-5f)).GetByteValueFromPercentage(), $"{i} flips on upward noise");
         }
     }
+
+    #endregion
+
+    #region Formatting
+
+    [TestMethod]
+    public void ToStringTest() => Assert.AreEqual("#FF780D01", Core.Color.FromArgb(255, 120, 13, 1).ToString());
+
+    [TestMethod]
+    public void ToStringGeneralFormatTest()
+    {
+        Core.Color color = Core.Color.FromArgb(10, 120, 13, 171);
+
+        Assert.AreEqual("#0A780DAB", color.ToString(null));
+        Assert.AreEqual("#0A780DAB", color.ToString(""));
+        Assert.AreEqual("#0A780DAB", color.ToString("G"));
+        Assert.AreEqual("#0A780DAB", color.ToString("g"));
+    }
+
+    [TestMethod]
+    public void ToStringPercentageFormatTest()
+    {
+        Core.Color color = new(1, 0.5f, 0.25f, 0);
+
+        Assert.AreEqual("[A: 1, R: 0.5, G: 0.25, B: 0]", color.ToString("F", CultureInfo.InvariantCulture));
+        Assert.AreEqual("[A: 1, R: 0.5, G: 0.25, B: 0]", color.ToString("f", CultureInfo.InvariantCulture));
+        Assert.AreEqual("[A: 1, R: 0,5, G: 0,25, B: 0]", color.ToString("F", CultureInfo.GetCultureInfo("de-DE")));
+    }
+
+    [TestMethod]
+    public void ToStringHexIgnoresProviderTest()
+        => Assert.AreEqual("#FF780D01", Core.Color.FromArgb(255, 120, 13, 1).ToString(null, CultureInfo.GetCultureInfo("ar-SA")));
+
+    [TestMethod]
+    public void ToStringUnsupportedFormatTest()
+    {
+        Core.Color color = Core.Color.FromRgb(1, 2, 3);
+
+        Assert.ThrowsExactly<FormatException>(() => color.ToString("X"));
+        Assert.ThrowsExactly<FormatException>(() => color.ToString("FF"));
+    }
+
+    [TestMethod]
+    public void InterpolationTest()
+    {
+        Core.Color color = new(1, 0.5f, 0.25f, 0);
+
+        Assert.AreEqual("#FF804000", $"{color}");
+        Assert.AreEqual("[A: 1, R: 0.5, G: 0.25, B: 0]", string.Create(CultureInfo.InvariantCulture, $"{color:F}"));
+    }
+
+    [TestMethod]
+    public void TryFormatCharsTest()
+    {
+        Core.Color color = Core.Color.FromArgb(255, 120, 13, 1);
+
+        Span<char> buffer = stackalloc char[16];
+        Assert.IsTrue(color.TryFormat(buffer, out int charsWritten));
+        Assert.AreEqual("#FF780D01", buffer[..charsWritten].ToString());
+
+        Assert.IsFalse(color.TryFormat(buffer[..8], out _));
+        Assert.IsFalse(color.TryFormat(buffer, out _, "F", CultureInfo.InvariantCulture));
+    }
+
+    [TestMethod]
+    public void TryFormatUtf8Test()
+    {
+        Core.Color color = new(1, 0.5f, 0.25f, 0);
+
+        Span<byte> buffer = stackalloc byte[64];
+        Assert.IsTrue(color.TryFormat(buffer, out int bytesWritten));
+        Assert.AreEqual("#FF804000", Encoding.UTF8.GetString(buffer[..bytesWritten]));
+
+        Assert.IsTrue(color.TryFormat(buffer, out bytesWritten, "F", CultureInfo.InvariantCulture));
+        Assert.AreEqual("[A: 1, R: 0.5, G: 0.25, B: 0]", Encoding.UTF8.GetString(buffer[..bytesWritten]));
+
+        Assert.IsFalse(color.TryFormat(buffer[..8], out _));
+    }
+
+    #endregion
+
+    #region Parsing
+
+    [TestMethod]
+    public void ParseArgbTest() => Assert.AreEqual(Core.Color.FromArgb(10, 120, 13, 171), Core.Color.Parse("#0A780DAB"));
+
+    [TestMethod]
+    public void ParseRgbTest() => Assert.AreEqual(Core.Color.FromRgb(120, 13, 171), Core.Color.Parse("#780DAB"));
+
+    [TestMethod]
+    public void ParseWithoutHashTest()
+    {
+        Assert.AreEqual(Core.Color.FromArgb(10, 120, 13, 171), Core.Color.Parse("0A780DAB"));
+        Assert.AreEqual(Core.Color.FromRgb(120, 13, 171), Core.Color.Parse("780DAB"));
+    }
+
+    [TestMethod]
+    public void ParseLowerCaseTest() => Assert.AreEqual(Core.Color.FromArgb(10, 120, 13, 171), Core.Color.Parse("#0a780dab"));
+
+    [TestMethod]
+    public void ParseSpanTest() => Assert.AreEqual(Core.Color.FromRgb(120, 13, 171), Core.Color.Parse("x#780DABx".AsSpan()[1..^1]));
+
+    [TestMethod]
+    public void TryParseInvalidTest()
+    {
+        string[] invalid = [null, "", "#", "#12345", "#1234567", "#123456789", "##123456", "#GG0000", "#+12345", " #123456", "#123456 ", "#12 456"];
+
+        foreach (string s in invalid)
+        {
+            Assert.IsFalse(Core.Color.TryParse(s, out Core.Color result), $"'{s}' was parsed");
+            Assert.AreEqual(Core.Color.Transparent, result, $"'{s}' didn't result in transparent");
+        }
+    }
+
+    [TestMethod]
+    public void ParseInvalidTest()
+    {
+        Assert.ThrowsExactly<FormatException>(() => Core.Color.Parse("#12345"));
+        Assert.ThrowsExactly<FormatException>(() => Core.Color.Parse("#GG0000".AsSpan()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => Core.Color.Parse((string)null));
+    }
+
+    [TestMethod]
+    public void ParseRoundTripTest()
+    {
+        for (int i = 0; i <= byte.MaxValue; i++)
+        {
+            Core.Color color = Core.Color.FromArgb((byte)i, (byte)(255 - i), (byte)(i / 2), (byte)((i * 7) % 256));
+            Assert.AreEqual(color, Core.Color.Parse(color.ToString()), $"{color} doesn't round-trip");
+        }
+    }
+
+    [TestMethod]
+    public void ParseGenericTest() => Assert.AreEqual(Core.Color.FromRgb(1, 2, 3), ParseGeneric<Core.Color>("#010203"));
+
+    private static T ParseGeneric<T>(string s)
+        where T : ISpanParsable<T>
+        => T.Parse(s.AsSpan(), CultureInfo.InvariantCulture);
 
     #endregion
 }

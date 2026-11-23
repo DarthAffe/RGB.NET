@@ -3,10 +3,13 @@
 // ReSharper disable UnusedMethodReturnValue.Global
 
 using System;
+using System.Buffers;
 using System.Diagnostics;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Text.Unicode;
 
 namespace RGB.NET.Core;
 
@@ -16,7 +19,7 @@ namespace RGB.NET.Core;
 /// </summary>
 [DebuggerDisplay("[A: {A}, R: {R}, G: {G}, B: {B}]")]
 [StructLayout(LayoutKind.Sequential)]
-public readonly struct Color : IEquatable<Color>
+public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFormattable, ISpanParsable<Color>
 {
     #region Constants
 
@@ -181,10 +184,138 @@ public readonly struct Color : IEquatable<Color>
         => Unsafe.BitCast<Vector128<float>, Color>(Vector128.Min(Vector128.Max(vector, Vector128<float>.Zero), Vector128<float>.One));
 
     /// <summary>
-    /// Converts the individual byte values of this <see cref="Color"/> to a human-readable string.
+    /// Parses a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
     /// </summary>
-    /// <returns>A string that contains the individual byte values of this <see cref="Color"/>. For example "[A: 255, R: 255, G: 0, B: 0]".</returns>
-    public override string ToString() => $"[A: {this.GetA()}, R: {this.GetR()}, G: {this.GetG()}, B: {this.GetB()}]";
+    /// <param name="s">The string to parse.</param>
+    /// <param name="provider">Not used.</param>
+    /// <returns>The parsed color.</returns>
+    /// <exception cref="FormatException"><paramref name="s"/> is not a valid hex color.</exception>
+    public static Color Parse(string s, IFormatProvider? provider = null)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+
+        return Parse(s.AsSpan(), provider);
+    }
+
+    /// <summary>
+    /// Parses a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
+    /// </summary>
+    /// <param name="s">The characters to parse.</param>
+    /// <param name="provider">Not used.</param>
+    /// <returns>The parsed color.</returns>
+    /// <exception cref="FormatException"><paramref name="s"/> is not a valid hex color.</exception>
+    public static Color Parse(ReadOnlySpan<char> s, IFormatProvider? provider = null)
+    {
+        if (!TryParse(s, provider, out Color result))
+            throw new FormatException($"'{s}' is not a valid color. Expected '#RRGGBB' or '#AARRGGBB'.");
+
+        return result;
+    }
+
+    /// <summary>
+    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
+    /// </summary>
+    /// <param name="s">The string to parse.</param>
+    /// <param name="result">The parsed color if parsing succeeded; otherwise <see cref="Transparent"/>.</param>
+    /// <returns><c>true</c> if <paramref name="s"/> was parsed successfully; otherwise, <c>false</c>.</returns>
+    public static bool TryParse(string? s, out Color result) => TryParse(s.AsSpan(), null, out result);
+
+    /// <summary>
+    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
+    /// </summary>
+    /// <param name="s">The string to parse.</param>
+    /// <param name="provider">Not used.</param>
+    /// <param name="result">The parsed color if parsing succeeded; otherwise <see cref="Transparent"/>.</param>
+    /// <returns><c>true</c> if <paramref name="s"/> was parsed successfully; otherwise, <c>false</c>.</returns>
+    public static bool TryParse(string? s, IFormatProvider? provider, out Color result) => TryParse(s.AsSpan(), provider, out result);
+
+    /// <summary>
+    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
+    /// </summary>
+    /// <param name="s">The characters to parse.</param>
+    /// <param name="result">The parsed color if parsing succeeded; otherwise <see cref="Transparent"/>.</param>
+    /// <returns><c>true</c> if <paramref name="s"/> was parsed successfully; otherwise, <c>false</c>.</returns>
+    public static bool TryParse(ReadOnlySpan<char> s, out Color result) => TryParse(s, null, out result);
+
+    /// <summary>
+    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
+    /// </summary>
+    /// <param name="s">The characters to parse.</param>
+    /// <param name="provider">Not used.</param>
+    /// <param name="result">The parsed color if parsing succeeded; otherwise <see cref="Transparent"/>.</param>
+    /// <returns><c>true</c> if <paramref name="s"/> was parsed successfully; otherwise, <c>false</c>.</returns>
+    public static bool TryParse(ReadOnlySpan<char> s, IFormatProvider? provider, out Color result)
+    {
+        result = default;
+
+        if ((s.Length > 0) && (s[0] == '#'))
+            s = s[1..];
+
+        if ((s.Length != 6) && (s.Length != 8)) return false;
+
+        Span<byte> data = stackalloc byte[4];
+        if (Convert.FromHexString(s, data, out _, out int bytesWritten) != OperationStatus.Done) return false;
+
+        result = (bytesWritten == 3) ? FromRgb(data[0], data[1], data[2]) : FromArgb(data[0], data[1], data[2], data[3]);
+        return true;
+    }
+
+    /// <summary>
+    /// Converts this <see cref="Color"/> to a hex string in the format "#AARRGGBB".
+    /// </summary>
+    /// <returns>The hex string of this <see cref="Color"/>. For example "#FFFF0000".</returns>
+    public override string ToString() => ToString(null, null);
+
+    /// <summary>
+    /// Converts this <see cref="Color"/> to a string using the specified format.
+    /// </summary>
+    /// <param name="format">
+    /// <c>null</c>, "" or "G" for the hex string "#AARRGGBB";
+    /// "F" for the percentage values of the components, for example "[A: 1, R: 1, G: 0.5, B: 0]".
+    /// </param>
+    /// <param name="formatProvider">The provider used to format the percentage values. Not used for hex strings.</param>
+    /// <returns>The string representation of this <see cref="Color"/>.</returns>
+    /// <exception cref="FormatException"><paramref name="format"/> is not supported.</exception>
+    public string ToString(string? format, IFormatProvider? formatProvider = null)
+        => IsPercentageFormat(format)
+               ? string.Create(formatProvider, $"[A: {A}, R: {R}, G: {G}, B: {B}]")
+               : string.Create(CultureInfo.InvariantCulture, $"#{this.GetA():X2}{this.GetR():X2}{this.GetG():X2}{this.GetB():X2}");
+
+    /// <summary>
+    /// Tries to format this <see cref="Color"/> into the provided span of characters.
+    /// </summary>
+    /// <param name="destination">The span to write to.</param>
+    /// <param name="charsWritten">The number of characters written.</param>
+    /// <param name="format">The format. See <see cref="ToString(string?, IFormatProvider?)"/>.</param>
+    /// <param name="provider">The provider used to format the percentage values. Not used for hex strings.</param>
+    /// <returns><c>true</c> if the formatting was successful; otherwise, <c>false</c>.</returns>
+    /// <exception cref="FormatException"><paramref name="format"/> is not supported.</exception>
+    public bool TryFormat(Span<char> destination, out int charsWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+        => IsPercentageFormat(format)
+               ? destination.TryWrite(provider, $"[A: {A}, R: {R}, G: {G}, B: {B}]", out charsWritten)
+               : destination.TryWrite(CultureInfo.InvariantCulture, $"#{this.GetA():X2}{this.GetR():X2}{this.GetG():X2}{this.GetB():X2}", out charsWritten);
+
+    /// <summary>
+    /// Tries to format this <see cref="Color"/> as UTF-8 into the provided span of bytes.
+    /// </summary>
+    /// <param name="utf8Destination">The span to write to.</param>
+    /// <param name="bytesWritten">The number of bytes written.</param>
+    /// <param name="format">The format. See <see cref="ToString(string?, IFormatProvider?)"/>.</param>
+    /// <param name="provider">The provider used to format the percentage values. Not used for hex strings.</param>
+    /// <returns><c>true</c> if the formatting was successful; otherwise, <c>false</c>.</returns>
+    /// <exception cref="FormatException"><paramref name="format"/> is not supported.</exception>
+    public bool TryFormat(Span<byte> utf8Destination, out int bytesWritten, ReadOnlySpan<char> format = default, IFormatProvider? provider = null)
+        => IsPercentageFormat(format)
+               ? Utf8.TryWrite(utf8Destination, provider, $"[A: {A}, R: {R}, G: {G}, B: {B}]", out bytesWritten)
+               : Utf8.TryWrite(utf8Destination, CultureInfo.InvariantCulture, $"#{this.GetA():X2}{this.GetR():X2}{this.GetG():X2}{this.GetB():X2}", out bytesWritten);
+
+    private static bool IsPercentageFormat(ReadOnlySpan<char> format)
+    {
+        if (format.IsEmpty || (format is "G" or "g")) return false;
+        if (format is "F" or "f") return true;
+
+        throw new FormatException($"The format '{format}' is not supported.");
+    }
 
     /// <summary>
     /// Tests whether the specified <see cref="Color" /> is equal to this <see cref="Color" />.

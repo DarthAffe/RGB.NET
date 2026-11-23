@@ -250,49 +250,6 @@ public static class RGBColor
 
     #endregion
 
-    #region Conversion
-
-    /// <summary>
-    /// Gets the current color as a RGB-HEX-string.
-    /// </summary>
-    /// <returns>The RGB-HEX-string.</returns>
-    public static string AsRGBHexString(this Color color, bool leadingHash = true) => (leadingHash ? "#" : "") + ConversionHelper.ToHex(color.GetR(), color.GetG(), color.GetB());
-
-    /// <summary>
-    /// Gets the current color as a ARGB-HEX-string.
-    /// </summary>
-    /// <returns>The ARGB-HEX-string.</returns>
-    public static string AsARGBHexString(this Color color, bool leadingHash = true) => (leadingHash ? "#" : "") + ConversionHelper.ToHex(color.GetA(), color.GetR(), color.GetG(), color.GetB());
-
-    #endregion
-
-    #region Factory
-
-    /// <summary>
-    /// Creates a new instance of the <see cref="T:RGB.NET.Core.Color" /> struct using a HEX-string. 
-    /// </summary>
-    /// <param name="hexString">The HEX-representation of the color.</param>
-    /// <returns>The color created from the HEX-string.</returns>
-    public static Color FromHexString(string hexString)
-    {
-        if ((hexString == null) || (hexString.Length < 6))
-            throw new ArgumentException("Invalid hex string", nameof(hexString));
-
-        ReadOnlySpan<char> span = hexString.AsSpan();
-        if (span[0] == '#')
-            span = span[1..];
-
-        byte[] data = ConversionHelper.HexToBytes(span);
-        return data.Length switch
-        {
-            3 => Color.FromRgb(data[0], data[1], data[2]),
-            4 => Color.FromArgb(data[0], data[1], data[2], data[3]),
-            _ => throw new ArgumentException($"Invalid hex string '{hexString}'", nameof(hexString))
-        };
-    }
-
-    #endregion
-
     #region Helper
 
     private static float ToPercentage(int value) => ((byte)value.Clamp(0, byte.MaxValue)).GetPercentageFromByteValue();
