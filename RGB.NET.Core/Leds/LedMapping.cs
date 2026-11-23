@@ -1,69 +1,95 @@
-﻿using System.Collections;
+﻿using System;
+using System.Collections;
+using System.Collections.Frozen;
 using System.Collections.Generic;
-using System.Linq;
+using System.Diagnostics.CodeAnalysis;
 
 namespace RGB.NET.Core;
 
 /// <summary>
-/// Represents a mapping from <see cref="LedId"/> to a custom identifier.
+/// Represents a bidirectional mapping from <see cref="LedId"/> to a custom identifier.
 /// </summary>
+/// <remarks>
+/// After <see cref="Freeze"/> the mapping can't be changed anymore and is safe to share between devices and threads.
+/// </remarks>
 /// <typeparam name="T">The identifier the <see cref="LedId"/> is mapped to.</typeparam>
 public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     where T : notnull
 {
-    #region Constants
-
-    public static LedMapping<T> Empty { get; } = [];
-
-    #endregion
-
     #region Properties & Fields
 
-    private readonly Dictionary<LedId, T> _mapping = [];
-    private readonly Dictionary<T, LedId> _reverseMapping = [];
+    /// <summary>
+    /// Gets a frozen mapping without entries.
+    /// </summary>
+    public static LedMapping<T> Empty { get; } = new LedMapping<T>().Freeze();
+
+    private Dictionary<LedId, T>? _mapping = [];
+    private Dictionary<T, LedId>? _reverseMapping = [];
+    private FrozenDictionary<LedId, T>? _frozenMapping;
+    private FrozenDictionary<T, LedId>? _frozenReverseMapping;
+
+    /// <summary>
+    /// Gets a bool indicating if this mapping is frozen and can't be changed anymore.
+    /// </summary>
+    [MemberNotNullWhen(true, nameof(_frozenMapping), nameof(_frozenReverseMapping))]
+    [MemberNotNullWhen(false, nameof(_mapping), nameof(_reverseMapping))]
+    public bool IsFrozen => _frozenMapping != null;
 
     /// <summary>
     /// Gets the number of entries in this mapping.
     /// </summary>
-    public int Count => _mapping.Count;
+    public int Count => IsFrozen ? _frozenMapping.Count : _mapping.Count;
 
     /// <summary>
-    /// Gets a collection of all mapped ledids.
+    /// Gets a collection of all mapped led ids.
     /// </summary>
-    public ICollection<LedId> LedIds => _mapping.Keys;
+    public IReadOnlyCollection<LedId> LedIds => IsFrozen ? _frozenMapping.Keys : _mapping.Keys;
 
     /// <summary>
     /// Gets a collection of all mapped custom identifiers.
     /// </summary>
-    public ICollection<T> Mappings => _reverseMapping.Keys;
+    public IReadOnlyCollection<T> Mappings => IsFrozen ? _frozenReverseMapping.Keys : _reverseMapping.Keys;
 
     #endregion
 
     #region Indexer
 
     /// <summary>
-    /// Gets the custom identifier mapped to the specified <see cref="LedId"/>.
+    /// Gets or sets the custom identifier mapped to the specified <see cref="LedId"/>.
     /// </summary>
+    /// <remarks>
+    /// Setting replaces the previous entries of both the led id and the custom identifier.
+    /// </remarks>
     /// <param name="ledId">The led id to get the mapped identifier.</param>
-    /// <returns>The mapped ifentifier.</returns>
+    /// <returns>The mapped identifier.</returns>
     public T this[LedId ledId]
     {
-        get => _mapping[ledId];
+        get => IsFrozen ? _frozenMapping[ledId] : _mapping[ledId];
         set
         {
-            _mapping[ledId] = value;
-            _reverseMapping[value] = ledId;
+            ThrowIfFrozen();
+
+            if (_mapping.Remove(ledId, out T? oldMapping))
+                _reverseMapping.Remove(oldMapping);
+            if (_reverseMapping.Remove(value, out LedId oldLedId))
+                _mapping.Remove(oldLedId);
+
+            _mapping.Add(ledId, value);
+            _reverseMapping.Add(value, ledId);
         }
     }
 
     /// <summary>
-    /// Gets the <see cref="LedId"/> mapped to the specified custom identifier.
+    /// Gets or sets the <see cref="LedId"/> mapped to the specified custom identifier.
     /// </summary>
+    /// <remarks>
+    /// Setting replaces the previous entries of both the led id and the custom identifier.
+    /// </remarks>
     /// <param name="mapping">The custom identifier to get the mapped led id.</param>
     /// <returns>The led id.</returns>
     public LedId this[T mapping]
     {
-        get => _reverseMapping[mapping];
+        get => IsFrozen ? _frozenReverseMapping[mapping] : _reverseMapping[mapping];
         set => this[value] = mapping;
     }
 
@@ -76,8 +102,14 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     /// </summary>
     /// <param name="ledId">The <see cref="LedId"/> to map.</param>
     /// <param name="mapping">The custom identifier to map.</param>
+    /// <exception cref="ArgumentException">Thrown if the led id or the custom identifier is already mapped.</exception>
+    /// <exception cref="InvalidOperationException">Thrown if the mapping is frozen.</exception>
     public void Add(LedId ledId, T mapping)
     {
+        ThrowIfFrozen();
+        if (_mapping.ContainsKey(ledId)) throw new ArgumentException($"The led id '{ledId}' is already mapped.", nameof(ledId));
+        if (_reverseMapping.ContainsKey(mapping)) throw new ArgumentException($"The identifier '{mapping}' is already mapped.", nameof(mapping));
+
         _mapping.Add(ledId, mapping);
         _reverseMapping.Add(mapping, ledId);
     }
@@ -87,41 +119,46 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     /// </summary>
     /// <param name="ledId">The led id to check.</param>
     /// <returns><c>true</c> if the led id is mapped; otherwise <c>false</c>.</returns>
-    public bool Contains(LedId ledId) => _mapping.ContainsKey(ledId);
+    public bool Contains(LedId ledId) => IsFrozen ? _frozenMapping.ContainsKey(ledId) : _mapping.ContainsKey(ledId);
 
     /// <summary>
     /// Checks if the specified custom identifier is mapped.
     /// </summary>
     /// <param name="mapping">The custom identifier to check.</param>
-    /// <returns><c>true</c> if the led id is mapped; otherwise <c>false</c>.</returns>
-    public bool Contains(T mapping) => _reverseMapping.ContainsKey(mapping);
+    /// <returns><c>true</c> if the custom identifier is mapped; otherwise <c>false</c>.</returns>
+    public bool Contains(T mapping) => IsFrozen ? _frozenReverseMapping.ContainsKey(mapping) : _reverseMapping.ContainsKey(mapping);
 
     /// <summary>
     /// Gets the custom identifier mapped to the specified led id.
     /// </summary>
-    /// <param name="ledId">The led id to get the custom identifier  for.</param>
-    /// <param name="mapping">Contains the mapped custom identifier or null if there is no mapping for the specified led id.</param>
-    /// <returns><c>true</c> if there was a custom identifier  for the specified led id; otherwise <c>false</c>.</returns>
-    public bool TryGetValue(LedId ledId, out T? mapping) => _mapping.TryGetValue(ledId, out mapping);
+    /// <param name="ledId">The led id to get the custom identifier for.</param>
+    /// <param name="mapping">Contains the mapped custom identifier if there is a mapping for the specified led id.</param>
+    /// <returns><c>true</c> if there was a custom identifier for the specified led id; otherwise <c>false</c>.</returns>
+    public bool TryGetValue(LedId ledId, [MaybeNullWhen(false)] out T mapping)
+        => IsFrozen ? _frozenMapping.TryGetValue(ledId, out mapping) : _mapping.TryGetValue(ledId, out mapping);
 
     /// <summary>
     /// Gets the led id mapped to the specified custom identifier.
     /// </summary>
     /// <param name="mapping">The custom identifier to get the led id for.</param>
-    /// <param name="ledId">Contains the mapped led id or null if there is no mapping for the specified led id.</param>
+    /// <param name="ledId">Contains the mapped led id if there is a mapping for the specified custom identifier.</param>
     /// <returns><c>true</c> if there was a led id for the specified custom identifier; otherwise <c>false</c>.</returns>
-    public bool TryGetValue(T mapping, out LedId ledId) => _reverseMapping.TryGetValue(mapping, out ledId);
+    public bool TryGetValue(T mapping, out LedId ledId)
+        => IsFrozen ? _frozenReverseMapping.TryGetValue(mapping, out ledId) : _reverseMapping.TryGetValue(mapping, out ledId);
 
     /// <summary>
     /// Removes the specified led id and the mapped custom identifier.
     /// </summary>
     /// <param name="ledId">The led id to remove.</param>
     /// <returns><c>true</c> if there was a mapping for the led id to remove; otherwise <c>false</c>.</returns>
+    /// <exception cref="InvalidOperationException">Thrown if the mapping is frozen.</exception>
     public bool Remove(LedId ledId)
     {
-        if (_mapping.TryGetValue(ledId, out T? mapping))
-            _reverseMapping.Remove(mapping);
-        return _mapping.Remove(ledId);
+        ThrowIfFrozen();
+        if (!_mapping.Remove(ledId, out T? mapping)) return false;
+
+        _reverseMapping.Remove(mapping);
+        return true;
     }
 
     /// <summary>
@@ -129,26 +166,60 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     /// </summary>
     /// <param name="mapping">The custom identifier to remove.</param>
     /// <returns><c>true</c> if there was a mapping for the custom identifier to remove; otherwise <c>false</c>.</returns>
+    /// <exception cref="InvalidOperationException">Thrown if the mapping is frozen.</exception>
     public bool Remove(T mapping)
     {
-        if (_reverseMapping.TryGetValue(mapping, out LedId ledId))
-            _mapping.Remove(ledId);
-        return _reverseMapping.Remove(mapping);
+        ThrowIfFrozen();
+        if (!_reverseMapping.Remove(mapping, out LedId ledId)) return false;
+
+        _mapping.Remove(ledId);
+        return true;
     }
 
     /// <summary>
     /// Removes all registered mappings.
     /// </summary>
+    /// <exception cref="InvalidOperationException">Thrown if the mapping is frozen.</exception>
     public void Clear()
     {
+        ThrowIfFrozen();
+
         _mapping.Clear();
         _reverseMapping.Clear();
     }
 
-    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    /// <summary>
+    /// Freezes this mapping. Every change afterwards throws an <see cref="InvalidOperationException"/>.
+    /// </summary>
+    /// <returns>This mapping.</returns>
+    public LedMapping<T> Freeze()
+    {
+        if (IsFrozen) return this;
+
+        _frozenReverseMapping = _reverseMapping.ToFrozenDictionary();
+        _frozenMapping = _mapping.ToFrozenDictionary();
+        _mapping = null;
+        _reverseMapping = null;
+
+        return this;
+    }
+
+    [MemberNotNull(nameof(_mapping), nameof(_reverseMapping))]
+    private void ThrowIfFrozen()
+    {
+        if (IsFrozen) throw new InvalidOperationException("The mapping is frozen and can't be changed.");
+    }
 
     /// <inheritdoc />
-    public IEnumerator<(LedId ledId, T mapping)> GetEnumerator() => _mapping.Select(x => (x.Key, x.Value)).GetEnumerator();
+    public IEnumerator<(LedId ledId, T mapping)> GetEnumerator()
+    {
+        IEnumerable<KeyValuePair<LedId, T>> entries = IsFrozen ? _frozenMapping : _mapping;
+        foreach ((LedId ledId, T mapping) in entries)
+            yield return (ledId, mapping);
+    }
+
+    /// <inheritdoc />
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     #endregion
 }
