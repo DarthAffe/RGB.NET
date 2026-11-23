@@ -24,9 +24,9 @@ public interface IRGBDevice : IEnumerable<Led>, IPlaceable, IBindable, IDisposab
     IRGBDeviceInfo DeviceInfo { get; }
 
     /// <summary>
-    /// Gets a list of color corrections applied to this device.
+    /// Gets the color corrections applied to this device.
     /// </summary>
-    IList<IColorCorrection> ColorCorrections { get; }
+    ColorCorrectionCollection ColorCorrections { get; }
 
     #endregion
 

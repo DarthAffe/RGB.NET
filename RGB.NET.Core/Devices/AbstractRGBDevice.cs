@@ -43,7 +43,7 @@ public abstract class AbstractRGBDevice<TDeviceInfo> : Placeable, IRGBDevice<TDe
     IRGBDeviceInfo IRGBDevice.DeviceInfo => DeviceInfo;
 
     /// <inheritdoc />
-    public IList<IColorCorrection> ColorCorrections { get; } = [];
+    public ColorCorrectionCollection ColorCorrections { get; } = [];
 
     /// <summary>
     /// Gets or sets if the device needs to be flushed on every update.
@@ -127,9 +127,7 @@ public abstract class AbstractRGBDevice<TDeviceInfo> : Placeable, IRGBDevice<TDe
         Color color = led.Color;
         object key = led.CustomData ?? led.Id;
 
-        // ReSharper disable once ForCanBeConvertedToForeach - This causes an allocation that's not really needed here
-        for (int i = 0; i < ColorCorrections.Count; i++)
-            ColorCorrections[i].ApplyTo(ref color);
+        ColorCorrections.Apply(new Span<Color>(ref color));
 
         return (key, color);
     }
