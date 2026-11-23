@@ -6,4 +6,8 @@
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="HPPH" />
+  </ItemGroup>
 </Project>

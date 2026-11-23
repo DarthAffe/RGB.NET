@@ -10,6 +10,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Text.Unicode;
+using HPPH;
 
 namespace RGB.NET.Core;
 
@@ -125,6 +126,16 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     public static Color FromHsv(float hue, float saturation, float value, float a = 1.0f) => HSVColor.Create(a, hue, saturation, value);
 
     /// <summary>
+    /// Creates a new <see cref="Color"/> from a HPPH color.
+    /// </summary>
+    /// <typeparam name="T">The type of the color.</typeparam>
+    /// <param name="color">The color to convert.</param>
+    /// <returns>The color created from the values.</returns>
+    public static Color FromColor<T>(in T color)
+        where T : struct, IColor
+        => FromArgb(color.A, color.R, color.G, color.B);
+
+    /// <summary>
     /// Blends the foreground over the background (source-over).
     /// </summary>
     /// <param name="background">The color to blend over.</param>
@@ -162,6 +173,13 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// <param name="a">The new alpha component value in the range [0..1].</param>
     /// <returns>The new color.</returns>
     public Color WithAlpha(float a) => new(a, R, G, B);
+
+    /// <summary>
+    /// Converts this <see cref="Color"/> to a <see cref="ColorBGRA"/>.
+    /// The components are rounded to the nearest byte value.
+    /// </summary>
+    /// <returns>The converted color.</returns>
+    public ColorBGRA ToColorBGRA() => new(B.GetByteValueFromPercentage(), G.GetByteValueFromPercentage(), R.GetByteValueFromPercentage(), A.GetByteValueFromPercentage());
 
     /// <summary>
     /// Tests whether the specified <see cref="Color"/> is equal to this <see cref="Color"/> within the specified tolerance.

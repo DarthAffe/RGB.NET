@@ -1,4 +1,5 @@
 ﻿using BenchmarkDotNet.Attributes;
+using HPPH;
 using RGB.NET.Core;
 
 namespace RGB.NET.Benchmarks;
@@ -17,7 +18,8 @@ public class ColorBenchmark
     private readonly Color[] _background = new Color[COUNT];
     private readonly Color[] _foreground = new Color[COUNT];
     private readonly Color[] _result = new Color[COUNT];
-    private readonly uint[] _packed = new uint[COUNT];
+    private readonly ColorBGRA[] _bgra = new ColorBGRA[COUNT];
+    private readonly ColorRGB[] _rgb = new ColorRGB[COUNT];
 
     #endregion
 
@@ -41,13 +43,23 @@ public class ColorBenchmark
     }
 
     [Benchmark]
-    public void ToBytes()
+    public void ToColorBGRA()
     {
         for (int i = 0; i < COUNT; i++)
-        {
-            Color color = _background[i];
-            _packed[i] = ((uint)color.GetA() << 24) | ((uint)color.GetR() << 16) | ((uint)color.GetG() << 8) | color.GetB();
-        }
+            _bgra[i] = _background[i].ToColorBGRA();
+    }
+
+    [Benchmark]
+    public void ColorSpanToColorBGRA() => _background.ToColorBGRA(_bgra);
+
+    [Benchmark]
+    public void ColorSpanToColorRGB() => _background.ToColor(_rgb);
+
+    [Benchmark]
+    public void ColorSpanMultiply()
+    {
+        _background.CopyTo(_result, 0);
+        _result.Multiply(0.5f);
     }
 
     #endregion
