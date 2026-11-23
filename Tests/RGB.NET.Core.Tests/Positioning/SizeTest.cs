@@ -1,4 +1,4 @@
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Positioning;
 
@@ -38,6 +38,16 @@ public class SizeTest
 
         Assert.IsTrue(size.IsCloseTo(new Size(10.1f, 19.9f), 0.2f));
         Assert.IsFalse(size.IsCloseTo(new Size(10, 20.3f), 0.2f));
+    }
+
+    [TestMethod]
+    public void DefaultIsEmpty() => Assert.AreEqual(new Size(0, 0), default(Size));
+
+    [TestMethod]
+    public void DivideByZeroFollowsFloatRules()
+    {
+        Assert.AreEqual(new Size(float.PositiveInfinity, float.NegativeInfinity), new Size(1, -1) / 0);
+        Assert.AreEqual(new Size(float.PositiveInfinity, 2), new Size(1, 4) / new Size(0, 2));
     }
 
     [TestMethod]

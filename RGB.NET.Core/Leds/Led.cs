@@ -23,35 +23,28 @@ public sealed class Led : Placeable
     /// </summary>
     public LedId Id { get; }
 
-    private Shape _shape = Shape.Rectangle;
     /// <summary>
     /// Gets or sets the <see cref="Core.Shape"/> of the <see cref="Led"/>.
     /// </summary>
     public Shape Shape
     {
-        get => _shape;
-        set => SetProperty(ref _shape, value);
-    }
+        get;
+        set => SetProperty(ref field, value);
+    } = Shape.Rectangle;
 
-    private string? _shapeData;
     /// <summary>
     /// Gets or sets the data used for by the <see cref="Core.Shape.Custom"/>-<see cref="Core.Shape"/>.
     /// </summary>
     public string? ShapeData
     {
-        get => _shapeData;
-        set => SetProperty(ref _shapeData, value);
+        get;
+        set => SetProperty(ref field, value);
     }
 
-    private Rectangle _absoluteBoundary;
     /// <summary>
     /// Gets a rectangle representing the logical location of the <see cref="Led"/> on the <see cref="RGBSurface"/>.
     /// </summary>
-    public Rectangle AbsoluteBoundary
-    {
-        get => _absoluteBoundary;
-        private set => SetProperty(ref _absoluteBoundary, value);
-    }
+    public Rectangle AbsoluteBoundary { get; private set; }
 
     /// <summary>
     /// Indicates whether the <see cref="Led" /> is about to change it's color.
@@ -132,7 +125,31 @@ public sealed class Led : Placeable
     {
         base.UpdateActualPlaceableData();
 
-        AbsoluteBoundary = Boundary.Translate(Device.Location);
+        // Parent instead of Device, this already runs in the base constructor
+        AbsoluteBoundary = Boundary.Translate(Parent!.Location);
+    }
+
+    /// <inheritdoc />
+    protected override void OnBoundaryChanged()
+    {
+        base.OnBoundaryChanged();
+
+        // ReSharper disable once ExplicitCallerInfoArgument
+        OnPropertyChanged(nameof(AbsoluteBoundary));
+    }
+
+    /// <inheritdoc />
+    protected override void OnParentBoundaryChanged()
+    {
+        Rectangle boundary = Boundary;
+        Rectangle absoluteBoundary = AbsoluteBoundary;
+
+        base.OnParentBoundaryChanged();
+
+        // a moved device doesn't change the boundary, only the absolute one
+        if ((Boundary == boundary) && (AbsoluteBoundary != absoluteBoundary))
+            // ReSharper disable once ExplicitCallerInfoArgument
+            OnPropertyChanged(nameof(AbsoluteBoundary));
     }
 
     /// <summary>

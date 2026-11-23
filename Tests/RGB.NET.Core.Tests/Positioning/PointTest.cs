@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Positioning;
@@ -28,10 +28,19 @@ public class PointTest
     }
 
     [TestMethod]
-    public void InvalidEqualsInvalid()
+    public void NaNEqualsNaN()
     {
-        Assert.IsTrue(Point.Invalid == new Point(float.NaN, float.NaN));
-        Assert.AreEqual(Point.Invalid.GetHashCode(), new Point(float.NaN, float.NaN).GetHashCode());
+        Assert.IsTrue(new Point(float.NaN, float.NaN) == new Point(float.NaN, float.NaN));
+        Assert.AreEqual(new Point(float.NaN, float.NaN).GetHashCode(), new Point(float.NaN, float.NaN).GetHashCode());
+    }
+
+    [TestMethod]
+    public void DivideByZeroFollowsFloatRules()
+    {
+        Point result = new Point(1, 0) / new Point(0, 0);
+
+        Assert.AreEqual(float.PositiveInfinity, result.X);
+        Assert.IsTrue(float.IsNaN(result.Y));
     }
 
     [TestMethod]

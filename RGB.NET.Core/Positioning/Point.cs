@@ -14,16 +14,6 @@ namespace RGB.NET.Core;
 [DebuggerDisplay("[X: {X}, Y: {Y}]")]
 public readonly record struct Point(float X, float Y)
 {
-    #region Constants
-
-    private static readonly Point INVALID = new(float.NaN, float.NaN);
-    /// <summary>
-    /// Gets a [NaN,NaN]-Point.
-    /// </summary>
-    public static ref readonly Point Invalid => ref INVALID;
-
-    #endregion
-
     #region Methods
 
     /// <summary>
@@ -83,11 +73,7 @@ public readonly record struct Point(float X, float Y)
     /// <param name="point1">The first <see cref="Point"/>.</param>
     /// <param name="point2">The second <see cref="Point"/>.</param>
     /// <returns>A new <see cref="Point"/> representing the division of the two provided <see cref="Point"/>.</returns>
-    public static Point operator /(Point point1, Point point2)
-    {
-        if (point2.X.EqualsInTolerance(0) || point2.Y.EqualsInTolerance(0)) return Invalid;
-        return new Point(point1.X / point2.X, point1.Y / point2.Y);
-    }
+    public static Point operator /(Point point1, Point point2) => new(point1.X / point2.X, point1.Y / point2.Y);
 
     /// <summary>
     /// Returns a new <see cref="Point"/> representing the multiplication of the <see cref="Point"/> and the provided <see cref="Scale"/>.

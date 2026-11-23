@@ -14,16 +14,6 @@ namespace RGB.NET.Core;
 [DebuggerDisplay("[Width: {Width}, Height: {Height}]")]
 public readonly record struct Size(float Width, float Height)
 {
-    #region Constants
-
-    private static readonly Size INVALID = new(float.NaN, float.NaN);
-    /// <summary>
-    /// Gets a [NaN,NaN]-Size.
-    /// </summary>
-    public static ref readonly Size Invalid => ref INVALID;
-
-    #endregion
-
     #region Constructors
 
     /// <summary>
@@ -103,9 +93,7 @@ public readonly record struct Size(float Width, float Height)
     /// <param name="size1">The first <see cref="Size"/>.</param>
     /// <param name="size2">The second <see cref="Size"/>.</param>
     /// <returns>A new <see cref="Size"/> representing the division of the two provided <see cref="Size"/>.</returns>
-    public static Size operator /(Size size1, Size size2)
-        => size2.Width.EqualsInTolerance(0) || size2.Height.EqualsInTolerance(0)
-               ? Invalid : new Size(size1.Width / size2.Width, size1.Height / size2.Height);
+    public static Size operator /(Size size1, Size size2) => new(size1.Width / size2.Width, size1.Height / size2.Height);
 
     /// <summary>
     /// Returns a new <see cref="Size"/> representing the division of the <see cref="Size"/> and the provided factor.
@@ -113,7 +101,7 @@ public readonly record struct Size(float Width, float Height)
     /// <param name="size">The <see cref="Size"/>.</param>
     /// <param name="factor">The factor by which the <see cref="Size"/> should be divided.</param>
     /// <returns>A new <see cref="Size"/> representing the division of the <see cref="Size"/> and the provided factor.</returns>
-    public static Size operator /(Size size, float factor) => factor.EqualsInTolerance(0) ? Invalid : new Size(size.Width / factor, size.Height / factor);
+    public static Size operator /(Size size, float factor) => new(size.Width / factor, size.Height / factor);
 
     /// <summary>
     /// Returns a new <see cref="Size"/> representing the multiplication of the <see cref="Size"/> and the specified <see cref="Scale"/>.

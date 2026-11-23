@@ -185,6 +185,7 @@ public abstract class AbstractRGBDevice<TDeviceInfo> : Placeable, IRGBDevice<TDe
 
         Led led = new(this, ledId, location, size, customData ?? GetLedCustomData(ledId));
         LedMapping.Add(ledId, led);
+        UpdateImplicitSize();
         return led;
     }
 
@@ -195,7 +196,15 @@ public abstract class AbstractRGBDevice<TDeviceInfo> : Placeable, IRGBDevice<TDe
         if (!LedMapping.TryGetValue(ledId, out Led? led)) return null;
 
         LedMapping.Remove(ledId);
+        led.ReleaseParent();
+        UpdateImplicitSize();
         return led;
+    }
+
+    private void UpdateImplicitSize()
+    {
+        Rectangle ledRectangle = new(LedMapping.Values.Select(x => new Rectangle(x.Location, x.Size)));
+        SetImplicitSize(new Size(ledRectangle.Location.X + ledRectangle.Size.Width, ledRectangle.Location.Y + ledRectangle.Size.Height));
     }
 
     /// <summary>
@@ -208,18 +217,7 @@ public abstract class AbstractRGBDevice<TDeviceInfo> : Placeable, IRGBDevice<TDe
     /// <summary>
     /// Called when the device is attached to a surface.
     /// </summary>
-    /// <remarks> 
-    /// When overriden base should be called to validate boundries.
-    /// </remarks>
-    protected virtual void OnAttached()
-    {
-        if (Location == Point.Invalid) Location = new Point(0, 0);
-        if (Size == Size.Invalid)
-        {
-            Rectangle ledRectangle = new(this.Select(x => x.Boundary));
-            Size = ledRectangle.Size + new Size(ledRectangle.Location.X, ledRectangle.Location.Y);
-        }
-    }
+    protected virtual void OnAttached() { }
 
     /// <summary>
     /// Called when the device is detached from a surface.
