@@ -297,9 +297,8 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         lock (_collectionLock)
         {
             ObjectDisposedException.ThrowIf(_isDisposed, this);
-            if (device.Surface != null) throw new InvalidOperationException($"The device '{device.Id}' is already attached to a surface.");
+            if (!((RGBDevice)device).TrySetSurface(null, this)) throw new InvalidOperationException($"The device '{device.Id}' is already attached to a surface.");
 
-            device.Surface = this;
             device.BoundaryChanged += DeviceOnBoundaryChanged;
             device.LedsChanged += DeviceOnLedsChanged;
             Devices = Devices.Add(device);
@@ -327,7 +326,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             Devices = Devices.Remove(device);
             device.BoundaryChanged -= DeviceOnBoundaryChanged;
             device.LedsChanged -= DeviceOnLedsChanged;
-            device.Surface = null;
+            ((RGBDevice)device).TrySetSurface(this, null);
             layoutVersion = Interlocked.Increment(ref _layoutVersion);
         }
 

@@ -39,14 +39,9 @@ public abstract class RGBDevice : Placeable, IRGBDevice
         internal set => _provider = value;
     }
 
-    /// <inheritdoc cref="IRGBDevice.Surface" />
-    public RGBSurface? Surface { get; private set; }
-
-    RGBSurface? IRGBDevice.Surface
-    {
-        get => Surface;
-        set => Surface = value;
-    }
+    private RGBSurface? _surface;
+    /// <inheritdoc />
+    public RGBSurface? Surface => Volatile.Read(ref _surface);
 
     /// <inheritdoc />
     public DeviceConnectionState ConnectionState { get; private set; }
@@ -302,6 +297,15 @@ public abstract class RGBDevice : Placeable, IRGBDevice
 
         ConnectionChanged?.Invoke(this, new DeviceConnectionChangedEventArgs(this, oldState, state, reason, exception));
     }
+
+    /// <summary>
+    /// Changes the <see cref="Surface"/> if it's still the expected one.
+    /// </summary>
+    /// <param name="expected">The surface the device is expected to be attached to.</param>
+    /// <param name="surface">The new surface.</param>
+    /// <returns><c>true</c> if the surface was changed; otherwise, <c>false</c>.</returns>
+    internal bool TrySetSurface(RGBSurface? expected, RGBSurface? surface)
+        => Interlocked.CompareExchange(ref _surface, surface, expected) == expected;
 
     /// <inheritdoc />
     protected override void OnLayoutChanged()

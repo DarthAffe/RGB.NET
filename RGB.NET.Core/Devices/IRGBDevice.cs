@@ -31,7 +31,7 @@ public interface IRGBDevice : IPlaceable
     /// <summary>
     /// Gets the surface this device is attached to.
     /// </summary>
-    RGBSurface? Surface { get; internal set; }
+    RGBSurface? Surface { get; }
 
     /// <summary>
     /// Gets the connection state of the device.
