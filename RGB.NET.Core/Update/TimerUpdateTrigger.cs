@@ -1,53 +1,78 @@
-﻿// ReSharper disable MemberCanBePrivate.Global
-
-using System;
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace RGB.NET.Core;
 
-/// <inheritdoc cref="IUpdateTrigger" />
 /// <summary>
-/// Represents an update trigger that triggers in a set interval.
+/// Represents an update trigger that requests updates in a set interval.
 /// </summary>
-public sealed class TimerUpdateTrigger : AbstractBindable, IUpdateTrigger
+/// <remarks>
+/// Updates are requested on a dedicated thread against absolute deadlines, so the interval is kept on average without drifting.
+/// If an update takes so long that the trigger falls more than one interval behind, the missed updates are skipped and counted in <see cref="SkippedFrames"/>.
+/// </remarks>
+public sealed class TimerUpdateTrigger : IUpdateTrigger
 {
     #region Properties & Fields
 
     private readonly Lock _lock = new();
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger _logger;
+    private readonly double _timestampTicksPerTimeSpanTick;
+
+    private volatile Run? _run;
+    private volatile DeadlineWaiter? _waiter;
+    private long _intervalTicks;
+    private int _isIntervalChanged;
+    private long _lastFrameDurationTicks;
+    private long _skippedFrames;
+    private bool _isDisposed;
 
     /// <summary>
-    /// Gets or sets the update loop of this trigger.
+    /// Gets or sets the time between two updates.
     /// </summary>
-    private Task? _updateTask;
-
-    /// <summary>
-    /// Gets or sets the cancellation token source used to create the cancellation token checked by the <see cref="_updateTask"/>.
-    /// </summary>
-    private CancellationTokenSource? _updateTokenSource;
-
-    /// <summary>
-    /// Gets or sets the cancellation token checked by the <see cref="_updateTask"/>.
-    /// </summary>
-    private CancellationToken _updateToken;
-
-    private double _updateFrequency = 1.0 / 30.0;
-    /// <summary>
-    /// Gets or sets the update-frequency in seconds. (Calculate by using '1.0 / updates per second')
-    /// </summary>
-    public double UpdateFrequency
+    public TimeSpan Interval
     {
-        get => _updateFrequency;
-        set => SetProperty(ref _updateFrequency, value);
+        get => TimeSpan.FromTicks(Volatile.Read(ref _intervalTicks));
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(value, TimeSpan.Zero);
+
+            Volatile.Write(ref _intervalTicks, value.Ticks);
+            Volatile.Write(ref _isIntervalChanged, 1);
+            _waiter?.Wake();
+        }
     }
 
     /// <summary>
-    /// Gets the time it took the last update-loop cycle to run.
+    /// Gets the time the last update took.
     /// </summary>
-    public double LastUpdateTime { get; private set; }
+    public TimeSpan LastFrameDuration => TimeSpan.FromTicks(Volatile.Read(ref _lastFrameDurationTicks));
+
+    /// <summary>
+    /// Gets the number of updates that were skipped because the trigger fell behind.
+    /// </summary>
+    public long SkippedFrames => Volatile.Read(ref _skippedFrames);
 
     /// <inheritdoc />
-    public bool IsRunning => _updateTask != null;
+    public bool IsRunning => _run != null;
+
+    /// <summary>
+    /// Gets a bool indicating if the trigger waits on a high resolution timer.
+    /// </summary>
+    internal bool IsHighResolution => _waiter?.IsHighResolution ?? false;
+
+    /// <summary>
+    /// Gets or sets the time dispose waits for the thread to stop.
+    /// </summary>
+    internal TimeSpan StopTimeout { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Occurs on the trigger thread right before it waits, with the time until the next update.
+    /// </summary>
+    internal event Action<TimeSpan>? Waiting;
 
     #endregion
 
@@ -63,11 +88,17 @@ public sealed class TimerUpdateTrigger : AbstractBindable, IUpdateTrigger
     /// <summary>
     /// Initializes a new instance of the <see cref="TimerUpdateTrigger"/> class.
     /// </summary>
-    /// <param name="autostart">A value indicating if the trigger should automatically <see cref="Start"/> right after construction.</param>
-    public TimerUpdateTrigger(bool autostart = true)
+    /// <param name="interval">The time between two updates.</param>
+    /// <param name="timeProvider">The time provider used for all deadlines. <see cref="TimeProvider.System"/> if <c>null</c>.</param>
+    /// <param name="logger">The logger to write to.</param>
+    public TimerUpdateTrigger(TimeSpan interval, TimeProvider? timeProvider = null, ILogger? logger = null)
     {
-        if (autostart)
-            Start();
+        ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(interval, TimeSpan.Zero);
+
+        this._intervalTicks = interval.Ticks;
+        this._timeProvider = timeProvider ?? TimeProvider.System;
+        this._logger = logger ?? NullLogger.Instance;
+        this._timestampTicksPerTimeSpanTick = (double)_timeProvider.TimestampFrequency / TimeSpan.TicksPerSecond;
     }
 
     #endregion
@@ -75,74 +106,169 @@ public sealed class TimerUpdateTrigger : AbstractBindable, IUpdateTrigger
     #region Methods
 
     /// <summary>
-    /// Starts the trigger if needed, causing it to performing updates.
+    /// Creates a <see cref="TimerUpdateTrigger"/> requesting the specified number of updates per second.
     /// </summary>
+    /// <param name="updatesPerSecond">The number of updates per second.</param>
+    /// <param name="timeProvider">The time provider used for all deadlines. <see cref="TimeProvider.System"/> if <c>null</c>.</param>
+    /// <param name="logger">The logger to write to.</param>
+    /// <returns>The trigger.</returns>
+    public static TimerUpdateTrigger FromRate(double updatesPerSecond, TimeProvider? timeProvider = null, ILogger? logger = null)
+    {
+        if (!double.IsFinite(updatesPerSecond) || (updatesPerSecond <= 0)) throw new ArgumentOutOfRangeException(nameof(updatesPerSecond), "The number of updates per second needs to be positive.");
+
+        return new TimerUpdateTrigger(TimeSpan.FromTicks(Math.Max(1, (long)Math.Round(TimeSpan.TicksPerSecond / updatesPerSecond))), timeProvider, logger);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The first update is requested right away.
+    /// </remarks>
     public void Start()
     {
         lock (_lock)
         {
-            if (_updateTask == null)
-            {
-                _updateTokenSource?.Dispose();
-                _updateTokenSource = new CancellationTokenSource();
-                _updateTask = Task.Factory.StartNew(UpdateLoop, (_updateToken = _updateTokenSource.Token), TaskCreationOptions.LongRunning, TaskScheduler.Default);
-            }
-        }
-    }
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            if (_run != null) return;
 
-    /// <summary>
-    /// Stops the trigger if running, causing it to stop performing updates.
-    /// </summary>
-    public void Stop()
-    {
-        lock (_lock)
-        {
-            if (_updateTask != null)
+            DeadlineWaiter waiter = _waiter ??= new DeadlineWaiter(_timeProvider);
+            Volatile.Write(ref _isIntervalChanged, 0);
+
+            Run run = new();
+            run.Thread = new Thread(() => Loop(run, waiter))
             {
-                _updateTokenSource?.Cancel();
-                try
-                {
-                    // ReSharper disable once MethodSupportsCancellation
-                    _updateTask.Wait();
-                }
-                catch (AggregateException)
-                {
-                    // ignored
-                }
-                finally
-                {
-                    _updateTask.Dispose();
-                    _updateTask = null;
-                }
-            }
+                IsBackground = true,
+                Name = "RGB.NET timer update trigger"
+            };
+            _run = run;
+            run.Thread.Start();
         }
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// If called from an update request, the trigger stops after it returns.
+    /// </remarks>
     public Task StopAsync(CancellationToken cancellationToken = default)
     {
-        Stop();
-        return Task.CompletedTask;
+        Run? run;
+        DeadlineWaiter? waiter;
+        lock (_lock)
+        {
+            run = _run;
+            waiter = _waiter;
+            _run = null;
+        }
+
+        if (run == null) return Task.CompletedTask;
+
+        run.IsStopRequested = true;
+        waiter?.Wake();
+
+        if (Thread.CurrentThread == run.Thread) return Task.CompletedTask;
+        return run.Exited.Task.WaitAsync(cancellationToken);
     }
 
-    private void UpdateLoop()
+    private void Loop(Run run, DeadlineWaiter waiter)
     {
-        using (TimerHelper.RequestHighResolutionTimer())
-            while (!_updateToken.IsCancellationRequested)
-                LastUpdateTime = TimerHelper.Execute(TimerExecute, UpdateFrequency * 1000);
+        try
+        {
+            long? last = null;
+            while (!run.IsStopRequested)
+            {
+                long now = _timeProvider.GetTimestamp();
+                long next = last.HasValue ? GetNextDeadline(last.Value, now) : now;
+
+                if (next > now)
+                {
+                    TimeSpan wait = _timeProvider.GetElapsedTime(now, next);
+                    waiter.Arm(wait);
+                    Waiting?.Invoke(wait);
+                    waiter.Wait();
+                    continue;
+                }
+
+                last = next;
+                long start = _timeProvider.GetTimestamp();
+                try
+                {
+                    UpdateRequested?.Invoke(this, new UpdateRequest());
+                }
+                catch (Exception ex)
+                {
+                    _logger.UpdateTriggerFailed(ex, nameof(TimerUpdateTrigger));
+                }
+
+                Volatile.Write(ref _lastFrameDurationTicks, _timeProvider.GetElapsedTime(start).Ticks);
+            }
+        }
+        finally
+        {
+            run.Exited.TrySetResult();
+        }
     }
 
-    private void TimerExecute() => UpdateRequested?.Invoke(this, new UpdateRequest());
-
-    /// <inheritdoc />
-    public void Dispose() => Stop();
-
-    /// <inheritdoc />
-    public ValueTask DisposeAsync()
+    private long GetNextDeadline(long last, long now)
     {
-        Stop();
-        return ValueTask.CompletedTask;
+        long interval = Math.Max(1, (long)(Interval.Ticks * _timestampTicksPerTimeSpanTick));
+        long next = last + interval;
+
+        // a new interval starts a new schedule, nothing was missed
+        if (Interlocked.Exchange(ref _isIntervalChanged, 0) == 1)
+            return Math.Max(next, now);
+
+        long behind = now - next;
+        if (behind < interval) return next;
+
+        long missed = behind / interval;
+        Interlocked.Add(ref _skippedFrames, missed);
+        return next + (missed * interval);
+    }
+
+    /// <inheritdoc />
+    /// <summary>
+    /// Stops the trigger and waits up to five seconds for the thread to exit.
+    /// </summary>
+    public void Dispose()
+    {
+        MarkDisposed();
+
+        if (StopAsync().Wait(StopTimeout))
+            _waiter?.Dispose();
+        else
+            _logger.UpdateTriggerStopTimedOut(nameof(TimerUpdateTrigger), StopTimeout);
+    }
+
+    /// <inheritdoc />
+    /// <summary>
+    /// Stops the trigger and waits up to five seconds for the thread to exit.
+    /// </summary>
+    public async ValueTask DisposeAsync()
+    {
+        MarkDisposed();
+
+        try
+        {
+            await StopAsync().WaitAsync(StopTimeout).ConfigureAwait(false);
+            _waiter?.Dispose();
+        }
+        catch (TimeoutException)
+        {
+            _logger.UpdateTriggerStopTimedOut(nameof(TimerUpdateTrigger), StopTimeout);
+        }
+    }
+
+    private void MarkDisposed()
+    {
+        lock (_lock)
+            _isDisposed = true;
     }
 
     #endregion
+
+    private sealed class Run
+    {
+        public TaskCompletionSource Exited { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public Thread? Thread { get; set; }
+        public volatile bool IsStopRequested;
+    }
 }
