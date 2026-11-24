@@ -590,34 +590,23 @@ public class RGBSurfaceTest
     }
 
     [TestMethod]
-    public void NestedFrameLeavesTheEventsToTheOuterFrame()
+    public void UpdateInsideAFrameThrows()
     {
         using RGBSurface surface = new();
         TestDevice device = TestDevice.CreateRow(1);
         surface.Attach(device);
-        List<string> events = [];
-        int depth = 0;
-        surface.Updating += (_, _) =>
-        {
-            if (++depth == 1)
-                surface.Update(UpdateFlags.SkipCommit);
-        };
-        bool isMoved = false;
-        surface.AddRenderer(new TestRenderer(0, (in FrameContext _) =>
-        {
-            // moves the device only in the nested frame
-            if ((depth == 2) && !isMoved)
-            {
-                isMoved = true;
-                device.Location += new Point(1, 0);
-            }
-        }));
-        surface.Updated += (_, _) => events.Add("updated");
-        surface.LayoutChanged += (_, _) => events.Add("layout");
+        Exception fromHandler = null;
+        Exception fromRenderer = null;
+        int updated = 0;
+        surface.Updating += (_, _) => fromHandler = Assert.ThrowsExactly<InvalidOperationException>(() => surface.Update());
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext _) => fromRenderer = Assert.ThrowsExactly<InvalidOperationException>(() => surface.Update())));
+        surface.Updated += (_, _) => updated++;
 
         surface.Update();
 
-        CollectionAssert.AreEqual(new[] { "updated", "updated", "layout" }, events);
+        Assert.IsNotNull(fromHandler);
+        Assert.IsNotNull(fromRenderer);
+        Assert.AreEqual(1, updated);
     }
 
     #endregion

@@ -45,7 +45,6 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     private long _frameNumber;
     private long _firstFrameTimestamp;
     private long _lastFrameTimestamp;
-    private int _frameDepth;
     private List<Action>? _deferredEvents;
     private volatile bool _isDisposed;
 
@@ -158,6 +157,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Renders and commits one frame on the calling thread.
     /// </summary>
     /// <param name="flags">The options of the frame.</param>
+    /// <exception cref="InvalidOperationException">Thrown if called from inside a frame, for example from a renderer or an update event.</exception>
     public void Update(UpdateFlags flags = UpdateFlags.None)
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
@@ -169,24 +169,21 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
 
     private void RunFrame(IUpdateTrigger? trigger, UpdateFlags flags)
     {
-        List<Action>? deferredEvents = null;
+        if (_frameLock.IsHeldByCurrentThread) throw new InvalidOperationException("A frame can't be started from inside a frame.");
+
+        List<Action>? deferredEvents;
         lock (_frameLock)
         {
             if (_isDisposed) return;
 
-            _frameDepth++;
             try
             {
                 RenderFrame(trigger, flags);
             }
             finally
             {
-                // a frame started from inside a frame leaves the events to the outer one
-                if (--_frameDepth == 0)
-                {
-                    deferredEvents = _deferredEvents;
-                    _deferredEvents = null;
-                }
+                deferredEvents = _deferredEvents;
+                _deferredEvents = null;
             }
         }
 
