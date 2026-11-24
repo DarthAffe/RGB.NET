@@ -1,4 +1,5 @@
 ﻿using System;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
 
@@ -6,12 +7,17 @@ namespace RGB.NET.Core;
 /// Represents a generic RGB-device.
 /// </summary>
 /// <remarks>
-/// The interface has internal members, so it's only implemented by devices derived from <see cref="Provider.RGBDevice{TDeviceInfo,TKey}"/>.
+/// The interface has internal members, so it's only implemented by devices derived from <see cref="RGBDevice{TDeviceInfo,TKey}"/>.
 /// Devices are owned and disposed by their provider.
 /// </remarks>
 public interface IRGBDevice : IPlaceable
 {
     #region Properties
+
+    /// <summary>
+    /// Gets the device as the <see cref="RGBDevice"/> it is.
+    /// </summary>
+    internal RGBDevice Implementation { get; }
 
     /// <summary>
     /// Gets the stable id of the device. Use it to persist settings and layouts.

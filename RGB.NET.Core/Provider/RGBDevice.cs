@@ -26,6 +26,8 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     /// </summary>
     internal SlotSet Slots => Volatile.Read(ref _slots);
 
+    RGBDevice IRGBDevice.Implementation => this;
+
     /// <inheritdoc />
     public DeviceId Id { get; }
 

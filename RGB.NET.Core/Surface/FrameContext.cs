@@ -1,5 +1,4 @@
 using System;
-using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
 
@@ -57,7 +56,7 @@ public readonly ref struct FrameContext
     /// </remarks>
     /// <param name="device">The device to get the colors of.</param>
     /// <returns>The colors to write to.</returns>
-    public Span<Color> GetColors(IRGBDevice device) => ((RGBDevice)device).Slots.Requested;
+    public Span<Color> GetColors(IRGBDevice device) => device.Implementation.Slots.Requested;
 
     #endregion
 }

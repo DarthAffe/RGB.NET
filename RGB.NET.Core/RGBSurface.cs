@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
 
@@ -214,7 +213,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         {
             if (_clearBeforeRender)
                 foreach (IRGBDevice device in devices)
-                    ((RGBDevice)device).Slots.Requested.AsSpan().Fill(Color.Transparent);
+                    device.Implementation.Slots.Requested.AsSpan().Fill(Color.Transparent);
 
             Render(new FrameContext(this, time, flags, devices.AsSpan()), renderers);
         }
@@ -267,7 +266,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         {
             try
             {
-                ((RGBDevice)device).Commit(flush);
+                device.Implementation.Commit(flush);
             }
             catch (Exception ex)
             {
@@ -297,7 +296,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         lock (_collectionLock)
         {
             ObjectDisposedException.ThrowIf(_isDisposed, this);
-            if (!((RGBDevice)device).TrySetSurface(null, this)) throw new InvalidOperationException($"The device '{device.Id}' is already attached to a surface.");
+            if (!device.Implementation.TrySetSurface(null, this)) throw new InvalidOperationException($"The device '{device.Id}' is already attached to a surface.");
 
             device.BoundaryChanged += DeviceOnBoundaryChanged;
             device.LedsChanged += DeviceOnLedsChanged;
@@ -326,7 +325,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             Devices = Devices.Remove(device);
             device.BoundaryChanged -= DeviceOnBoundaryChanged;
             device.LedsChanged -= DeviceOnLedsChanged;
-            ((RGBDevice)device).TrySetSurface(this, null);
+            device.Implementation.TrySetSurface(this, null);
             layoutVersion = Interlocked.Increment(ref _layoutVersion);
         }
 

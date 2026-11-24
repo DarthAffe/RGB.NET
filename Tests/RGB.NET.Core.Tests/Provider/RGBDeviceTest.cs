@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Tests.TestDevices;
 
@@ -27,6 +28,15 @@ public class RGBDeviceTest
     #endregion
 
     #region Tests
+
+    [TestMethod]
+    public void DeviceInterfaceCantBeImplementedOutsideOfCore()
+    {
+        PropertyInfo implementation = typeof(IRGBDevice).GetProperty(nameof(IRGBDevice.Implementation), BindingFlags.Instance | BindingFlags.NonPublic);
+
+        Assert.IsNotNull(implementation);
+        Assert.IsTrue(implementation.GetMethod.IsAssembly);
+    }
 
     [TestMethod]
     public void InitializeCanOnlyBeCalledOnce()
