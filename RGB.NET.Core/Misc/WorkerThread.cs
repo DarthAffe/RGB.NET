@@ -1,0 +1,191 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace RGB.NET.Core;
+
+/// <summary>
+/// Represents a dedicated background thread that can be started and stopped, and waits through a <see cref="DeadlineWaiter"/>.
+/// </summary>
+/// <remarks>
+/// The owner only implements one run of the thread. It has to return once <see cref="Run.IsStopRequested"/> is set.
+/// </remarks>
+internal sealed class WorkerThread
+{
+    #region Properties & Fields
+
+    private readonly Lock _lock = new();
+    private readonly object _owner;
+    private readonly string _name;
+    private readonly Action<Run> _run;
+    private readonly Action<TimeSpan> _onStopTimedOut;
+
+    private volatile Run? _current;
+    private bool _isDisposed;
+
+    /// <summary>
+    /// Gets the waiter the thread waits on. <see cref="StopAsync"/> wakes it.
+    /// </summary>
+    public DeadlineWaiter Waiter { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the thread is started and not stopped yet.
+    /// </summary>
+    public bool IsRunning => _current != null;
+
+    /// <summary>
+    /// Gets or sets the time dispose waits for the thread to stop.
+    /// </summary>
+    public TimeSpan StopTimeout { get; set; } = TimeSpan.FromSeconds(5);
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="WorkerThread"/> class.
+    /// </summary>
+    /// <param name="owner">The object owning the thread, named in <see cref="ObjectDisposedException"/>s.</param>
+    /// <param name="name">The name of the thread.</param>
+    /// <param name="timeProvider">The time provider the waiter is based on.</param>
+    /// <param name="run">One run of the thread.</param>
+    /// <param name="onStopTimedOut">Called if dispose gave up waiting for the thread.</param>
+    public WorkerThread(object owner, string name, TimeProvider timeProvider, Action<Run> run, Action<TimeSpan> onStopTimedOut)
+    {
+        this._owner = owner;
+        this._name = name;
+        this._run = run;
+        this._onStopTimedOut = onStopTimedOut;
+
+        Waiter = new DeadlineWaiter(timeProvider);
+    }
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Starts the thread if it isn't running.
+    /// </summary>
+    /// <returns><c>true</c> if the thread was started; <c>false</c> if it was already running.</returns>
+    public bool Start()
+    {
+        lock (_lock)
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, _owner);
+            if (_current != null) return false;
+
+            Run run = new();
+            run.Thread = new Thread(() => Execute(run))
+            {
+                IsBackground = true,
+                Name = _name
+            };
+            _current = run;
+            run.Thread.Start();
+            return true;
+        }
+    }
+
+    private void Execute(Run run)
+    {
+        try
+        {
+            _run(run);
+        }
+        finally
+        {
+            run.Exited.TrySetResult();
+        }
+    }
+
+    /// <summary>
+    /// Stops the thread. The returned task completes after the thread has exited.
+    /// </summary>
+    /// <remarks>
+    /// If called from the thread itself, it exits once the current run returns.
+    /// </remarks>
+    /// <param name="cancellationToken">The token to cancel waiting for the thread.</param>
+    /// <returns>A task that completes when the thread has exited.</returns>
+    public Task StopAsync(CancellationToken cancellationToken = default)
+    {
+        Run? run;
+        lock (_lock)
+        {
+            run = _current;
+            _current = null;
+        }
+
+        if (run == null) return Task.CompletedTask;
+
+        run.IsStopRequested = true;
+        Waiter.Wake();
+
+        if (Thread.CurrentThread == run.Thread) return Task.CompletedTask;
+        return run.Exited.Task.WaitAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit. The thread can't be started again.
+    /// </summary>
+    public void Dispose()
+    {
+        MarkDisposed();
+
+        if (StopAsync().Wait(StopTimeout))
+            Waiter.Dispose();
+        else
+            _onStopTimedOut(StopTimeout);
+    }
+
+    /// <summary>
+    /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit. The thread can't be started again.
+    /// </summary>
+    /// <returns>A task that completes when the thread is disposed.</returns>
+    public async ValueTask DisposeAsync()
+    {
+        MarkDisposed();
+
+        try
+        {
+            await StopAsync().WaitAsync(StopTimeout).ConfigureAwait(false);
+            Waiter.Dispose();
+        }
+        catch (TimeoutException)
+        {
+            _onStopTimedOut(StopTimeout);
+        }
+    }
+
+    private void MarkDisposed()
+    {
+        lock (_lock)
+            _isDisposed = true;
+    }
+
+    #endregion
+
+    /// <summary>
+    /// Represents one run of a <see cref="WorkerThread"/>.
+    /// </summary>
+    public sealed class Run
+    {
+        #region Properties & Fields
+
+        private volatile bool _isStopRequested;
+
+        /// <summary>
+        /// Gets a value indicating whether the run has to return.
+        /// </summary>
+        public bool IsStopRequested
+        {
+            get => _isStopRequested;
+            internal set => _isStopRequested = value;
+        }
+
+        internal Thread? Thread { get; set; }
+        internal TaskCompletionSource Exited { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        #endregion
+    }
+}

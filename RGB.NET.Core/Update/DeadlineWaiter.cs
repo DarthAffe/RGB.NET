@@ -30,7 +30,7 @@ internal sealed partial class DeadlineWaiter : IDisposable
     private readonly NativeWaitHandle? _waitableTimer;
     private readonly WaitHandle[]? _waitHandles;
 
-    private TimeSpan _timeout;
+    private TimeSpan _timeout = Timeout.InfiniteTimeSpan;
 
     /// <summary>
     /// Gets a bool indicating if a high resolution waitable timer is used.
@@ -70,16 +70,21 @@ internal sealed partial class DeadlineWaiter : IDisposable
     /// <summary>
     /// Sets the timeout of the next <see cref="Wait"/>. Must be called on the waiting thread.
     /// </summary>
-    /// <param name="timeout">The positive timeout.</param>
+    /// <param name="timeout">The positive timeout, or <see cref="Timeout.InfiniteTimeSpan"/> to wait only for <see cref="Wake"/>.</param>
     public void Arm(TimeSpan timeout)
     {
         if (_timer != null)
             _timer.Change(timeout, Timeout.InfiniteTimeSpan);
         else if (_waitableTimer != null)
         {
-            // negative values are relative, in 100ns units like TimeSpan ticks
-            long dueTime = -timeout.Ticks;
-            SetWaitableTimer(_waitableTimer.SafeWaitHandle, dueTime, 0, 0, 0, false);
+            if (timeout == Timeout.InfiniteTimeSpan)
+                CancelWaitableTimer(_waitableTimer.SafeWaitHandle);
+            else
+            {
+                // negative values are relative, in 100ns units like TimeSpan ticks
+                long dueTime = -timeout.Ticks;
+                SetWaitableTimer(_waitableTimer.SafeWaitHandle, dueTime, 0, 0, 0, false);
+            }
         }
         else
             _timeout = timeout;
@@ -88,6 +93,9 @@ internal sealed partial class DeadlineWaiter : IDisposable
     /// <summary>
     /// Waits until the armed timeout is reached or <see cref="Wake"/> is called. Can return early.
     /// </summary>
+    /// <remarks>
+    /// A wake that happened since the last wait ends the next one right away, so no wake is lost.
+    /// </remarks>
     public void Wait()
     {
         if (_waitHandles != null)
@@ -103,6 +111,11 @@ internal sealed partial class DeadlineWaiter : IDisposable
     /// </summary>
     public void Wake() => _wake.Set();
 
+    /// <summary>
+    /// Drops a wake that happened since the last wait. Called by the waiting thread before it checks for work, so the check covers the dropped wake.
+    /// </summary>
+    public void Reset() => _wake.Reset();
+
     /// <inheritdoc />
     public void Dispose()
     {
@@ -116,6 +129,10 @@ internal sealed partial class DeadlineWaiter : IDisposable
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetWaitableTimer(SafeWaitHandle timer, in long dueTime, int period, nint completionRoutine, nint completionRoutineArgument, [MarshalAs(UnmanagedType.Bool)] bool resume);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CancelWaitableTimer(SafeWaitHandle timer);
 
     #endregion
 

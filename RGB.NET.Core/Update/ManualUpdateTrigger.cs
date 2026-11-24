@@ -24,20 +24,22 @@ public sealed class ManualUpdateTrigger : IUpdateTrigger
 
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
     private readonly ILogger _logger;
+    private readonly WorkerThread _worker;
 
     private long _pending;
-    private volatile Run? _run;
-    private bool _isDisposed;
 
     /// <inheritdoc />
-    public bool IsRunning => _run != null;
+    public bool IsRunning => _worker.IsRunning;
 
     /// <summary>
     /// Gets or sets the time dispose waits for the thread to stop.
     /// </summary>
-    internal TimeSpan StopTimeout { get; set; } = TimeSpan.FromSeconds(5);
+    internal TimeSpan StopTimeout
+    {
+        get => _worker.StopTimeout;
+        set => _worker.StopTimeout = value;
+    }
 
     #endregion
 
@@ -57,6 +59,9 @@ public sealed class ManualUpdateTrigger : IUpdateTrigger
     public ManualUpdateTrigger(ILoggerFactory? loggerFactory = null)
     {
         this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<ManualUpdateTrigger>();
+
+        // the waiter is never armed, it only waits for requests
+        _worker = new WorkerThread(this, "RGB.NET manual update trigger", TimeProvider.System, Loop, timeout => _logger.UpdateTriggerStopTimedOut(nameof(ManualUpdateTrigger), timeout));
     }
 
     #endregion
@@ -70,125 +75,51 @@ public sealed class ManualUpdateTrigger : IUpdateTrigger
     public void Request(UpdateFlags flags = UpdateFlags.None)
     {
         Interlocked.Or(ref _pending, PENDING | (uint)flags);
-        _run?.Signal.Set();
+        _worker.Waiter.Wake();
     }
 
     /// <inheritdoc />
-    public void Start()
-    {
-        lock (_lock)
-        {
-            ObjectDisposedException.ThrowIf(_isDisposed, this);
-            if (_run != null) return;
-
-            Run run = new();
-            run.Thread = new Thread(() => Loop(run))
-            {
-                IsBackground = true,
-                Name = "RGB.NET manual update trigger"
-            };
-            _run = run;
-            run.Thread.Start();
-        }
-    }
+    public void Start() => _worker.Start();
 
     /// <inheritdoc />
     /// <remarks>
     /// If called from an update request, the trigger stops after it returns.
     /// </remarks>
-    public Task StopAsync(CancellationToken cancellationToken = default)
+    public Task StopAsync(CancellationToken cancellationToken = default) => _worker.StopAsync(cancellationToken);
+
+    private void Loop(WorkerThread.Run run)
     {
-        Run? run;
-        lock (_lock)
+        while (!run.IsStopRequested)
         {
-            run = _run;
-            _run = null;
-        }
-
-        if (run == null) return Task.CompletedTask;
-
-        run.IsStopRequested = true;
-        run.Signal.Set();
-
-        if (Thread.CurrentThread == run.Thread) return Task.CompletedTask;
-        return run.Exited.Task.WaitAsync(cancellationToken);
-    }
-
-    private void Loop(Run run)
-    {
-        try
-        {
-            while (!run.IsStopRequested)
+            long pending = Interlocked.Exchange(ref _pending, 0);
+            if ((pending & PENDING) == 0)
             {
-                run.Signal.Reset();
+                _worker.Waiter.Wait();
+                continue;
+            }
 
-                long pending = Interlocked.Exchange(ref _pending, 0);
-                if ((pending & PENDING) == 0)
-                {
-                    run.Signal.Wait();
-                    continue;
-                }
-
-                try
-                {
-                    UpdateRequested?.Invoke(this, new UpdateRequest((UpdateFlags)(uint)pending));
-                }
-                catch (Exception ex)
-                {
-                    _logger.UpdateTriggerFailed(ex, nameof(ManualUpdateTrigger));
-                }
+            try
+            {
+                UpdateRequested?.Invoke(this, new UpdateRequest((UpdateFlags)(uint)pending));
+            }
+            catch (Exception ex)
+            {
+                _logger.UpdateTriggerFailed(ex, nameof(ManualUpdateTrigger));
             }
         }
-        finally
-        {
-            run.Exited.TrySetResult();
-        }
     }
 
     /// <inheritdoc />
     /// <summary>
     /// Stops the trigger and waits up to five seconds for the thread to exit.
     /// </summary>
-    public void Dispose()
-    {
-        MarkDisposed();
-
-        if (!StopAsync().Wait(StopTimeout))
-            _logger.UpdateTriggerStopTimedOut(nameof(ManualUpdateTrigger), StopTimeout);
-    }
+    public void Dispose() => _worker.Dispose();
 
     /// <inheritdoc />
     /// <summary>
     /// Stops the trigger and waits up to five seconds for the thread to exit.
     /// </summary>
-    public async ValueTask DisposeAsync()
-    {
-        MarkDisposed();
-
-        try
-        {
-            await StopAsync().WaitAsync(StopTimeout).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            _logger.UpdateTriggerStopTimedOut(nameof(ManualUpdateTrigger), StopTimeout);
-        }
-    }
-
-    private void MarkDisposed()
-    {
-        lock (_lock)
-            _isDisposed = true;
-    }
+    public ValueTask DisposeAsync() => _worker.DisposeAsync();
 
     #endregion
-
-    private sealed class Run
-    {
-        // never disposed, a late request must not throw
-        public ManualResetEventSlim Signal { get; } = new(false);
-        public TaskCompletionSource Exited { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        public Thread? Thread { get; set; }
-        public volatile bool IsStopRequested;
-    }
 }

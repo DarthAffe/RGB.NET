@@ -22,14 +22,9 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
     private readonly double _timestampTicksPerTimeSpanTick;
-
-    // never disposed, a late signal from a frame must not throw
-    private readonly ManualResetEventSlim _signal = new(false);
-    private readonly TaskCompletionSource _exited = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly WorkerThread _worker;
 
     private ImmutableArray<Entry> _entries = [];
-    private volatile Thread? _thread;
-    private ITimer? _timer;
     private volatile bool _isStopRequested;
     private bool _isDisposed;
 
@@ -88,12 +83,16 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// <summary>
     /// Gets a value indicating whether the thread of this loop is running.
     /// </summary>
-    public bool IsRunning => (_thread != null) && !_exited.Task.IsCompleted;
+    public bool IsRunning => _worker.IsRunning;
 
     /// <summary>
     /// Gets or sets the time dispose waits for the thread to stop.
     /// </summary>
-    internal TimeSpan StopTimeout { get; set; } = TimeSpan.FromSeconds(5);
+    internal TimeSpan StopTimeout
+    {
+        get => _worker.StopTimeout;
+        set => _worker.StopTimeout = value;
+    }
 
     /// <summary>
     /// Occurs on the loop thread right before it waits, with the time until the next deadline or <c>null</c> if there is none.
@@ -118,6 +117,8 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
         this._timeProvider = timeProvider ?? TimeProvider.System;
         this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<DeviceUpdateLoop>();
         this._timestampTicksPerTimeSpanTick = (double)_timeProvider.TimestampFrequency / TimeSpan.TicksPerSecond;
+
+        _worker = new WorkerThread(this, $"RGB.NET update loop ({name})", _timeProvider, Run, timeout => _logger.UpdateLoopStopTimedOut(Name, timeout));
     }
 
     #endregion
@@ -170,34 +171,21 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     {
         if (_isStopRequested) return;
 
-        _signal.Set();
-
-        // the new thread scans all queues anyway, so the signal can be set before
-        if (_thread == null)
+        // the new thread scans all queues anyway, so the wake can come before
+        _worker.Waiter.Wake();
+        if (!_worker.IsRunning)
             StartThread();
     }
 
-    private void Wake()
-    {
-        if (_thread != null)
-            _signal.Set();
-    }
+    private void Wake() => _worker.Waiter.Wake();
 
     private void StartThread()
     {
         lock (_lock)
         {
-            if ((_thread != null) || _isStopRequested) return;
+            if (_worker.IsRunning || _isStopRequested) return;
 
-            _timer = _timeProvider.CreateTimer(static state => ((ManualResetEventSlim)state!).Set(), _signal, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-
-            Thread thread = new(Run)
-            {
-                IsBackground = true,
-                Name = $"RGB.NET update loop ({Name})"
-            };
-            _thread = thread;
-            thread.Start();
+            _worker.Start();
         }
     }
 
@@ -211,30 +199,22 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// <returns>A task that completes when the thread has exited.</returns>
     public Task StopAsync(CancellationToken cancellationToken = default)
     {
-        Thread? thread;
         lock (_lock)
-        {
             _isStopRequested = true;
-            thread = _thread;
-        }
 
-        if (thread == null) return Task.CompletedTask;
-
-        _signal.Set();
-
-        if (Thread.CurrentThread == thread) return Task.CompletedTask;
-        return _exited.Task.WaitAsync(cancellationToken);
+        return _worker.StopAsync(cancellationToken);
     }
 
-    private void Run()
+    private void Run(WorkerThread.Run run)
     {
         _logger.UpdateLoopStarted(Name);
 
         try
         {
-            while (!_isStopRequested)
+            DeadlineWaiter waiter = _worker.Waiter;
+            while (!run.IsStopRequested)
             {
-                _signal.Reset();
+                waiter.Reset();
 
                 TimeSpan? wait;
                 try
@@ -247,19 +227,17 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
                     wait = RetryDelay;
                 }
 
-                if (_isStopRequested) break;
+                if (run.IsStopRequested) break;
                 if (wait <= TimeSpan.Zero) continue;
 
-                _timer!.Change(wait ?? Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+                waiter.Arm(wait ?? Timeout.InfiniteTimeSpan);
                 Waiting?.Invoke(wait);
-                _signal.Wait();
+                waiter.Wait();
             }
         }
         finally
         {
-            _timer?.Dispose();
             _logger.UpdateLoopStopped(Name);
-            _exited.TrySetResult();
         }
     }
 
@@ -362,34 +340,27 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// </summary>
     public void Dispose()
     {
-        if (!StopAsync().Wait(StopTimeout))
-            _logger.UpdateLoopStopTimedOut(Name, StopTimeout);
-
         MarkDisposed();
+        _worker.Dispose();
     }
 
     /// <summary>
     /// Stops the loop and waits up to five seconds for the thread to exit.
     /// </summary>
     /// <returns>A task that completes when the loop is disposed.</returns>
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
-        try
-        {
-            await StopAsync().WaitAsync(StopTimeout).ConfigureAwait(false);
-        }
-        catch (TimeoutException)
-        {
-            _logger.UpdateLoopStopTimedOut(Name, StopTimeout);
-        }
-
         MarkDisposed();
+        return _worker.DisposeAsync();
     }
 
     private void MarkDisposed()
     {
         lock (_lock)
+        {
             _isDisposed = true;
+            _isStopRequested = true;
+        }
     }
 
     #endregion
