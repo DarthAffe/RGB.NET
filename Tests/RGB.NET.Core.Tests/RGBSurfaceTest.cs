@@ -245,24 +245,20 @@ public class RGBSurfaceTest
     }
 
     [TestMethod]
-    public void FrameArgsAreReused()
+    public void FrameArgsCanBeKept()
     {
         using RGBSurface surface = new();
-        List<object> args = [];
-        List<(IUpdateTrigger trigger, UpdateFlags flags)> frames = [];
-        surface.Updating += (_, e) =>
-        {
-            args.Add(e);
-            frames.Add((e.Trigger, e.Flags));
-        };
-        surface.Updated += (_, e) => args.Add(e);
+        List<SurfaceUpdateEventArgs> updating = [];
+        List<SurfaceUpdateEventArgs> updated = [];
+        surface.Updating += (_, e) => updating.Add(e);
+        surface.Updated += (_, e) => updated.Add(e);
 
         surface.Update(UpdateFlags.FlushLeds);
         surface.Update();
 
-        Assert.AreSame(args[0], args[2]);
-        Assert.AreSame(args[1], args[3]);
-        CollectionAssert.AreEqual(new (IUpdateTrigger, UpdateFlags)[] { (null, UpdateFlags.FlushLeds), (null, UpdateFlags.None) }, frames);
+        CollectionAssert.AreEqual(new (IUpdateTrigger, UpdateFlags, long)[] { (null, UpdateFlags.FlushLeds, 1), (null, UpdateFlags.None, 2) },
+                                  updating.Select(x => (x.Trigger, x.Flags, x.Time.FrameNumber)).ToArray());
+        CollectionAssert.AreEqual(updating, updated);
     }
 
     [TestMethod]

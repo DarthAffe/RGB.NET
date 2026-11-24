@@ -35,9 +35,6 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     private readonly SynchronizationContext? _eventContext;
     private readonly bool _clearBeforeRender;
 
-    private readonly SurfaceUpdatingEventArgs _updatingArgs = new();
-    private readonly SurfaceUpdatedEventArgs _updatedArgs = new();
-
     private ImmutableArray<int> _rendererOrders = [];
     private TimerUpdateTrigger? _ownedTrigger;
     private BoundaryCache? _boundary;
@@ -103,12 +100,12 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// <summary>
     /// Occurs on the frame thread at the start of every frame.
     /// </summary>
-    public event EventHandler<SurfaceUpdatingEventArgs>? Updating;
+    public event EventHandler<SurfaceUpdateEventArgs>? Updating;
 
     /// <summary>
     /// Occurs on the frame thread at the end of every frame.
     /// </summary>
-    public event EventHandler<SurfaceUpdatedEventArgs>? Updated;
+    public event EventHandler<SurfaceUpdateEventArgs>? Updated;
 
     /// <summary>
     /// Occurs when a device was attached or detached.
@@ -198,11 +195,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         ImmutableArray<ISurfaceRenderer> renderers = Renderers;
         FrameTime time = NextFrameTime();
 
-        EventHandler<SurfaceUpdatingEventArgs>? updating = Updating;
+        EventHandler<SurfaceUpdateEventArgs>? updating = Updating;
         if (updating != null)
         {
-            _updatingArgs.Set(trigger, flags, time);
-            try { updating(this, _updatingArgs); }
+            try { updating(this, new SurfaceUpdateEventArgs(trigger, flags, time)); }
             catch (Exception ex) { LogHandlerFailed(ex, nameof(Updating)); }
         }
 
@@ -218,11 +214,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         if ((flags & UpdateFlags.SkipCommit) == 0)
             Commit(devices, (flags & UpdateFlags.FlushLeds) != 0);
 
-        EventHandler<SurfaceUpdatedEventArgs>? updated = Updated;
+        EventHandler<SurfaceUpdateEventArgs>? updated = Updated;
         if (updated != null)
         {
-            _updatedArgs.Set(trigger, flags, time);
-            try { updated(this, _updatedArgs); }
+            try { updated(this, new SurfaceUpdateEventArgs(trigger, flags, time)); }
             catch (Exception ex) { LogHandlerFailed(ex, nameof(Updated)); }
         }
     }

@@ -15,7 +15,6 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     #region Properties & Fields
 
     private SlotSet _slots = SlotSet.Empty;
-    private DeviceFrameCommittedEventArgs? _frameCommittedArgs;
     private readonly Vector128<float> _colorResolution;
     private IRGBDeviceProvider? _provider;
     private int _isFlushRequested;
@@ -81,7 +80,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     public event EventHandler<LedsChangedEventArgs>? LedsChanged;
 
     /// <inheritdoc />
-    public event EventHandler<DeviceFrameCommittedEventArgs>? FrameCommitted;
+    public event DeviceFrameCommittedHandler? FrameCommitted;
 
     #endregion
 
@@ -242,13 +241,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
         if (flush || (changedCount > 0))
             Stage(slots, flush);
 
-        EventHandler<DeviceFrameCommittedEventArgs>? frameCommitted = FrameCommitted;
-        if (frameCommitted != null)
-        {
-            DeviceFrameCommittedEventArgs args = _frameCommittedArgs ??= new DeviceFrameCommittedEventArgs(this);
-            args.Set(slots, flush, changedCount);
-            frameCommitted(this, args);
-        }
+        FrameCommitted?.Invoke(this, new DeviceFrameCommittedEventArgs(this, slots, flush, changedCount));
     }
 
     /// <summary>

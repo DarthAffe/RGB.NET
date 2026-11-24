@@ -319,17 +319,28 @@ public class RGBDeviceTest
     public void FrameCommittedIsRaisedAfterEachCommit()
     {
         TestDevice device = TestDevice.CreateRow(3);
-        List<(DeviceFrameCommittedEventArgs Args, bool IsFlush, int ChangedCount, bool[] IsChanged, Core.Color[] Output)> events = [];
-        device.FrameCommitted += (_, args) => events.Add((args, args.IsFlush, args.ChangedCount, [.. Enumerable.Range(0, args.Leds.Count).Select(args.IsChanged)], args.Output.ToArray()));
+        List<(IRGBDevice Device, LedCollection Leds, bool IsFlush, int ChangedCount, bool[] IsChanged, Core.Color[] Output)> events = [];
+        bool isOutOfRangeRejected = false;
+        device.FrameCommitted += (sender, args) =>
+        {
+            bool[] isChanged = new bool[args.Leds.Count];
+            for (int i = 0; i < isChanged.Length; i++)
+                isChanged[i] = args.IsChanged(i);
+
+            try { args.IsChanged(args.Leds.Count); }
+            catch (ArgumentOutOfRangeException) { isOutOfRangeRejected = true; }
+
+            Assert.AreSame(device, sender);
+            events.Add((args.Device, args.Leds, args.IsFlush, args.ChangedCount, isChanged, args.Output.ToArray()));
+        };
 
         device.Leds[1].Color = new Core.Color(1, 0, 0, 1);
         device.Commit(false);
         device.Commit(false);
 
         Assert.HasCount(2, events);
-        Assert.AreSame(events[0].Args, events[1].Args);
-        Assert.AreSame(device, events[0].Args.Device);
-        Assert.AreSame(device.Leds, events[0].Args.Leds);
+        Assert.AreSame(device, events[0].Device);
+        Assert.AreSame(device.Leds, events[0].Leds);
 
         Assert.IsTrue(events[0].IsFlush);
         Assert.AreEqual(1, events[0].ChangedCount);
@@ -338,7 +349,7 @@ public class RGBDeviceTest
 
         Assert.IsFalse(events[1].IsFlush);
         Assert.AreEqual(0, events[1].ChangedCount);
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => events[1].Args.IsChanged(3));
+        Assert.IsTrue(isOutOfRangeRejected);
     }
 
     [TestMethod]

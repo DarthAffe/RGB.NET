@@ -83,9 +83,9 @@ public interface IRGBDevice : IPlaceable
     /// Occurs on the frame thread after each commit of this device, with the colors handed to the update queue.
     /// </summary>
     /// <remarks>
-    /// The args are reused for every commit, so they are only valid during the handler.
+    /// The args point to the buffers of the device, so they can only be used during the handler.
     /// </remarks>
-    event EventHandler<DeviceFrameCommittedEventArgs>? FrameCommitted;
+    event DeviceFrameCommittedHandler? FrameCommitted;
 
     #endregion
 
