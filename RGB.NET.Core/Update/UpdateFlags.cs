@@ -30,9 +30,4 @@ public enum UpdateFlags
     /// Skips committing the colors to the devices.
     /// </summary>
     SkipCommit = 1 << 2,
-
-    /// <summary>
-    /// Marks an update that only keeps the devices alive.
-    /// </summary>
-    Heartbeat = 1 << 3,
 }

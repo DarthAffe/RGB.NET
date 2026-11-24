@@ -68,31 +68,9 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     /// </summary>
     internal TimeSpan? MinUpdateInterval { get; set; }
 
-    /// <summary>
-    /// Gets the number of failed writes since the last successful one.
-    /// </summary>
-    internal int ConsecutiveFailures { get; private set; }
-
-    /// <summary>
-    /// Gets the number of all failed writes.
-    /// </summary>
-    internal long FailureCount { get; private set; }
-
     string IUpdateLoopQueue.Name => Name;
     TimeSpan? IUpdateLoopQueue.MinUpdateInterval => MinUpdateInterval;
     bool IUpdateLoopQueue.HasPendingUpdate => HasPendingUpdate;
-
-    int IUpdateLoopQueue.ConsecutiveFailures
-    {
-        get => ConsecutiveFailures;
-        set => ConsecutiveFailures = value;
-    }
-
-    long IUpdateLoopQueue.FailureCount
-    {
-        get => FailureCount;
-        set => FailureCount = value;
-    }
 
     #endregion
 

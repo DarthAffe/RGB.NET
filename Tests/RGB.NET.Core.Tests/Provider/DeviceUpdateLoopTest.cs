@@ -214,14 +214,11 @@ public class DeviceUpdateLoopTest
         queue.StageAndSignal();
         queue.NextWrite();
         Assert.AreEqual(loop.RetryDelay, probe.NextWait());
-        Assert.AreEqual(1, queue.ConsecutiveFailures);
         Assert.AreEqual(1, logger.Count(3010));
 
         time.Advance(loop.RetryDelay);
         queue.NextWrite();
         Assert.IsNull(probe.NextWait());
-        Assert.AreEqual(0, queue.ConsecutiveFailures);
-        Assert.AreEqual(1, queue.FailureCount);
         Assert.AreEqual(1, logger.Count(3012));
     }
 
@@ -247,8 +244,8 @@ public class DeviceUpdateLoopTest
 
         queue.NextWrite();
         probe.NextWait();
-        Assert.AreEqual(3, queue.FailureCount);
         Assert.AreEqual(1, logger.Count(3010));
+        Assert.AreEqual(1, logger.Count(3012));
     }
 
     [TestMethod]
@@ -269,7 +266,7 @@ public class DeviceUpdateLoopTest
         Assert.IsNull(probe.NextWait());
 
         Assert.IsTrue(loop.IsRunning);
-        Assert.AreEqual(0, queue.ConsecutiveFailures);
+        Assert.AreEqual(1, logger.Count(3012));
         Assert.IsInstanceOfType<InvalidOperationException>(logger.Entries.Single(x => x.EventId == 3011).Exception);
     }
 

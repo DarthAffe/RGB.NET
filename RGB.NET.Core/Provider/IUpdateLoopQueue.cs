@@ -23,16 +23,6 @@ internal interface IUpdateLoopQueue
     bool HasPendingUpdate { get; }
 
     /// <summary>
-    /// Gets or sets the number of failed writes since the last successful one.
-    /// </summary>
-    int ConsecutiveFailures { get; set; }
-
-    /// <summary>
-    /// Gets or sets the number of all failed writes.
-    /// </summary>
-    long FailureCount { get; set; }
-
-    /// <summary>
     /// Writes the pending changes.
     /// </summary>
     /// <param name="isHeartbeat">A value indicating whether the write is a keep-alive.</param>

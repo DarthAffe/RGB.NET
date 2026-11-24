@@ -81,7 +81,7 @@ public class ManualUpdateTriggerTest
         Recorder recorder = new(trigger);
         trigger.Start();
 
-        UpdateFlags custom = (UpdateFlags)(1 << 16) | (UpdateFlags)(1 << 31) | UpdateFlags.Heartbeat;
+        UpdateFlags custom = (UpdateFlags)(1 << 16) | (UpdateFlags)(1 << 31) | UpdateFlags.SkipCommit;
         trigger.Request(custom);
 
         Assert.AreEqual(custom, recorder.Next().flags);

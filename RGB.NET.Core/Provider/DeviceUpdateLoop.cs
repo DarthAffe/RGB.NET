@@ -304,7 +304,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
             if (!entry.HasWritten) return (now, false);
 
             TimeSpan interval = Max(MinUpdateInterval, queue.MinUpdateInterval ?? TimeSpan.Zero);
-            if (queue.ConsecutiveFailures > 0)
+            if (entry.ConsecutiveFailures > 0)
                 interval = Max(interval, RetryDelay);
 
             return (entry.LastWrite + ToTimestampTicks(interval), false);
@@ -337,18 +337,15 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
 
         if (result == UpdateResult.Ok)
         {
-            if (queue.ConsecutiveFailures > 0)
-                _logger.QueueUpdateRecovered(Name, queue.Name, queue.ConsecutiveFailures);
+            if (entry.ConsecutiveFailures > 0)
+                _logger.QueueUpdateRecovered(Name, queue.Name, entry.ConsecutiveFailures);
 
-            queue.ConsecutiveFailures = 0;
+            entry.ConsecutiveFailures = 0;
             return;
         }
 
-        queue.ConsecutiveFailures++;
-        queue.FailureCount++;
-
         // only the first failure in a row is logged, the rest is counted
-        if (queue.ConsecutiveFailures > 1) return;
+        if (++entry.ConsecutiveFailures > 1) return;
 
         if (exception != null)
             _logger.QueueUpdateThrew(exception, Name, queue.Name);
@@ -406,6 +403,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
         public bool IsRemoved { get; set; }
         public bool HasWritten { get; set; }
         public long LastWrite { get; set; }
+        public int ConsecutiveFailures { get; set; }
 
         #endregion
     }
