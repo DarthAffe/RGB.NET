@@ -97,6 +97,36 @@ public class RGBSurfaceConcurrencyTest
     }
 
     [TestMethod]
+    public void ColorsMatchTheLedsWhileLedsAreReconfigured()
+    {
+        TestLogger logger = new();
+        using RGBSurface surface = new(null, logger);
+        TestDevice[] devices = CreateDevices();
+        foreach (TestDevice device in devices)
+            surface.Attach(device);
+
+        MatchRenderer renderer = new();
+        surface.AddRenderer(renderer);
+
+        RunWhileFramesRun(surface, worker =>
+        {
+            TestDevice[] own = devices.Skip(worker * DEVICES_PER_WORKER).Take(DEVICES_PER_WORKER).ToArray();
+            for (int round = 0; round < ROUNDS; round++)
+                foreach (TestDevice device in own)
+                {
+                    if ((round % 2) == 0)
+                        device.ConfigureLeds(leds => leds.Add(LedId.Custom1, new Point(100, 0), new Size(10, 10)));
+                    else
+                        device.ConfigureLeds(leds => leds.Remove(LedId.Custom1));
+                }
+        });
+
+        Assert.IsGreaterThan(0, renderer.Frames);
+        Assert.AreEqual(0, renderer.Mismatches);
+        Assert.IsEmpty(logger.Entries);
+    }
+
+    [TestMethod]
     public void RenderersChangeWhileFramesRun()
     {
         TestLogger logger = new();
@@ -199,6 +229,24 @@ public class RGBSurfaceConcurrencyTest
             Core.Color color = new(1, 1, 0, 0);
             foreach (IRGBDevice device in context.Devices)
                 context.GetColors(device).Fill(color);
+        }
+    }
+
+    private sealed class MatchRenderer : ISurfaceRenderer
+    {
+        public int Order => 0;
+        public int Frames { get; private set; }
+        public int Mismatches { get; private set; }
+
+        public void Render(in FrameContext context)
+        {
+            Frames++;
+            foreach (IRGBDevice device in context.Devices)
+            {
+                Span<Core.Color> colors = context.GetColors(device, out LedCollection leds);
+                if (colors.Length != leds.Count)
+                    Mismatches++;
+            }
         }
     }
 }

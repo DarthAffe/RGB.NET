@@ -14,7 +14,7 @@ public interface ISurfaceRenderer
     int Order { get; }
 
     /// <summary>
-    /// Renders the frame by writing the colors returned by <see cref="FrameContext.GetColors"/>.
+    /// Renders the frame by writing the colors returned by <see cref="FrameContext.GetColors(IRGBDevice)"/>.
     /// </summary>
     /// <param name="context">The context of the frame.</param>
     void Render(in FrameContext context);

@@ -53,10 +53,28 @@ public readonly ref struct FrameContext
     /// </summary>
     /// <remarks>
     /// The colors are kept between frames unless <see cref="SurfaceOptions.ClearBeforeRender"/> is set.
+    /// The LEDs of the device can be changed by another thread at any time, use <see cref="GetColors(IRGBDevice, out LedCollection)"/> if the colors are matched to LEDs.
     /// </remarks>
     /// <param name="device">The device to get the colors of.</param>
     /// <returns>The colors to write to.</returns>
     public Span<Color> GetColors(IRGBDevice device) => device.Implementation.Slots.Requested;
+
+    /// <summary>
+    /// Gets the requested colors of the specified device together with the LEDs they belong to, one color per LED in the same order.
+    /// </summary>
+    /// <remarks>
+    /// The colors are kept between frames unless <see cref="SurfaceOptions.ClearBeforeRender"/> is set.
+    /// Both are read from the same configuration, so they match even if <see cref="IRGBDevice.ConfigureLeds"/> runs on another thread.
+    /// </remarks>
+    /// <param name="device">The device to get the colors of.</param>
+    /// <param name="leds">The LEDs the colors belong to.</param>
+    /// <returns>The colors to write to.</returns>
+    public Span<Color> GetColors(IRGBDevice device, out LedCollection leds)
+    {
+        SlotSet slots = device.Implementation.Slots;
+        leds = slots.Leds;
+        return slots.Requested;
+    }
 
     #endregion
 }

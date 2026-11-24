@@ -115,6 +115,25 @@ public class RGBSurfaceTest
     }
 
     [TestMethod]
+    public void ColorsCanBeTakenTogetherWithTheirLeds()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(2);
+        surface.Attach(device);
+        LedCollection seen = null;
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext context) =>
+        {
+            Span<Core.Color> colors = context.GetColors(device, out seen);
+            colors[seen[LedId.Keyboard_Escape + 1].Index] = GREEN;
+        }));
+
+        surface.Update();
+
+        Assert.AreSame(device.Leds, seen);
+        Assert.AreEqual(GREEN, device.Leds[1].Output);
+    }
+
+    [TestMethod]
     public void SkipRenderSkipsTheRenderers()
     {
         using RGBSurface surface = new();
