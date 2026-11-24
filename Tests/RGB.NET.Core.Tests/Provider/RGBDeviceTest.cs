@@ -168,7 +168,7 @@ public class RGBDeviceTest
     }
 
     [TestMethod]
-    public void CommitAppliesCorrectionsAndStagesTheOutput()
+    public void CommitAppliesCorrectionsAndMarksTheOutput()
     {
         TestDevice device = TestDevice.CreateRow(2);
         device.ColorCorrections.Add(new HalfBrightness());
@@ -206,7 +206,7 @@ public class RGBDeviceTest
     }
 
     [TestMethod]
-    public void UnchangedOutputIsNotStaged()
+    public void UnchangedOutputIsNotMarked()
     {
         TestDevice device = TestDevice.CreateRow(2);
         device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
@@ -224,7 +224,7 @@ public class RGBDeviceTest
     }
 
     [TestMethod]
-    public void OnlyChangedSlotsAreStaged()
+    public void OnlyChangedSlotsAreMarked()
     {
         // long enough for a second bitset word
         TestDevice device = TestDevice.CreateRow(70);
@@ -319,19 +319,11 @@ public class RGBDeviceTest
     public void FrameCommittedIsRaisedAfterEachCommit()
     {
         TestDevice device = TestDevice.CreateRow(3);
-        List<(IRGBDevice Device, LedCollection Leds, bool IsFlush, int ChangedCount, bool[] IsChanged, Core.Color[] Output)> events = [];
-        bool isOutOfRangeRejected = false;
+        List<(IRGBDevice Device, LedCollection Leds, bool IsFlush, int ChangedCount, Core.Color[] Output)> events = [];
         device.FrameCommitted += (sender, args) =>
         {
-            bool[] isChanged = new bool[args.Leds.Count];
-            for (int i = 0; i < isChanged.Length; i++)
-                isChanged[i] = args.IsChanged(i);
-
-            try { args.IsChanged(args.Leds.Count); }
-            catch (ArgumentOutOfRangeException) { isOutOfRangeRejected = true; }
-
             Assert.AreSame(device, sender);
-            events.Add((args.Device, args.Leds, args.IsFlush, args.ChangedCount, isChanged, args.Output.ToArray()));
+            events.Add((args.Device, args.Leds, args.IsFlush, args.ChangedCount, args.Output.ToArray()));
         };
 
         device.Leds[1].Color = new Core.Color(1, 0, 0, 1);
@@ -344,12 +336,10 @@ public class RGBDeviceTest
 
         Assert.IsTrue(events[0].IsFlush);
         Assert.AreEqual(1, events[0].ChangedCount);
-        CollectionAssert.AreEqual(new[] { false, true, false }, events[0].IsChanged);
         CollectionAssert.AreEqual(new[] { default, new Core.Color(1, 0, 0, 1), default }, events[0].Output);
 
         Assert.IsFalse(events[1].IsFlush);
         Assert.AreEqual(0, events[1].ChangedCount);
-        Assert.IsTrue(isOutOfRangeRejected);
     }
 
     [TestMethod]

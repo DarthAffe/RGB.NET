@@ -7,7 +7,7 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Benchmarks;
 
 /// <summary>
-/// A device with a row of LEDs whose queue stages into a stopped loop, so only the frame is measured and nothing is written.
+/// A device with a row of LEDs whose queue sits on a stopped loop, so only the frame is measured and nothing is written.
 /// </summary>
 internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>, IDisposable
 {

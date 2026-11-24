@@ -40,7 +40,7 @@ internal sealed class TestQueue(DeviceUpdateLoop loop, int colorResolution) : Up
     }
 
     /// <summary>
-    /// Writes the staged changes, <c>null</c> if there were none.
+    /// Writes the pending changes, <c>null</c> if there were none.
     /// </summary>
     public TestBatch Write()
     {
@@ -51,7 +51,7 @@ internal sealed class TestQueue(DeviceUpdateLoop loop, int colorResolution) : Up
 }
 
 /// <summary>
-/// A device whose queue sits on a stopped loop, so commits only stage and tests write with <see cref="TestQueue.Write"/>.
+/// A device whose queue sits on a stopped loop, so commits only mark the changes and tests write with <see cref="TestQueue.Write"/>.
 /// </summary>
 internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
 {

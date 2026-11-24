@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Threading;
 
 namespace RGB.NET.Core.Provider;
@@ -7,7 +9,7 @@ namespace RGB.NET.Core.Provider;
 /// Represents the queue between the frame thread and the thread writing to a device.
 /// </summary>
 /// <remarks>
-/// The frame thread stages changed colors, the update thread takes them and calls <see cref="Update"/> without holding the lock,
+/// The frame thread commits the colors and marks the changed LEDs, the update thread takes them and calls <see cref="Update"/> without holding the lock,
 /// so a slow write never blocks a frame. If frames arrive faster than the device is written, the newest color per LED wins.
 /// Only LEDs with a key are part of the queue.
 /// </remarks>
@@ -33,19 +35,20 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
 
     private readonly Lock _lock = new();
     private readonly DeviceUpdateLoop _loop;
-    private SlotTable _table = new(0, [], []);
+    private readonly Vector128<float> _resolution;
+    private SlotTable _table = new([], [], []);
     private bool _isFlushPending;
     private bool _isRegistered;
 
     /// <summary>
-    /// Gets a value indicating whether there are staged changes.
+    /// Gets a value indicating whether there are changes to write.
     /// </summary>
     internal bool HasPendingUpdate
     {
         get
         {
             lock (_lock)
-                return Bitset.Any(_table.StagedDirty);
+                return Bitset.Any(_table.PendingDirty);
         }
     }
 
@@ -90,6 +93,8 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
         this._loop = loop;
         this.ColorResolution = colorResolution;
         this.Name = GetType().Name;
+
+        _resolution = Vector128.Create((float)colorResolution);
     }
 
     #endregion
@@ -112,24 +117,24 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     protected virtual void OnRebind() { }
 
     /// <summary>
-    /// Sets the LEDs that can be sent. All staged changes are dropped.
+    /// Sets the LEDs that can be sent. All pending changes are dropped.
     /// The first call adds the queue to its loop.
     /// </summary>
-    /// <param name="slotCount">The number of slots of the device.</param>
+    /// <param name="output">The output colors of the device, one per slot. The queue reads the colors to send from it.</param>
     /// <param name="slots">The slots of the LEDs that can be sent in ascending order.</param>
     /// <param name="keys">The keys of the LEDs in the order of <paramref name="slots"/>.</param>
-    internal void Configure(int slotCount, ReadOnlySpan<int> slots, ReadOnlySpan<TKey> keys)
+    internal void Configure(Color[] output, ReadOnlySpan<int> slots, ReadOnlySpan<TKey> keys)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(slotCount);
+        ArgumentNullException.ThrowIfNull(output);
         if (slots.Length != keys.Length) throw new ArgumentException("Slots and keys need to have the same length.", nameof(keys));
 
         for (int i = 0; i < slots.Length; i++)
         {
-            if ((slots[i] < 0) || (slots[i] >= slotCount)) throw new ArgumentOutOfRangeException(nameof(slots), $"The slot {slots[i]} is outside of the device.");
+            if ((slots[i] < 0) || (slots[i] >= output.Length)) throw new ArgumentOutOfRangeException(nameof(slots), $"The slot {slots[i]} is outside of the device.");
             if ((i > 0) && (slots[i] <= slots[i - 1])) throw new ArgumentException("Slots need to be in ascending order without duplicates.", nameof(slots));
         }
 
-        SlotTable table = new(slotCount, slots, keys);
+        SlotTable table = new(output, slots, keys);
         lock (_lock)
         {
             _table = table;
@@ -143,50 +148,55 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     }
 
     /// <summary>
-    /// Tells the loop that there are staged changes.
+    /// Tells the loop that there are changes to write.
     /// </summary>
     internal void Signal() => _loop.Signal();
 
     /// <summary>
-    /// Stages the changed colors.
+    /// Rounds the colors to the <see cref="ColorResolution"/> and writes every one that differs from the output and has an alpha above 0 to the output.
+    /// The LEDs that changed are written with the next batch.
     /// </summary>
-    /// <param name="colors">The output colors of all slots of the device.</param>
-    /// <param name="changedSlots">The bitset of the slots that changed.</param>
-    internal void Stage(ReadOnlySpan<Color> colors, ReadOnlySpan<ulong> changedSlots)
+    /// <remarks>
+    /// A slot whose alpha rounds to 0 isn't driven and keeps its last output.
+    /// </remarks>
+    /// <param name="colors">The new colors, one per slot.</param>
+    /// <param name="output">The output colors the queue was configured with.</param>
+    /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
+    /// <returns>The number of slots whose output changed.</returns>
+    internal int Commit(ReadOnlySpan<Color> colors, Color[] output, bool flush)
     {
         lock (_lock)
         {
             SlotTable table = _table;
 
-            // a frame that raced a reconfiguration, the next one stages everything anyway
-            if (colors.Length != table.Entries.Length) return;
+            // a frame that raced a reconfiguration, the next one sends everything anyway
+            if ((table.Output != output) || (colors.Length != output.Length)) return 0;
 
-            foreach (int slot in Bitset.Enumerate(changedSlots))
+            ReadOnlySpan<Vector128<float>> next = MemoryMarshal.Cast<Color, Vector128<float>>(colors);
+            Span<Vector128<float>> last = MemoryMarshal.Cast<Color, Vector128<float>>(output.AsSpan());
+            Vector128<float> resolution = _resolution;
+
+            int count = 0;
+            for (int slot = 0; slot < next.Length; slot++)
             {
+                // dividing keeps 1 at exactly 1, so the queue gets the exact steps back by multiplying and rounding
+                Vector128<float> color = Vector128.Round(next[slot] * resolution) / resolution;
+
+                // alpha is the first component
+                if ((color.ToScalar() == 0) || Vector128.EqualsAll(color, last[slot])) continue;
+
+                last[slot] = color;
+                count++;
+
                 int entry = table.Entries[slot];
-                if (entry < 0) continue;
-
-                table.Staged[entry] = colors[slot];
-                Bitset.Set(table.StagedDirty, entry);
+                if (entry >= 0)
+                    Bitset.Set(table.PendingDirty, entry);
             }
-        }
-    }
 
-    /// <summary>
-    /// Stages the colors of all slots. The next batch is a flush.
-    /// </summary>
-    /// <param name="colors">The output colors of all slots of the device.</param>
-    internal void StageAll(ReadOnlySpan<Color> colors)
-    {
-        lock (_lock)
-        {
-            SlotTable table = _table;
-            if (colors.Length != table.Entries.Length) return;
+            if (flush)
+                MarkAllDirty(table);
 
-            for (int entry = 0; entry < table.Slots.Length; entry++)
-                table.Staged[entry] = colors[table.Slots[entry]];
-
-            MarkAllDirty(table);
+            return count;
         }
     }
 
@@ -211,7 +221,7 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     UpdateResult IUpdateLoopQueue.Process(bool isHeartbeat) => Process(isHeartbeat);
 
     /// <summary>
-    /// Takes the staged changes and writes them to the device.
+    /// Takes the pending changes and writes them to the device.
     /// </summary>
     /// <remarks>
     /// Must only be called by one thread at a time. Nothing is written if there are no changes and it's no heartbeat.
@@ -226,19 +236,19 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
         lock (_lock)
         {
             table = _table;
-            if (!Bitset.Any(table.StagedDirty) && !isHeartbeat) return UpdateResult.Ok;
+            if (!Bitset.Any(table.PendingDirty) && !isHeartbeat) return UpdateResult.Ok;
 
             isFlush = _isFlushPending;
             _isFlushPending = false;
 
-            foreach (int entry in Bitset.Enumerate(table.StagedDirty))
-                table.Colors[entry] = table.Staged[entry];
+            foreach (int entry in Bitset.Enumerate(table.PendingDirty))
+                table.Colors[entry] = table.Output[table.Slots[entry]];
 
-            (table.StagedDirty, table.WorkingDirty) = (table.WorkingDirty, table.StagedDirty);
+            (table.PendingDirty, table.WritingDirty) = (table.WritingDirty, table.PendingDirty);
         }
 
         int count = 0;
-        foreach (int entry in Bitset.Enumerate(table.WorkingDirty))
+        foreach (int entry in Bitset.Enumerate(table.WritingDirty))
             table.Changed[count++] = new LedUpdate<TKey>(table.Slots[entry], table.Keys[entry], table.Colors[entry]);
 
         UpdateResult result;
@@ -253,7 +263,7 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
         }
 
         if (result == UpdateResult.Ok)
-            table.WorkingDirty.AsSpan().Clear();
+            table.WritingDirty.AsSpan().Clear();
         else
             Restore(table, isFlush);
 
@@ -267,17 +277,17 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
             // a reconfigured queue starts over, the old changes don't apply anymore
             if (table == _table)
             {
-                Bitset.Or(table.StagedDirty, table.WorkingDirty);
+                Bitset.Or(table.PendingDirty, table.WritingDirty);
                 _isFlushPending |= isFlush;
             }
 
-            table.WorkingDirty.AsSpan().Clear();
+            table.WritingDirty.AsSpan().Clear();
         }
     }
 
     private void MarkAllDirty(SlotTable table)
     {
-        Bitset.SetAll(table.StagedDirty, table.Slots.Length);
+        Bitset.SetAll(table.PendingDirty, table.Slots.Length);
         _isFlushPending = true;
     }
 
@@ -303,29 +313,29 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     {
         #region Properties & Fields
 
+        public readonly Color[] Output;
         public readonly int[] Slots;
         public readonly int[] Entries;
         public readonly TKey[] Keys;
-        public readonly Color[] Staged;
         public readonly Color[] Colors;
         public readonly LedUpdate<TKey>[] Changed;
-        public ulong[] StagedDirty;
-        public ulong[] WorkingDirty;
+        public ulong[] PendingDirty;
+        public ulong[] WritingDirty;
 
         #endregion
 
         #region Constructors
 
-        public SlotTable(int slotCount, ReadOnlySpan<int> slots, ReadOnlySpan<TKey> keys)
+        public SlotTable(Color[] output, ReadOnlySpan<int> slots, ReadOnlySpan<TKey> keys)
         {
+            this.Output = output;
             this.Slots = [.. slots];
             this.Keys = [.. keys];
-            this.Entries = new int[slotCount];
-            this.Staged = new Color[slots.Length];
+            this.Entries = new int[output.Length];
             this.Colors = new Color[slots.Length];
             this.Changed = new LedUpdate<TKey>[slots.Length];
-            this.StagedDirty = new ulong[Bitset.GetWordCount(slots.Length)];
-            this.WorkingDirty = new ulong[StagedDirty.Length];
+            this.PendingDirty = new ulong[Bitset.GetWordCount(slots.Length)];
+            this.WritingDirty = new ulong[PendingDirty.Length];
 
             Entries.AsSpan().Fill(-1);
             for (int entry = 0; entry < Slots.Length; entry++)

@@ -1,8 +1,6 @@
 ﻿using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
-using System.Runtime.InteropServices;
-using System.Runtime.Intrinsics;
 using System.Threading;
 
 namespace RGB.NET.Core.Provider;
@@ -15,7 +13,6 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     #region Properties & Fields
 
     private SlotSet _slots = SlotSet.Empty;
-    private readonly Vector128<float> _colorResolution;
     private IRGBDeviceProvider? _provider;
     private int _isFlushRequested;
     private bool _isInitialized;
@@ -86,14 +83,13 @@ public abstract class RGBDevice : Placeable, IRGBDevice
 
     #region Constructors
 
-    private protected RGBDevice(DeviceId id, IRGBDeviceInfo deviceInfo, int colorResolution)
+    private protected RGBDevice(DeviceId id, IRGBDeviceInfo deviceInfo)
     {
         if (id == default) throw new ArgumentException("The device needs a valid id.", nameof(id));
         ArgumentNullException.ThrowIfNull(deviceInfo);
 
         this.Id = id;
         this.DeviceInfo = deviceInfo;
-        this._colorResolution = Vector128.Create((float)colorResolution);
     }
 
     #endregion
@@ -109,8 +105,8 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     /// <summary>
     /// Called inside the layout lock after the LEDs changed, to rebuild the keys of the update queue.
     /// </summary>
-    /// <param name="leds">The new LEDs in slot order.</param>
-    private protected abstract void OnLedsConfigured(LedCollection leds);
+    /// <param name="slots">The new LEDs and their per-slot arrays.</param>
+    private protected abstract void OnLedsConfigured(SlotSet slots);
 
     /// <summary>
     /// Called when <see cref="MinUpdateInterval"/> changed.
@@ -119,11 +115,13 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     private protected abstract void OnMinUpdateIntervalChanged(TimeSpan? interval);
 
     /// <summary>
-    /// Hands the output of a commit to the update queue. Only called if there is something to send.
+    /// Hands the colors of a commit to the update queue, which updates the output and marks the changed LEDs.
     /// </summary>
-    /// <param name="slots">The slots holding the output and the bitset of the changed slots.</param>
+    /// <param name="colors">The colors after the color corrections, one per slot.</param>
+    /// <param name="slots">The slots holding the output.</param>
     /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
-    private protected abstract void Stage(SlotSet slots, bool flush);
+    /// <returns>The number of slots whose output changed.</returns>
+    private protected abstract int CommitToQueue(ReadOnlySpan<Color> colors, SlotSet slots, bool flush);
 
     /// <summary>
     /// Creates the LEDs through <see cref="InitializeLeds"/>.
@@ -182,7 +180,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
             }
 
             Volatile.Write(ref _slots, slots);
-            OnLedsConfigured(slots.Leds);
+            OnLedsConfigured(slots);
             RequestFlush();
             OnLayoutChanged();
 
@@ -237,43 +235,9 @@ public abstract class RGBDevice : Placeable, IRGBDevice
             colors = slots.Corrected;
         }
 
-        int changedCount = ApplyChanges(colors, slots.Output, slots.Changed);
-        if (flush || (changedCount > 0))
-            Stage(slots, flush);
+        int changedCount = CommitToQueue(colors, slots, flush);
 
         FrameCommitted?.Invoke(this, new DeviceFrameCommittedEventArgs(this, slots, flush, changedCount));
-    }
-
-    /// <summary>
-    /// Rounds the colors to the resolution of the queue and copies every one that differs from the last output and has an alpha above 0 to the output.
-    /// </summary>
-    /// <param name="colors">The new colors.</param>
-    /// <param name="output">The last output, updated in place.</param>
-    /// <param name="changed">The bitset the changed slots are written to.</param>
-    /// <returns>The number of changed slots.</returns>
-    private int ApplyChanges(ReadOnlySpan<Color> colors, Span<Color> output, Span<ulong> changed)
-    {
-        changed.Clear();
-
-        ReadOnlySpan<Vector128<float>> next = MemoryMarshal.Cast<Color, Vector128<float>>(colors);
-        Span<Vector128<float>> last = MemoryMarshal.Cast<Color, Vector128<float>>(output);
-        Vector128<float> resolution = _colorResolution;
-
-        int count = 0;
-        for (int i = 0; i < next.Length; i++)
-        {
-            // dividing keeps 1 at exactly 1, so the queue gets the exact steps back by multiplying and rounding
-            Vector128<float> color = Vector128.Round(next[i] * resolution) / resolution;
-
-            // alpha is the first component
-            if ((color.ToScalar() == 0) || Vector128.EqualsAll(color, last[i])) continue;
-
-            last[i] = color;
-            Bitset.Set(changed, i);
-            count++;
-        }
-
-        return count;
     }
 
     /// <summary>
@@ -382,8 +346,10 @@ public abstract class RGBDevice<TDeviceInfo, TKey> : RGBDevice, IRGBDevice<TDevi
     /// <param name="deviceInfo">The device-info of the device.</param>
     /// <param name="queue">The queue writing the device.</param>
     protected RGBDevice(DeviceId id, TDeviceInfo deviceInfo, UpdateQueue<TKey> queue)
-        : base(id, deviceInfo, (queue ?? throw new ArgumentNullException(nameof(queue))).ColorResolution)
+        : base(id, deviceInfo)
     {
+        ArgumentNullException.ThrowIfNull(queue);
+
         this.DeviceInfo = deviceInfo;
         this.Queue = queue;
 
@@ -402,8 +368,9 @@ public abstract class RGBDevice<TDeviceInfo, TKey> : RGBDevice, IRGBDevice<TDevi
     /// <returns><c>true</c> if the LED can be sent; <c>false</c> if it only exists for placement and is never sent.</returns>
     protected abstract bool TryResolveKey(LedId id, [MaybeNullWhen(false)] out TKey key);
 
-    private protected override void OnLedsConfigured(LedCollection leds)
+    private protected override void OnLedsConfigured(SlotSet slotSet)
     {
+        LedCollection leds = slotSet.Leds;
         int[] slots = new int[leds.Count];
         TKey[] keys = new TKey[leds.Count];
         int count = 0;
@@ -416,19 +383,18 @@ public abstract class RGBDevice<TDeviceInfo, TKey> : RGBDevice, IRGBDevice<TDevi
             count++;
         }
 
-        Queue.Configure(leds.Count, slots.AsSpan(0, count), keys.AsSpan(0, count));
+        Queue.Configure(slotSet.Output, slots.AsSpan(0, count), keys.AsSpan(0, count));
     }
 
     private protected override void OnMinUpdateIntervalChanged(TimeSpan? interval) => Queue.MinUpdateInterval = interval;
 
-    private protected override void Stage(SlotSet slots, bool flush)
+    private protected override int CommitToQueue(ReadOnlySpan<Color> colors, SlotSet slots, bool flush)
     {
-        if (flush)
-            Queue.StageAll(slots.Output);
-        else
-            Queue.Stage(slots.Output, slots.Changed);
+        int changedCount = Queue.Commit(colors, slots.Output, flush);
+        if (flush || (changedCount > 0))
+            Queue.Signal();
 
-        Queue.Signal();
+        return changedCount;
     }
 
     #endregion

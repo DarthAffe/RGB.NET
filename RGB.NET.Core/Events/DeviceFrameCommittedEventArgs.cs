@@ -13,8 +13,6 @@ public readonly ref struct DeviceFrameCommittedEventArgs
 {
     #region Properties & Fields
 
-    private readonly ReadOnlySpan<ulong> _changed;
-
     /// <summary>
     /// Gets the device that was committed.
     /// </summary>
@@ -51,24 +49,6 @@ public readonly ref struct DeviceFrameCommittedEventArgs
         this.Output = slots.Output;
         this.IsFlush = isFlush;
         this.ChangedCount = changedCount;
-        this._changed = slots.Changed;
-    }
-
-    #endregion
-
-    #region Methods
-
-    /// <summary>
-    /// Checks if the output of the specified slot changed in this commit.
-    /// </summary>
-    /// <param name="index">The slot of the LED.</param>
-    /// <returns><c>true</c> if the output changed; otherwise, <c>false</c>.</returns>
-    public bool IsChanged(int index)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(index);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, Output.Length);
-
-        return Bitset.IsSet(_changed, index);
     }
 
     #endregion

@@ -20,6 +20,7 @@ public class UpdateQueueTest
         public Exception NextException { get; set; }
         public Action DuringUpdate { get; set; }
         public int RebindCount { get; private set; }
+        public Core.Color[] Output { get; private set; }
 
         public TestQueue()
             : base(new DeviceUpdateLoop("Test"))
@@ -43,6 +44,12 @@ public class UpdateQueueTest
         }
 
         protected override void OnRebind() => RebindCount++;
+
+        public void Configure(int slotCount, int[] slots, string[] keys)
+        {
+            Output = new Core.Color[slotCount];
+            Configure(Output, slots, keys);
+        }
     }
 
     #endregion
@@ -61,18 +68,16 @@ public class UpdateQueueTest
         return queue;
     }
 
-    private static void Stage(TestQueue queue, int slotCount, params (int slot, Core.Color color)[] changes)
+    private static int Commit(TestQueue queue, params (int slot, Core.Color color)[] changes)
     {
-        Core.Color[] colors = new Core.Color[slotCount];
-        ulong[] changed = new ulong[Bitset.GetWordCount(slotCount)];
+        Core.Color[] colors = [.. queue.Output];
         foreach ((int slot, Core.Color color) in changes)
-        {
             colors[slot] = color;
-            Bitset.Set(changed, slot);
-        }
 
-        queue.Stage(colors, changed);
+        return queue.Commit(colors, queue.Output, false);
     }
+
+    private static void CommitAll(TestQueue queue, Core.Color[] colors) => queue.Commit(colors, queue.Output, true);
 
     #endregion
 
@@ -93,7 +98,7 @@ public class UpdateQueueTest
     {
         TestQueue queue = CreateQueue();
 
-        Stage(queue, 4, (3, RED), (1, GREEN));
+        Commit(queue, (3, RED), (1, GREEN));
         Assert.IsTrue(queue.HasPendingUpdate);
         queue.Process(false);
 
@@ -105,12 +110,26 @@ public class UpdateQueueTest
     }
 
     [TestMethod]
+    public void OnlyChangedColorsAreMarked()
+    {
+        TestQueue queue = CreateQueue();
+
+        Assert.AreEqual(2, Commit(queue, (0, RED), (2, GREEN)));
+        queue.Process(false);
+        Assert.AreEqual(0, Commit(queue, (0, RED), (2, GREEN)));
+        Assert.AreEqual(0, Commit(queue, (1, Core.Color.Transparent)));
+
+        Assert.IsFalse(queue.HasPendingUpdate);
+        CollectionAssert.AreEqual(new[] { RED, default, GREEN, default }, queue.Output);
+    }
+
+    [TestMethod]
     public void NewestValuePerSlotWins()
     {
         TestQueue queue = CreateQueue();
 
-        Stage(queue, 4, (1, RED), (2, RED));
-        Stage(queue, 4, (1, BLUE));
+        Commit(queue, (1, RED), (2, RED));
+        Commit(queue, (1, BLUE));
         queue.Process(false);
 
         CollectionAssert.AreEqual(new[] { (1, "K1", BLUE), (2, "K2", RED) }, queue.Batches.Single().Changed);
@@ -121,9 +140,9 @@ public class UpdateQueueTest
     {
         TestQueue queue = CreateQueue();
 
-        Stage(queue, 4, (0, RED));
+        Commit(queue, (0, RED));
         queue.Process(false);
-        Stage(queue, 4, (2, GREEN));
+        Commit(queue, (2, GREEN));
         queue.Process(false);
 
         RecordedBatch batch = queue.Batches[1];
@@ -133,11 +152,11 @@ public class UpdateQueueTest
     }
 
     [TestMethod]
-    public void StageAllIsWrittenAsFlush()
+    public void FlushIsWrittenWithAllLeds()
     {
         TestQueue queue = CreateQueue();
 
-        queue.StageAll([RED, GREEN, BLUE, RED]);
+        CommitAll(queue, [RED, GREEN, BLUE, RED]);
         queue.Process(false);
 
         RecordedBatch batch = queue.Batches.Single();
@@ -150,8 +169,8 @@ public class UpdateQueueTest
     {
         TestQueue queue = CreateQueue();
 
-        queue.StageAll([RED, RED, RED, RED]);
-        Stage(queue, 4, (2, BLUE));
+        CommitAll(queue, [RED, RED, RED, RED]);
+        Commit(queue, (2, BLUE));
         queue.Process(false);
 
         RecordedBatch batch = queue.Batches.Single();
@@ -165,7 +184,7 @@ public class UpdateQueueTest
     {
         TestQueue queue = CreateQueue();
 
-        Stage(queue, 4, (1, GREEN));
+        Commit(queue, (1, GREEN));
         queue.Process(false);
         queue.RequestFlush();
         queue.Process(false);
@@ -200,11 +219,11 @@ public class UpdateQueueTest
         TestQueue queue = CreateQueue();
         queue.Results.Enqueue(failure);
 
-        Stage(queue, 4, (1, RED));
+        Commit(queue, (1, RED));
         Assert.AreEqual(failure, queue.Process(false));
         Assert.IsTrue(queue.HasPendingUpdate);
 
-        Stage(queue, 4, (2, GREEN));
+        Commit(queue, (2, GREEN));
         Assert.AreEqual(UpdateResult.Ok, queue.Process(false));
 
         CollectionAssert.AreEqual(new[] { (1, "K1", RED), (2, "K2", GREEN) }, queue.Batches[1].Changed);
@@ -217,9 +236,9 @@ public class UpdateQueueTest
         TestQueue queue = CreateQueue();
         queue.Results.Enqueue(UpdateResult.Retry);
 
-        Stage(queue, 4, (1, RED));
+        Commit(queue, (1, RED));
         queue.Process(false);
-        Stage(queue, 4, (1, BLUE));
+        Commit(queue, (1, BLUE));
         queue.Process(false);
 
         CollectionAssert.AreEqual(new[] { (1, "K1", BLUE) }, queue.Batches[1].Changed);
@@ -231,7 +250,7 @@ public class UpdateQueueTest
         TestQueue queue = CreateQueue();
         queue.Results.Enqueue(UpdateResult.Retry);
 
-        queue.StageAll([RED, RED, RED, RED]);
+        CommitAll(queue, [RED, RED, RED, RED]);
         queue.Process(false);
         queue.Process(false);
 
@@ -245,7 +264,7 @@ public class UpdateQueueTest
         TestQueue queue = CreateQueue();
         queue.NextException = new InvalidOperationException();
 
-        Stage(queue, 4, (1, RED));
+        Commit(queue, (1, RED));
         Assert.ThrowsExactly<InvalidOperationException>(() => queue.Process(false));
         Assert.IsTrue(queue.HasPendingUpdate);
 
@@ -254,16 +273,16 @@ public class UpdateQueueTest
     }
 
     [TestMethod]
-    public void ChangesStagedDuringAWriteAreWrittenNext()
+    public void ChangesCommittedDuringAWriteAreWrittenNext()
     {
         TestQueue queue = CreateQueue();
         queue.DuringUpdate = () =>
         {
             queue.DuringUpdate = null;
-            Stage(queue, 4, (3, GREEN));
+            Commit(queue, (3, GREEN));
         };
 
-        Stage(queue, 4, (0, RED));
+        Commit(queue, (0, RED));
         queue.Process(false);
         queue.Process(false);
 
@@ -276,7 +295,7 @@ public class UpdateQueueTest
     {
         TestQueue queue = CreateQueue();
 
-        Stage(queue, 4, (2, BLUE));
+        Commit(queue, (2, BLUE));
         queue.Process(false);
         queue.Rebind();
         queue.Process(false);
@@ -292,7 +311,7 @@ public class UpdateQueueTest
         TestQueue queue = new();
         queue.Configure(5, [1, 3], ["A", "B"]);
 
-        Stage(queue, 5, (0, RED), (1, RED), (2, RED), (3, GREEN), (4, RED));
+        Assert.AreEqual(5, Commit(queue, (0, RED), (1, RED), (2, RED), (3, GREEN), (4, RED)));
         queue.Process(false);
 
         RecordedBatch batch = queue.Batches.Single();
@@ -305,22 +324,22 @@ public class UpdateQueueTest
     {
         TestQueue queue = CreateQueue(200);
 
-        Stage(queue, 200, (0, RED), (63, RED), (64, GREEN), (199, BLUE));
+        Commit(queue, (0, RED), (63, RED), (64, GREEN), (199, BLUE));
         queue.Process(false);
 
         CollectionAssert.AreEqual(new[] { 0, 63, 64, 199 }, queue.Batches.Single().Changed.Select(x => x.Slot).ToArray());
 
-        queue.StageAll(new Core.Color[200]);
+        CommitAll(queue, new Core.Color[200]);
         queue.Process(false);
         Assert.HasCount(200, queue.Batches[1].Changed);
     }
 
     [TestMethod]
-    public void ConfigureDropsStagedChanges()
+    public void ConfigureDropsPendingChanges()
     {
         TestQueue queue = CreateQueue();
 
-        Stage(queue, 4, (1, RED));
+        Commit(queue, (1, RED));
         queue.RequestFlush();
         queue.Configure(2, [0, 1], ["X", "Y"]);
 
@@ -333,11 +352,13 @@ public class UpdateQueueTest
     public void StaleFramesAreIgnoredAfterConfigure()
     {
         TestQueue queue = CreateQueue();
+        Core.Color[] staleOutput = queue.Output;
         queue.Configure(2, [0, 1], ["X", "Y"]);
 
-        Stage(queue, 4, (1, RED));
+        Assert.AreEqual(0, queue.Commit([RED, RED, RED, RED], staleOutput, false));
 
         Assert.IsFalse(queue.HasPendingUpdate);
+        Assert.AreEqual(default, staleOutput[0]);
     }
 
     [TestMethod]
@@ -347,7 +368,7 @@ public class UpdateQueueTest
         queue.Results.Enqueue(UpdateResult.Retry);
         queue.DuringUpdate = () => queue.Configure(2, [0, 1], ["X", "Y"]);
 
-        Stage(queue, 4, (3, RED));
+        Commit(queue, (3, RED));
         queue.Process(false);
 
         Assert.IsFalse(queue.HasPendingUpdate);
@@ -358,11 +379,11 @@ public class UpdateQueueTest
     {
         TestQueue queue = new();
 
-        Assert.ThrowsExactly<ArgumentException>(() => queue.Configure(4, [0, 1], ["A"]));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => queue.Configure(4, [4], ["A"]));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => queue.Configure(4, [-1], ["A"]));
-        Assert.ThrowsExactly<ArgumentException>(() => queue.Configure(4, [2, 1], ["A", "B"]));
-        Assert.ThrowsExactly<ArgumentException>(() => queue.Configure(4, [1, 1], ["A", "B"]));
+        Assert.ThrowsExactly<ArgumentException>(() => queue.Configure(new Core.Color[4], [0, 1], ["A"]));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => queue.Configure(new Core.Color[4], [4], ["A"]));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => queue.Configure(new Core.Color[4], [-1], ["A"]));
+        Assert.ThrowsExactly<ArgumentException>(() => queue.Configure(new Core.Color[4], [2, 1], ["A", "B"]));
+        Assert.ThrowsExactly<ArgumentException>(() => queue.Configure(new Core.Color[4], [1, 1], ["A", "B"]));
     }
 
     [TestMethod]

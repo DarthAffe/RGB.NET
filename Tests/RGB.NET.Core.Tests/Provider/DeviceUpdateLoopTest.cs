@@ -35,11 +35,13 @@ public class DeviceUpdateLoopTest
         public bool IsWriting { get; private set; }
         public bool WasDisposedWhileWriting { get; private set; }
 
+        private readonly Core.Color[] _output = new Core.Color[SLOT_COUNT];
+
         public LoopQueue(DeviceUpdateLoop loop)
             : base(loop)
         {
             int[] slots = [.. Enumerable.Range(0, SLOT_COUNT)];
-            Configure(SLOT_COUNT, slots, slots);
+            Configure(_output, slots, slots);
         }
 
         protected override UpdateResult Update(in UpdateBatch<int> batch)
@@ -70,9 +72,9 @@ public class DeviceUpdateLoopTest
 
         protected override void Dispose(bool disposing) => WasDisposedWhileWriting = IsWriting;
 
-        public void StageAndSignal()
+        public void CommitAndSignal()
         {
-            StageAll(new Core.Color[SLOT_COUNT]);
+            Commit(_output, _output, true);
             Signal();
         }
 
@@ -108,20 +110,20 @@ public class DeviceUpdateLoopTest
 
         Assert.IsFalse(loop.IsRunning);
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
 
         Assert.IsTrue(loop.IsRunning);
         queue.NextWrite();
     }
 
     [TestMethod]
-    public void StagedChangesAreWritten()
+    public void CommittedChangesAreWritten()
     {
         using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
 
         Assert.IsFalse(queue.NextWrite());
         Assert.IsNull(probe.NextWait());
@@ -136,12 +138,12 @@ public class DeviceUpdateLoopTest
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         queue.NextWrite();
         Assert.IsNull(probe.NextWait());
 
         time.Advance(TimeSpan.FromMilliseconds(30));
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         Assert.AreEqual(TimeSpan.FromMilliseconds(70), probe.NextWait());
 
         time.Advance(TimeSpan.FromMilliseconds(69));
@@ -163,11 +165,11 @@ public class DeviceUpdateLoopTest
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop) { MinUpdateInterval = queueInterval.HasValue ? TimeSpan.FromMilliseconds(queueInterval.Value) : null };
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         queue.NextWrite();
         probe.NextWait();
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         Assert.AreEqual(TimeSpan.FromMilliseconds(expected), probe.NextWait());
     }
 
@@ -179,7 +181,7 @@ public class DeviceUpdateLoopTest
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         Assert.IsFalse(queue.NextWrite());
         Assert.AreEqual(TimeSpan.FromSeconds(1), probe.NextWait());
 
@@ -211,7 +213,7 @@ public class DeviceUpdateLoopTest
         LoopQueue queue = new(loop);
         queue.Results.Enqueue(UpdateResult.Retry);
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         queue.NextWrite();
         Assert.AreEqual(loop.RetryDelay, probe.NextWait());
         Assert.AreEqual(1, logger.Count(3010));
@@ -234,7 +236,7 @@ public class DeviceUpdateLoopTest
         queue.Results.Enqueue(UpdateResult.DeviceGone);
         queue.Results.Enqueue(UpdateResult.Retry);
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         for (int i = 0; i < 3; i++)
         {
             queue.NextWrite();
@@ -257,7 +259,7 @@ public class DeviceUpdateLoopTest
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop) { NextException = new InvalidOperationException() };
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         queue.NextWrite();
         Assert.AreEqual(loop.RetryDelay, probe.NextWait());
 
@@ -277,7 +279,7 @@ public class DeviceUpdateLoopTest
         using ManualResetEventSlim gate = new();
         LoopQueue queue = new(loop) { Gate = gate };
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
 
         Task stop = loop.StopAsync();
@@ -296,7 +298,7 @@ public class DeviceUpdateLoopTest
         LoopQueue queue = new(loop);
         queue.DuringUpdate = () => stopCompleted = loop.StopAsync().IsCompleted;
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         queue.NextWrite();
         await loop.StopAsync().WaitAsync(TEST_TIMEOUT);
 
@@ -311,7 +313,7 @@ public class DeviceUpdateLoopTest
         LoopQueue queue = new(loop);
 
         await loop.StopAsync();
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
 
         Assert.IsFalse(loop.IsRunning);
         Assert.IsEmpty(queue.Writes);
@@ -325,7 +327,7 @@ public class DeviceUpdateLoopTest
         using ManualResetEventSlim gate = new();
         LoopQueue queue = new(loop) { Gate = gate };
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
 
         loop.Dispose();
@@ -341,7 +343,7 @@ public class DeviceUpdateLoopTest
         using ManualResetEventSlim gate = new();
         LoopQueue queue = new(loop) { Gate = gate };
 
-        queue.StageAndSignal();
+        queue.CommitAndSignal();
         Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
 
         Task dispose = Task.Run(queue.Dispose);

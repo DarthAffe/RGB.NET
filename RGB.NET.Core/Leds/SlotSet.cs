@@ -32,13 +32,9 @@ internal sealed class SlotSet
 
     /// <summary>
     /// Gets the last colors handed to the update queue, after the color corrections and rounded to its resolution.
+    /// It's only written by the update queue under its lock, which reads the colors to send from it.
     /// </summary>
     public Color[] Output { get; }
-
-    /// <summary>
-    /// Gets the scratch bitset of the slots changed in a commit.
-    /// </summary>
-    public ulong[] Changed { get; }
 
     /// <summary>
     /// Gets the number of slots.
@@ -59,7 +55,6 @@ internal sealed class SlotSet
         this.Requested = new Color[leds.Count];
         this.Corrected = new Color[leds.Count];
         this.Output = new Color[leds.Count];
-        this.Changed = new ulong[Bitset.GetWordCount(leds.Count)];
     }
 
     #endregion
