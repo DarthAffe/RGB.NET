@@ -120,10 +120,10 @@ public class RGBDeviceTest
         Assert.AreSame(before, device.Leds);
         Assert.AreEqual(0, ledsChanged);
 
-        int boundaryChanged = 0;
-        added.BoundaryChanged += (_, _) => boundaryChanged++;
+        int propertyChanged = 0;
+        added.PropertyChanged += (_, _) => propertyChanged++;
         device.Scale = new Scale(2);
-        Assert.AreEqual(0, boundaryChanged);
+        Assert.AreEqual(0, propertyChanged);
     }
 
     [TestMethod]

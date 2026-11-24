@@ -79,10 +79,36 @@ public class LedTest
         Led led = device.Leds[0];
         device.ConfigureLeds(leds => leds.Remove(led.Id));
         int count = 0;
-        led.BoundaryChanged += (_, _) => count++;
+        led.PropertyChanged += (_, _) => count++;
 
         device.Scale = new Scale(2);
 
         Assert.AreEqual(0, count);
+        Assert.AreEqual(new Size(10, 10), led.ActualSize);
+    }
+
+    [TestMethod]
+    public void LedsArePlacedBeforeTheMoveOfTheDeviceIsReported()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.Create(leds => leds.Add(LedId.Keyboard_A, new Point(1, 2), new Size(10, 10)));
+        surface.Attach(device);
+        Led led = device.Leds[0];
+        Rectangle? boundaryOnReport = null;
+        long versionOnReport = 0;
+        device.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != nameof(IRGBDevice.Location)) return;
+
+            boundaryOnReport = led.AbsoluteBoundary;
+            versionOnReport = surface.LayoutVersion;
+        };
+        long version = surface.LayoutVersion;
+
+        device.Location = new Point(100, 200);
+
+        // the first notification after the lock already sees the new version, so the LEDs have to be placed by then
+        Assert.IsGreaterThan(version, versionOnReport);
+        Assert.AreEqual(new Rectangle(101, 202, 10, 10), boundaryOnReport);
     }
 }

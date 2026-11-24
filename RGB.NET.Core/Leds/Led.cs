@@ -18,6 +18,8 @@ public sealed class Led : Placeable
     #region Properties & Fields
 
     private readonly RGBDevice _device;
+    private (Point actualLocation, Size actualSize, Rectangle boundary) _beforeDeviceChange;
+    private Rectangle _previousAbsoluteBoundary;
 
     /// <summary>
     /// Gets the <see cref="IRGBDevice"/> this <see cref="Led"/> is associated with.
@@ -131,28 +133,26 @@ public sealed class Led : Placeable
         base.UpdateActualPlaceableData();
 
         // Parent instead of Device, this already runs in the base constructor
+        _previousAbsoluteBoundary = AbsoluteBoundary;
         AbsoluteBoundary = Boundary.Translate(Parent!.Location);
     }
 
-    /// <inheritdoc />
-    protected override void OnBoundaryChanged()
+    /// <summary>
+    /// Recalculates the placement after the placement of the device changed. Called inside the layout lock of the device.
+    /// </summary>
+    internal void ApplyDevicePlacement() => _beforeDeviceChange = ApplyParentPlacement();
+
+    /// <summary>
+    /// Raises the notifications for the last <see cref="ApplyDevicePlacement"/>. Called after the layout lock of the device was released.
+    /// </summary>
+    internal void RaiseDevicePlacementChanged() => RaisePlacementChanged(_beforeDeviceChange);
+
+    private protected override void RaisePlacementChanged((Point actualLocation, Size actualSize, Rectangle boundary) old)
     {
-        base.OnBoundaryChanged();
-
-        // ReSharper disable once ExplicitCallerInfoArgument
-        OnPropertyChanged(nameof(AbsoluteBoundary));
-    }
-
-    /// <inheritdoc />
-    protected override void OnParentBoundaryChanged()
-    {
-        Rectangle boundary = Boundary;
-        Rectangle absoluteBoundary = AbsoluteBoundary;
-
-        base.OnParentBoundaryChanged();
+        base.RaisePlacementChanged(old);
 
         // a moved device doesn't change the boundary, only the absolute one
-        if ((Boundary == boundary) && (AbsoluteBoundary != absoluteBoundary))
+        if (AbsoluteBoundary != _previousAbsoluteBoundary)
             // ReSharper disable once ExplicitCallerInfoArgument
             OnPropertyChanged(nameof(AbsoluteBoundary));
     }

@@ -1,6 +1,4 @@
-﻿// ReSharper disable EventNeverSubscribedTo.Global
-
-using System;
+﻿
 using System.ComponentModel;
 
 namespace RGB.NET.Core;
@@ -49,15 +47,6 @@ public interface IPlaceable : INotifyPropertyChanged
     /// This includes <see cref="Location"/>, <see cref="Size"/>, <see cref="Scale"/> and <see cref="Rotation"/>.
     /// </summary>
     Rectangle Boundary { get; }
-
-    #endregion
-
-    #region Events
-
-    /// <summary>
-    /// Occurs when the <see cref="Boundary"/> property was changed.
-    /// </summary>
-    event EventHandler<EventArgs> BoundaryChanged;
 
     #endregion
 }

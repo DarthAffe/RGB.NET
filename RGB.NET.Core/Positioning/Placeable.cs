@@ -1,5 +1,4 @@
-﻿using System;
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace RGB.NET.Core;
@@ -71,13 +70,6 @@ public class Placeable : AbstractBindable, IPlaceable
 
     #endregion
 
-    #region Events
-
-    /// <inheritdoc />
-    public event EventHandler<EventArgs>? BoundaryChanged;
-
-    #endregion
-
     #region Constructors
 
     /// <summary>
@@ -86,22 +78,6 @@ public class Placeable : AbstractBindable, IPlaceable
     public Placeable()
     {
         this.LayoutLock = new Lock();
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="Placeable" /> class.
-    /// </summary>
-    /// <param name="parent">The parent this placeable is placed in.</param>
-    public Placeable(IPlaceable parent)
-    {
-        this.Parent = parent;
-        this._layoutParent = parent as Placeable;
-        this.LayoutLock = _layoutParent?.LayoutLock ?? new Lock();
-
-        lock (LayoutLock)
-            UpdateActualPlaceableData();
-
-        Parent.BoundaryChanged += ParentOnBoundaryChanged;
     }
 
     /// <summary>
@@ -117,16 +93,20 @@ public class Placeable : AbstractBindable, IPlaceable
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="Placeable" /> class.
+    /// Initializes a new instance of the <see cref="Placeable" /> class placed in the specified parent.
     /// </summary>
-    /// <param name="parent">The parent placeable this placeable is placed in.</param>
-    /// <param name="location">The location of this placeable.</param>
-    /// <param name="size">The size of this placeable.</param>
-    public Placeable(IPlaceable parent, Point location, Size size)
-        : this(parent)
+    /// <remarks>
+    /// The parent has to call <see cref="ApplyParentPlacement"/> inside its <see cref="LayoutLock"/> when its placement changed.
+    /// </remarks>
+    /// <param name="parent">The parent this placeable is placed in.</param>
+    private protected Placeable(Placeable parent)
     {
-        this.Location = location;
-        this.Size = size;
+        this.Parent = parent;
+        this._layoutParent = parent;
+        this.LayoutLock = parent.LayoutLock;
+
+        lock (LayoutLock)
+            UpdateActualPlaceableData();
     }
 
     #endregion
@@ -178,39 +158,35 @@ public class Placeable : AbstractBindable, IPlaceable
     protected virtual void OnLayoutChanged() => _layoutParent?.OnLayoutChanged();
 
     /// <summary>
+    /// Called after the <see cref="LayoutLock"/> was released and the notifications of a change reported by <see cref="OnLayoutChanged"/> were raised.
+    /// </summary>
+    protected virtual void OnLayoutApplied() => _layoutParent?.OnLayoutApplied();
+
+    /// <summary>
     /// Sets the <see cref="Size"/> unless it was set explicitly.
     /// </summary>
     /// <param name="size">The size derived from the content of this placeable.</param>
-    protected void SetImplicitSize(Size size) => SetSize(size, false);
+    /// <returns><c>true</c> if the size was changed; otherwise, <c>false</c>.</returns>
+    protected bool SetImplicitSize(Size size) => SetSize(size, false);
 
     /// <summary>
-    /// Stops following the <see cref="IPlaceable.Boundary"/> of the <see cref="Parent"/>.
+    /// Stops reporting changes to the parent.
     /// </summary>
-    protected internal void ReleaseParent()
+    internal void ReleaseParent()
     {
-        if (Parent == null) return;
-
         lock (LayoutLock)
             _layoutParent = null;
-
-        Parent.BoundaryChanged -= ParentOnBoundaryChanged;
     }
 
-    private void ParentOnBoundaryChanged(object? sender, EventArgs args) => OnParentBoundaryChanged();
-
     /// <summary>
-    /// Called when the <see cref="IPlaceable.Boundary"/> of the <see cref="Parent"/> was changed.
+    /// Recalculates the placement after the placement of the parent changed. Called by the parent inside its <see cref="LayoutLock"/>.
     /// </summary>
-    protected virtual void OnParentBoundaryChanged()
+    /// <returns>The placement before the change, to be passed to <see cref="RaisePlacementChanged"/> once the lock is released.</returns>
+    private protected (Point actualLocation, Size actualSize, Rectangle boundary) ApplyParentPlacement()
     {
-        (Point actualLocation, Size actualSize, Rectangle boundary) old;
-        lock (LayoutLock)
-        {
-            old = (ActualLocation, ActualSize, Boundary);
-            UpdateActualPlaceableData();
-        }
-
-        RaiseActualPlaceableDataChanged(old);
+        (Point, Size, Rectangle) old = (ActualLocation, ActualSize, Boundary);
+        UpdateActualPlaceableData();
+        return old;
     }
 
     private void SetPlacement<T>(ref T storage, T value, [CallerMemberName] string? propertyName = null)
@@ -225,25 +201,28 @@ public class Placeable : AbstractBindable, IPlaceable
         }
 
         OnPropertyChanged(propertyName);
-        RaiseActualPlaceableDataChanged(old);
+        RaisePlacementChanged(old);
+        OnLayoutApplied();
     }
 
-    private void SetSize(Size size, bool isExplicit)
+    private bool SetSize(Size size, bool isExplicit)
     {
         (Point actualLocation, Size actualSize, Rectangle boundary) old;
         lock (LayoutLock)
         {
             if (isExplicit) _isSizeSet = true;
-            else if (_isSizeSet) return;
+            else if (_isSizeSet) return false;
 
-            if (!RequiresUpdate(ref _size, size)) return;
+            if (!RequiresUpdate(ref _size, size)) return false;
 
             _size = size;
             old = ApplyPlacementChange();
         }
 
         OnPropertyChanged(nameof(Size));
-        RaiseActualPlaceableDataChanged(old);
+        RaisePlacementChanged(old);
+        OnLayoutApplied();
+        return true;
     }
 
     private (Point actualLocation, Size actualSize, Rectangle boundary) ApplyPlacementChange()
@@ -254,22 +233,19 @@ public class Placeable : AbstractBindable, IPlaceable
         return old;
     }
 
-    // Compares against the current values, another thread may cause a duplicate notification but none is lost.
-    private void RaiseActualPlaceableDataChanged((Point actualLocation, Size actualSize, Rectangle boundary) old)
+    /// <summary>
+    /// Raises the notifications for the actual placement values that differ from the specified ones. Called outside the <see cref="LayoutLock"/>.
+    /// </summary>
+    /// <remarks>
+    /// Compares against the current values, another thread may cause a duplicate notification but none is lost.
+    /// </remarks>
+    /// <param name="old">The placement before the change.</param>
+    private protected virtual void RaisePlacementChanged((Point actualLocation, Size actualSize, Rectangle boundary) old)
     {
         if (ActualLocation != old.actualLocation) OnPropertyChanged(nameof(ActualLocation));
         if (ActualSize != old.actualSize) OnPropertyChanged(nameof(ActualSize));
-        if (Boundary != old.boundary)
-        {
-            OnPropertyChanged(nameof(Boundary));
-            OnBoundaryChanged();
-        }
+        if (Boundary != old.boundary) OnPropertyChanged(nameof(Boundary));
     }
-
-    /// <summary>
-    /// Called when the <see cref="Boundary"/> property was changed.
-    /// </summary>
-    protected virtual void OnBoundaryChanged() => BoundaryChanged?.Invoke(this, EventArgs.Empty);
 
     #endregion
 }

@@ -191,8 +191,11 @@ public abstract class RGBDevice : Placeable, IRGBDevice
             args = new LedsChangedEventArgs(this, builder.Added, builder.Removed);
         }
 
-        SetImplicitSize(ledBounds);
+        // a new size already reported the change
+        bool isSizeChanged = SetImplicitSize(ledBounds);
         LedsChanged?.Invoke(this, args);
+        if (!isSizeChanged)
+            OnLayoutApplied();
     }
 
     private static Size GetLedBounds(LedCollection leds)
@@ -310,10 +313,40 @@ public abstract class RGBDevice : Placeable, IRGBDevice
         => Interlocked.CompareExchange(ref _surface, surface, expected) == expected;
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The LEDs are updated in the same lock, so the <see cref="RGBSurface.LayoutVersion"/> is only increased once they are placed.
+    /// </remarks>
+    protected override void UpdateActualPlaceableData()
+    {
+        base.UpdateActualPlaceableData();
+
+        foreach (Led led in _slots.Leds)
+            led.ApplyDevicePlacement();
+    }
+
+    private protected override void RaisePlacementChanged((Point actualLocation, Size actualSize, Rectangle boundary) old)
+    {
+        base.RaisePlacementChanged(old);
+
+        foreach (Led led in Slots.Leds)
+            led.RaiseDevicePlacementChanged();
+    }
+
+    /// <inheritdoc />
     protected override void OnLayoutChanged()
     {
         base.OnLayoutChanged();
         Surface?.OnDeviceLayoutChanged();
+    }
+
+    /// <inheritdoc />
+    protected override void OnLayoutApplied()
+    {
+        // LEDs placed inside ConfigureLeds are reported once it completes
+        if (LayoutLock.IsHeldByCurrentThread) return;
+
+        base.OnLayoutApplied();
+        Surface?.OnDeviceLayoutApplied();
     }
 
     /// <summary>

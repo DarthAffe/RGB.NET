@@ -424,11 +424,16 @@ public class RGBSurfaceTest
         version = surface.LayoutVersion;
         device.Leds[0].Location = new Point(2, 2);
         Assert.IsGreaterThan(version, surface.LayoutVersion);
+        Assert.HasCount(2, layoutChanged);
 
         version = surface.LayoutVersion;
         device.ConfigureLeds(leds => leds.Add(LedId.Keyboard_A, new Point(20, 0), new Size(10, 10)));
         Assert.IsGreaterThan(version, surface.LayoutVersion);
-        Assert.IsGreaterThan(1, layoutChanged.Count);
+        Assert.HasCount(3, layoutChanged);
+
+        device.ConfigureLeds(leds => leds.Remove(LedId.Keyboard_A));
+        Assert.HasCount(4, layoutChanged);
+        Assert.AreEqual(surface.LayoutVersion, layoutChanged[^1]);
     }
 
     [TestMethod]

@@ -75,6 +75,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// </summary>
     /// <remarks>
     /// Renderers compare it once per frame to know when to rebuild their caches.
+    /// It's increased after a change is applied, so a frame that races a change might see it partly, but the next frame sees a newer version.
     /// </remarks>
     public long LayoutVersion => Interlocked.Read(ref _layoutVersion);
 
@@ -119,11 +120,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     public event EventHandler<DevicesChangedEventArgs>? DevicesChanged;
 
     /// <summary>
-    /// Occurs when a device was attached or detached, or a device moved or its LEDs were reconfigured.
+    /// Occurs when a device was attached or detached, or a device or one of its LEDs was placed differently or reconfigured.
     /// </summary>
     /// <remarks>
     /// It's raised on the thread that made the change, or posted to the <see cref="SurfaceOptions.EventContext"/>, but never inside a frame.
-    /// LEDs moved inside their device only increase the <see cref="LayoutVersion"/>.
     /// </remarks>
     public event EventHandler<SurfaceLayoutChangedEventArgs>? LayoutChanged;
 
@@ -298,8 +298,6 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             ObjectDisposedException.ThrowIf(_isDisposed, this);
             if (!device.Implementation.TrySetSurface(null, this)) throw new InvalidOperationException($"The device '{device.Id}' is already attached to a surface.");
 
-            device.BoundaryChanged += DeviceOnBoundaryChanged;
-            device.LedsChanged += DeviceOnLedsChanged;
             Devices = Devices.Add(device);
             layoutVersion = Interlocked.Increment(ref _layoutVersion);
         }
@@ -323,8 +321,6 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             if (!Devices.Contains(device)) return false;
 
             Devices = Devices.Remove(device);
-            device.BoundaryChanged -= DeviceOnBoundaryChanged;
-            device.LedsChanged -= DeviceOnLedsChanged;
             device.Implementation.TrySetSurface(this, null);
             layoutVersion = Interlocked.Increment(ref _layoutVersion);
         }
@@ -340,10 +336,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// </summary>
     internal void OnDeviceLayoutChanged() => Interlocked.Increment(ref _layoutVersion);
 
-    private void DeviceOnBoundaryChanged(object? sender, EventArgs args)
-        => RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(LayoutVersion), nameof(LayoutChanged));
-
-    private void DeviceOnLedsChanged(object? sender, LedsChangedEventArgs args)
+    /// <summary>
+    /// Called by an attached device after its layout lock was released and the change is complete.
+    /// </summary>
+    internal void OnDeviceLayoutApplied()
         => RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(LayoutVersion), nameof(LayoutChanged));
 
     private void RaiseStructuralEvent<TArgs>(EventHandler<TArgs>? handler, TArgs args, string eventName)
