@@ -8,6 +8,7 @@
   <Folder Name="/Tests/">
     <Project Path="Tests/RGB.NET.Core.Tests/RGB.NET.Core.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Devices.Debug.Tests/RGB.NET.Devices.Debug.Tests.csproj" />
+    <Project Path="Tests/RGB.NET.Integration.Tests/RGB.NET.Integration.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Layout.Tests/RGB.NET.Layout.Tests.csproj" />
   </Folder>
   <Project Path="RGB.NET.Core/RGB.NET.Core.csproj" />

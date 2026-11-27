@@ -125,11 +125,12 @@ public class DebugDeviceProviderTest
         surface.Update();
 
         // the device is still present, so it's rebound and the write is sent again
-        await TestTime.AdvanceUntilAsync(time, STEP, () => (provider.GetWrites(id).Length == 3) && (changes.Count == 2));
+        // a retry can still succeed before the device is paused, so the rebind might send a second write
+        await TestTime.AdvanceUntilAsync(time, STEP, () => (provider.GetWrites(id).Length >= 3) && (changes.Count == 2));
 
         CollectionAssert.AreEqual(new[] { ConnectionChangeReason.WriteFailures, ConnectionChangeReason.Rebound }, changes.Select(x => x.Reason).ToArray());
         Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
-        Assert.IsTrue(provider.GetWrites(id).All(x => x.WriteNumber == 1));
+        CollectionAssert.AreEqual(new[] { 0, 1, 2 }, provider.GetWrites(id).Where(x => x.WriteNumber == 1).Select(x => x.Slot).ToArray());
     }
 
     [TestMethod]

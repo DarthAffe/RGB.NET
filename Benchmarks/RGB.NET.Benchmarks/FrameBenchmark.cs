@@ -1,11 +1,17 @@
+using System.Linq;
 using BenchmarkDotNet.Attributes;
 using RGB.NET.Core;
+using RGB.NET.Devices.Debug;
+using RGB.NET.Layout;
 
 namespace RGB.NET.Benchmarks;
 
 /// <summary>
-/// One <see cref="RGBSurface.Update"/> with stub renderers. Gradients and layered groups follow with RGB.NET.Rendering.
+/// One <see cref="RGBSurface.Update"/> with stub renderers on Debug devices. Gradients and layered groups follow with RGB.NET.Rendering.
 /// </summary>
+/// <remarks>
+/// The devices are written by their update loop like real ones, the benchmark measures the frame thread.
+/// </remarks>
 [MemoryDiagnoser]
 public class FrameBenchmark
 {
@@ -13,12 +19,16 @@ public class FrameBenchmark
 
     private const int LED_COUNT = 100;
 
+    private static readonly DeviceLayout LAYOUT = new()
+                                                  {
+                                                      Leds = [.. Enumerable.Range(0, LED_COUNT).Select(i => new LedLayout { Id = $"Custom{i + 1}", X = i * 10, Width = 10, Height = 10 })]
+                                                  };
+
     #endregion
 
     #region Properties & Fields
 
     private RGBSurface _surface = null!;
-    private BenchmarkDevice[] _devices = [];
 
     [Params(1, 10, 50)]
     public int DeviceCount { get; set; }
@@ -30,12 +40,13 @@ public class FrameBenchmark
     private void Setup(ISurfaceRenderer? renderer)
     {
         _surface = new RGBSurface();
-        _devices = new BenchmarkDevice[DeviceCount];
+
+        // recording allocates on every write
+        DebugDeviceProvider provider = new(new DebugProviderOptions { RecordWrites = false });
         for (int i = 0; i < DeviceCount; i++)
-        {
-            _devices[i] = BenchmarkDevice.Create(LED_COUNT, $"frame{i}");
-            _surface.Attach(_devices[i]);
-        }
+            provider.SimulateArrive(LAYOUT, $"frame{i}");
+
+        _surface.AddProviderAsync(provider, options => options.OwnsProvider = true).GetAwaiter().GetResult();
 
         if (renderer != null)
             _surface.AddRenderer(renderer);
@@ -54,12 +65,7 @@ public class FrameBenchmark
     public void SetupAllChange() => Setup(new AlternatingRenderer());
 
     [GlobalCleanup]
-    public void Cleanup()
-    {
-        _surface.Dispose();
-        foreach (BenchmarkDevice device in _devices)
-            device.Dispose();
-    }
+    public void Cleanup() => _surface.Dispose();
 
     [Benchmark]
     public void Static() => _surface.Update();
