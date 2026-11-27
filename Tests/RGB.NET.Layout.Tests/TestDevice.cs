@@ -5,10 +5,10 @@ namespace RGB.NET.Layout.Tests;
 
 internal sealed class TestDeviceInfo : IRGBDeviceInfo
 {
-    public RGBDeviceType DeviceType => RGBDeviceType.Keyboard;
-    public string DeviceName => "Test Device";
-    public string Manufacturer => "Test";
-    public string Model => "Test";
+    public RGBDeviceType DeviceType { get; init; } = RGBDeviceType.Keyboard;
+    public string DeviceName { get; init; } = "Test Device";
+    public string Manufacturer { get; init; } = "Test";
+    public string Model { get; init; } = "Test";
 }
 
 internal sealed class TestQueue(DeviceUpdateLoop loop) : UpdateQueue<int>(loop)
@@ -21,19 +21,24 @@ internal sealed class TestQueue(DeviceUpdateLoop loop) : UpdateQueue<int>(loop)
 /// </summary>
 internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
 {
-    private TestDevice(DeviceUpdateLoop loop)
-        : base(new DeviceId("Test", "test"), new TestDeviceInfo(), new TestQueue(loop))
+    private TestDevice(DeviceUpdateLoop loop, TestDeviceInfo info, string hardwareKey)
+        : base(new DeviceId("Test", hardwareKey), info, new TestQueue(loop))
     { }
 
     /// <summary>
     /// Creates a device with the specified LEDs in a row, 10x10 each.
     /// </summary>
-    public static TestDevice Create(params LedId[] ids)
+    public static TestDevice Create(params LedId[] ids) => Create(new TestDeviceInfo(), "test", ids);
+
+    /// <summary>
+    /// Creates a device with the specified info, id and LEDs in a row, 10x10 each.
+    /// </summary>
+    public static TestDevice Create(TestDeviceInfo info, string hardwareKey, params LedId[] ids)
     {
         DeviceUpdateLoop loop = new("Test");
         loop.StopAsync();
 
-        TestDevice device = new(loop);
+        TestDevice device = new(loop, info, hardwareKey);
         device.ConfigureLeds(leds =>
         {
             for (int i = 0; i < ids.Length; i++)

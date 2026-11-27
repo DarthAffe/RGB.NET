@@ -1,0 +1,246 @@
+using System;
+using System.IO;
+using Microsoft.Extensions.Logging;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core;
+
+namespace RGB.NET.Layout.Tests;
+
+[TestClass]
+public class LayoutResolverTest
+{
+    #region Properties & Fields
+
+    private string _root;
+
+    #endregion
+
+    #region Setup
+
+    [TestInitialize]
+    public void Initialize()
+    {
+        _root = Path.Combine(Path.GetTempPath(), $"RGB.NET.Layout.Tests.{Guid.NewGuid():N}");
+        Directory.CreateDirectory(_root);
+    }
+
+    [TestCleanup]
+    public void Cleanup() => Directory.Delete(_root, true);
+
+    #endregion
+
+    #region Helper
+
+    private string WriteLayout(string relativePath, string name, DateTime? lastWriteTime = null)
+    {
+        string path = Path.Combine(_root, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllText(path, $"<Device><Name>{name}</Name></Device>");
+        if (lastWriteTime != null)
+            File.SetLastWriteTimeUtc(path, lastWriteTime.Value);
+
+        return path;
+    }
+
+    private static TestDevice CreateDevice(string manufacturer = "Test", RGBDeviceType type = RGBDeviceType.Keyboard, string model = "Test", string hardwareKey = "test")
+        => TestDevice.Create(new TestDeviceInfo { Manufacturer = manufacturer, DeviceType = type, Model = model }, hardwareKey);
+
+    #endregion
+
+    #region FileSystemLayoutResolver
+
+    [TestMethod]
+    public void DefaultPatternTest()
+    {
+        WriteLayout(Path.Combine("RGB.NET", "Keyboard", "Model 1.xml"), "Found");
+        FileSystemLayoutResolver resolver = new(_root);
+
+        Assert.AreEqual(FileSystemLayoutResolver.DEFAULT_PATTERN, resolver.Pattern);
+        Assert.AreEqual("Found", resolver.Resolve(CreateDevice("RGB.NET", RGBDeviceType.Keyboard, "Model 1"))?.Name);
+        Assert.IsNull(resolver.Resolve(CreateDevice("RGB.NET", RGBDeviceType.Mouse, "Model 1")));
+    }
+
+    [TestMethod]
+    public void CustomPatternTest()
+    {
+        WriteLayout(Path.Combine("Layouts", "Model 1-RGB.NET.xml"), "Found");
+        FileSystemLayoutResolver resolver = new(_root, "Layouts/{Model}-{Manufacturer}.xml");
+
+        Assert.AreEqual("Found", resolver.Resolve(CreateDevice("RGB.NET", model: "Model 1"))?.Name);
+    }
+
+    [TestMethod]
+    public void InvalidFileNameCharsTest()
+    {
+        WriteLayout(Path.Combine("--", "Keyboard", "A-B-C-D-E.xml"), "Found");
+        FileSystemLayoutResolver resolver = new(_root);
+
+        // ".." would point to the parent directory
+        Assert.AreEqual("Found", resolver.Resolve(CreateDevice("..", RGBDeviceType.Keyboard, "A/B:C*D\\E"))?.Name);
+    }
+
+    [TestMethod]
+    public void EmptyValueTest()
+    {
+        WriteLayout(Path.Combine("Test", "Keyboard", ".xml"), "Found");
+        WriteLayout("Test.xml", "Found");
+
+        Assert.IsNull(new FileSystemLayoutResolver(_root).Resolve(CreateDevice(model: "")));
+        Assert.IsNull(new FileSystemLayoutResolver(_root).Resolve(CreateDevice(model: " ")));
+
+        // values that aren't used by the pattern can be empty
+        Assert.AreEqual("Found", new FileSystemLayoutResolver(_root, "{Manufacturer}.xml").Resolve(CreateDevice(model: ""))?.Name);
+    }
+
+    [TestMethod]
+    public void MissingFileTest()
+    {
+        FileSystemLayoutResolver resolver = new(_root);
+        TestDevice device = CreateDevice();
+
+        Assert.IsNull(resolver.Resolve(device));
+
+        // missing files aren't cached
+        WriteLayout(Path.Combine("Test", "Keyboard", "Test.xml"), "Found");
+        Assert.AreEqual("Found", resolver.Resolve(device)?.Name);
+    }
+
+    [TestMethod]
+    public void CacheTest()
+    {
+        string path = WriteLayout(Path.Combine("Test", "Keyboard", "Test.xml"), "First", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        FileSystemLayoutResolver resolver = new(_root);
+        TestDevice device = CreateDevice();
+
+        DeviceLayout first = resolver.Resolve(device);
+        Assert.AreSame(first, resolver.Resolve(device));
+        Assert.AreSame(first, resolver.Resolve(CreateDevice(hardwareKey: "other")));
+
+        WriteLayout(path, "Second", new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        Assert.AreEqual("Second", resolver.Resolve(device)?.Name);
+    }
+
+    [TestMethod]
+    public void InvalidFileTest()
+    {
+        string path = Path.Combine(_root, "Test", "Keyboard", "Test.xml");
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllText(path, "<Device><Width>wide</Width></Device>");
+        File.SetLastWriteTimeUtc(path, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        TestLogger logger = new();
+        FileSystemLayoutResolver resolver = new(_root, loggerFactory: logger);
+        TestDevice device = CreateDevice();
+
+        Assert.IsNull(resolver.Resolve(device));
+        Assert.IsNull(resolver.Resolve(device));
+
+        // logged once per change of the file
+        Assert.AreEqual(1, logger.Count(4000));
+        Assert.IsTrue(logger.Entries.TryPeek(out (int EventId, LogLevel Level, string Message) entry));
+        Assert.AreEqual(LogLevel.Warning, entry.Level);
+        Assert.Contains($"{path}(1,10)", entry.Message);
+
+        WriteLayout(path, "Fixed", new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        Assert.AreEqual("Fixed", resolver.Resolve(device)?.Name);
+    }
+
+    [TestMethod]
+    public void FileSystemArgumentsTest()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => new FileSystemLayoutResolver(null));
+        Assert.ThrowsExactly<ArgumentException>(() => new FileSystemLayoutResolver(" "));
+        Assert.ThrowsExactly<ArgumentException>(() => new FileSystemLayoutResolver(_root, ""));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new FileSystemLayoutResolver(_root).Resolve(null));
+
+        Assert.AreEqual(Path.GetFullPath(_root), new FileSystemLayoutResolver(_root).Root);
+    }
+
+    #endregion
+
+    #region DeviceIdLayoutResolver
+
+    [TestMethod]
+    public void DeviceIdTest()
+    {
+        DeviceIdLayoutResolver resolver = new();
+        TestDevice device = CreateDevice(hardwareKey: "1");
+        DeviceLayout first = new() { Name = "First" };
+        DeviceLayout second = new() { Name = "Second" };
+
+        Assert.IsNull(resolver.Resolve(device));
+
+        resolver.Set(device.Id, first);
+        Assert.AreSame(first, resolver.Resolve(device));
+        Assert.IsNull(resolver.Resolve(CreateDevice(hardwareKey: "2")));
+
+        // a new device with the same id gets the same layout
+        Assert.AreSame(first, resolver.Resolve(CreateDevice(hardwareKey: "1")));
+
+        resolver.Set(device.Id, second);
+        Assert.AreSame(second, resolver.Resolve(device));
+
+        Assert.IsTrue(resolver.Remove(device.Id));
+        Assert.IsFalse(resolver.Remove(device.Id));
+        Assert.IsNull(resolver.Resolve(device));
+    }
+
+    [TestMethod]
+    public void DeviceIdArgumentsTest()
+    {
+        DeviceIdLayoutResolver resolver = new();
+
+        Assert.ThrowsExactly<ArgumentException>(() => resolver.Set(default, new DeviceLayout()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => resolver.Set(new DeviceId("Test", "1"), null));
+        Assert.ThrowsExactly<ArgumentNullException>(() => resolver.Resolve(null));
+    }
+
+    #endregion
+
+    #region CompositeLayoutResolver
+
+    [TestMethod]
+    public void CompositeTest()
+    {
+        DeviceIdLayoutResolver user = new();
+        DeviceIdLayoutResolver defaults = new();
+        CompositeLayoutResolver resolver = new(user, defaults);
+
+        TestDevice device = CreateDevice(hardwareKey: "1");
+        DeviceLayout userLayout = new() { Name = "User" };
+        DeviceLayout defaultLayout = new() { Name = "Default" };
+
+        Assert.IsNull(resolver.Resolve(device));
+
+        defaults.Set(device.Id, defaultLayout);
+        Assert.AreSame(defaultLayout, resolver.Resolve(device));
+
+        // the first resolver with a layout wins
+        user.Set(device.Id, userLayout);
+        Assert.AreSame(userLayout, resolver.Resolve(device));
+    }
+
+    [TestMethod]
+    public void CompositeCopiesResolversTest()
+    {
+        DeviceIdLayoutResolver first = new();
+        ILayoutResolver[] resolvers = [first];
+        CompositeLayoutResolver resolver = new(resolvers);
+
+        resolvers[0] = new DeviceIdLayoutResolver();
+
+        Assert.HasCount(1, resolver.Resolvers);
+        Assert.AreSame(first, resolver.Resolvers[0]);
+    }
+
+    [TestMethod]
+    public void CompositeArgumentsTest()
+    {
+        Assert.IsNull(new CompositeLayoutResolver().Resolve(CreateDevice()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new CompositeLayoutResolver(null));
+        Assert.ThrowsExactly<ArgumentException>(() => new CompositeLayoutResolver(new DeviceIdLayoutResolver(), null));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new CompositeLayoutResolver().Resolve(null));
+    }
+
+    #endregion
+}
