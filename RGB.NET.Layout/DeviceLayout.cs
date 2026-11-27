@@ -86,6 +86,7 @@ public sealed class DeviceLayout
 
     /// <summary>
     /// Gets the 'CustomData' element of the layout. It's up to the app to parse it.
+    /// It's always saved as 'CustomData', whatever the name of the element is.
     /// </summary>
     public XElement? CustomData { get; init; }
 

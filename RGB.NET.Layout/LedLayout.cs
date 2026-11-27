@@ -50,30 +50,31 @@ public sealed class LedLayout
 
     /// <summary>
     /// Gets the x-position as it's written in the layout file, for example "+" or "~2".
-    /// <c>null</c> if the layout wasn't loaded from a file.
+    /// <c>null</c> if the layout wasn't loaded from a file. Saving keeps it as long as it still resolves to <see cref="X"/>.
     /// </summary>
     public string? DescriptiveX { get; init; }
 
     /// <summary>
     /// Gets the y-position as it's written in the layout file, for example "=" or "+2".
-    /// <c>null</c> if the layout wasn't loaded from a file.
+    /// <c>null</c> if the layout wasn't loaded from a file. Saving keeps it as long as it still resolves to <see cref="Y"/>.
     /// </summary>
     public string? DescriptiveY { get; init; }
 
     /// <summary>
     /// Gets the width as it's written in the layout file, for example "1.5" (units) or "12mm".
-    /// <c>null</c> if the layout wasn't loaded from a file.
+    /// <c>null</c> if the layout wasn't loaded from a file. Saving keeps it as long as it still resolves to <see cref="Width"/>.
     /// </summary>
     public string? DescriptiveWidth { get; init; }
 
     /// <summary>
     /// Gets the height as it's written in the layout file, for example "1.5" (units) or "12mm".
-    /// <c>null</c> if the layout wasn't loaded from a file.
+    /// <c>null</c> if the layout wasn't loaded from a file. Saving keeps it as long as it still resolves to <see cref="Height"/>.
     /// </summary>
     public string? DescriptiveHeight { get; init; }
 
     /// <summary>
     /// Gets the 'CustomData' element of the LED. It's up to the app to parse it.
+    /// It's always saved as 'CustomData', whatever the name of the element is.
     /// </summary>
     public XElement? CustomData { get; init; }
 

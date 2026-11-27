@@ -4,12 +4,13 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Text;
 using System.Xml;
 
 namespace RGB.NET.Layout;
 
 /// <summary>
-/// Loads <see cref="DeviceLayout"/>s from layout files.
+/// Loads and saves <see cref="DeviceLayout"/>s as layout files.
 /// </summary>
 public static class DeviceLayoutSerializer
 {
@@ -21,6 +22,12 @@ public static class DeviceLayoutSerializer
         IgnoreProcessingInstructions = true,
         IgnoreWhitespace = true,
         DtdProcessing = DtdProcessing.Prohibit
+    };
+
+    private static readonly XmlWriterSettings WRITER_SETTINGS = new()
+    {
+        Encoding = new UTF8Encoding(false),
+        Indent = true
     };
 
     #endregion
@@ -96,6 +103,44 @@ public static class DeviceLayoutSerializer
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Saves a <see cref="DeviceLayout"/> to the specified file. An existing file is overwritten.
+    /// </summary>
+    /// <remarks>
+    /// The descriptive values of the LEDs are kept as long as they still resolve to the position and size of the LED.
+    /// Loading the file again gives an equal layout. The only exception are negative positions without a matching descriptive value:
+    /// the format can only write them relative to the previous LED, which can round them by one float step.
+    /// </remarks>
+    /// <param name="layout">The layout to save.</param>
+    /// <param name="path">The path to the layout file.</param>
+    public static void Save(DeviceLayout layout, string path)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(path);
+
+        using FileStream stream = new(path, FileMode.Create, FileAccess.Write);
+        Save(layout, stream);
+    }
+
+    /// <summary>
+    /// Saves a <see cref="DeviceLayout"/> to the specified stream. The stream is left open.
+    /// </summary>
+    /// <remarks>
+    /// The descriptive values of the LEDs are kept as long as they still resolve to the position and size of the LED.
+    /// Loading the stream again gives an equal layout. The only exception are negative positions without a matching descriptive value:
+    /// the format can only write them relative to the previous LED, which can round them by one float step.
+    /// </remarks>
+    /// <param name="layout">The layout to save.</param>
+    /// <param name="stream">The stream to save to.</param>
+    public static void Save(DeviceLayout layout, Stream stream)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(stream);
+
+        using XmlWriter writer = XmlWriter.Create(stream, WRITER_SETTINGS);
+        DeviceLayoutWriter.Write(writer, layout);
     }
 
     #endregion

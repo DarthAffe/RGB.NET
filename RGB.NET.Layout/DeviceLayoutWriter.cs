@@ -1,0 +1,115 @@
+using System;
+using System.Xml;
+using System.Xml.Linq;
+using RGB.NET.Core;
+
+namespace RGB.NET.Layout;
+
+/// <summary>
+/// Writes a <see cref="DeviceLayout"/> to a <see cref="XmlWriter"/>.
+/// Values that match the defaults of the format are left out.
+/// </summary>
+internal static class DeviceLayoutWriter
+{
+    #region Constants
+
+    private const string CUSTOM_DATA = "CustomData";
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Writes the layout as a document.
+    /// </summary>
+    /// <param name="writer">The writer to write to.</param>
+    /// <param name="layout">The layout to write.</param>
+    internal static void Write(XmlWriter writer, DeviceLayout layout)
+    {
+        writer.WriteStartDocument();
+        writer.WriteStartElement("Device");
+
+        WriteString(writer, "Name", layout.Name);
+        WriteString(writer, "Description", layout.Description);
+        WriteString(writer, "Author", layout.Author);
+        // flags are written space-separated
+        writer.WriteElementString("Type", layout.Type.ToString().Replace(", ", " ", StringComparison.Ordinal));
+        WriteString(writer, "Vendor", layout.Vendor);
+        WriteString(writer, "Model", layout.Model);
+        if (layout.Shape != Shape.Rectangle)
+            writer.WriteElementString("Shape", layout.Shape.ToString());
+        writer.WriteElementString("Width", LayoutValues.Format(layout.Width));
+        writer.WriteElementString("Height", LayoutValues.Format(layout.Height));
+        if (!layout.LedUnitWidth.Equals(DeviceLayout.DEFAULT_LED_UNIT_SIZE))
+            writer.WriteElementString("LedUnitWidth", LayoutValues.Format(layout.LedUnitWidth));
+        if (!layout.LedUnitHeight.Equals(DeviceLayout.DEFAULT_LED_UNIT_SIZE))
+            writer.WriteElementString("LedUnitHeight", LayoutValues.Format(layout.LedUnitHeight));
+
+        writer.WriteStartElement("Leds");
+
+        float lastX = 0;
+        float lastY = 0;
+        float lastWidth = 0;
+        float lastHeight = 0;
+        foreach (LedLayout led in layout.Leds)
+        {
+            // the next LED is relative to the position the reader gets, not the one in the layout
+            (lastX, lastY) = WriteLed(writer, led, layout, lastX, lastY, lastWidth, lastHeight);
+            lastWidth = led.Width;
+            lastHeight = led.Height;
+        }
+
+        writer.WriteEndElement();
+
+        WriteCustomData(writer, layout.CustomData);
+
+        writer.WriteEndElement();
+        writer.WriteEndDocument();
+    }
+
+    private static (float X, float Y) WriteLed(XmlWriter writer, LedLayout led, DeviceLayout layout, float lastX, float lastY, float lastWidth, float lastHeight)
+    {
+        writer.WriteStartElement("Led");
+        writer.WriteAttributeString("Id", led.Id);
+
+        if (led.Shape == Shape.Custom)
+            writer.WriteElementString("Shape", led.ShapeData ?? nameof(Shape.Custom));
+        else if (led.Shape != Shape.Rectangle)
+            writer.WriteElementString("Shape", led.Shape.ToString());
+
+        WriteValue(writer, "X", LayoutValues.DescribePosition(led.DescriptiveX, led.X, lastX, lastWidth, led.Width, out float x), LayoutValues.DEFAULT_X);
+        WriteValue(writer, "Y", LayoutValues.DescribePosition(led.DescriptiveY, led.Y, lastY, lastHeight, led.Height, out float y), LayoutValues.DEFAULT_Y);
+        WriteValue(writer, "Width", LayoutValues.DescribeSize(led.DescriptiveWidth, led.Width, layout.LedUnitWidth), LayoutValues.DEFAULT_SIZE);
+        WriteValue(writer, "Height", LayoutValues.DescribeSize(led.DescriptiveHeight, led.Height, layout.LedUnitHeight), LayoutValues.DEFAULT_SIZE);
+
+        WriteCustomData(writer, led.CustomData);
+
+        writer.WriteEndElement();
+        return (x, y);
+    }
+
+    private static void WriteString(XmlWriter writer, string name, string? value)
+    {
+        if (value != null)
+            writer.WriteElementString(name, value);
+    }
+
+    private static void WriteValue(XmlWriter writer, string name, string value, string defaultValue)
+    {
+        if (value != defaultValue)
+            writer.WriteElementString(name, value);
+    }
+
+    private static void WriteCustomData(XmlWriter writer, XElement? customData)
+    {
+        if (customData == null) return;
+
+        // the reader only knows 'CustomData', so an element with another name is written with its content renamed
+        if (customData.Name != CUSTOM_DATA)
+            customData = new XElement(CUSTOM_DATA, customData.Attributes(), customData.Nodes());
+
+        customData.WriteTo(writer);
+    }
+
+    #endregion
+}
