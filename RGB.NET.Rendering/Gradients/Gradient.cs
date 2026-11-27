@@ -1,0 +1,60 @@
+// ReSharper disable VirtualMemberNeverOverridden.Global
+
+using System;
+using RGB.NET.Core;
+
+namespace RGB.NET.Rendering;
+
+/// <inheritdoc cref="Decoratable{T}" />
+/// <inheritdoc cref="IGradient" />
+/// <summary>
+/// Represents a basic gradient.
+/// </summary>
+public abstract class Gradient : Decoratable<IGradientDecorator>, IGradient
+{
+    #region Properties & Fields
+
+    private long _lastAdvancedFrame;
+
+    #endregion
+
+    #region Events
+
+    /// <inheritdoc />
+    public event EventHandler? GradientChanged;
+
+    #endregion
+
+    #region Methods
+
+    /// <inheritdoc />
+    public abstract Color GetColor(float offset);
+
+    /// <inheritdoc />
+    public abstract void Move(float offset);
+
+    /// <inheritdoc />
+    public void Advance(in FrameTime time)
+    {
+        if (time.FrameNumber == _lastAdvancedFrame) return;
+        _lastAdvancedFrame = time.FrameNumber;
+
+        AdvanceCore(time);
+
+        foreach (IGradientDecorator decorator in Decorators)
+            decorator.Advance(time);
+    }
+
+    /// <summary>
+    /// Advances the animation of the gradient to the specified frame. It runs at most once per frame.
+    /// </summary>
+    /// <param name="time">The timing of the frame.</param>
+    protected virtual void AdvanceCore(in FrameTime time) { }
+
+    /// <summary>
+    /// Raises <see cref="GradientChanged"/>.
+    /// </summary>
+    protected void OnGradientChanged() => GradientChanged?.Invoke(this, EventArgs.Empty);
+
+    #endregion
+}
