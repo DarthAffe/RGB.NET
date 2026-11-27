@@ -1,0 +1,82 @@
+// ReSharper disable MemberCanBePrivate.Global
+
+using System;
+using HPPH;
+using RGB.NET.Core;
+
+namespace RGB.NET.Rendering;
+
+/// <inheritdoc />
+/// <summary>
+/// Represents a texture drawing an <see cref="IImage"/>.
+/// </summary>
+/// <remarks>
+/// Every HPPH color format works, for example <see cref="ColorRGB"/> or <see cref="ColorBGRA"/>.
+/// Raw pixel data can be drawn without copying it by wrapping it with <see cref="Image{T}.Wrap"/>.
+/// </remarks>
+public sealed class ImageTexture : ITexture
+{
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets or sets the image drawn by this texture.
+    /// </summary>
+    public IImage Image
+    {
+        get;
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            field = value;
+        }
+    }
+
+    /// <inheritdoc />
+    public Size Size
+    {
+        get
+        {
+            IImage image = Image;
+            return new Size(image.Width, image.Height);
+        }
+    }
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ImageTexture" /> class.
+    /// </summary>
+    /// <param name="image">The image drawn by this texture.</param>
+    public ImageTexture(IImage image)
+    {
+        this.Image = image;
+    }
+
+    #endregion
+
+    #region Methods
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The pixels of the area are averaged.
+    /// </remarks>
+    public Color Sample(in Rectangle normalizedArea)
+    {
+        IImage image = Image;
+        if ((image.Width == 0) || (image.Height == 0)) return Color.Transparent;
+
+        (int x, int y, int width, int height) = TextureRegion.Get(normalizedArea, image.Width, image.Height);
+        return image.Execute<AverageOperation, Color>(new AverageOperation(x, y, width, height));
+    }
+
+    #endregion
+
+    private readonly struct AverageOperation(int x, int y, int width, int height) : IImageOperation<Color>
+    {
+        public Color Execute<T>(RefImage<T> image)
+            where T : unmanaged, IColor<T>
+            => Color.FromColor(image[x, y, width, height].Average());
+    }
+}
