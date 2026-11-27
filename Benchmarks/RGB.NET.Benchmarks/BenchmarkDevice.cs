@@ -12,7 +12,7 @@ namespace RGB.NET.Benchmarks;
 /// <summary>
 /// A device with a row of LEDs whose queue sits on a stopped loop, so only the frame is measured and nothing is written.
 /// </summary>
-internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>, IDisposable
+internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>
 {
     #region Properties & Fields
 
@@ -59,11 +59,7 @@ internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>, ID
         return true;
     }
 
-    public void Dispose()
-    {
-        Queue.Dispose();
-        _loop.Dispose();
-    }
+    protected override void OnDisposed() => _loop.Dispose();
 
     #endregion
 

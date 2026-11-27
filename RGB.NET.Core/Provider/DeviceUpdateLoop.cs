@@ -99,6 +99,11 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// </summary>
     internal event Action<TimeSpan?>? Waiting;
 
+    /// <summary>
+    /// Occurs on the loop thread after a write failed, with the result and the number of failures in a row. Handlers must not block.
+    /// </summary>
+    internal event Action<IUpdateLoopQueue, UpdateResult, int>? WriteFailed;
+
     #endregion
 
     #region Constructors
@@ -322,8 +327,11 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
             return;
         }
 
+        entry.ConsecutiveFailures++;
+        WriteFailed?.Invoke(queue, result, entry.ConsecutiveFailures);
+
         // only the first failure in a row is logged, the rest is counted
-        if (++entry.ConsecutiveFailures > 1) return;
+        if (entry.ConsecutiveFailures > 1) return;
 
         if (exception != null)
             _logger.QueueUpdateThrew(exception, Name, queue.Name);

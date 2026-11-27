@@ -1,0 +1,446 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core.Provider;
+using RGB.NET.Core.Tests.TestDevices;
+
+namespace RGB.NET.Core.Tests.Provider;
+
+[TestClass]
+public class RGBDeviceProviderTest
+{
+    #region Constants
+
+    private static readonly TimeSpan STEP = TimeSpan.FromSeconds(1);
+
+    #endregion
+
+    #region Tests
+
+    [TestMethod]
+    public async Task StartReturnsTheDevicesOfTheFirstSnapshot()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a"), new("b")] };
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.IsEmpty(result.Problems);
+        CollectionAssert.AreEqual(new[] { "Test:a", "Test:b" }, result.Devices.Select(x => x.Id.ToString()).ToArray());
+        CollectionAssert.AreEqual(result.Devices.ToArray(), provider.Devices.ToArray());
+        foreach (IRGBDevice device in result.Devices)
+        {
+            Assert.AreSame(provider, device.Provider);
+            Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
+            Assert.HasCount(2, device.Leds);
+        }
+    }
+
+    [TestMethod]
+    public async Task StartRaisesStateChangesAndOneDevicesChanged()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a"), new("b")] };
+        ConcurrentQueue<ProviderStateChangedEventArgs> states = new();
+        ConcurrentQueue<DevicesChangedEventArgs> changes = new();
+        provider.StateChanged += (_, args) => states.Enqueue(args);
+        provider.DevicesChanged += (_, args) => changes.Enqueue(args);
+
+        await provider.StartAsync();
+
+        CollectionAssert.AreEqual(new[] { (ProviderState.Stopped, ProviderState.Connecting), (ProviderState.Connecting, ProviderState.Ready) },
+                                  states.Select(x => (x.OldState, x.NewState)).ToArray());
+        Assert.HasCount(1, changes);
+        CollectionAssert.AreEqual(provider.Devices.ToArray(), changes.Single().Added.ToArray());
+        Assert.IsEmpty(changes.Single().Removed);
+    }
+
+    [TestMethod]
+    public async Task ArrivedDevicesAreAdded()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a")] };
+        ConcurrentQueue<DevicesChangedEventArgs> changes = new();
+        await provider.StartAsync();
+        provider.DevicesChanged += (_, args) => changes.Enqueue(args);
+
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a"));
+        provider.ChannelWatcher.Arrive(new TestDescriptor("b"));
+        await TestTime.WaitUntilAsync(() => provider.Devices.Length == 2);
+
+        Assert.AreEqual("Test:b", provider.Devices[1].Id.ToString());
+        Assert.AreEqual("Test:b", changes.Single().Added.Single().Id.ToString());
+        Assert.AreEqual(1, provider.Calls.Count(x => x == "create a"));
+    }
+
+    [TestMethod]
+    public async Task DeviceNamesAreUniqueAndStable()
+    {
+        TestDescriptor a = new("a");
+        TestDescriptor b = new("b");
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [a, b] };
+
+        await provider.StartAsync();
+        CollectionAssert.AreEqual(new[] { "Test Test", "Test Test (2)" }, provider.Devices.Select(x => x.DeviceInfo.DeviceName).ToArray());
+
+        await provider.StopAsync();
+        provider.Present = [b, a];
+        await provider.StartAsync();
+        CollectionAssert.AreEqual(new[] { "Test Test (2)", "Test Test" }, provider.Devices.Select(x => x.DeviceInfo.DeviceName).ToArray());
+        Assert.AreEqual("Test Test (3)", provider.NameOf(new TestDescriptor("c")));
+    }
+
+    [TestMethod]
+    public async Task DeviceTypesAndFilterSelectTheDevices()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider(), options =>
+        {
+            options.DeviceTypes = RGBDeviceType.Keyboard;
+            options.DeviceFilter = descriptor => descriptor.Id.HardwareKey != "c";
+        }))
+        {
+            Present = [new("a", RGBDeviceType.Keyboard), new("b", RGBDeviceType.Mouse), new("c", RGBDeviceType.Keyboard)]
+        };
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual("Test:a", result.Devices.Single().Id.ToString());
+        Assert.IsEmpty(result.Problems);
+        Assert.IsFalse(provider.Calls.Any(x => x is "create b" or "create c"));
+    }
+
+    [TestMethod]
+    public async Task FailingDeviceIsReportedAsProblem()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a"), new("b")] };
+        Func<TestDescriptor, RGBDevice> create = descriptor => TestDevice.CreateForProvider(descriptor.Id, provider.NameOf(descriptor), provider.Loop());
+        provider.Device = descriptor => descriptor.Key == "b" ? throw new IOException("Device busy.") : create(descriptor);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.AreEqual("Test:a", result.Devices.Single().Id.ToString());
+        ProviderProblem problem = result.Problems.Single();
+        Assert.AreEqual(ProviderProblemKind.DeviceFailed, problem.Kind);
+        Assert.AreEqual(new DeviceId("Test", "b"), problem.Device);
+        Assert.IsInstanceOfType<IOException>(problem.Exception);
+    }
+
+    [TestMethod]
+    public async Task FailedConnectReturnsUnavailableAndRetries()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time)) { Present = [new("a")] };
+        provider.Connect = _ => provider.ConnectCount <= 2 ? throw new DllNotFoundException("SDK.dll") : ValueTask.CompletedTask;
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.IsEmpty(result.Devices);
+        Assert.AreEqual(ProviderProblemKind.SdkNotFound, result.Problems.Single().Kind);
+
+        await TestTime.AdvanceUntilAsync(time, STEP, () => provider.Devices.Length == 1);
+        Assert.AreEqual(ProviderState.Ready, provider.State);
+        Assert.AreEqual(3, provider.ConnectCount);
+        Assert.IsFalse(provider.Calls.Contains("disconnect"));
+    }
+
+    [TestMethod]
+    public async Task FailedConnectIsNotRetriedWithoutWatching()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time, options => options.Watch.Enabled = false));
+        provider.Connect = _ => throw new InvalidOperationException("Service not running.");
+
+        ProviderStartResult result = await provider.StartAsync();
+        Assert.AreEqual(ProviderProblemKind.ServiceUnavailable, result.Problems.Single().Kind);
+
+        for (int i = 0; i < 60; i++)
+            time.Advance(STEP);
+        await Task.Delay(50);
+
+        Assert.AreEqual(ProviderState.Unavailable, provider.State);
+        Assert.AreEqual(1, provider.ConnectCount);
+    }
+
+    [TestMethod]
+    public void RetryDelayGrowsUpToTheMaximum()
+    {
+        RetryOptions retry = new() { InitialDelay = TimeSpan.FromSeconds(1), Multiplier = 2, MaxDelay = TimeSpan.FromSeconds(30) };
+
+        CollectionAssert.AreEqual(new[] { 1, 2, 4, 8, 16, 30, 30 }, Enumerable.Range(0, 7).Select(x => (int)retry.GetDelay(x).TotalSeconds).ToArray());
+        Assert.AreEqual(retry.MaxDelay, retry.GetDelay(10000));
+    }
+
+    [TestMethod]
+    public async Task StartTimesOutIfNoSnapshotArrives()
+    {
+        FakeTimeProvider time = new();
+        TaskCompletionSource<ImmutableArray<TestDescriptor>> snapshot = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using TestDeviceProvider provider = new(Options(time));
+        provider.Watcher = () => new ChannelWatcher<TestDescriptor>(token => new ValueTask<ImmutableArray<TestDescriptor>>(snapshot.Task.WaitAsync(token)));
+
+        Task<ProviderStartResult> start = provider.StartAsync();
+        time.Advance(provider.CurrentOptions.StartTimeout);
+        ProviderStartResult result = await start.WaitAsync(TestTime.TIMEOUT);
+
+        Assert.IsEmpty(result.Devices);
+        Assert.AreEqual(ProviderProblemKind.Timeout, result.Problems.Single().Kind);
+
+        snapshot.SetResult([new TestDescriptor("a")]);
+        await TestTime.WaitUntilAsync(() => provider.Devices.Length == 1);
+        Assert.AreEqual(ProviderState.Ready, provider.State);
+    }
+
+    [TestMethod]
+    public async Task CancelledStartStopsTheProvider()
+    {
+        TaskCompletionSource<ImmutableArray<TestDescriptor>> snapshot = new();
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider()));
+        provider.Watcher = () => new ChannelWatcher<TestDescriptor>(token => new ValueTask<ImmutableArray<TestDescriptor>>(snapshot.Task.WaitAsync(token)));
+        using CancellationTokenSource cts = new();
+
+        Task<ProviderStartResult> start = provider.StartAsync(cts.Token);
+        await TestTime.WaitUntilAsync(() => provider.State == ProviderState.Ready);
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => start);
+        Assert.AreEqual(ProviderState.Stopped, provider.State);
+        Assert.Contains("disconnect", provider.Calls);
+    }
+
+    [TestMethod]
+    public async Task SecondStartThrows()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider()));
+        await provider.StartAsync();
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => provider.StartAsync());
+    }
+
+    [TestMethod]
+    public async Task StartAfterDisposeThrows()
+    {
+        TestDeviceProvider provider = new(Options(new FakeTimeProvider()));
+        await provider.DisposeAsync();
+
+        await Assert.ThrowsExactlyAsync<ObjectDisposedException>(() => provider.StartAsync());
+    }
+
+    [TestMethod]
+    public async Task ProviderCanBeStartedAgainAfterStop()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a")] };
+        await provider.StartAsync();
+        IRGBDevice first = provider.Devices.Single();
+        await provider.StopAsync();
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.AreNotSame(first, result.Devices.Single());
+        Assert.AreEqual(2, provider.ConnectCount);
+    }
+
+    [TestMethod]
+    public async Task StopTearsDownInOrder()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a")] };
+        await provider.StartAsync();
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        DeviceUpdateLoop loop = provider.Loop();
+        device.ConnectionChanged += (_, args) => provider.Calls.Enqueue($"state {args.NewState}");
+        provider.DevicesChanged += (_, args) => provider.Calls.Enqueue($"removed {args.Removed.Length}, loop running {loop.IsRunning}");
+
+        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Commit(false);
+        await TestTime.WaitUntilAsync(() => loop.IsRunning);
+
+        await provider.StopAsync();
+
+        CollectionAssert.AreEqual(new[] { "connect", "watch", "create a", "watcher disposed", "state Removed", "removed 1, loop running False", "dispose a", "disconnect" },
+                                  provider.Calls.ToArray());
+        Assert.AreEqual(ProviderState.Stopped, provider.State);
+        Assert.IsEmpty(provider.Devices);
+        Assert.AreEqual(DeviceConnectionState.Removed, device.ConnectionState);
+    }
+
+    [TestMethod]
+    public async Task ReportedSessionLossReconnects()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time)) { Present = [new("a")] };
+        ConcurrentQueue<ProviderStateChangedEventArgs> states = new();
+        await provider.StartAsync();
+        IRGBDevice device = provider.Devices.Single();
+        provider.StateChanged += (_, args) => states.Enqueue(args);
+
+        IOException reason = new("Service restarted.");
+        provider.LoseSession(reason);
+        await TestTime.WaitUntilAsync(() => provider.State == ProviderState.Lost);
+        await TestTime.AdvanceUntilAsync(time, STEP, () => provider.State == ProviderState.Ready);
+        await TestTime.WaitUntilAsync(() => provider.Calls.Count(x => x == "watch") == 2);
+
+        Assert.AreSame(reason, states.First(x => x.NewState == ProviderState.Lost).Problem!.Exception);
+        CollectionAssert.AreEqual(new[] { ProviderState.Lost, ProviderState.Connecting, ProviderState.Ready }, states.Select(x => x.NewState).ToArray());
+        CollectionAssert.AreEqual(new[] { "connect", "watch", "create a", "watcher disposed", "disconnect", "connect", "watch" }, provider.Calls.ToArray());
+        Assert.AreSame(device, provider.Devices.Single());
+    }
+
+    [TestMethod]
+    public async Task SessionLostWriteResultReconnects()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a")] };
+        await provider.StartAsync();
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        device.TestQueue.Result = UpdateResult.SessionLost;
+
+        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Commit(false);
+
+        await TestTime.WaitUntilAsync(() => provider.State == ProviderState.Lost);
+        device.TestQueue.Result = UpdateResult.Ok;
+        Assert.Contains("disconnect", provider.Calls);
+    }
+
+    [TestMethod]
+    public async Task WatcherFailureBeforeTheSnapshotCountsAsUnavailable()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time)) { Present = [new("a")] };
+        bool fail = true;
+        provider.Watcher = () => fail ? throw new InvalidOperationException("No devices.") : null;
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.IsInstanceOfType<InvalidOperationException>(result.Problems.Single().Exception);
+        Assert.Contains("disconnect", provider.Calls);
+
+        fail = false;
+        await TestTime.AdvanceUntilAsync(time, STEP, () => provider.Devices.Length == 1);
+        Assert.AreEqual(ProviderState.Ready, provider.State);
+    }
+
+    [TestMethod]
+    public async Task WatcherIsDisposedAfterTheSnapshotWithoutWatching()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider(), options => options.Watch.Enabled = false)) { Present = [new("a")] };
+
+        ProviderStartResult result = await provider.StartAsync();
+        await TestTime.WaitUntilAsync(() => provider.Calls.Contains("watcher disposed"));
+
+        Assert.HasCount(1, result.Devices);
+        Assert.AreEqual(ProviderState.Ready, provider.State);
+    }
+
+    [TestMethod]
+    public void OptionsAreCopied()
+    {
+        RGBDeviceProviderOptions options = Options(new FakeTimeProvider());
+        TestDeviceProvider provider = new(options);
+
+        options.DeviceTypes = RGBDeviceType.None;
+        options.Watch.Enabled = false;
+        options.SessionRetry.MaxDelay = TimeSpan.FromMinutes(5);
+
+        Assert.AreEqual(RGBDeviceType.All, provider.CurrentOptions.DeviceTypes);
+        Assert.IsTrue(provider.CurrentOptions.Watch.Enabled);
+        Assert.AreEqual(TimeSpan.FromSeconds(30), provider.CurrentOptions.SessionRetry.MaxDelay);
+        Assert.AreNotSame(options, provider.CurrentOptions);
+    }
+
+    [TestMethod]
+    public void InvalidOptionsThrow()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(new RGBDeviceProviderOptions { StartTimeout = TimeSpan.Zero }));
+        Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(new RGBDeviceProviderOptions { Watch = null }));
+        Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(new RGBDeviceProviderOptions { Watch = { FailuresUntilDisconnected = 0 } }));
+        Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(new RGBDeviceProviderOptions { SessionRetry = { Multiplier = 0.5 } }));
+        Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(new RGBDeviceProviderOptions { SessionRetry = { MaxDelay = TimeSpan.FromMilliseconds(10) } }));
+    }
+
+    [TestMethod]
+    public void UpdateLoopsArePerGroup()
+    {
+        using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { DefaultInterval = TimeSpan.FromMilliseconds(50) };
+        using TestDeviceProvider limited = new(Options(new FakeTimeProvider(), options => options.MinUpdateInterval = TimeSpan.FromMilliseconds(20)));
+
+        Assert.AreSame(provider.Loop(), provider.Loop(0));
+        Assert.AreNotSame(provider.Loop(0), provider.Loop(1));
+        Assert.AreEqual("Test", provider.Loop().Name);
+        Assert.AreEqual("Test (1)", provider.Loop(1).Name);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(50), provider.Loop().MinUpdateInterval);
+        Assert.AreEqual(TimeSpan.FromMilliseconds(20), limited.Loop().MinUpdateInterval);
+    }
+
+    [TestMethod]
+    public async Task FailingEventHandlerIsLogged()
+    {
+        TestLogger logger = new();
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider()), logger) { Present = [new("a")] };
+        provider.StateChanged += (_, _) => throw new InvalidOperationException("Handler failed.");
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.AreEqual(2, logger.Count(2040));
+    }
+
+    [TestMethod]
+    public async Task ControlHandoffThrowsIfNotSupported()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider()));
+
+        Assert.IsFalse(provider.SupportsControlHandoff);
+        await Assert.ThrowsExactlyAsync<NotSupportedException>(() => provider.ReleaseControlAsync());
+        await Assert.ThrowsExactlyAsync<NotSupportedException>(() => provider.ResumeControlAsync());
+    }
+
+    [TestMethod]
+    public async Task DisposeStopsTheProvider()
+    {
+        TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a")] };
+        await provider.StartAsync();
+
+        provider.Dispose();
+        provider.Dispose();
+
+        Assert.AreEqual(ProviderState.Stopped, provider.State);
+        Assert.Contains("disconnect", provider.Calls);
+        Assert.ThrowsExactly<ObjectDisposedException>(() => provider.Loop());
+    }
+
+    [TestMethod]
+    public void NameCantContainTheIdSeparator()
+        => Assert.ThrowsExactly<ArgumentException>(() => new NamedProvider("Test:1"));
+
+    #endregion
+
+    #region Methods
+
+    private static RGBDeviceProviderOptions Options(FakeTimeProvider time, Action<RGBDeviceProviderOptions> configure = null)
+    {
+        RGBDeviceProviderOptions options = new() { TimeProvider = time };
+        configure?.Invoke(options);
+        return options;
+    }
+
+    #endregion
+
+    #region Types
+
+    private sealed class NamedProvider(string name) : RGBDeviceProvider<RGBDeviceProviderOptions, TestDescriptor>(name, new RGBDeviceProviderOptions())
+    {
+        protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+        protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+        protected override IDeviceWatcher<TestDescriptor> CreateWatcher() => throw new NotSupportedException();
+        protected override RGBDevice CreateDevice(TestDescriptor descriptor) => throw new NotSupportedException();
+    }
+
+    #endregion
+}

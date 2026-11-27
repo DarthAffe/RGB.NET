@@ -1,0 +1,58 @@
+using System;
+using Microsoft.Extensions.Logging;
+
+namespace RGB.NET.Core;
+
+internal static partial class Log
+{
+    [LoggerMessage(EventId = 2000, Level = LogLevel.Debug, Message = "Provider '{Provider}' is starting.")]
+    public static partial void ProviderStarting(this ILogger logger, string provider);
+
+    [LoggerMessage(EventId = 2001, Level = LogLevel.Debug, Message = "Provider '{Provider}' stopped.")]
+    public static partial void ProviderStopped(this ILogger logger, string provider);
+
+    [LoggerMessage(EventId = 2002, Level = LogLevel.Warning, Message = "Provider '{Provider}' didn't find its devices within {Timeout}. It keeps trying in the background.")]
+    public static partial void ProviderStartTimedOut(this ILogger logger, string provider, TimeSpan timeout);
+
+    [LoggerMessage(EventId = 2003, Level = LogLevel.Warning, Message = "Provider '{Provider}' didn't stop within {Timeout}. Devices might still be written after dispose.")]
+    public static partial void ProviderDisposeTimedOut(this ILogger logger, string provider, TimeSpan timeout);
+
+    [LoggerMessage(EventId = 2004, Level = LogLevel.Error, Message = "Provider '{Provider}' failed unexpectedly and stopped working.")]
+    public static partial void ProviderFailed(this ILogger logger, Exception exception, string provider);
+
+    [LoggerMessage(EventId = 2010, Level = LogLevel.Information, Message = "Provider '{Provider}' connected its session.")]
+    public static partial void SessionConnected(this ILogger logger, string provider);
+
+    [LoggerMessage(EventId = 2011, Level = LogLevel.Warning, Message = "Provider '{Provider}' couldn't connect its session ({Kind}). Further failures are counted until it connects.")]
+    public static partial void SessionConnectFailed(this ILogger logger, Exception exception, string provider, ProviderProblemKind kind);
+
+    [LoggerMessage(EventId = 2012, Level = LogLevel.Debug, Message = "Provider '{Provider}' still couldn't connect its session ({Failures} failures in a row).")]
+    public static partial void SessionConnectFailedAgain(this ILogger logger, Exception exception, string provider, int failures);
+
+    [LoggerMessage(EventId = 2013, Level = LogLevel.Debug, Message = "Provider '{Provider}' connects its session again in {Delay}.")]
+    public static partial void SessionRetryScheduled(this ILogger logger, string provider, TimeSpan delay);
+
+    [LoggerMessage(EventId = 2014, Level = LogLevel.Warning, Message = "Provider '{Provider}' lost its session.")]
+    public static partial void SessionLost(this ILogger logger, Exception? exception, string provider);
+
+    [LoggerMessage(EventId = 2015, Level = LogLevel.Warning, Message = "Provider '{Provider}' failed to disconnect its session.")]
+    public static partial void SessionDisconnectFailed(this ILogger logger, Exception exception, string provider);
+
+    [LoggerMessage(EventId = 2020, Level = LogLevel.Error, Message = "The device watcher of provider '{Provider}' failed.")]
+    public static partial void WatcherFailed(this ILogger logger, Exception exception, string provider);
+
+    [LoggerMessage(EventId = 2021, Level = LogLevel.Warning, Message = "The device watcher of provider '{Provider}' failed to dispose.")]
+    public static partial void WatcherDisposeFailed(this ILogger logger, Exception exception, string provider);
+
+    [LoggerMessage(EventId = 2030, Level = LogLevel.Information, Message = "Provider '{Provider}' added device '{Device}'.")]
+    public static partial void DeviceAdded(this ILogger logger, string provider, DeviceId device);
+
+    [LoggerMessage(EventId = 2031, Level = LogLevel.Error, Message = "Provider '{Provider}' couldn't create device '{Device}'.")]
+    public static partial void DeviceCreateFailed(this ILogger logger, Exception exception, string provider, DeviceId device);
+
+    [LoggerMessage(EventId = 2032, Level = LogLevel.Warning, Message = "Provider '{Provider}' failed to dispose device '{Device}'.")]
+    public static partial void DeviceDisposeFailed(this ILogger logger, Exception exception, string provider, DeviceId device);
+
+    [LoggerMessage(EventId = 2040, Level = LogLevel.Error, Message = "A handler of '{Event}' of provider '{Provider}' failed.")]
+    public static partial void ProviderEventHandlerFailed(this ILogger logger, Exception exception, string provider, string @event);
+}

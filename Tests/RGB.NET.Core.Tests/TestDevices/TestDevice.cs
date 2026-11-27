@@ -54,12 +54,16 @@ internal sealed record TestBatch((int Slot, int Key, Core.Color Color)[] Changed
 internal sealed class TestQueue(DeviceUpdateLoop loop, int colorResolution) : UpdateQueue<int>(loop, colorResolution)
 {
     public List<TestBatch> Batches { get; } = [];
+    public UpdateResult Result { get; set; } = UpdateResult.Ok;
+    public Action Disposed { get; set; }
 
     protected override UpdateResult Update(in UpdateBatch<int> batch)
     {
         Batches.Add(new TestBatch([.. batch.Changed.ToArray().Select(x => (x.Slot, x.Key, x.Color))], batch.Keys.ToArray(), batch.Colors.ToArray(), batch.IsFlush));
-        return UpdateResult.Ok;
+        return Result;
     }
+
+    protected override void Dispose(bool disposing) => Disposed?.Invoke();
 
     /// <summary>
     /// Writes the pending changes, <c>null</c> if there were none.
@@ -101,6 +105,16 @@ internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
         device.Initialize();
         return device;
     }
+
+    /// <summary>
+    /// Creates a device for a provider, writing on the specified loop. The provider initializes it.
+    /// </summary>
+    public static TestDevice CreateForProvider(DeviceId id, string deviceName, DeviceUpdateLoop loop, int ledCount = 2)
+        => new(id, new TestDeviceInfo { DeviceName = deviceName }, new TestQueue(loop, 255), leds =>
+        {
+            for (int i = 0; i < ledCount; i++)
+                leds.Add(LedId.Keyboard_Escape + i, new Point(i * 10, 0), new Size(10, 10));
+        }, _ => true);
 
     /// <summary>
     /// Creates a device with the specified number of LEDs in a row, 10x10 each, starting at Keyboard_Escape.

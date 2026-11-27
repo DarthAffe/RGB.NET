@@ -8,7 +8,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core.Tests.TestDevices;
 
-internal sealed record TestDescriptor(string Key) : DeviceDescriptor(new DeviceId("Test", Key), RGBDeviceType.Unknown, "Test", "Test");
+internal sealed record TestDescriptor(string Key, RGBDeviceType Type = RGBDeviceType.Unknown) : DeviceDescriptor(new DeviceId("Test", Key), Type, "Test", "Test");
 
 /// <summary>
 /// Reads the events of a watcher step by step. Disposing it disposes the watcher first, so a pending read ends.
@@ -52,7 +52,7 @@ internal sealed class WatchReader : IAsyncDisposable
         where T : DeviceEvent<TestDescriptor>
     {
         Task<bool> read = MoveNext();
-        await AdvanceWhileAsync(time, step, () => !read.IsCompleted);
+        await TestTime.AdvanceWhileAsync(time, step, () => !read.IsCompleted);
         return await NextAsync<T>();
     }
 
@@ -62,24 +62,11 @@ internal sealed class WatchReader : IAsyncDisposable
     public async Task AdvanceUntilAsync(FakeTimeProvider time, TimeSpan step, Func<bool> condition)
     {
         Task<bool> read = MoveNext();
-        await AdvanceWhileAsync(time, step, () =>
+        await TestTime.AdvanceWhileAsync(time, step, () =>
         {
             Assert.IsFalse(read.IsCompleted, "An unexpected event arrived.");
             return !condition();
         });
-    }
-
-    // the watcher may continue on another thread, so this doesn't rely on one step being enough
-    private static async Task AdvanceWhileAsync(FakeTimeProvider time, TimeSpan step, Func<bool> condition)
-    {
-        DateTime end = DateTime.UtcNow + TIMEOUT;
-        while (condition())
-        {
-            if (DateTime.UtcNow > end) throw new TimeoutException();
-
-            time.Advance(step);
-            await Task.Delay(1);
-        }
     }
 
     public async Task<bool> CompletesAsync() => !await Take();

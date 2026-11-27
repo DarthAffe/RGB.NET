@@ -25,4 +25,21 @@ public sealed class RetryOptions
     public TimeSpan MaxDelay { get; set; } = TimeSpan.FromSeconds(30);
 
     #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Gets the delay before the specified retry.
+    /// </summary>
+    /// <param name="attempt">The number of retries before this one.</param>
+    /// <returns>The delay before the retry.</returns>
+    internal TimeSpan GetDelay(int attempt)
+    {
+        double ticks = InitialDelay.Ticks * Math.Pow(Multiplier, attempt);
+        return ticks >= MaxDelay.Ticks ? MaxDelay : TimeSpan.FromTicks((long)ticks);
+    }
+
+    internal RetryOptions Clone() => (RetryOptions)MemberwiseClone();
+
+    #endregion
 }

@@ -15,6 +15,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     private SlotSet _slots = SlotSet.Empty;
     private IRGBDeviceProvider? _provider;
     private int _isFlushRequested;
+    private int _isDisposed;
     private bool _isInitialized;
 
     /// <summary>
@@ -122,6 +123,28 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
     /// <returns>The number of slots whose output changed.</returns>
     private protected abstract int CommitToQueue(ReadOnlySpan<Color> colors, SlotSet slots, bool flush);
+
+    /// <summary>
+    /// Disposes the update queue.
+    /// </summary>
+    private protected abstract void DisposeQueue();
+
+    /// <summary>
+    /// Called once after the device was removed from its provider and its update queue was disposed.
+    /// Devices release what they hold here, for example a HID stream.
+    /// </summary>
+    protected virtual void OnDisposed() { }
+
+    /// <summary>
+    /// Disposes the update queue and everything else the device holds. Called by the provider after the device was removed.
+    /// </summary>
+    internal void Dispose()
+    {
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
+
+        DisposeQueue();
+        OnDisposed();
+    }
 
     /// <summary>
     /// Creates the LEDs through <see cref="InitializeLeds"/>.
@@ -396,6 +419,8 @@ public abstract class RGBDevice<TDeviceInfo, TKey> : RGBDevice, IRGBDevice<TDevi
 
         return changedCount;
     }
+
+    private protected override void DisposeQueue() => Queue.Dispose();
 
     #endregion
 }

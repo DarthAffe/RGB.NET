@@ -37,4 +37,10 @@ public sealed class DeviceWatchOptions
     public int FailuresUntilDisconnected { get; set; } = 3;
 
     #endregion
+
+    #region Methods
+
+    internal DeviceWatchOptions Clone() => (DeviceWatchOptions)MemberwiseClone();
+
+    #endregion
 }

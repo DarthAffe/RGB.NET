@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
@@ -47,6 +48,49 @@ public class RGBDeviceProviderOptions
     /// Gets or sets the time provider used for watching, retries and the update loops.
     /// </summary>
     public TimeProvider TimeProvider { get; set; } = TimeProvider.System;
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Creates the copy the provider works with.
+    /// </summary>
+    /// <remarks>
+    /// Values and the nested watch and retry options are copied. Derived options holding other mutable objects, like lists, override this to copy them as well.
+    /// </remarks>
+    /// <returns>The copy of these options.</returns>
+    protected internal virtual RGBDeviceProviderOptions Clone()
+    {
+        RGBDeviceProviderOptions clone = (RGBDeviceProviderOptions)MemberwiseClone();
+        clone.Watch = Watch?.Clone()!;
+        clone.SessionRetry = SessionRetry?.Clone()!;
+        return clone;
+    }
+
+    /// <summary>
+    /// Checks if these options are valid. Called by the provider when it's created.
+    /// </summary>
+    /// <exception cref="ArgumentException">An option has an invalid value.</exception>
+    protected internal virtual void Validate()
+    {
+        if (Watch == null) throw Invalid($"{nameof(Watch)} can't be null.");
+        if (SessionRetry == null) throw Invalid($"{nameof(SessionRetry)} can't be null.");
+        if (TimeProvider == null) throw Invalid($"{nameof(TimeProvider)} can't be null.");
+        if ((StartTimeout <= TimeSpan.Zero) && (StartTimeout != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(StartTimeout)} needs to be positive or infinite.");
+        if (MinUpdateInterval < TimeSpan.Zero) throw Invalid($"{nameof(MinUpdateInterval)} can't be negative.");
+
+        if (Watch.PollInterval <= TimeSpan.Zero) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.PollInterval)} needs to be positive.");
+        if (Watch.Debounce < TimeSpan.Zero) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.Debounce)} can't be negative.");
+        if ((Watch.RemoveAfter < TimeSpan.Zero) && (Watch.RemoveAfter != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.RemoveAfter)} can't be negative unless it's infinite.");
+        if (Watch.FailuresUntilDisconnected < 1) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.FailuresUntilDisconnected)} needs to be at least 1.");
+
+        if (SessionRetry.InitialDelay <= TimeSpan.Zero) throw Invalid($"{nameof(SessionRetry)}.{nameof(RetryOptions.InitialDelay)} needs to be positive.");
+        if (!(SessionRetry.Multiplier >= 1)) throw Invalid($"{nameof(SessionRetry)}.{nameof(RetryOptions.Multiplier)} needs to be at least 1.");
+        if (SessionRetry.MaxDelay < SessionRetry.InitialDelay) throw Invalid($"{nameof(SessionRetry)}.{nameof(RetryOptions.MaxDelay)} can't be shorter than {nameof(RetryOptions.InitialDelay)}.");
+    }
+
+    private static ArgumentException Invalid(string message) => new($"Invalid provider options: {message}");
 
     #endregion
 }
