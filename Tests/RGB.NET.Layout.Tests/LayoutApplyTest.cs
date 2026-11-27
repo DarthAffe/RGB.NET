@@ -199,4 +199,34 @@ public class LayoutApplyTest
     }
 
     #endregion
+
+    #region UseLayouts
+
+    [TestMethod]
+    public void UseLayoutsAppliesTheResolvedLayoutTest()
+    {
+        TestDevice withLayout = TestDevice.Create(new TestDeviceInfo(), "1", LedId.Keyboard_Escape);
+        TestDevice withoutLayout = TestDevice.Create(new TestDeviceInfo(), "2", LedId.Keyboard_Escape);
+        DeviceIdLayoutResolver resolver = new();
+        resolver.Set(withLayout.Id, new DeviceLayout { Width = 50, Height = 20 });
+        int previousCalls = 0;
+
+        ProviderAttachOptions options = new() { DeviceAdding = _ => previousCalls++ };
+        Assert.AreSame(options, options.UseLayouts(resolver));
+        options.DeviceAdding!(withLayout);
+        options.DeviceAdding(withoutLayout);
+
+        Assert.AreEqual(2, previousCalls);
+        Assert.AreEqual(new Size(50, 20), withLayout.Size);
+        Assert.AreEqual(new Size(10, 10), withoutLayout.Size);
+    }
+
+    [TestMethod]
+    public void UseLayoutsArgumentsTest()
+    {
+        Assert.ThrowsExactly<ArgumentNullException>(() => ((ProviderAttachOptions)null).UseLayouts(new DeviceIdLayoutResolver()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new ProviderAttachOptions().UseLayouts(null));
+    }
+
+    #endregion
 }

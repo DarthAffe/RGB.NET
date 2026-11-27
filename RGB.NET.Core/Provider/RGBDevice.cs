@@ -38,6 +38,11 @@ public abstract class RGBDevice : Placeable, IRGBDevice
         internal set => _provider = value;
     }
 
+    /// <summary>
+    /// Gets the provider owning this device, <c>null</c> if there is none yet.
+    /// </summary>
+    internal IRGBDeviceProvider? OwningProvider => _provider;
+
     private RGBSurface? _surface;
     /// <inheritdoc />
     public RGBSurface? Surface => Volatile.Read(ref _surface);

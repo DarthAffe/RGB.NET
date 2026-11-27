@@ -36,6 +36,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     private readonly bool _clearBeforeRender;
 
     private ImmutableArray<int> _rendererOrders = [];
+    private ImmutableArray<ProviderAttachment> _attachments = [];
     private TimerUpdateTrigger? _ownedTrigger;
     private BoundaryCache? _boundary;
     private long _layoutVersion;
@@ -49,6 +50,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Gets the attached devices.
     /// </summary>
     public ImmutableArray<IRGBDevice> Devices { get; private set; } = [];
+
+    /// <summary>
+    /// Gets the providers added with <see cref="AddProviderAsync"/>.
+    /// </summary>
+    public ImmutableArray<IRGBDeviceProvider> Providers { get; private set; } = [];
 
     /// <summary>
     /// Gets the renderers in the order they run.
@@ -307,20 +313,199 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     {
         ArgumentNullException.ThrowIfNull(device);
 
+        return DetachRange([device]) > 0;
+    }
+
+    /// <summary>
+    /// Attaches the devices that aren't attached to a surface yet and raises one event for all of them.
+    /// </summary>
+    /// <param name="devices">The devices to attach.</param>
+    /// <param name="attachment">The provider attachment the devices come from. Nothing is attached if it was removed in the meantime.</param>
+    private void AttachRange(List<IRGBDevice> devices, ProviderAttachment attachment)
+    {
+        List<IRGBDevice> attached = [];
         long layoutVersion;
         lock (_collectionLock)
         {
-            if (!Devices.Contains(device)) return false;
+            if (_isDisposed || !attachment.IsActive) return;
 
-            Devices = Devices.Remove(device);
-            device.Implementation.TrySetSurface(this, null);
+            foreach (IRGBDevice device in devices)
+                if (device.Implementation.TrySetSurface(null, this))
+                    attached.Add(device);
+
+            if (attached.Count == 0) return;
+
+            Devices = Devices.AddRange(attached);
             layoutVersion = Interlocked.Increment(ref _layoutVersion);
         }
 
-        _logThrottle.Forget(device);
-        RaiseStructuralEvent(DevicesChanged, new DevicesChangedEventArgs([], [device]), nameof(DevicesChanged));
+        RaiseStructuralEvent(DevicesChanged, new DevicesChangedEventArgs([.. attached], []), nameof(DevicesChanged));
         RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(layoutVersion), nameof(LayoutChanged));
+    }
+
+    /// <summary>
+    /// Detaches the devices that are attached to this surface and raises one event for all of them.
+    /// </summary>
+    /// <param name="devices">The devices to detach.</param>
+    /// <returns>The number of detached devices.</returns>
+    private int DetachRange(IEnumerable<IRGBDevice> devices)
+    {
+        List<IRGBDevice> detached = [];
+        long layoutVersion;
+        lock (_collectionLock)
+        {
+            foreach (IRGBDevice device in devices)
+                if (Devices.Contains(device) && !detached.Contains(device))
+                    detached.Add(device);
+
+            if (detached.Count == 0) return 0;
+
+            Devices = Devices.RemoveRange(detached);
+            foreach (IRGBDevice device in detached)
+                device.Implementation.TrySetSurface(this, null);
+
+            layoutVersion = Interlocked.Increment(ref _layoutVersion);
+        }
+
+        foreach (IRGBDevice device in detached)
+            _logThrottle.Forget(device);
+
+        RaiseStructuralEvent(DevicesChanged, new DevicesChangedEventArgs([], [.. detached]), nameof(DevicesChanged));
+        RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(layoutVersion), nameof(LayoutChanged));
+        return detached.Count;
+    }
+
+    /// <summary>
+    /// Adds the specified provider and attaches its present and future devices. The provider is started if it isn't yet.
+    /// </summary>
+    /// <remarks>
+    /// Removed devices are detached. Disconnected devices stay attached and are written again once they return.
+    /// The surface only stops and disposes the provider if <see cref="ProviderAttachOptions.OwnsProvider"/> is set.
+    /// </remarks>
+    /// <param name="provider">The provider to add.</param>
+    /// <param name="configure">The action configuring how the provider is added.</param>
+    /// <param name="cancellationToken">The token to cancel the start of the provider.</param>
+    /// <returns>The result of the start, or the current state and devices if the provider was already started.</returns>
+    /// <exception cref="InvalidOperationException">The provider is already added.</exception>
+    public async Task<ProviderStartResult> AddProviderAsync(IRGBDeviceProvider provider, Action<ProviderAttachOptions>? configure = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+
+        ProviderAttachOptions options = new();
+        configure?.Invoke(options);
+
+        ProviderAttachment attachment = new(provider, options);
+        attachment.Handler = (_, args) => OnProviderDevicesChanged(attachment, args);
+
+        lock (_collectionLock)
+        {
+            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            if (Providers.Contains(provider)) throw new InvalidOperationException($"The provider '{provider.Name}' is already added to the surface.");
+
+            _attachments = _attachments.Add(attachment);
+            Providers = Providers.Add(provider);
+        }
+
+        // subscribed before the start, so no device is missed
+        provider.DevicesChanged += attachment.Handler;
+
+        ProviderStartResult result;
+        try
+        {
+            result = provider.State == ProviderState.Stopped
+                         ? await provider.StartAsync(cancellationToken).ConfigureAwait(false)
+                         : new ProviderStartResult(provider.State, provider.Devices, []);
+        }
+        catch
+        {
+            RemoveAttachment(attachment);
+            throw;
+        }
+
+        AttachDevices(attachment, provider.Devices);
+        return result;
+    }
+
+    /// <summary>
+    /// Removes the specified provider and detaches its devices. The provider is disposed if the surface owns it.
+    /// </summary>
+    /// <param name="provider">The provider to remove.</param>
+    /// <param name="cancellationToken">The token to cancel waiting for the dispose of an owned provider.</param>
+    /// <returns>A task that completes when the provider is removed.</returns>
+    public async Task RemoveProviderAsync(IRGBDeviceProvider provider, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+
+        ProviderAttachment? attachment = null;
+        foreach (ProviderAttachment candidate in _attachments)
+            if (candidate.Provider == provider)
+                attachment = candidate;
+
+        if ((attachment == null) || !RemoveAttachment(attachment)) return;
+
+        if (attachment.Options.OwnsProvider)
+            await provider.DisposeAsync().AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private bool RemoveAttachment(ProviderAttachment attachment)
+    {
+        lock (_collectionLock)
+        {
+            if (!attachment.IsActive) return false;
+
+            attachment.IsActive = false;
+            _attachments = _attachments.Remove(attachment);
+            Providers = Providers.Remove(attachment.Provider);
+        }
+
+        attachment.Provider.DevicesChanged -= attachment.Handler;
+        DetachRange(Devices.Where(x => x.Implementation.OwningProvider == attachment.Provider));
         return true;
+    }
+
+    private void OnProviderDevicesChanged(ProviderAttachment attachment, DevicesChangedEventArgs args)
+    {
+        if (args.Removed.Length > 0)
+            DetachRange(args.Removed);
+
+        if (args.Added.Length > 0)
+            AttachDevices(attachment, args.Added);
+    }
+
+    private void AttachDevices(ProviderAttachment attachment, ImmutableArray<IRGBDevice> devices)
+    {
+        ProviderAttachOptions options = attachment.Options;
+        if (!options.AttachDevices) return;
+
+        List<IRGBDevice> attach = [];
+        foreach (IRGBDevice device in devices)
+        {
+            if ((device.Surface != null) || (device.ConnectionState == DeviceConnectionState.Removed)) continue;
+
+            try
+            {
+                if ((options.Filter != null) && !options.Filter(device)) continue;
+            }
+            catch (Exception ex)
+            {
+                _logger.DeviceFilterFailed(ex, device.Id);
+                continue;
+            }
+
+            try
+            {
+                options.DeviceAdding?.Invoke(device);
+            }
+            catch (Exception ex)
+            {
+                _logger.DeviceAddingFailed(ex, device.Id);
+            }
+
+            attach.Add(device);
+        }
+
+        if (attach.Count > 0)
+            AttachRange(attach, attachment);
     }
 
     /// <summary>
@@ -537,37 +722,46 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Stops the timer created by <see cref="StartUpdating"/> and detaches all devices.
-    /// Triggers and providers that weren't created by the surface are not stopped.
+    /// Stops the timer created by <see cref="StartUpdating"/>, detaches all devices and disposes the providers the surface owns.
+    /// Other triggers and providers are not stopped.
     /// </summary>
     public void Dispose()
     {
-        if (!BeginDispose(out TimerUpdateTrigger? ownedTrigger)) return;
+        if (!BeginDispose(out TimerUpdateTrigger? ownedTrigger, out ImmutableArray<ProviderAttachment> attachments)) return;
 
         ownedTrigger?.Dispose();
-        EndDispose();
+        EndDispose(attachments);
+
+        foreach (ProviderAttachment attachment in attachments)
+            if (attachment.Options.OwnsProvider)
+                attachment.Provider.Dispose();
     }
 
     /// <summary>
-    /// Stops the timer created by <see cref="StartUpdating"/> and detaches all devices.
-    /// Triggers and providers that weren't created by the surface are not stopped.
+    /// Stops the timer created by <see cref="StartUpdating"/>, detaches all devices and disposes the providers the surface owns.
+    /// Other triggers and providers are not stopped.
     /// </summary>
     /// <returns>A task that completes when the surface is disposed.</returns>
     public async ValueTask DisposeAsync()
     {
-        if (!BeginDispose(out TimerUpdateTrigger? ownedTrigger)) return;
+        if (!BeginDispose(out TimerUpdateTrigger? ownedTrigger, out ImmutableArray<ProviderAttachment> attachments)) return;
 
         if (ownedTrigger != null)
             await ownedTrigger.DisposeAsync().ConfigureAwait(false);
 
-        EndDispose();
+        EndDispose(attachments);
+
+        foreach (ProviderAttachment attachment in attachments)
+            if (attachment.Options.OwnsProvider)
+                await attachment.Provider.DisposeAsync().ConfigureAwait(false);
     }
 
-    private bool BeginDispose(out TimerUpdateTrigger? ownedTrigger)
+    private bool BeginDispose(out TimerUpdateTrigger? ownedTrigger, out ImmutableArray<ProviderAttachment> attachments)
     {
         lock (_collectionLock)
         {
             ownedTrigger = null;
+            attachments = [];
             if (_isDisposed) return false;
 
             _isDisposed = true;
@@ -577,17 +771,26 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             UpdateTriggers = [];
             ownedTrigger = _ownedTrigger;
             _ownedTrigger = null;
+
+            attachments = _attachments;
+            foreach (ProviderAttachment attachment in attachments)
+                attachment.IsActive = false;
+
+            _attachments = [];
+            Providers = [];
             return true;
         }
     }
 
-    private void EndDispose()
+    private void EndDispose(ImmutableArray<ProviderAttachment> attachments)
     {
+        foreach (ProviderAttachment attachment in attachments)
+            attachment.Provider.DevicesChanged -= attachment.Handler;
+
         // waits for a frame that is still running
         lock (_frameLock) { }
 
-        foreach (IRGBDevice device in Devices)
-            Detach(device);
+        DetachRange(Devices);
 
         lock (_collectionLock)
         {
@@ -599,4 +802,14 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     #endregion
 
     private sealed record BoundaryCache(long LayoutVersion, Rectangle Boundary);
+
+    private sealed class ProviderAttachment(IRGBDeviceProvider provider, ProviderAttachOptions options)
+    {
+        public IRGBDeviceProvider Provider { get; } = provider;
+        public ProviderAttachOptions Options { get; } = options;
+        public EventHandler<DevicesChangedEventArgs>? Handler { get; set; }
+
+        // changed under the collection lock, so nothing is attached after the provider was removed
+        public bool IsActive { get; set; } = true;
+    }
 }

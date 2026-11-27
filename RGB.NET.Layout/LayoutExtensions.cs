@@ -92,5 +92,22 @@ public static class LayoutExtensions
         return layout.CustomData == null ? default : parse(layout.CustomData);
     }
 
+    /// <summary>
+    /// Applies the layout the resolver finds for a device before the device is attached to the surface.
+    /// It's added to the <see cref="ProviderAttachOptions.DeviceAdding"/> that is already set.
+    /// </summary>
+    /// <param name="options">The options of the provider.</param>
+    /// <param name="resolver">The resolver finding the layouts.</param>
+    /// <param name="apply">The options used to apply the layouts.</param>
+    /// <returns>The options of the provider.</returns>
+    public static ProviderAttachOptions UseLayouts(this ProviderAttachOptions options, ILayoutResolver resolver, LayoutApplyOptions? apply = null)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(resolver);
+
+        options.DeviceAdding += device => resolver.Resolve(device)?.ApplyTo(device, apply);
+        return options;
+    }
+
     #endregion
 }
