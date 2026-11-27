@@ -1,0 +1,131 @@
+// ReSharper disable MemberCanBePrivate.Global
+
+using System;
+using System.Collections.Immutable;
+using System.Threading;
+using RGB.NET.Core;
+
+namespace RGB.NET.Rendering;
+
+/// <inheritdoc />
+/// <summary>
+/// Represents a group of LEDs a <see cref="IBrush"/> is drawn on.
+/// </summary>
+/// <remarks>
+/// The colors of a surface are kept between frames unless <see cref="SurfaceOptions.ClearBeforeRender"/> is set.
+/// A group with an <see cref="Opacity"/> below 1, or a <see cref="BlendMode"/> mixing colors, is therefore blended over its own result of the last frame.
+/// </remarks>
+public abstract class LedGroup : AbstractBindable
+{
+    #region Properties & Fields
+
+    private readonly Lock _attachLock = new();
+    private LedGroupRenderer? _renderer;
+
+    /// <summary>
+    /// Gets the surface this group is attached to or <c>null</c> if it isn't attached.
+    /// </summary>
+    public RGBSurface? Surface { get; private set; }
+
+    /// <summary>
+    /// Gets or sets the brush drawn on this group.
+    /// </summary>
+    public IBrush? Brush
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
+    /// <summary>
+    /// Gets or sets the z-index of this group. Groups are drawn in ascending z-index, groups with the same z-index in the order they were attached.
+    /// </summary>
+    public int ZIndex
+    {
+        get;
+        set => SetProperty(ref field, value);
+    }
+
+    /// <summary>
+    /// Gets or sets the mode the colors of this group are blended into the colors that are already there.
+    /// </summary>
+    public BlendMode BlendMode
+    {
+        get;
+        set => SetProperty(ref field, value);
+    } = BlendMode.Normal;
+
+    /// <summary>
+    /// Gets or sets the opacity of this group in the range [0..1]. It's applied on top of the opacity of the brush.
+    /// </summary>
+    public float Opacity
+    {
+        get;
+        set => SetProperty(ref field, value);
+    } = 1.0f;
+
+    /// <summary>
+    /// Gets or sets a bool indicating if this group is drawn.
+    /// </summary>
+    public bool IsEnabled
+    {
+        get;
+        set => SetProperty(ref field, value);
+    } = true;
+
+    /// <summary>
+    /// Gets the LEDs of this group.
+    /// </summary>
+    /// <remarks>
+    /// It's a snapshot that is replaced on every change. LEDs of devices that aren't attached to the <see cref="Surface"/> are skipped when the group is drawn.
+    /// </remarks>
+    public abstract ImmutableArray<Led> Leds { get; }
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Attaches this group to the specified surface, so it's drawn on every frame. Does nothing if it's already attached to that surface.
+    /// </summary>
+    /// <param name="surface">The surface to attach to.</param>
+    /// <exception cref="InvalidOperationException">The group is already attached to another surface.</exception>
+    public void Attach(RGBSurface surface)
+    {
+        ArgumentNullException.ThrowIfNull(surface);
+
+        lock (_attachLock)
+        {
+            if (Surface == surface) return;
+            if (Surface != null) throw new InvalidOperationException("The group is already attached to another surface.");
+
+            LedGroupRenderer renderer = surface.GetOrAddRenderer(static _ => new LedGroupRenderer());
+            renderer.Add(this);
+
+            _renderer = renderer;
+            Surface = surface;
+        }
+
+        OnPropertyChanged(nameof(Surface));
+    }
+
+    /// <summary>
+    /// Detaches this group from its surface.
+    /// </summary>
+    /// <returns><c>true</c> if the group was detached; <c>false</c> if it wasn't attached.</returns>
+    public bool Detach()
+    {
+        lock (_attachLock)
+        {
+            if (_renderer == null) return false;
+
+            _renderer.Remove(this);
+            _renderer = null;
+            Surface = null;
+        }
+
+        OnPropertyChanged(nameof(Surface));
+        return true;
+    }
+
+    #endregion
+}
