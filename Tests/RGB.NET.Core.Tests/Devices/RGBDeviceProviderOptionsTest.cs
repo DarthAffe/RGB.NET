@@ -15,6 +15,7 @@ public class RGBDeviceProviderOptionsTest
         RGBDeviceProviderOptions options = new();
 
         Assert.AreEqual(RGBDeviceType.All, options.DeviceTypes);
+        Assert.IsNull(options.DeviceFilter);
         Assert.AreEqual(TimeSpan.FromSeconds(10), options.StartTimeout);
         Assert.IsNull(options.MinUpdateInterval);
         Assert.AreSame(TimeProvider.System, options.TimeProvider);

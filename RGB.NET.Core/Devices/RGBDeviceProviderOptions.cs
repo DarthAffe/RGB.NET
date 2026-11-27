@@ -1,4 +1,5 @@
 using System;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
 
@@ -16,6 +17,11 @@ public class RGBDeviceProviderOptions
     /// Gets or sets the types of devices the provider loads.
     /// </summary>
     public RGBDeviceType DeviceTypes { get; set; } = RGBDeviceType.All;
+
+    /// <summary>
+    /// Gets or sets a filter deciding which of the found devices are loaded. If <c>null</c> all devices matching <see cref="DeviceTypes"/> are loaded.
+    /// </summary>
+    public Func<DeviceDescriptor, bool>? DeviceFilter { get; set; }
 
     /// <summary>
     /// Gets or sets the options for watching devices arrive and depart.

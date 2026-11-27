@@ -1,0 +1,18 @@
+namespace RGB.NET.Core.Provider;
+
+/// <summary>
+/// Represents the description of a device found by a <see cref="IDeviceWatcher{TDescriptor}"/>.
+/// Providers derive their own descriptors and add everything they need to create the device.
+/// </summary>
+/// <param name="Id">The stable id of the device.</param>
+/// <param name="DeviceType">The type of the device.</param>
+/// <param name="Manufacturer">The manufacturer of the device.</param>
+/// <param name="Model">The model of the device.</param>
+public abstract record DeviceDescriptor(DeviceId Id, RGBDeviceType DeviceType, string Manufacturer, string Model)
+{
+    /// <summary>
+    /// Gets the signature of the LEDs of the device, if it's known before the device is created.
+    /// If a known device returns with a different signature it's replaced instead of being reused. If it's <c>null</c> the device is always reused.
+    /// </summary>
+    public LedSetSignature? LedSignature { get; init; }
+}
