@@ -2,8 +2,12 @@
   <Folder Name="/Benchmarks/">
     <Project Path="Benchmarks/RGB.NET.Benchmarks/RGB.NET.Benchmarks.csproj" />
   </Folder>
+  <Folder Name="/Devices/">
+    <Project Path="RGB.NET.Devices.Debug/RGB.NET.Devices.Debug.csproj" />
+  </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/RGB.NET.Core.Tests/RGB.NET.Core.Tests.csproj" />
+    <Project Path="Tests/RGB.NET.Devices.Debug.Tests/RGB.NET.Devices.Debug.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Layout.Tests/RGB.NET.Layout.Tests.csproj" />
   </Folder>
   <Project Path="RGB.NET.Core/RGB.NET.Core.csproj" />

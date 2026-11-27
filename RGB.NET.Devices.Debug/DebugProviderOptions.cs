@@ -1,0 +1,24 @@
+﻿using RGB.NET.Core;
+
+namespace RGB.NET.Devices.Debug;
+
+/// <summary>
+/// Represents the options of the <see cref="DebugDeviceProvider"/>.
+/// </summary>
+public sealed class DebugProviderOptions : RGBDeviceProviderOptions
+{
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets or sets a bool indicating if the writes to the devices are recorded, so they can be read with <see cref="DebugDeviceProvider.GetWrites"/>.
+    /// Benchmarks turn this off, since every recorded write allocates.
+    /// </summary>
+    public bool RecordWrites { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets a bool indicating if the provider can hand the control over its devices to another application.
+    /// </summary>
+    public bool SupportsControlHandoff { get; set; }
+
+    #endregion
+}

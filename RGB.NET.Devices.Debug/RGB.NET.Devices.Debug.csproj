@@ -2,6 +2,8 @@
   <PropertyGroup>
     <Description>Debug-Device-Implementations of RGB.NET</Description>
     <Summary>Debug-Device-Implementations of RGB.NET, a C# (.NET) library</Summary>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
   <ItemGroup>

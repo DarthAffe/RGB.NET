@@ -4,7 +4,7 @@ namespace RGB.NET.Devices.Debug;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents device information for a <see cref="DebugRGBDevice"/> />.
+/// Represents device information for a <see cref="DebugRGBDevice"/>.
 /// </summary>
 public sealed class DebugRGBDeviceInfo : IRGBDeviceInfo
 {
@@ -22,28 +22,16 @@ public sealed class DebugRGBDeviceInfo : IRGBDeviceInfo
     /// <inheritdoc />
     public string Model { get; }
 
-    /// <inheritdoc />
-    public object? LayoutMetadata { get; set; }
-
     #endregion
 
     #region Constructors
 
-    /// <summary>
-    /// Internal constructor of <see cref="DebugRGBDeviceInfo"/>.
-    /// </summary>
-    /// <param name="deviceType">The <see cref="RGBDeviceType"/> of the device.</param>
-    /// <param name="manufacturer">The manufacturer of the device.</param>
-    /// <param name="model">The model of the device.</param>
-    /// <param name="customData">Some custom data for this device provided by the layout.</param>
-    internal DebugRGBDeviceInfo(RGBDeviceType deviceType, string manufacturer, string model, object? customData)
+    internal DebugRGBDeviceInfo(DebugDeviceDescriptor descriptor, string deviceName)
     {
-        this.DeviceType = deviceType;
-        this.Manufacturer = manufacturer;
-        this.Model = model;
-        this.LayoutMetadata = customData;
-
-        DeviceName = DeviceHelper.CreateDeviceName(Manufacturer, Model);
+        this.DeviceType = descriptor.DeviceType;
+        this.DeviceName = deviceName;
+        this.Manufacturer = descriptor.Manufacturer;
+        this.Model = descriptor.Model;
     }
 
     #endregion

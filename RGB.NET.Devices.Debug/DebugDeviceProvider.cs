@@ -3,37 +3,36 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 using RGB.NET.Layout;
 
 namespace RGB.NET.Devices.Debug;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for debug devices.
+/// Represents a device provider simulating devices built from layouts. It's meant for tests and as the template of new providers.
 /// </summary>
-public sealed class DebugDeviceProvider : AbstractRGBDeviceProvider
+/// <remarks>
+/// Simulated devices go through the watcher like real hardware, so arriving, departing and returning devices are reconciled the same way.
+/// Every write to a device is recorded and can be made to fail.
+/// </remarks>
+public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions, DebugDeviceDescriptor>
 {
     #region Properties & Fields
 
-    // ReSharper disable once InconsistentNaming
-    private static readonly Lock _lock = new();
+    private readonly Lock _lock = new();
+    private readonly OrderedDictionary<DeviceId, DebugDeviceDescriptor> _present = [];
+    private readonly Dictionary<DeviceId, DebugDeviceState> _states = [];
+    private ChannelWatcher<DebugDeviceDescriptor>? _watcher;
+    private bool _isSessionLost;
 
-    private static DebugDeviceProvider? _instance;
-    /// <summary>
-    /// Gets the singleton <see cref="DebugDeviceProvider"/> instance.
-    /// </summary>
-    public static DebugDeviceProvider Instance
-    {
-        get
-        {
-            lock (_lock)
-                return _instance ?? new DebugDeviceProvider();
-        }
-    }
-
-    private readonly List<(IDeviceLayout layout, Action<IEnumerable<Led>>? updateLedsAction)> _fakeDeviceDefinitions = [];
+    /// <inheritdoc />
+    protected override bool SupportsControlHandoffCore => Options.SupportsControlHandoff;
 
     #endregion
 
@@ -42,55 +41,174 @@ public sealed class DebugDeviceProvider : AbstractRGBDeviceProvider
     /// <summary>
     /// Initializes a new instance of the <see cref="DebugDeviceProvider"/> class.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown if this constructor is called even if there is already an instance of this class.</exception>
-    public DebugDeviceProvider()
-    {
-        lock (_lock)
-        {
-            if (_instance != null) throw new InvalidOperationException($"There can be only one instance of type {nameof(DebugDeviceProvider)}");
-            _instance = this;
-        }
-    }
+    /// <param name="options">The options of the provider.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    public DebugDeviceProvider(DebugProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
+        : base("Debug", options ?? new DebugProviderOptions(), loggerFactory)
+    { }
 
     #endregion
 
     #region Methods
 
     /// <summary>
-    /// Adds a new fake device definition.
+    /// Simulates a device being plugged in. Devices simulated before the start are found by the first enumeration.
     /// </summary>
-    /// <param name="layout">The path of the layout file to be used.</param>
-    /// <param name="updateLedsAction">A action emulating led-updates.</param>
-    public void AddFakeDeviceDefinition(IDeviceLayout layout, Action<IEnumerable<Led>>? updateLedsAction = null)
-        => _fakeDeviceDefinitions.Add((layout, updateLedsAction));
-
-    /// <summary>
-    /// Removes all previously added fake device definitions.
-    /// </summary>
-    public void ClearFakeDeviceDefinitions() => _fakeDeviceDefinitions.Clear();
-
-    /// <inheritdoc />
-    protected override void InitializeSDK() { }
-
-    /// <inheritdoc />
-    protected override IEnumerable<IRGBDevice> LoadDevices()
+    /// <remarks>
+    /// If a device with this key is known and the layout has other LEDs, the device is replaced; otherwise the known device is reused.
+    /// </remarks>
+    /// <param name="layout">The layout the device is built from.</param>
+    /// <param name="hardwareKey">The key the device is identified by.</param>
+    /// <returns>The id of the device.</returns>
+    public DeviceId SimulateArrive(DeviceLayout layout, string hardwareKey)
     {
-        foreach ((IDeviceLayout layout, Action<IEnumerable<Led>>? updateLedsAction) in _fakeDeviceDefinitions)
-            yield return new DebugRGBDevice(layout, updateLedsAction);
+        ArgumentNullException.ThrowIfNull(layout);
+
+        DebugDeviceDescriptor descriptor = new(new DeviceId(Name, hardwareKey), layout);
+
+        ChannelWatcher<DebugDeviceDescriptor>? watcher;
+        lock (_lock)
+        {
+            _present[descriptor.Id] = descriptor;
+            watcher = _watcher;
+        }
+
+        watcher?.Arrive(descriptor);
+        return descriptor.Id;
     }
 
-    /// <inheritdoc />
-    protected override void Dispose(bool disposing)
+    /// <summary>
+    /// Simulates a device being unplugged. Unknown devices are ignored.
+    /// </summary>
+    /// <param name="id">The id of the device.</param>
+    public void SimulateDepart(DeviceId id)
+    {
+        ChannelWatcher<DebugDeviceDescriptor>? watcher;
+        lock (_lock)
+        {
+            if (!_present.Remove(id)) return;
+            watcher = _watcher;
+        }
+
+        watcher?.Depart(id);
+    }
+
+    /// <summary>
+    /// Simulates losing the session to the SDK. All devices are disconnected and connecting fails until <see cref="SimulateSessionRestored"/> is called.
+    /// If it's called before the start, the provider starts as unavailable.
+    /// </summary>
+    public void SimulateSessionLost()
+    {
+        lock (_lock)
+            _isSessionLost = true;
+
+        ReportSessionLost(new InvalidOperationException("The simulated session was lost."));
+    }
+
+    /// <summary>
+    /// Makes the simulated session available again. The provider connects with its next retry, see <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
+    /// </summary>
+    public void SimulateSessionRestored()
+    {
+        lock (_lock)
+            _isSessionLost = false;
+    }
+
+    /// <summary>
+    /// Lets the next writes to the specified device fail. It also applies to a device that arrives later with this id.
+    /// </summary>
+    /// <param name="id">The id of the device.</param>
+    /// <param name="count">The number of writes that fail. 0 ends the failures.</param>
+    /// <param name="result">The result of the failed writes.</param>
+    /// <exception cref="ArgumentException"><paramref name="result"/> is <see cref="UpdateResult.Ok"/>.</exception>
+    public void FailNextWrites(DeviceId id, int count, UpdateResult result = UpdateResult.Retry)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        if (result == UpdateResult.Ok) throw new ArgumentException("A failed write can't be Ok.", nameof(result));
+
+        GetState(id).FailNextWrites(count, result);
+    }
+
+    /// <summary>
+    /// Gets the LEDs written to the specified device in the order they were written. Failed writes aren't recorded.
+    /// </summary>
+    /// <param name="id">The id of the device.</param>
+    /// <returns>The written LEDs. Empty if nothing was written or <see cref="DebugProviderOptions.RecordWrites"/> is off.</returns>
+    public ImmutableArray<RecordedWrite> GetWrites(DeviceId id)
+    {
+        DebugDeviceState? state;
+        lock (_lock)
+            if (!_states.TryGetValue(id, out state))
+                return [];
+
+        return state.GetWrites();
+    }
+
+    /// <summary>
+    /// Removes the recorded writes of all devices. The next write has the number 1 again.
+    /// </summary>
+    public void ClearWrites()
+    {
+        DebugDeviceState[] states;
+        lock (_lock)
+            states = [.. _states.Values];
+
+        foreach (DebugDeviceState state in states)
+            state.ClearWrites();
+    }
+
+    private DebugDeviceState GetState(DeviceId id)
     {
         lock (_lock)
         {
-            base.Dispose(disposing);
+            if (!_states.TryGetValue(id, out DebugDeviceState? state))
+            {
+                state = new DebugDeviceState(Options.RecordWrites);
+                _states.Add(id, state);
+            }
 
-            _fakeDeviceDefinitions.Clear();
-
-            _instance = null;
+            return state;
         }
     }
+
+    /// <inheritdoc />
+    protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
+    {
+        lock (_lock)
+            if (_isSessionLost)
+                throw new InvalidOperationException("The simulated session is lost.");
+
+        return ValueTask.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+
+    /// <inheritdoc />
+    protected override IDeviceWatcher<DebugDeviceDescriptor> CreateWatcher()
+    {
+        ChannelWatcher<DebugDeviceDescriptor> watcher = new(_ => ValueTask.FromResult(GetPresent()));
+        lock (_lock)
+            _watcher = watcher;
+
+        return watcher;
+    }
+
+    private ImmutableArray<DebugDeviceDescriptor> GetPresent()
+    {
+        lock (_lock)
+            return [.. _present.Values];
+    }
+
+    /// <inheritdoc />
+    protected override RGBDevice CreateDevice(DebugDeviceDescriptor descriptor)
+        => new DebugRGBDevice(descriptor, GetDeviceName(descriptor), new DebugDeviceUpdateQueue(GetUpdateLoop(), GetState(descriptor.Id)));
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The simulated hardware always works again, so a returning device is reused.
+    /// </remarks>
+    protected override bool TryRebind(RGBDevice device, DebugDeviceDescriptor descriptor) => true;
 
     #endregion
 }

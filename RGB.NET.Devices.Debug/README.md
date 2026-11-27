@@ -1,16 +1,32 @@
 ﻿[RGB.NET](https://github.com/DarthAffe/RGB.NET) Device-Provider-Package for Debug-Devices.
 
-> This provider is only for debug purposes!
+> This provider is only for debug and test purposes!
 
 ## Usage
-This provider does not load anything by default and requires additional configuration to work.
+This provider simulates devices built from layouts. It doesn't load anything by default.
 
 ```csharp
-// Add as many debug devices as you like
-DebugDeviceProvider.Instance.AddFakeDeviceDefinition(DeviceLayout.Load("<Path to layout-file>"));
+await using DebugDeviceProvider provider = new();
+DeviceId keyboard = provider.SimulateArrive(DeviceLayoutSerializer.Load("<Path to layout-file>"), "keyboard");
 
-surface.Load(DebugDeviceProvider.Instance);
+await surface.AddProviderAsync(provider);
 ```
+
+Simulated devices go through the watcher like real hardware, so hot-plugging, write failures and lost sessions can be tested without hardware:
+
+```csharp
+provider.SimulateDepart(keyboard);              // the device is disconnected
+provider.SimulateArrive(layout, "keyboard");    // and comes back
+
+provider.FailNextWrites(keyboard, 3);           // the next three writes fail
+provider.SimulateSessionLost();                 // all devices are disconnected until
+provider.SimulateSessionRestored();             // the session is available again
+
+ImmutableArray<RecordedWrite> writes = provider.GetWrites(keyboard);
+provider.ClearWrites();
+```
+
+Set `DebugProviderOptions.RecordWrites` to `false` if the writes aren't needed, for example in benchmarks.
 
 # Required SDK
 This provider does not require an additional SDK.
