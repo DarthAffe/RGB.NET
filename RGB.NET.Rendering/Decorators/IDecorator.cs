@@ -1,0 +1,47 @@
+using RGB.NET.Core;
+
+namespace RGB.NET.Rendering;
+
+/// <summary>
+/// Represents a basic decorator.
+/// </summary>
+public interface IDecorator
+{
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets or sets a bool indicating if the decorator is enabled and applied.
+    /// </summary>
+    bool IsEnabled { get; set; }
+
+    /// <summary>
+    /// Gets or sets the order in which decorators of the same object are applied.
+    /// Lower orders are applied first, decorators with the same order in the order they were added.
+    /// </summary>
+    int Order { get; set; }
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Advances the animation of the decorator to the specified frame.
+    /// It's called by the decorated object once per frame, before the decorator is applied.
+    /// </summary>
+    /// <param name="time">The timing of the frame.</param>
+    void Advance(in FrameTime time);
+
+    /// <summary>
+    /// Called when the decorator was added to the specified object.
+    /// </summary>
+    /// <param name="decoratable">The object the decorator was added to.</param>
+    void OnAttached(IDecoratable decoratable);
+
+    /// <summary>
+    /// Called when the decorator was removed from the specified object.
+    /// </summary>
+    /// <param name="decoratable">The object the decorator was removed from.</param>
+    void OnDetached(IDecoratable decoratable);
+
+    #endregion
+}
