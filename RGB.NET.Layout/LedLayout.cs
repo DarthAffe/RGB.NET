@@ -19,6 +19,11 @@ public sealed class LedLayout
     public required string Id { get; init; }
 
     /// <summary>
+    /// Gets the <see cref="Core.LedId"/> named by <see cref="Id"/>, ignoring the case. <c>null</c> if it names no known id.
+    /// </summary>
+    public LedId? LedId => LedIdNames.TryGet(Id, out LedId id) ? id : null;
+
+    /// <summary>
     /// Gets the <see cref="Core.Shape"/> of the LED.
     /// </summary>
     public Shape Shape { get; init; } = Shape.Rectangle;
