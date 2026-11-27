@@ -1,30 +1,96 @@
 ﻿// ReSharper disable EventNeverSubscribedTo.Global
 
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents a generic device provider.
 /// </summary>
-public interface IRGBDeviceProvider : IDisposable
+public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
 {
     #region Properties & Fields
 
     /// <summary>
-    /// Gets a collection of <see cref="IRGBDevice"/> loaded by this <see cref="IRGBDeviceProvider"/>.
+    /// Gets the name of this provider. It's also the <see cref="DeviceId.Provider"/> of its devices.
     /// </summary>
-    IReadOnlyList<IRGBDevice> Devices { get; }
+    string Name { get; }
+
+    /// <summary>
+    /// Gets the state of the session of this provider.
+    /// </summary>
+    ProviderState State { get; }
+
+    /// <summary>
+    /// Gets a snapshot of the devices provided by this provider, including the disconnected ones.
+    /// </summary>
+    ImmutableArray<IRGBDevice> Devices { get; }
+
+    /// <summary>
+    /// Gets a bool indicating if this provider can hand the control over its devices to another application.
+    /// </summary>
+    bool SupportsControlHandoff { get; }
 
     #endregion
 
     #region Events
 
     /// <summary>
-    /// Occures when the devices provided by this device provider changed.
+    /// Occurs when devices were added to or removed from this provider. Changes happening together are raised in one event.
     /// </summary>
     event EventHandler<DevicesChangedEventArgs>? DevicesChanged;
+
+    /// <summary>
+    /// Occurs when the <see cref="State"/> changed.
+    /// </summary>
+    event EventHandler<ProviderStateChangedEventArgs>? StateChanged;
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Starts this provider and waits for the first enumeration of devices.
+    /// </summary>
+    /// <remarks>
+    /// Problems like a missing SDK or a stopped service don't throw. They are reported in the result and the provider keeps retrying while watching is enabled.
+    /// </remarks>
+    /// <param name="cancellationToken">The token to cancel the start.</param>
+    /// <returns>The state, the devices and the problems after the start.</returns>
+    /// <exception cref="ObjectDisposedException">The provider is disposed.</exception>
+    /// <exception cref="InvalidOperationException">The provider is already started.</exception>
+    /// <exception cref="OperationCanceledException">The start was cancelled.</exception>
+    Task<ProviderStartResult> StartAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stops this provider and removes all its devices.
+    /// </summary>
+    /// <param name="cancellationToken">The token to cancel the stop.</param>
+    Task StopAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Hands the control over the devices to another application. Connected devices go to <see cref="DeviceConnectionState.Suspended"/> and keep their latest frame.
+    /// </summary>
+    /// <param name="cancellationToken">The token to cancel the operation.</param>
+    /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>
+    Task ReleaseControlAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Takes back the control over the devices after <see cref="ReleaseControlAsync"/>. Suspended devices are connected again and written completely.
+    /// </summary>
+    /// <param name="cancellationToken">The token to cancel the operation.</param>
+    /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>
+    Task ResumeControlAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes the specified disconnected device right away instead of keeping it for the case the same hardware returns.
+    /// </summary>
+    /// <param name="device">The device to remove.</param>
+    /// <returns><c>true</c> if the device was removed; <c>false</c> if it isn't a disconnected device of this provider.</returns>
+    bool Remove(IRGBDevice device);
 
     #endregion
 }

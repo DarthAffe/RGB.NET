@@ -294,7 +294,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             layoutVersion = Interlocked.Increment(ref _layoutVersion);
         }
 
-        RaiseStructuralEvent(DevicesChanged, DevicesChangedEventArgs.CreateDevicesAddedArgs(device), nameof(DevicesChanged));
+        RaiseStructuralEvent(DevicesChanged, new DevicesChangedEventArgs([device], []), nameof(DevicesChanged));
         RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(layoutVersion), nameof(LayoutChanged));
     }
 
@@ -318,7 +318,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         }
 
         _logThrottle.Forget(device);
-        RaiseStructuralEvent(DevicesChanged, DevicesChangedEventArgs.CreateDevicesRemovedArgs(device), nameof(DevicesChanged));
+        RaiseStructuralEvent(DevicesChanged, new DevicesChangedEventArgs([], [device]), nameof(DevicesChanged));
         RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(layoutVersion), nameof(LayoutChanged));
         return true;
     }

@@ -1,0 +1,32 @@
+namespace RGB.NET.Core;
+
+/// <summary>
+/// Represents the state of the session of a <see cref="IRGBDeviceProvider"/>.
+/// </summary>
+public enum ProviderState
+{
+    /// <summary>
+    /// The provider isn't started or was stopped.
+    /// </summary>
+    Stopped,
+
+    /// <summary>
+    /// The provider is connecting to the SDK or service.
+    /// </summary>
+    Connecting,
+
+    /// <summary>
+    /// The session is established and devices are provided.
+    /// </summary>
+    Ready,
+
+    /// <summary>
+    /// The SDK or service couldn't be reached. The provider retries while watching is enabled.
+    /// </summary>
+    Unavailable,
+
+    /// <summary>
+    /// The session was lost. The provider tries to connect again.
+    /// </summary>
+    Lost
+}

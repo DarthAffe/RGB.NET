@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core.Tests.TestDevices;
@@ -16,7 +19,11 @@ internal sealed class TestDeviceInfo : IRGBDeviceInfo
 internal sealed class TestProvider : IRGBDeviceProvider
 {
     public List<IRGBDevice> DeviceList { get; } = [];
-    public IReadOnlyList<IRGBDevice> Devices => DeviceList;
+
+    public string Name => "Test";
+    public ProviderState State => ProviderState.Ready;
+    public ImmutableArray<IRGBDevice> Devices => [.. DeviceList];
+    public bool SupportsControlHandoff => false;
 
     public event EventHandler<DevicesChangedEventArgs> DevicesChanged
     {
@@ -24,6 +31,21 @@ internal sealed class TestProvider : IRGBDeviceProvider
         remove { }
     }
 
+    public event EventHandler<ProviderStateChangedEventArgs> StateChanged
+    {
+        add { }
+        remove { }
+    }
+
+    public Func<Task<ProviderStartResult>> StartHandler { get; init; }
+
+    public Task<ProviderStartResult> StartAsync(CancellationToken cancellationToken = default) => StartHandler?.Invoke() ?? Task.FromResult(new ProviderStartResult(State, Devices, []));
+    public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task ReleaseControlAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task ResumeControlAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public bool Remove(IRGBDevice device) => false;
+
+    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     public void Dispose() { }
 }
 

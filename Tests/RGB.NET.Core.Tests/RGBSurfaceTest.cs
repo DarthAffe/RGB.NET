@@ -393,9 +393,9 @@ public class RGBSurfaceTest
     {
         using RGBSurface surface = new();
         TestDevice device = TestDevice.CreateRow(2);
-        List<(IRGBDevice device, DevicesChangedEventArgs.DevicesChangedAction action)> devicesChanged = [];
+        List<DevicesChangedEventArgs> devicesChanged = [];
         List<long> layoutChanged = [];
-        surface.DevicesChanged += (_, args) => devicesChanged.Add((args.Device, args.Action));
+        surface.DevicesChanged += (_, args) => devicesChanged.Add(args);
         surface.LayoutChanged += (_, args) => layoutChanged.Add(args.LayoutVersion);
 
         surface.Attach(device);
@@ -404,7 +404,11 @@ public class RGBSurfaceTest
         Assert.IsNull(device.Surface);
         Assert.IsFalse(surface.Detach(device));
 
-        CollectionAssert.AreEqual(new[] { ((IRGBDevice)device, DevicesChangedEventArgs.DevicesChangedAction.Added), (device, DevicesChangedEventArgs.DevicesChangedAction.Removed) }, devicesChanged);
+        Assert.HasCount(2, devicesChanged);
+        CollectionAssert.AreEqual(new IRGBDevice[] { device }, devicesChanged[0].Added.ToArray());
+        Assert.IsEmpty(devicesChanged[0].Removed);
+        Assert.IsEmpty(devicesChanged[1].Added);
+        CollectionAssert.AreEqual(new IRGBDevice[] { device }, devicesChanged[1].Removed.ToArray());
         CollectionAssert.AreEqual(new[] { 1L, 2L }, layoutChanged);
         Assert.IsEmpty(surface.Devices);
     }
