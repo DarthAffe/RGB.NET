@@ -56,6 +56,9 @@ internal sealed class TestQueue(DeviceUpdateLoop loop, int colorResolution) : Up
     public List<TestBatch> Batches { get; } = [];
     public UpdateResult Result { get; set; } = UpdateResult.Ok;
     public Action Disposed { get; set; }
+    public Action Rebound { get; set; }
+
+    protected override void OnRebind() => Rebound?.Invoke();
 
     protected override UpdateResult Update(in UpdateBatch<int> batch)
     {

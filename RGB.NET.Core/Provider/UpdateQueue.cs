@@ -71,9 +71,22 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     /// </summary>
     internal TimeSpan? MinUpdateInterval { get; set; }
 
+    private volatile bool _isPaused;
+    /// <summary>
+    /// Gets a value indicating whether the queue isn't written at the moment. Commits still mark the changes.
+    /// </summary>
+    internal bool IsPaused => _isPaused;
+
+    /// <summary>
+    /// Gets or sets the device written by this queue.
+    /// </summary>
+    internal RGBDevice? Device { get; set; }
+
     string IUpdateLoopQueue.Name => Name;
     TimeSpan? IUpdateLoopQueue.MinUpdateInterval => MinUpdateInterval;
     bool IUpdateLoopQueue.HasPendingUpdate => HasPendingUpdate;
+    bool IUpdateLoopQueue.IsPaused => IsPaused;
+    RGBDevice? IUpdateLoopQueue.Device => Device;
 
     #endregion
 
@@ -151,6 +164,21 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     /// Tells the loop that there are changes to write.
     /// </summary>
     internal void Signal() => _loop.Signal();
+
+    /// <summary>
+    /// Stops writing this queue. A running write is finished.
+    /// </summary>
+    internal void Pause() => _isPaused = true;
+
+    /// <summary>
+    /// Writes this queue again, starting with a fresh count of failed writes.
+    /// </summary>
+    internal void Resume()
+    {
+        _loop.ResetFailures(this);
+        _isPaused = false;
+        Signal();
+    }
 
     /// <summary>
     /// Rounds the colors to the <see cref="ColorResolution"/> and writes every one that differs from the output and has an alpha above 0 to the output.

@@ -170,6 +170,21 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
+    /// Resets the number of failed writes in a row of the specified queue. Waits for a running write of the queue to finish.
+    /// </summary>
+    /// <param name="queue">The queue to reset.</param>
+    internal void ResetFailures(IUpdateLoopQueue queue)
+    {
+        foreach (Entry entry in _entries)
+        {
+            if (entry.Queue != queue) continue;
+
+            lock (entry.Gate)
+                entry.ConsecutiveFailures = 0;
+        }
+    }
+
+    /// <summary>
     /// Tells the loop that a queue has changes. Starts the thread if it isn't running yet.
     /// </summary>
     internal void Signal()
@@ -282,6 +297,8 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     private (long? due, bool isHeartbeat) GetNextWrite(Entry entry, long now)
     {
         IUpdateLoopQueue queue = entry.Queue;
+        if (queue.IsPaused) return (null, false);
+
         if (queue.HasPendingUpdate)
         {
             if (!entry.HasWritten) return (now, false);

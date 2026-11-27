@@ -23,6 +23,16 @@ internal interface IUpdateLoopQueue
     bool HasPendingUpdate { get; }
 
     /// <summary>
+    /// Gets a value indicating whether the queue isn't written at the moment, for example because its device is disconnected.
+    /// </summary>
+    bool IsPaused { get; }
+
+    /// <summary>
+    /// Gets the device written by this queue, <c>null</c> if it isn't used by a device.
+    /// </summary>
+    RGBDevice? Device { get; }
+
+    /// <summary>
     /// Writes the pending changes.
     /// </summary>
     /// <param name="isHeartbeat">A value indicating whether the write is a keep-alive.</param>

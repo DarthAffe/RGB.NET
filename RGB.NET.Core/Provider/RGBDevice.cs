@@ -271,17 +271,77 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     /// <param name="exception">The exception that caused the change, if there is one.</param>
     internal void SetConnectionState(DeviceConnectionState state, ConnectionChangeReason reason, Exception? exception = null)
     {
+        DeviceConnectionChangedEventArgs? args = ChangeConnectionState(state, reason, exception);
+        if (args != null)
+            RaiseConnectionChanged(args);
+    }
+
+    /// <summary>
+    /// Changes the <see cref="ConnectionState"/> without raising <see cref="ConnectionChanged"/>. The update queue is only written while the device is connected.
+    /// </summary>
+    /// <param name="state">The new state.</param>
+    /// <param name="reason">The reason of the change.</param>
+    /// <param name="exception">The exception that caused the change, if there is one.</param>
+    /// <returns>The args to raise <see cref="ConnectionChanged"/> with, <c>null</c> if the state didn't change.</returns>
+    internal DeviceConnectionChangedEventArgs? ChangeConnectionState(DeviceConnectionState state, ConnectionChangeReason reason, Exception? exception = null)
+    {
         DeviceConnectionState oldState;
         lock (LayoutLock)
         {
             oldState = ConnectionState;
-            if (oldState == state) return;
+            if (oldState == state) return null;
 
             ConnectionState = state;
         }
 
-        ConnectionChanged?.Invoke(this, new DeviceConnectionChangedEventArgs(this, oldState, state, reason, exception));
+        OnConnectionStateChanged(state);
+        return new DeviceConnectionChangedEventArgs(this, oldState, state, reason, exception);
     }
+
+    /// <summary>
+    /// Raises <see cref="ConnectionChanged"/>.
+    /// </summary>
+    /// <param name="args">The args of the change.</param>
+    /// <param name="onHandlerFailed">Called for every handler that throws. If <c>null</c> the exception isn't caught.</param>
+    internal void RaiseConnectionChanged(DeviceConnectionChangedEventArgs args, Action<Exception>? onHandlerFailed = null)
+    {
+        EventHandler<DeviceConnectionChangedEventArgs>? handler = ConnectionChanged;
+        if (handler == null) return;
+
+        if (onHandlerFailed == null)
+        {
+            handler(this, args);
+            return;
+        }
+
+        foreach (EventHandler<DeviceConnectionChangedEventArgs> invocation in Delegate.EnumerateInvocationList(handler))
+        {
+            try
+            {
+                invocation(this, args);
+            }
+            catch (Exception ex)
+            {
+                onHandlerFailed(ex);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Called after the <see cref="ConnectionState"/> changed, to pause or resume the update queue.
+    /// </summary>
+    /// <param name="state">The new state.</param>
+    private protected abstract void OnConnectionStateChanged(DeviceConnectionState state);
+
+    /// <summary>
+    /// Tells the update queue that the device got a new transport.
+    /// </summary>
+    private protected abstract void RebindQueue();
+
+    /// <summary>
+    /// Tells the update queue that the device got a new transport. The next write sends every LED.
+    /// </summary>
+    internal void Rebind() => RebindQueue();
 
     /// <summary>
     /// Changes the <see cref="Surface"/> if it's still the expected one.
@@ -377,6 +437,7 @@ public abstract class RGBDevice<TDeviceInfo, TKey> : RGBDevice, IRGBDevice<TDevi
         this.Queue = queue;
 
         Queue.Name = id.ToString();
+        Queue.Device = this;
     }
 
     #endregion
@@ -421,6 +482,16 @@ public abstract class RGBDevice<TDeviceInfo, TKey> : RGBDevice, IRGBDevice<TDevi
     }
 
     private protected override void DisposeQueue() => Queue.Dispose();
+
+    private protected override void OnConnectionStateChanged(DeviceConnectionState state)
+    {
+        if (state == DeviceConnectionState.Connected)
+            Queue.Resume();
+        else
+            Queue.Pause();
+    }
+
+    private protected override void RebindQueue() => Queue.Rebind();
 
     #endregion
 }

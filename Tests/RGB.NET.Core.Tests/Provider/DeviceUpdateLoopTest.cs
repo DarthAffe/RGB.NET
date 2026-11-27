@@ -131,6 +131,44 @@ public class DeviceUpdateLoopTest
     }
 
     [TestMethod]
+    public void PausedQueueIsWrittenAfterResume()
+    {
+        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+
+        queue.Pause();
+        queue.CommitAndSignal();
+
+        Assert.IsNull(probe.NextWait());
+        Assert.IsEmpty(queue.Writes);
+
+        queue.Resume();
+
+        Assert.IsFalse(queue.NextWrite());
+    }
+
+    [TestMethod]
+    public void ResumeResetsTheFailures()
+    {
+        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        ConcurrentQueue<int> failures = new();
+        loop.WriteFailed += (_, _, count) => failures.Enqueue(count);
+        LoopQueue queue = new(loop);
+        queue.Results.Enqueue(UpdateResult.Retry);
+        queue.Results.Enqueue(UpdateResult.Retry);
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        queue.Pause();
+        queue.Resume();
+
+        // without the reset the retry would wait for the retry delay
+        queue.NextWrite();
+        CollectionAssert.AreEqual(new[] { 1, 1 }, failures.ToArray());
+    }
+
+    [TestMethod]
     public void MinUpdateIntervalIsEnforced()
     {
         FakeTimeProvider time = new();

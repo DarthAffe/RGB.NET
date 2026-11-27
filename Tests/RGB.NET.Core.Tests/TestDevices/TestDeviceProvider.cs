@@ -21,8 +21,12 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
     public Func<CancellationToken, ValueTask> Connect { get; set; }
     public Func<IDeviceWatcher<TestDescriptor>> Watcher { get; set; }
     public Func<TestDescriptor, RGBDevice> Device { get; set; }
+    public Func<RGBDevice, TestDescriptor, bool> Rebind { get; set; }
     public TimeSpan DefaultInterval { get; set; }
     public ChannelWatcher<TestDescriptor> ChannelWatcher { get; private set; }
+
+    private int _enumerateCount;
+    public int EnumerateCount => Volatile.Read(ref _enumerateCount);
 
     public int ConnectCount => Calls.Count(x => x == "connect");
     public RGBDeviceProviderOptions CurrentOptions => Options;
@@ -45,8 +49,18 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
     protected override IDeviceWatcher<TestDescriptor> CreateWatcher()
     {
         Calls.Enqueue("watch");
-        IDeviceWatcher<TestDescriptor> watcher = Watcher?.Invoke() ?? (ChannelWatcher = new ChannelWatcher<TestDescriptor>(_ => ValueTask.FromResult(Present)));
+        IDeviceWatcher<TestDescriptor> watcher = Watcher?.Invoke() ?? (ChannelWatcher = new ChannelWatcher<TestDescriptor>(_ =>
+        {
+            Interlocked.Increment(ref _enumerateCount);
+            return ValueTask.FromResult(Present);
+        }));
         return new RecordingWatcher(watcher, Calls);
+    }
+
+    protected override bool TryRebind(RGBDevice device, TestDescriptor descriptor)
+    {
+        Calls.Enqueue($"rebind {descriptor.Key}");
+        return Rebind?.Invoke(device, descriptor) ?? false;
     }
 
     protected override RGBDevice CreateDevice(TestDescriptor descriptor)
@@ -56,6 +70,7 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
 
         TestDevice device = TestDevice.CreateForProvider(descriptor.Id, GetDeviceName(descriptor), GetUpdateLoop());
         device.TestQueue.Disposed = () => Calls.Enqueue($"dispose {descriptor.Key}");
+        device.TestQueue.Rebound = () => Calls.Enqueue($"rebound {descriptor.Key}");
         return device;
     }
 

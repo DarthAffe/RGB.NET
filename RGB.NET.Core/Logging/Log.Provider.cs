@@ -53,6 +53,21 @@ internal static partial class Log
     [LoggerMessage(EventId = 2032, Level = LogLevel.Warning, Message = "Provider '{Provider}' failed to dispose device '{Device}'.")]
     public static partial void DeviceDisposeFailed(this ILogger logger, Exception exception, string provider, DeviceId device);
 
+    [LoggerMessage(EventId = 2033, Level = LogLevel.Information, Message = "Provider '{Provider}' disconnected device '{Device}' ({Reason}).")]
+    public static partial void DeviceDisconnected(this ILogger logger, Exception? exception, string provider, DeviceId device, ConnectionChangeReason reason);
+
+    [LoggerMessage(EventId = 2034, Level = LogLevel.Information, Message = "Provider '{Provider}' connected device '{Device}' again ({Reason}).")]
+    public static partial void DeviceReconnected(this ILogger logger, string provider, DeviceId device, ConnectionChangeReason reason);
+
+    [LoggerMessage(EventId = 2035, Level = LogLevel.Information, Message = "Provider '{Provider}' removed device '{Device}'.")]
+    public static partial void DeviceRemoved(this ILogger logger, string provider, DeviceId device);
+
+    [LoggerMessage(EventId = 2036, Level = LogLevel.Error, Message = "Provider '{Provider}' failed to rebind device '{Device}'. It's replaced.")]
+    public static partial void DeviceRebindFailed(this ILogger logger, Exception exception, string provider, DeviceId device);
+
     [LoggerMessage(EventId = 2040, Level = LogLevel.Error, Message = "A handler of '{Event}' of provider '{Provider}' failed.")]
     public static partial void ProviderEventHandlerFailed(this ILogger logger, Exception exception, string provider, string @event);
+
+    [LoggerMessage(EventId = 2041, Level = LogLevel.Error, Message = "Provider '{Provider}' failed to apply a device change and continues.")]
+    public static partial void ReconcileFailed(this ILogger logger, Exception exception, string provider);
 }

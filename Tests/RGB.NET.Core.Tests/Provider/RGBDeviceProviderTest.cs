@@ -63,14 +63,15 @@ public class RGBDeviceProviderTest
     [TestMethod]
     public async Task ArrivedDevicesAreAdded()
     {
-        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a")] };
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time)) { Present = [new("a")] };
         ConcurrentQueue<DevicesChangedEventArgs> changes = new();
         await provider.StartAsync();
         provider.DevicesChanged += (_, args) => changes.Enqueue(args);
 
         provider.ChannelWatcher.Arrive(new TestDescriptor("a"));
         provider.ChannelWatcher.Arrive(new TestDescriptor("b"));
-        await TestTime.WaitUntilAsync(() => provider.Devices.Length == 2);
+        await TestTime.AdvanceUntilAsync(time, provider.CurrentOptions.Watch.Debounce, () => provider.Devices.Length == 2);
 
         Assert.AreEqual("Test:b", provider.Devices[1].Id.ToString());
         Assert.AreEqual("Test:b", changes.Single().Added.Single().Id.ToString());
@@ -273,7 +274,7 @@ public class RGBDeviceProviderTest
     public async Task ReportedSessionLossReconnects()
     {
         FakeTimeProvider time = new();
-        await using TestDeviceProvider provider = new(Options(time)) { Present = [new("a")] };
+        await using TestDeviceProvider provider = new(Options(time)) { Present = [new("a")], Rebind = (_, _) => true };
         ConcurrentQueue<ProviderStateChangedEventArgs> states = new();
         await provider.StartAsync();
         IRGBDevice device = provider.Devices.Single();
@@ -283,11 +284,11 @@ public class RGBDeviceProviderTest
         provider.LoseSession(reason);
         await TestTime.WaitUntilAsync(() => provider.State == ProviderState.Lost);
         await TestTime.AdvanceUntilAsync(time, STEP, () => provider.State == ProviderState.Ready);
-        await TestTime.WaitUntilAsync(() => provider.Calls.Count(x => x == "watch") == 2);
+        await TestTime.WaitUntilAsync(() => provider.Calls.Contains("rebound a"));
 
         Assert.AreSame(reason, states.First(x => x.NewState == ProviderState.Lost).Problem!.Exception);
         CollectionAssert.AreEqual(new[] { ProviderState.Lost, ProviderState.Connecting, ProviderState.Ready }, states.Select(x => x.NewState).ToArray());
-        CollectionAssert.AreEqual(new[] { "connect", "watch", "create a", "watcher disposed", "disconnect", "connect", "watch" }, provider.Calls.ToArray());
+        CollectionAssert.AreEqual(new[] { "connect", "watch", "create a", "watcher disposed", "disconnect", "connect", "watch", "rebind a", "rebound a" }, provider.Calls.ToArray());
         Assert.AreSame(device, provider.Devices.Single());
     }
 
