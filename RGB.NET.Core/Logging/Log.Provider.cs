@@ -65,6 +65,15 @@ internal static partial class Log
     [LoggerMessage(EventId = 2036, Level = LogLevel.Error, Message = "Provider '{Provider}' failed to rebind device '{Device}'. It's replaced.")]
     public static partial void DeviceRebindFailed(this ILogger logger, Exception exception, string provider, DeviceId device);
 
+    [LoggerMessage(EventId = 2050, Level = LogLevel.Information, Message = "Provider '{Provider}' released the control over its devices.")]
+    public static partial void ControlReleased(this ILogger logger, string provider);
+
+    [LoggerMessage(EventId = 2051, Level = LogLevel.Information, Message = "Provider '{Provider}' took back the control over its devices.")]
+    public static partial void ControlResumed(this ILogger logger, string provider);
+
+    [LoggerMessage(EventId = 2052, Level = LogLevel.Warning, Message = "Provider '{Provider}' couldn't release the control again after its session reconnected.")]
+    public static partial void ControlReleaseFailed(this ILogger logger, Exception exception, string provider);
+
     [LoggerMessage(EventId = 2040, Level = LogLevel.Error, Message = "A handler of '{Event}' of provider '{Provider}' failed.")]
     public static partial void ProviderEventHandlerFailed(this ILogger logger, Exception exception, string provider, string @event);
 

@@ -344,6 +344,16 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     internal void Rebind() => RebindQueue();
 
     /// <summary>
+    /// Sends the latest colors of all LEDs again with the next write.
+    /// </summary>
+    private protected abstract void FlushQueue();
+
+    /// <summary>
+    /// Sends the latest colors of all LEDs again with the next write, without waiting for a commit.
+    /// </summary>
+    internal void Flush() => FlushQueue();
+
+    /// <summary>
     /// Changes the <see cref="Surface"/> if it's still the expected one.
     /// </summary>
     /// <param name="expected">The surface the device is expected to be attached to.</param>
@@ -492,6 +502,8 @@ public abstract class RGBDevice<TDeviceInfo, TKey> : RGBDevice, IRGBDevice<TDevi
     }
 
     private protected override void RebindQueue() => Queue.Rebind();
+
+    private protected override void FlushQueue() => Queue.RequestFlush();
 
     #endregion
 }

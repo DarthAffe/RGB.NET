@@ -73,16 +73,20 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
 
     /// <summary>
     /// Hands the control over the devices to another application. Connected devices go to <see cref="DeviceConnectionState.Suspended"/> and keep their latest frame.
+    /// Does nothing if the control is already released.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>
+    /// <exception cref="InvalidOperationException">The provider isn't started.</exception>
     Task ReleaseControlAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Takes back the control over the devices after <see cref="ReleaseControlAsync"/>. Suspended devices are connected again and written completely.
+    /// Does nothing if the control isn't released.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>
+    /// <exception cref="InvalidOperationException">The provider isn't started.</exception>
     Task ResumeControlAsync(CancellationToken cancellationToken = default);
 
     /// <summary>

@@ -49,7 +49,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private TaskCompletionSource? _startSignal;
     private TaskCompletionSource<Exception?>? _sessionEnded;
     private volatile ProviderState _state;
-    private bool _isSessionConnected;
+    private volatile bool _isSessionConnected;
+    private bool _isControlReleased;
     private bool _isDisposed;
 
     /// <inheritdoc />
@@ -320,6 +321,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 ProviderProblem? problem = await ConnectAsync(connectFailures, stopToken).ConfigureAwait(false);
                 if (problem == null)
                 {
+                    await ReapplyControlReleaseAsync(stopToken).ConfigureAwait(false);
                     SetState(ProviderState.Ready);
 
                     (Exception? reason, bool hasSnapshot) = await WatchSessionAsync(stopToken).ConfigureAwait(false);
@@ -646,7 +648,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         device.Rebind();
 
         ConnectionChangeReason reason = entry.DisconnectReason == ConnectionChangeReason.SessionLost ? ConnectionChangeReason.SessionRestored : ConnectionChangeReason.Rebound;
-        changes.AddConnectionChange(device.ChangeConnectionState(DeviceConnectionState.Connected, reason));
+        DeviceConnectionState state = _isControlReleased ? DeviceConnectionState.Suspended : DeviceConnectionState.Connected;
+        changes.AddConnectionChange(device.ChangeConnectionState(state, reason));
         Logger.DeviceReconnected(Name, device.Id, reason);
     }
 
@@ -657,6 +660,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         RGBDevice? device = TryCreateDevice(descriptor);
         if (device == null) return;
+
+        // it isn't published yet, so it starts suspended without an event
+        if (_isControlReleased)
+            device.ChangeConnectionState(DeviceConnectionState.Suspended, ConnectionChangeReason.ControlReleased);
 
         _entries.Add(device.Id, new DeviceEntry(device, descriptor));
         changes.Added.Add(device);
@@ -832,6 +839,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 RemoveEntry(entry, changes);
 
             PublishDevices(changes);
+            _isControlReleased = false;
         }
 
         Raise(changes);
@@ -860,19 +868,121 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The devices stop being written before the SDK hands over the control. If that fails they are connected again and the exception is thrown.
+    /// Devices that arrive or return until <see cref="ResumeControlAsync"/> are suspended as well, and the control is released again after the session reconnects.
+    /// </remarks>
     public async Task ReleaseControlAsync(CancellationToken cancellationToken = default)
     {
         if (!SupportsControlHandoff) throw new NotSupportedException($"The provider '{Name}' can't hand over the control over its devices.");
 
-        await ReleaseControlCoreAsync(cancellationToken).ConfigureAwait(false);
+        await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfNotStarted();
+            if (!SetControlReleased(true)) return;
+
+            try
+            {
+                if (_isSessionConnected)
+                    await ReleaseControlCoreAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch
+            {
+                SetControlReleased(false);
+                throw;
+            }
+
+            Logger.ControlReleased(Name);
+        }
+        finally
+        {
+            _lifecycleLock.Release();
+        }
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The SDK takes back the control before the devices are written again. If that fails they stay suspended and the exception is thrown.
+    /// </remarks>
     public async Task ResumeControlAsync(CancellationToken cancellationToken = default)
     {
         if (!SupportsControlHandoff) throw new NotSupportedException($"The provider '{Name}' can't hand over the control over its devices.");
 
-        await ResumeControlCoreAsync(cancellationToken).ConfigureAwait(false);
+        await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfNotStarted();
+            lock (_reconcileLock)
+                if (!_isControlReleased)
+                    return;
+
+            if (_isSessionConnected)
+                await ResumeControlCoreAsync(cancellationToken).ConfigureAwait(false);
+
+            SetControlReleased(false);
+            Logger.ControlResumed(Name);
+        }
+        finally
+        {
+            _lifecycleLock.Release();
+        }
+    }
+
+    private void ThrowIfNotStarted()
+    {
+        ObjectDisposedException.ThrowIf(_isDisposed, this);
+        if (_sessionTask == null) throw new InvalidOperationException($"The provider '{Name}' isn't started.");
+    }
+
+    /// <summary>
+    /// Suspends the connected devices or connects the suspended ones again with a full flush.
+    /// </summary>
+    /// <param name="isReleased">A value indicating whether the control is released.</param>
+    /// <returns><c>true</c> if the control changed; <c>false</c> if it already was in that state.</returns>
+    private bool SetControlReleased(bool isReleased)
+    {
+        Changes changes = new();
+        lock (_reconcileLock)
+        {
+            if (_isControlReleased == isReleased) return false;
+            _isControlReleased = isReleased;
+
+            foreach (DeviceEntry entry in _entries.Values)
+            {
+                RGBDevice device = entry.Device;
+                if (isReleased && (device.ConnectionState == DeviceConnectionState.Connected))
+                    changes.AddConnectionChange(device.ChangeConnectionState(DeviceConnectionState.Suspended, ConnectionChangeReason.ControlReleased));
+                else if (!isReleased && (device.ConnectionState == DeviceConnectionState.Suspended))
+                {
+                    device.Flush();
+                    changes.AddConnectionChange(device.ChangeConnectionState(DeviceConnectionState.Connected, ConnectionChangeReason.ControlResumed));
+                }
+            }
+        }
+
+        Raise(changes);
+        return true;
+    }
+
+    private async Task ReapplyControlReleaseAsync(CancellationToken stopToken)
+    {
+        lock (_reconcileLock)
+            if (!_isControlReleased)
+                return;
+
+        try
+        {
+            await ReleaseControlCoreAsync(stopToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            Logger.ControlReleaseFailed(ex, Name);
+        }
     }
 
     /// <inheritdoc />

@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Concurrent;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core.Tests.TestDevices;
+
+namespace RGB.NET.Core.Tests.Provider;
+
+[TestClass]
+public class ControlHandoffTest
+{
+    #region Constants
+
+    private static readonly TimeSpan DEBOUNCE = new DeviceWatchOptions().Debounce;
+    private static readonly TimeSpan STEP = TimeSpan.FromSeconds(1);
+
+    #endregion
+
+    #region Tests
+
+    [TestMethod]
+    public async Task ReleaseSuspendsConnectedDevicesBeforeTheSdk()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a", "b");
+        TestDevice a = (TestDevice)provider.Devices[0];
+        TestDevice b = (TestDevice)provider.Devices[1];
+        provider.ChannelWatcher.Depart(b.Id);
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => b.ConnectionState == DeviceConnectionState.Disconnected);
+        a.ConnectionChanged += (_, args) => provider.Calls.Enqueue($"{args.NewState} {args.Reason}");
+
+        await provider.ReleaseControlAsync();
+
+        Assert.AreEqual(DeviceConnectionState.Suspended, a.ConnectionState);
+        Assert.AreEqual(DeviceConnectionState.Disconnected, b.ConnectionState);
+        CollectionAssert.AreEqual(new[] { "Suspended ControlReleased", "release" }, provider.Calls.TakeLast(2).ToArray());
+
+        // nothing is written while the control is released
+        a.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        a.Commit(false);
+        await Task.Delay(50);
+        Assert.IsEmpty(a.TestQueue.Batches);
+    }
+
+    [TestMethod]
+    public async Task ResumeConnectsSuspendedDevicesWithAFlush()
+    {
+        await using TestDeviceProvider provider = await StartAsync(new FakeTimeProvider(), "a");
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        await provider.ReleaseControlAsync();
+        device.Leds[1].Color = new Core.Color(1, 0, 0, 1);
+        device.Commit(false);
+        device.ConnectionChanged += (_, args) => provider.Calls.Enqueue($"{args.NewState} {args.Reason}");
+
+        await provider.ResumeControlAsync();
+        await TestTime.WaitUntilAsync(() => device.TestQueue.Batches.Count == 1);
+
+        Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
+        CollectionAssert.AreEqual(new[] { "resume", "Connected ControlResumed" }, provider.Calls.TakeLast(2).ToArray());
+        TestBatch flush = device.TestQueue.Batches[0];
+        Assert.IsTrue(flush.IsFlush);
+        Assert.HasCount(2, flush.Changed);
+        Assert.AreEqual(new Core.Color(1, 0, 0, 1), flush.Changed[1].Color);
+    }
+
+    [TestMethod]
+    public async Task DevicesArrivingWhileReleasedAreSuspended()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a");
+        provider.Rebind = (_, _) => true;
+        IRGBDevice a = provider.Devices.Single();
+        provider.ChannelWatcher.Depart(a.Id);
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => a.ConnectionState == DeviceConnectionState.Disconnected);
+        await provider.ReleaseControlAsync();
+
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a"));
+        provider.ChannelWatcher.Arrive(new TestDescriptor("b"));
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => (provider.Devices.Length == 2) && (a.ConnectionState != DeviceConnectionState.Disconnected));
+
+        Assert.IsTrue(provider.Devices.All(x => x.ConnectionState == DeviceConnectionState.Suspended));
+
+        await provider.ResumeControlAsync();
+        Assert.IsTrue(provider.Devices.All(x => x.ConnectionState == DeviceConnectionState.Connected));
+    }
+
+    [TestMethod]
+    public async Task ReleaseAndResumeAreIgnoredIfNothingChanges()
+    {
+        await using TestDeviceProvider provider = await StartAsync(new FakeTimeProvider(), "a");
+
+        await provider.ResumeControlAsync();
+        await provider.ReleaseControlAsync();
+        await provider.ReleaseControlAsync();
+        await provider.ResumeControlAsync();
+        await provider.ResumeControlAsync();
+
+        Assert.AreEqual(1, provider.Calls.Count(x => x == "release"));
+        Assert.AreEqual(1, provider.Calls.Count(x => x == "resume"));
+    }
+
+    [TestMethod]
+    public async Task FailedReleaseConnectsTheDevicesAgain()
+    {
+        await using TestDeviceProvider provider = await StartAsync(new FakeTimeProvider(), "a");
+        provider.OnRelease = () => throw new InvalidOperationException("SDK refused.");
+        IRGBDevice device = provider.Devices.Single();
+        ConcurrentQueue<DeviceConnectionState> states = new();
+        device.ConnectionChanged += (_, args) => states.Enqueue(args.NewState);
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => provider.ReleaseControlAsync());
+
+        CollectionAssert.AreEqual(new[] { DeviceConnectionState.Suspended, DeviceConnectionState.Connected }, states.ToArray());
+
+        provider.OnRelease = null;
+        await provider.ReleaseControlAsync();
+        Assert.AreEqual(DeviceConnectionState.Suspended, device.ConnectionState);
+    }
+
+    [TestMethod]
+    public async Task FailedResumeKeepsTheDevicesSuspended()
+    {
+        await using TestDeviceProvider provider = await StartAsync(new FakeTimeProvider(), "a");
+        await provider.ReleaseControlAsync();
+        provider.OnResume = () => throw new InvalidOperationException("SDK refused.");
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => provider.ResumeControlAsync());
+
+        Assert.AreEqual(DeviceConnectionState.Suspended, provider.Devices.Single().ConnectionState);
+    }
+
+    [TestMethod]
+    public async Task ReleaseIsAppliedAgainAfterTheSessionReconnects()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a");
+        provider.Rebind = (_, _) => true;
+        IRGBDevice device = provider.Devices.Single();
+        await provider.ReleaseControlAsync();
+
+        provider.LoseSession();
+        await TestTime.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected);
+        await TestTime.AdvanceUntilAsync(time, STEP, () => device.ConnectionState == DeviceConnectionState.Suspended);
+
+        string[] calls = [.. provider.Calls];
+        Assert.AreEqual("release", calls[Array.LastIndexOf(calls, "connect") + 1]);
+        Assert.AreEqual(2, calls.Count(x => x == "release"));
+    }
+
+    [TestMethod]
+    public async Task HandoffNeedsAStartedProvider()
+    {
+        await using TestDeviceProvider provider = new(new RGBDeviceProviderOptions { TimeProvider = new FakeTimeProvider() }) { SupportsHandoff = true, Present = [new("a")] };
+
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => provider.ReleaseControlAsync());
+        await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => provider.ResumeControlAsync());
+
+        await provider.StartAsync();
+        await provider.ReleaseControlAsync();
+        await provider.StopAsync();
+        await provider.StartAsync();
+
+        Assert.AreEqual(DeviceConnectionState.Connected, provider.Devices.Single().ConnectionState);
+    }
+
+    #endregion
+
+    #region Methods
+
+    private static async Task<TestDeviceProvider> StartAsync(FakeTimeProvider time, params string[] keys)
+    {
+        TestDeviceProvider provider = new(new RGBDeviceProviderOptions { TimeProvider = time })
+                                      {
+                                          SupportsHandoff = true,
+                                          Present = [.. keys.Select(x => new TestDescriptor(x))]
+                                      };
+        await provider.StartAsync();
+        return provider;
+    }
+
+    #endregion
+}

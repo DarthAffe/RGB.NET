@@ -31,7 +31,24 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
     public int ConnectCount => Calls.Count(x => x == "connect");
     public RGBDeviceProviderOptions CurrentOptions => Options;
 
+    public bool SupportsHandoff { get; set; }
+    public Func<ValueTask> OnRelease { get; set; }
+    public Func<ValueTask> OnResume { get; set; }
+
     protected override TimeSpan DefaultMinUpdateInterval => DefaultInterval;
+    protected override bool SupportsControlHandoffCore => SupportsHandoff;
+
+    protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
+    {
+        Calls.Enqueue("release");
+        return OnRelease?.Invoke() ?? ValueTask.CompletedTask;
+    }
+
+    protected override ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken)
+    {
+        Calls.Enqueue("resume");
+        return OnResume?.Invoke() ?? ValueTask.CompletedTask;
+    }
 
     protected override async ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
