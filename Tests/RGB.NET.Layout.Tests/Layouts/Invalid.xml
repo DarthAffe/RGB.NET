@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Device>
+  <Name>Invalid</Name>
+  <Leds>
+    <Led Id="Led1">
+      <X>abc</X>
+    </Led>
+  </Leds>
+</Device>

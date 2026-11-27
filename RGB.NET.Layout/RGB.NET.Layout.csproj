@@ -2,6 +2,8 @@
   <PropertyGroup>
     <Description>Layout-Module of RGB.NET</Description>
     <Summary>Layout-Module of RGB.NET, a C# (.NET) library for accessing various RGB-peripherals</Summary>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
   <ItemGroup>

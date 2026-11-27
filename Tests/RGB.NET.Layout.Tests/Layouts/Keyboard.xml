@@ -1,0 +1,51 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Device xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Name>Test Keyboard</Name>
+  <Description>Hand-written keyboard layout for the layout tests</Description>
+  <Author>RGB.NET</Author>
+  <Type>Keyboard</Type>
+  <Vendor>RGB.NET</Vendor>
+  <Model>Test Keyboard</Model>
+  <Shape>Rectangle</Shape>
+  <Width>120</Width>
+  <Height>45.5</Height>
+  <LedUnitWidth>19</LedUnitWidth>
+  <LedUnitHeight>19</LedUnitHeight>
+  <!-- elements of older layouts are skipped -->
+  <Lighting>Key</Lighting>
+  <ImageBasePath>Images\Test</ImageBasePath>
+  <CustomData>
+    <DeviceImage>Keyboard.png</DeviceImage>
+  </CustomData>
+  <Leds>
+    <Led Id="Keyboard_Escape">
+      <X>5</X>
+      <Y>5</Y>
+    </Led>
+    <Led Id="Keyboard_F1">
+      <X>+9.5</X>
+    </Led>
+    <Led Id="Keyboard_F2" />
+    <Led Id="Keyboard_1">
+      <X>5</X>
+      <Y>+2</Y>
+      <Width>1.5</Width>
+      <CustomData>
+        <Image>1.png</Image>
+      </CustomData>
+    </Led>
+    <Led Id="Keyboard_Enter">
+      <Shape>M 0,0 L 1,0 L 1,1 L 0.25,1 L 0.25,0.5 L 0,0.5 Z</Shape>
+      <X>~</X>
+      <Y>=</Y>
+      <Width>28mm</Width>
+      <Height>2</Height>
+    </Led>
+    <Led Id="Keyboard_Custom1">
+      <Shape>Circle</Shape>
+      <X>-1</X>
+      <Width>10mm</Width>
+      <Height>10mm</Height>
+    </Led>
+  </Leds>
+</Device>
