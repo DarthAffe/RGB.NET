@@ -1,46 +1,50 @@
 ﻿using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.PicoPi;
 
-/// <inheritdoc cref="AbstractRGBDevice{PicoPiRGBDeviceInfo}" />
+/// <inheritdoc cref="RGBDevice{PicoPiRGBDeviceInfo,Int32}" />
 /// <summary>
-/// Represents a device based on an Raspberry Pi Pico.
+/// Represents a channel of a device based on an Raspberry Pi Pico.
 /// </summary>
-public sealed class PicoPiRGBDevice : AbstractRGBDevice<PicoPiRGBDeviceInfo>
+public sealed class PicoPiRGBDevice : RGBDevice<PicoPiRGBDeviceInfo, int>
 {
     #region Properties & Fields
 
     private readonly LedMapping<int> _ledMapping;
+    private readonly PicoPiUpdateQueue _queue;
 
     #endregion
 
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="PicoPiRGBDevice" /> class.
-    /// </summary>
-    /// <param name="deviceInfo">The device info of this device.</param>
-    /// <param name="updateQueue">The queue used to update this device.</param>
-    /// <param name="ledMapping">A mapping of leds this device is initialized with.</param>
-    public PicoPiRGBDevice(PicoPiRGBDeviceInfo deviceInfo, IUpdateQueue updateQueue, LedMapping<int> ledMapping)
-        : base(deviceInfo, updateQueue)
+    internal PicoPiRGBDevice(PicoPiDeviceDescriptor descriptor, string deviceName, PicoPiUpdateQueue queue)
+        : base(descriptor.Id, new PicoPiRGBDeviceInfo(descriptor, deviceName), queue)
     {
-        this._ledMapping = ledMapping;
+        this._ledMapping = descriptor.LedMapping;
+        this._queue = queue;
     }
 
     #endregion
 
     #region Methods
 
-    internal void Initialize()
+    /// <inheritdoc />
+    protected override void InitializeLeds(LedCollection.Builder leds)
     {
         for (int i = 0; i < DeviceInfo.LedCount; i++)
-            AddLed(_ledMapping[i], new Point(i * 10, 0), new Size(10, 10), i);
+            if (_ledMapping.TryGetValue(i, out LedId id))
+                leds.Add(id, new Point(i * 10, 0), new Size(10, 10));
     }
 
     /// <inheritdoc />
-    protected override object GetLedCustomData(LedId ledId) => _ledMapping.TryGetValue(ledId, out int index) ? index : -1;
+    protected override bool TryResolveKey(LedId id, out int key) => _ledMapping.TryGetValue(id, out key) && (key >= 0) && (key < DeviceInfo.LedCount);
+
+    /// <summary>
+    /// Writes the device through the specified connection from now on.
+    /// </summary>
+    /// <param name="connection">The new connection to the Pico.</param>
+    internal void Rebind(PicoPiConnection connection) => _queue.Rebind(connection);
 
     #endregion
 }

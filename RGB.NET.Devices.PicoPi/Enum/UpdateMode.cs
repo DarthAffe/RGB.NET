@@ -1,7 +1,7 @@
 ﻿// ReSharper disable InconsistentNaming
 #pragma warning disable 1591
 
-namespace RGB.NET.Devices.PicoPi.Enum;
+namespace RGB.NET.Devices.PicoPi;
 
 /// <summary>
 /// Contains a list of possible ways of communication with the device.

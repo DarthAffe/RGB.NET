@@ -7,21 +7,33 @@ namespace RGB.NET.Devices.PicoPi;
 /// </summary>
 public static class LedMappings
 {
-    #region Properties & Fields
+    #region Constants
 
     /// <summary>
-    /// Gets the defautlt offset-mapping.
+    /// The highest number of LEDs a channel can have. The firmware reports the count as one byte.
     /// </summary>
-    public static LedMapping<int> StripeMapping = [];
+    public const int MAX_LEDS_PER_CHANNEL = byte.MaxValue;
 
     #endregion
 
-    #region Constructors
+    #region Properties & Fields
 
-    static LedMappings()
+    /// <summary>
+    /// Gets the default offset-mapping.
+    /// </summary>
+    public static LedMapping<int> StripeMapping { get; } = CreateStripeMapping();
+
+    #endregion
+
+    #region Methods
+
+    private static LedMapping<int> CreateStripeMapping()
     {
-        for (int i = 0; i < 255; i++)
-            StripeMapping.Add(LedId.LedStripe1 + i, i);
+        LedMapping<int> mapping = [];
+        for (int i = 0; i < MAX_LEDS_PER_CHANNEL; i++)
+            mapping.Add(LedId.LedStripe1 + i, i);
+
+        return mapping.Freeze();
     }
 
     #endregion
