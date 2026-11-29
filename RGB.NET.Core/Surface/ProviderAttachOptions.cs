@@ -17,6 +17,10 @@ public sealed class ProviderAttachOptions
     /// <summary>
     /// Gets or sets a filter deciding which devices are attached. If <c>null</c> all devices are attached.
     /// </summary>
+    /// <remarks>
+    /// The provider still loads and controls a filtered device, it's only not drawn on this surface.
+    /// Use <see cref="RGBDeviceProviderOptions.DeviceTypes"/> or <see cref="RGBDeviceProviderOptions.DeviceFilter"/> to not load it at all.
+    /// </remarks>
     public Func<IRGBDevice, bool>? Filter { get; set; }
 
     /// <summary>

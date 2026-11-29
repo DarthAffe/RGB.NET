@@ -72,6 +72,9 @@ public interface IRGBDevice : IPlaceable
     /// <summary>
     /// Occurs when the <see cref="ConnectionState"/> changed.
     /// </summary>
+    /// <remarks>
+    /// It's raised on an internal thread of the provider or on the thread calling one of its methods, and isn't posted to the <see cref="SurfaceOptions.EventContext"/>.
+    /// </remarks>
     event EventHandler<DeviceConnectionChangedEventArgs>? ConnectionChanged;
 
     /// <summary>
@@ -79,6 +82,7 @@ public interface IRGBDevice : IPlaceable
     /// </summary>
     /// <remarks>
     /// LEDs that were only placed again report it through their own property notifications.
+    /// It's raised on the thread calling <see cref="ConfigureLeds"/>, which is an internal thread of the provider while it sets up the device, and isn't posted to the <see cref="SurfaceOptions.EventContext"/>.
     /// </remarks>
     event EventHandler<LedsChangedEventArgs>? LedsChanged;
 

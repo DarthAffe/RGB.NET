@@ -20,6 +20,9 @@ public sealed class SurfaceOptions
     /// Gets or sets the context <see cref="RGBSurface.DevicesChanged"/> and <see cref="RGBSurface.LayoutChanged"/> are posted to, for example the one of the UI thread.
     /// If <c>null</c> they are raised on the thread that made the change. The frame events are never posted.
     /// </summary>
+    /// <remarks>
+    /// Only these two events of the surface are posted. Events of providers, devices and LEDs are raised on the thread making the change.
+    /// </remarks>
     public SynchronizationContext? EventContext { get; set; }
 
     /// <summary>

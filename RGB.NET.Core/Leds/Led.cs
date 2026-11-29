@@ -239,7 +239,7 @@ public sealed class Led : AbstractBindable
     /// <summary>
     /// Converts the <see cref="Id"/> and the <see cref="Color"/> of this <see cref="Led"/> to a human-readable string.
     /// </summary>
-    /// <returns>A string that contains the <see cref="Id"/> and the <see cref="Color"/> of this <see cref="Led"/>. For example "Enter [A: 255, R: 255, G: 0, B: 0]".</returns>
+    /// <returns>A string that contains the <see cref="Id"/> and the <see cref="Color"/> of this <see cref="Led"/>. For example "Keyboard_Enter #FFFF0000".</returns>
     public override string ToString() => $"{Id} {Color}";
 
     private bool IsInSlots(SlotSet slots, int index) => ((uint)index < (uint)slots.Count) && (slots.Leds[index] == this);

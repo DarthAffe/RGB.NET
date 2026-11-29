@@ -21,6 +21,17 @@ public class LedTest
     }
 
     [TestMethod]
+    public void ToStringContainsIdAndColor()
+    {
+        TestDevice device = TestDevice.Create(leds => leds.Add(LedId.Keyboard_Enter, new Point(0, 0), new Size(10, 10)));
+        Led led = device.Leds[0];
+
+        led.Color = Core.Color.FromRgb(255, 0, 0);
+
+        Assert.AreEqual("Keyboard_Enter #FFFF0000", led.ToString());
+    }
+
+    [TestMethod]
     public void ColorIsWrittenToTheSlot()
     {
         TestDevice device = TestDevice.CreateRow(3);

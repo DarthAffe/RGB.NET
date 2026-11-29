@@ -15,13 +15,20 @@ public class RGBDeviceProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the types of devices the provider loads.
+    /// Gets or sets the types of devices the provider loads. A device is loaded if it has any of them.
     /// </summary>
+    /// <remarks>
+    /// Devices of other types aren't created, so the provider doesn't take control of them.
+    /// Use <see cref="DeviceFilter"/> to decide per device, or <see cref="ProviderAttachOptions.Filter"/> to keep a device loaded but not drawn on a surface.
+    /// </remarks>
     public RGBDeviceType DeviceTypes { get; set; } = RGBDeviceType.All;
 
     /// <summary>
     /// Gets or sets a filter deciding which of the found devices are loaded. If <c>null</c> all devices matching <see cref="DeviceTypes"/> are loaded.
     /// </summary>
+    /// <remarks>
+    /// It's only called for devices matching <see cref="DeviceTypes"/>, before they are created. A filtered device isn't touched by the provider, for example to leave it to another application.
+    /// </remarks>
     public Func<DeviceDescriptor, bool>? DeviceFilter { get; set; }
 
     /// <summary>

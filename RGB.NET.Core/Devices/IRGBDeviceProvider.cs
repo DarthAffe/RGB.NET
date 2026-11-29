@@ -50,11 +50,17 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// <summary>
     /// Occurs when devices were added to or removed from this provider. Changes happening together are raised in one event.
     /// </summary>
+    /// <remarks>
+    /// It's raised on an internal thread of the provider or on the thread calling one of its methods, and isn't posted to the <see cref="SurfaceOptions.EventContext"/>.
+    /// </remarks>
     event EventHandler<DevicesChangedEventArgs>? DevicesChanged;
 
     /// <summary>
     /// Occurs when the <see cref="State"/> changed.
     /// </summary>
+    /// <remarks>
+    /// It's raised on an internal thread of the provider or on the thread calling one of its methods, and isn't posted to the <see cref="SurfaceOptions.EventContext"/>.
+    /// </remarks>
     event EventHandler<ProviderStateChangedEventArgs>? StateChanged;
 
     #endregion
