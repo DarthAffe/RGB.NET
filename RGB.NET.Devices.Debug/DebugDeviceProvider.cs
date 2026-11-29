@@ -32,7 +32,7 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     private bool _isSessionLost;
 
     /// <inheritdoc />
-    protected override bool SupportsControlHandoffCore => Options.SupportsControlHandoff;
+    public override bool SupportsControlHandoff => Options.SupportsControlHandoff;
 
     #endregion
 

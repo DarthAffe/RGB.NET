@@ -41,7 +41,7 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
     protected override TimeSpan DefaultMinUpdateInterval => DefaultInterval;
 
     protected override void OnUpdatePassCompleted(int group) => PassCompleted?.Invoke(group);
-    protected override bool SupportsControlHandoffCore => SupportsHandoff;
+    public override bool SupportsControlHandoff => SupportsHandoff;
 
     protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
     {

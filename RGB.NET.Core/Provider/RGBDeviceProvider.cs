@@ -41,6 +41,9 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private readonly Lock _reconcileLock = new();
     private readonly Dictionary<DeviceId, DeviceEntry> _entries = [];
 
+    // the failures in a row of devices that couldn't be created, cleared once they are created, depart or the session restarts
+    private readonly Dictionary<DeviceId, int> _createFailures = [];
+
     private CancellationTokenSource? _stopCts;
     private Task? _sessionTask;
     private Task? _reconcileTask;
@@ -65,7 +68,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     public ImmutableArray<IRGBDevice> Devices { get; private set; } = [];
 
     /// <inheritdoc />
-    public bool SupportsControlHandoff => SupportsControlHandoffCore;
+    /// <remarks>
+    /// Providers that can hand over the control override it together with <see cref="ReleaseControlCoreAsync"/> and <see cref="ResumeControlCoreAsync"/>.
+    /// </remarks>
+    public virtual bool SupportsControlHandoff => false;
 
     /// <summary>
     /// Gets the copy of the options this provider works with.
@@ -81,11 +87,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// Gets the minimum time between two writes the SDK allows. It's used if <see cref="RGBDeviceProviderOptions.MinUpdateInterval"/> isn't set.
     /// </summary>
     protected virtual TimeSpan DefaultMinUpdateInterval => TimeSpan.Zero;
-
-    /// <summary>
-    /// Gets a bool indicating if this provider can hand the control over its devices to another application.
-    /// </summary>
-    protected virtual bool SupportsControlHandoffCore => false;
 
     #endregion
 
@@ -169,13 +170,13 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     protected virtual bool TryRebind(RGBDevice device, TDescriptor descriptor) => false;
 
     /// <summary>
-    /// Hands the control over the devices to another application. Only called if <see cref="SupportsControlHandoffCore"/> is <c>true</c>.
+    /// Hands the control over the devices to another application. Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     protected virtual ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <summary>
-    /// Takes back the control over the devices. Only called if <see cref="SupportsControlHandoffCore"/> is <c>true</c>.
+    /// Takes back the control over the devices. Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     protected virtual ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
@@ -464,7 +465,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             watcher = CreateWatcher();
             while (true)
             {
-                // not disposed, RequestSnapshot might still cancel it; it's released with the session token
                 CancellationTokenSource enumeration = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 lock (_lock)
                     _watchEnumeration = enumeration;
@@ -491,6 +491,9 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     lock (_lock)
                         if (_watchEnumeration == enumeration)
                             _watchEnumeration = null;
+
+                    // RequestSnapshot only cancels it under the lock, so nothing uses it anymore
+                    enumeration.Dispose();
                 }
             }
         }
@@ -521,12 +524,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     private void RequestSnapshot()
     {
-        CancellationTokenSource? enumeration;
-        lock (_lock)
-            enumeration = _watchEnumeration;
-
+        // under the lock, so the watcher can't dispose it in between
         // the watcher continues on the thread pool, not on the caller
-        _ = enumeration?.CancelAsync();
+        lock (_lock)
+            _ = _watchEnumeration?.CancelAsync();
     }
 
     private void Post(ReconcileItem item) => _reconcileChannel?.Writer.TryWrite(item);
@@ -596,7 +597,11 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         switch (item)
         {
-            case WatcherItem { Event: DeviceEvent<TDescriptor>.Snapshot snapshot }:
+            case WatcherItem { Event: DeviceEvent<TDescriptor>.Snapshot snapshot } snapshotItem:
+                // a new session starts a new streak of failures
+                if (snapshotItem.IsFirst)
+                    _createFailures.Clear();
+
                 HashSet<DeviceId> present = [];
                 foreach (TDescriptor descriptor in snapshot.Present)
                     if (present.Add(descriptor.Id))
@@ -605,6 +610,11 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 foreach (DeviceEntry entry in _entries.Values.ToArray())
                     if (!present.Contains(entry.Device.Id))
                         Disconnect(entry, ConnectionChangeReason.Departed, null, changes);
+
+                if (_createFailures.Count > 0)
+                    foreach (DeviceId id in _createFailures.Keys.ToArray())
+                        if (!present.Contains(id))
+                            _createFailures.Remove(id);
                 break;
 
             case WatcherItem { Event: DeviceEvent<TDescriptor>.Arrived arrived }:
@@ -612,6 +622,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 break;
 
             case WatcherItem { Event: DeviceEvent<TDescriptor>.Departed departed }:
+                _createFailures.Remove(departed.Id);
                 if (_entries.TryGetValue(departed.Id, out DeviceEntry? departedEntry))
                     Disconnect(departedEntry, ConnectionChangeReason.Departed, null, changes);
                 break;
@@ -789,12 +800,20 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             device.Provider = this;
             device.Initialize();
 
+            _createFailures.Remove(descriptor.Id);
             Logger.DeviceAdded(Name, device.Id);
             return device;
         }
         catch (Exception ex)
         {
-            Logger.DeviceCreateFailed(ex, Name, descriptor.Id);
+            // a polling watcher reports it every few seconds, only the first failure in a row is worth an error
+            int failures = _createFailures.GetValueOrDefault(descriptor.Id) + 1;
+            _createFailures[descriptor.Id] = failures;
+            if (failures == 1)
+                Logger.DeviceCreateFailed(ex, Name, descriptor.Id);
+            else
+                Logger.DeviceCreateFailedAgain(ex, Name, descriptor.Id, failures);
+
             AddStartProblem(new ProviderProblem(descriptor.Id, ProviderProblemKind.DeviceFailed, $"The device '{descriptor.Id}' couldn't be created: {ex.Message}", ex));
 
             if (device != null)
@@ -872,6 +891,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 RemoveEntry(entry, changes);
 
             PublishDevices(changes);
+            _createFailures.Clear();
             _isControlReleased = false;
         }
 

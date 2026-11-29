@@ -58,6 +58,40 @@ public class DeviceReconcileTest
     }
 
     [TestMethod]
+    public async Task FailedDeviceIsRetriedAndLoggedOncePerStreak()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        await using TestDeviceProvider provider = new(Options(time), logger) { Present = [new("a")] };
+        bool fail = true;
+        provider.Device = descriptor => fail ? throw new InvalidOperationException("Broken firmware.")
+                                             : TestDevice.CreateForProvider(descriptor.Id, provider.NameOf(descriptor), provider.Loop());
+
+        await provider.StartAsync();
+        Assert.AreEqual(1, logger.Count(2031));
+
+        // every new report tries again, but only the first failure is an error
+        provider.ChannelWatcher.RequestSnapshot();
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => logger.Count(2037) == 1);
+        Assert.AreEqual(1, logger.Count(2031));
+
+        // a departure ends the streak
+        provider.ChannelWatcher.Depart(new TestDescriptor("a").Id);
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a"));
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => logger.Count(2031) == 2);
+
+        // so does a new session
+        provider.LoseSession();
+        await TestTime.AdvanceUntilAsync(time, STEP, () => logger.Count(2031) == 3);
+        Assert.AreEqual(1, logger.Count(2037));
+
+        fail = false;
+        provider.ChannelWatcher.RequestSnapshot();
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => provider.Devices.Length == 1);
+        Assert.AreEqual(3, logger.Count(2031));
+    }
+
+    [TestMethod]
     public async Task DepartedDeviceIsKeptDisconnected()
     {
         FakeTimeProvider time = new();

@@ -47,8 +47,11 @@ internal static partial class Log
     [LoggerMessage(EventId = 2030, Level = LogLevel.Information, Message = "Provider '{Provider}' added device '{Device}'.")]
     public static partial void DeviceAdded(this ILogger logger, string provider, DeviceId device);
 
-    [LoggerMessage(EventId = 2031, Level = LogLevel.Error, Message = "Provider '{Provider}' couldn't create device '{Device}'.")]
+    [LoggerMessage(EventId = 2031, Level = LogLevel.Error, Message = "Provider '{Provider}' couldn't create device '{Device}'. It's tried again whenever it's reported, further failures are counted until it's created or departs.")]
     public static partial void DeviceCreateFailed(this ILogger logger, Exception exception, string provider, DeviceId device);
+
+    [LoggerMessage(EventId = 2037, Level = LogLevel.Debug, Message = "Provider '{Provider}' still couldn't create device '{Device}' ({Failures} failures in a row).")]
+    public static partial void DeviceCreateFailedAgain(this ILogger logger, Exception exception, string provider, DeviceId device, int failures);
 
     [LoggerMessage(EventId = 2032, Level = LogLevel.Warning, Message = "Provider '{Provider}' failed to dispose device '{Device}'.")]
     public static partial void DeviceDisposeFailed(this ILogger logger, Exception exception, string provider, DeviceId device);
