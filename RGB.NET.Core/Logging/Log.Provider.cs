@@ -79,4 +79,10 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 2041, Level = LogLevel.Error, Message = "Provider '{Provider}' failed to apply a device change and continues.")]
     public static partial void ReconcileFailed(this ILogger logger, Exception exception, string provider);
+
+    [LoggerMessage(EventId = 2060, Level = LogLevel.Information, Message = "Provider '{Provider}' loaded the native library '{Path}'.")]
+    public static partial void NativeLibraryLoaded(this ILogger logger, string provider, string path);
+
+    [LoggerMessage(EventId = 2061, Level = LogLevel.Debug, Message = "Provider '{Provider}' freed the native library '{Path}'.")]
+    public static partial void NativeLibraryFreed(this ILogger logger, string provider, string path);
 }

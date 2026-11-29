@@ -245,6 +245,16 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         sessionEnded?.TrySetResult(reason);
     }
 
+    /// <summary>
+    /// Called right before every <see cref="ConnectSessionAsync"/>. An exception counts as a failed connect.
+    /// </summary>
+    private protected virtual void OnConnecting() { }
+
+    /// <summary>
+    /// Called at the end of every stop, after the update loops, the devices and the session are gone.
+    /// </summary>
+    private protected virtual void OnStopped() { }
+
     private void OnWriteFailed(IUpdateLoopQueue queue, UpdateResult result, int consecutiveFailures)
     {
         if (result == UpdateResult.SessionLost)
@@ -372,6 +382,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         try
         {
+            OnConnecting();
             await ConnectSessionAsync(stopToken).ConfigureAwait(false);
             _isSessionConnected = true;
             Logger.SessionConnected(Name);
@@ -845,6 +856,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         Raise(changes);
 
         await DisconnectAsync().ConfigureAwait(false);
+        OnStopped();
 
         _stopCts.Dispose();
         _stopCts = null;
