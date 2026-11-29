@@ -32,6 +32,9 @@ internal sealed partial class DeadlineWaiter : IDisposable
 
     private TimeSpan _timeout = Timeout.InfiniteTimeSpan;
 
+    // 1 while a wake isn't consumed yet, further wakes skip the event
+    private int _isWakePending;
+
     /// <summary>
     /// Gets a bool indicating if a high resolution waitable timer is used.
     /// </summary>
@@ -95,6 +98,7 @@ internal sealed partial class DeadlineWaiter : IDisposable
     /// </summary>
     /// <remarks>
     /// A wake that happened since the last wait ends the next one right away, so no wake is lost.
+    /// The waiting thread checks for work after this returns, which covers the wakes that came in since.
     /// </remarks>
     public void Wait()
     {
@@ -104,17 +108,29 @@ internal sealed partial class DeadlineWaiter : IDisposable
             _wake.WaitOne();
         else
             _wake.WaitOne((int)Math.Min(int.MaxValue, Math.Ceiling(_timeout.TotalMilliseconds)));
+
+        // a full fence, so the check for work that follows can't miss a wake that skipped the event
+        Interlocked.Exchange(ref _isWakePending, 0);
     }
 
     /// <summary>
-    /// Wakes up the waiting thread.
+    /// Wakes up the waiting thread. Only the first wake since the last <see cref="Wait"/> or <see cref="Reset"/> sets the event.
     /// </summary>
-    public void Wake() => _wake.Set();
+    public void Wake()
+    {
+        if (Interlocked.Exchange(ref _isWakePending, 1) == 0)
+            _wake.Set();
+    }
 
     /// <summary>
     /// Drops a wake that happened since the last wait. Called by the waiting thread before it checks for work, so the check covers the dropped wake.
     /// </summary>
-    public void Reset() => _wake.Reset();
+    public void Reset()
+    {
+        // the event first, a wake in between skips the event but is covered by the check
+        _wake.Reset();
+        Interlocked.Exchange(ref _isWakePending, 0);
+    }
 
     /// <inheritdoc />
     public void Dispose()

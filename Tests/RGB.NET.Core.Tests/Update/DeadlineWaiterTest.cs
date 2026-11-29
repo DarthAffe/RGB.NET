@@ -60,5 +60,72 @@ public class DeadlineWaiterTest
         Assert.IsTrue(wait.Wait(TIMEOUT));
     }
 
+    [TestMethod]
+    public void WakeAfterAWaitEndsTheNextOne()
+    {
+        using DeadlineWaiter waiter = new(TimeProvider.System);
+        waiter.Arm(Timeout.InfiniteTimeSpan);
+        waiter.Wake();
+        waiter.Wait();
+
+        // without a reset in between, like the timer trigger
+        Task wait = Task.Run(waiter.Wait);
+        Assert.IsFalse(wait.Wait(BLOCK_CHECK));
+
+        waiter.Wake();
+        Assert.IsTrue(wait.Wait(TIMEOUT));
+    }
+
+    [TestMethod]
+    public void RepeatedWakesEndOneWait()
+    {
+        using DeadlineWaiter waiter = new(TimeProvider.System);
+        waiter.Arm(Timeout.InfiniteTimeSpan);
+        waiter.Wake();
+        waiter.Wake();
+        waiter.Wake();
+
+        waiter.Wait();
+
+        Task wait = Task.Run(waiter.Wait);
+        Assert.IsFalse(wait.Wait(BLOCK_CHECK));
+
+        waiter.Wake();
+        Assert.IsTrue(wait.Wait(TIMEOUT));
+    }
+
+    [TestMethod]
+    public void WakesFromManyThreadsAreNotLost()
+    {
+        const int COUNT = 100000;
+
+        using DeadlineWaiter waiter = new(TimeProvider.System);
+        waiter.Arm(Timeout.InfiniteTimeSpan);
+        int work = 0;
+
+        // like the update loop: reset, take the work, wait if there was none
+        Task consumer = Task.Run(() =>
+        {
+            int done = 0;
+            while (done < COUNT)
+            {
+                waiter.Reset();
+                int taken = Interlocked.Exchange(ref work, 0);
+                if (taken > 0)
+                    done += taken;
+                else
+                    waiter.Wait();
+            }
+        });
+
+        Parallel.For(0, COUNT, _ =>
+        {
+            Interlocked.Increment(ref work);
+            waiter.Wake();
+        });
+
+        Assert.IsTrue(consumer.Wait(TIMEOUT), "A wake was lost.");
+    }
+
     #endregion
 }

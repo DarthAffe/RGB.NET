@@ -10,36 +10,40 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Benchmarks;
 
 /// <summary>
-/// A device with a row of LEDs whose queue sits on a stopped loop, so only the frame is measured and nothing is written.
+/// A device with a row of LEDs. Its queue sits on a stopped loop, so only the frame is measured and nothing is written, unless a running loop is passed in.
 /// </summary>
 internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>
 {
     #region Properties & Fields
 
     private readonly int _ledCount;
-    private readonly DeviceUpdateLoop _loop;
+    private readonly DeviceUpdateLoop? _ownedLoop;
 
     #endregion
 
     #region Constructors
 
-    private BenchmarkDevice(int ledCount, string hardwareKey, DeviceUpdateLoop loop)
+    private BenchmarkDevice(int ledCount, string hardwareKey, DeviceUpdateLoop loop, bool ownsLoop)
         : base(new DeviceId("Benchmark", hardwareKey), new Info(), new BenchmarkQueue(loop))
     {
         this._ledCount = ledCount;
-        this._loop = loop;
+        this._ownedLoop = ownsLoop ? loop : null;
     }
 
     #endregion
 
     #region Methods
 
-    public static BenchmarkDevice Create(int ledCount, string hardwareKey)
+    public static BenchmarkDevice Create(int ledCount, string hardwareKey, DeviceUpdateLoop? loop = null)
     {
-        DeviceUpdateLoop loop = new("Benchmark");
-        loop.StopAsync().GetAwaiter().GetResult();
+        bool ownsLoop = loop == null;
+        if (loop == null)
+        {
+            loop = new DeviceUpdateLoop("Benchmark");
+            loop.StopAsync().GetAwaiter().GetResult();
+        }
 
-        BenchmarkDevice device = new(ledCount, hardwareKey, loop);
+        BenchmarkDevice device = new(ledCount, hardwareKey, loop, ownsLoop);
         BenchmarkProvider provider = new();
         provider.DeviceList.Add(device);
         device.Provider = provider;
@@ -59,7 +63,7 @@ internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>
         return true;
     }
 
-    protected override void OnDisposed() => _loop.Dispose();
+    protected override void OnDisposed() => _ownedLoop?.Dispose();
 
     #endregion
 
