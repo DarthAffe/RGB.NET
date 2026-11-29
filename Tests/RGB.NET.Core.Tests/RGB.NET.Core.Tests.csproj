@@ -17,4 +17,12 @@
     <ProjectReference Include="..\..\RGB.NET.Core\RGB.NET.Core.csproj" />
   </ItemGroup>
 
+  <!-- Only referenced for the DependencyTest -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\RGB.NET.Devices.Debug\RGB.NET.Devices.Debug.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.HID\RGB.NET.HID.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Layout\RGB.NET.Layout.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Rendering\RGB.NET.Rendering.csproj" />
+  </ItemGroup>
+
 </Project>
