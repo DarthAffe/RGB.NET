@@ -317,7 +317,7 @@ public class HsvColorExtensionsTest
     [DataRow(-360f)]
     [DataRow(-0.00001f)]
     [DataRow(359.9999f)]
-    public void FromHsvWrapsToRedTest(float hue) => ColorAssert.AreClose(new Core.Color(1, 1, 0, 0), Core.Color.FromHsv(hue, 1, 1), 1E-4f);
+    public void FromHsvWrapsToRedTest(float hue) => ColorAssert.AreClose(new Core.Color(1f, 1, 0, 0), Core.Color.FromHsv(hue, 1, 1), 1E-4f);
 
     [TestMethod]
     public void FromHsvWrapsNegativeHuesTest() => ColorAssert.AreClose(Core.Color.FromHsv(120, 0.5f, 0.5f), Core.Color.FromHsv(-240, 0.5f, 0.5f), 1E-5f);
@@ -347,7 +347,7 @@ public class HsvColorExtensionsTest
     public void FromHsvClampsTest()
     {
         ColorAssert.AreClose(Core.Color.FromHsv(200, 1, 1), Core.Color.FromHsv(200, 2, 3));
-        Assert.AreEqual(new Core.Color(1, 0, 0, 0), Core.Color.FromHsv(200, -1, -1));
+        Assert.AreEqual(new Core.Color(1f, 0, 0, 0), Core.Color.FromHsv(200, -1, -1));
         Assert.AreEqual(1, Core.Color.FromHsv(200, 1, 1, 2).A);
     }
 

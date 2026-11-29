@@ -103,7 +103,7 @@ public static class LabColorExtensions
         /// <param name="alpha">The alpha component value in the range [0..1].</param>
         /// <returns>The color created from the values.</returns>
         public static Color FromLab(float l, float a, float b, float alpha = 1.0f)
-            => Color.FromVector128Clamped(RgbFromLab(Vector128.Create(0, l, a, b)).WithElement(0, alpha));
+            => Color.FromVector128(RgbFromLab(Vector128.Create(0, l, a, b)).WithElement(0, alpha));
 
         #endregion
     }

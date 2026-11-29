@@ -21,8 +21,8 @@ internal sealed class Pipeline : IAsyncDisposable
 
     public static readonly TimeSpan STEP = TimeSpan.FromMilliseconds(100);
 
-    public static readonly Color RED = new(1, 1, 0, 0);
-    public static readonly Color BLUE = new(1, 0, 0, 1);
+    public static readonly Color RED = new(1f, 1, 0, 0);
+    public static readonly Color BLUE = new(1f, 0, 0, 1);
     public static readonly ColorBGRA RED_BGRA = new(0, 0, 255, 255);
     public static readonly ColorBGRA BLUE_BGRA = new(255, 0, 0, 255);
 

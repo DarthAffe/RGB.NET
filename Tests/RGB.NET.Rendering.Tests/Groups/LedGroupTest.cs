@@ -6,7 +6,7 @@ namespace RGB.NET.Rendering.Tests.Groups;
 [TestClass]
 public class LedGroupTest
 {
-    private static readonly Color RED = new(1, 1, 0, 0);
+    private static readonly Color RED = new(1f, 1, 0, 0);
 
     private static (RGBSurface surface, TestDevice device) CreateSurface(int ledCount = 3)
     {

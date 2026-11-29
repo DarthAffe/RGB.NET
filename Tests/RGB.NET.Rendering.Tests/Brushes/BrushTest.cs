@@ -9,7 +9,7 @@ namespace RGB.NET.Rendering.Tests.Brushes;
 [TestClass]
 public class BrushTest
 {
-    private static readonly Color RED = new(1, 1, 0, 0);
+    private static readonly Color RED = new(1f, 1, 0, 0);
     private static readonly BrushContext CONTEXT = new(new Rectangle(0, 0, 10, 10), TestTime.Frame(1));
 
     private static Color[] Render(IBrush brush, int count = 3)
@@ -80,7 +80,7 @@ public class BrushTest
     public void BrightnessAndOpacityAreAppliedAfterDecorators()
     {
         TestBrush brush = new(RED) { Brightness = 0.5f, Opacity = 0.25f };
-        brush.AddDecorator(new TestDecorator("white") { OnApply = (_, colors) => colors.Fill(new Color(1, 1, 1, 1)) });
+        brush.AddDecorator(new TestDecorator("white") { OnApply = (_, colors) => colors.Fill(new Color(1f, 1, 1, 1)) });
 
         foreach (Color color in Render(brush))
             ColorAssert.AreClose(new Color(0.25f, 0.5f, 0.5f, 0.5f), color);
@@ -91,7 +91,7 @@ public class BrushTest
     [DataRow(-1.0f, 0.0f)]
     public void BrightnessAndOpacityAreLimited(float value, float expected)
     {
-        TestBrush brush = new(new Color(1, 1, 1, 1)) { Brightness = value, Opacity = value };
+        TestBrush brush = new(new Color(1f, 1, 1, 1)) { Brightness = value, Opacity = value };
 
         foreach (Color color in Render(brush))
             ColorAssert.AreClose(new Color(expected, expected, expected, expected), color);
@@ -152,7 +152,7 @@ public class BrushTest
 
         CollectionAssert.AreEqual(new[] { RED, RED, RED }, Render(brush));
 
-        Color blue = new(1, 0, 0, 1);
+        Color blue = new(1f, 0, 0, 1);
         brush.Color = blue;
         CollectionAssert.AreEqual(new[] { blue, blue, blue }, Render(brush));
         CollectionAssert.AreEqual(new[] { nameof(SolidColorBrush.Color) }, changed);

@@ -98,10 +98,10 @@ public class ColorCorrectionCollectionTest
         ColorCorrectionCollection corrections = [];
         MultiplyCorrection halve = new(0.5f);
         corrections.Add(new CallbackCorrection(() => corrections.Add(halve)));
-        Core.Color[] colors = [new(1, 1, 1, 1)];
+        Core.Color[] colors = [new(1f, 1, 1, 1)];
 
         corrections.Apply(colors);
-        Assert.AreEqual(new Core.Color(1, 1, 1, 1), colors[0]);
+        Assert.AreEqual(new Core.Color(1f, 1, 1, 1), colors[0]);
         Assert.HasCount(2, corrections);
 
         corrections.Apply(colors);

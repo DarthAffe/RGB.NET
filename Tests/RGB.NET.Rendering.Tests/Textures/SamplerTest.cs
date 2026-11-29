@@ -42,5 +42,5 @@ public class SamplerTest
 
     [TestMethod]
     public void EmptyRegionIsTransparent()
-        => Assert.AreEqual(Color.Transparent, new AverageColorSampler().Sample(new SamplerInfo<Color>(0, 0, 0, 0, 1, [new Color(1, 1, 1, 1)])));
+        => Assert.AreEqual(Color.Transparent, new AverageColorSampler().Sample(new SamplerInfo<Color>(0, 0, 0, 0, 1, [new Color(1f, 1, 1, 1)])));
 }

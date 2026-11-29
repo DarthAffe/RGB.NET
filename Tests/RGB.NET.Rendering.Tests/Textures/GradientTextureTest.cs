@@ -11,7 +11,7 @@ public class GradientTextureTest
     private static readonly Size SIZE = new(10, 10);
 
     // the color at an offset is (1, offset, 0, 0), so the sampled color tells the offset
-    private static LinearGradient CreateOffsetGradient() => new(new GradientStop(0, new Color(1, 0, 0, 0)), new GradientStop(1, new Color(1, 1, 0, 0)));
+    private static LinearGradient CreateOffsetGradient() => new(new GradientStop(0, new Color(1f, 0, 0, 0)), new GradientStop(1, new Color(1f, 1, 0, 0)));
 
     private static float SampleOffset(ITexture texture, float x, float y) => texture.Sample(new Rectangle(x, y, 0, 0)).R;
 

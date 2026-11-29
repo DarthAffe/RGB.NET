@@ -181,7 +181,7 @@ public sealed class PicoPiSDK : IDisposable
     private string GetId()
     {
         SendHID(0x00, COMMAND_ID);
-        return ConversionHelper.ToHex(Read().Skip(1).Take(8).ToArray());
+        return Convert.ToHexString(Read().AsSpan(1, 8));
     }
 
     private int GetVersion()

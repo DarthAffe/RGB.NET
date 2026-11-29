@@ -1,7 +1,6 @@
 // ReSharper disable MemberCanBePrivate.Global
 
 using System;
-using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using RGB.NET.Core;
 
@@ -60,12 +59,8 @@ public static class ColorBlend
         float backgroundWeight = backgroundAlpha * (1.0f - alpha);
         float resultAlpha = alpha + backgroundWeight;
         Vector128<float> blended = ((color * alpha) + (background * backgroundWeight)) * (1.0f / resultAlpha);
-        destination = FromVector128Clamped(blended.WithElement(0, resultAlpha));
+        destination = Color.FromVector128(blended.WithElement(0, resultAlpha));
     }
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Color FromVector128Clamped(Vector128<float> vector)
-        => Unsafe.BitCast<Vector128<float>, Color>(Vector128.Min(Vector128.Max(vector, Vector128<float>.Zero), Vector128<float>.One));
 
     #endregion
 }

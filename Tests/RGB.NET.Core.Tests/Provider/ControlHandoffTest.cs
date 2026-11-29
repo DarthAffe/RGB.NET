@@ -38,7 +38,7 @@ public class ControlHandoffTest
         CollectionAssert.AreEqual(new[] { "Suspended ControlReleased", "release" }, provider.Calls.TakeLast(2).ToArray());
 
         // nothing is written while the control is released
-        a.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        a.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         a.Commit(false);
         await Task.Delay(50);
         Assert.IsEmpty(a.TestQueue.Batches);
@@ -50,7 +50,7 @@ public class ControlHandoffTest
         await using TestDeviceProvider provider = await StartAsync(new FakeTimeProvider(), "a");
         TestDevice device = (TestDevice)provider.Devices.Single();
         await provider.ReleaseControlAsync();
-        device.Leds[1].Color = new Core.Color(1, 0, 0, 1);
+        device.Leds[1].Color = new Core.Color(1f, 0, 0, 1);
         device.Commit(false);
         device.ConnectionChanged += (_, args) => provider.Calls.Enqueue($"{args.NewState} {args.Reason}");
 
@@ -62,7 +62,7 @@ public class ControlHandoffTest
         TestBatch flush = device.TestQueue.Batches[0];
         Assert.IsTrue(flush.IsFlush);
         Assert.HasCount(2, flush.Changed);
-        Assert.AreEqual(new Core.Color(1, 0, 0, 1), flush.Changed[1].Color);
+        Assert.AreEqual(new Core.Color(1f, 0, 0, 1), flush.Changed[1].Color);
     }
 
     [TestMethod]

@@ -17,8 +17,8 @@ public class DebugDeviceProviderTest
     #region Constants
 
     private static readonly TimeSpan STEP = TimeSpan.FromMilliseconds(100);
-    private static readonly Color RED = new(1, 1, 0, 0);
-    private static readonly Color BLUE = new(1, 0, 0, 1);
+    private static readonly Color RED = new(1f, 1, 0, 0);
+    private static readonly Color BLUE = new(1f, 0, 0, 1);
 
     #endregion
 

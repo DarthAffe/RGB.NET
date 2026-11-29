@@ -80,10 +80,10 @@ public static class HclColorExtensions
         /// <param name="h">The h (hue) component value as degree.</param>
         /// <param name="c">The c (chroma) component value.</param>
         /// <param name="l">The l (luminance) component value in the range [0..100].</param>
-        /// <param name="a">The alpha component value in the range [0..1].</param>
+        /// <param name="alpha">The alpha component value in the range [0..1].</param>
         /// <returns>The color created from the values.</returns>
-        public static Color FromHcl(float h, float c, float l, float a = 1.0f)
-            => Color.FromVector128Clamped(CalculateRgbFromHcl(h, c, l).WithElement(0, a));
+        public static Color FromHcl(float h, float c, float l, float alpha = 1.0f)
+            => Color.FromVector128(CalculateRgbFromHcl(h, c, l).WithElement(0, alpha));
 
         #endregion
     }

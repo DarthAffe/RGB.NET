@@ -58,9 +58,9 @@ public class UpdateQueueTest
 
     #region Helper
 
-    private static readonly Core.Color RED = new(1, 1, 0, 0);
-    private static readonly Core.Color GREEN = new(1, 0, 1, 0);
-    private static readonly Core.Color BLUE = new(1, 0, 0, 1);
+    private static readonly Core.Color RED = new(1f, 1, 0, 0);
+    private static readonly Core.Color GREEN = new(1f, 0, 1, 0);
+    private static readonly Core.Color BLUE = new(1f, 0, 0, 1);
 
     private static TestQueue CreateQueue(int slotCount = 4)
     {
@@ -159,9 +159,9 @@ public class UpdateQueueTest
         Commit(queue, (0, RED), (1, RED), (2, RED), (3, RED));
         queue.Process(false);
 
-        Core.Color negative = Core.Color.FromVector128(Vector128.Create(-1f, 0, 1, 0));
-        Core.Color nan = Core.Color.FromVector128(Vector128.Create(float.NaN, 0, 1, 0));
-        Assert.AreEqual(0, Commit(queue, (0, new Core.Color(0, 0, 1, 0)), (1, new Core.Color(0.001f, 0, 1, 0)), (2, negative), (3, nan)));
+        Core.Color negative = Core.Color.FromVector128Unclamped(Vector128.Create(-1f, 0, 1, 0));
+        Core.Color nan = Core.Color.FromVector128Unclamped(Vector128.Create(float.NaN, 0, 1, 0));
+        Assert.AreEqual(0, Commit(queue, (0, new Core.Color(0f, 0, 1, 0)), (1, new Core.Color(0.001f, 0, 1, 0)), (2, negative), (3, nan)));
 
         Assert.IsFalse(queue.HasPendingUpdate);
         CollectionAssert.AreEqual(new[] { RED, RED, RED, RED }, queue.Output);

@@ -4,6 +4,7 @@
 
 using System;
 using System.Buffers;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -27,7 +28,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     // half a step of an 8-bit channel
     private const float DEFAULT_TOLERANCE = 1.0f / 512.0f;
 
-    private static readonly Color TRANSPARENT = new(0, 0, 0, 0);
+    private static readonly Color TRANSPARENT = new(0f, 0f, 0f, 0f);
 
     // takes the low byte of the lanes A, R, G, B in the order B, G, R, A; 255 is out of range and becomes 0
     private static readonly Vector128<byte> BGRA_SHUFFLE = Vector128.Create((byte)12, 8, 4, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255);
@@ -70,7 +71,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// Values outside of [0..1] are clamped.
     /// </summary>
     /// <remarks>
-    /// Use <see cref="FromRgb"/> or <see cref="FromArgb"/> for byte values. Integers passed here are taken as percentages and clamped to 1.
+    /// Use <see cref="FromRgb"/> or <see cref="FromArgb"/> for byte values.
     /// </remarks>
     /// <param name="a">The alpha component value of this <see cref="Color"/>.</param>
     /// <param name="r">The red component value of this <see cref="Color"/>.</param>
@@ -78,8 +79,19 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// <param name="b">The blue component value of this <see cref="Color"/>.</param>
     public Color(float a, float r, float g, float b)
     {
-        this = FromVector128Clamped(Vector128.Create(a, r, g, b));
+        this = FromVector128(Vector128.Create(a, r, g, b));
     }
+
+    /// <summary>
+    /// Not supported, integers are no percentages. Use <see cref="FromArgb"/> for byte values or pass floats like <c>1f</c> for percentages.
+    /// </summary>
+    /// <param name="a">The alpha component value.</param>
+    /// <param name="r">The red component value.</param>
+    /// <param name="g">The green component value.</param>
+    /// <param name="b">The blue component value.</param>
+    [Obsolete("Integers are no percentages. Use Color.FromArgb for byte values or pass floats like 1f for percentages.", true)]
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public Color(int a, int r, int g, int b) => throw new NotSupportedException();
 
     #endregion
 
@@ -105,7 +117,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     public static Color FromArgb(byte a, byte r, byte g, byte b)
     {
         // the same division as GetPercentageFromByteValue, so the results are always in range
-        return FromVector128(Vector128.ConvertToSingle(Vector128.Create((int)a, r, g, b)) / Vector128.Create(255.0f));
+        return FromVector128Unclamped(Vector128.ConvertToSingle(Vector128.Create((int)a, r, g, b)) / Vector128.Create(255.0f));
     }
 
     /// <summary>
@@ -114,9 +126,9 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// <param name="r">The red component value.</param>
     /// <param name="g">The green component value.</param>
     /// <param name="b">The blue component value.</param>
-    /// <param name="a">The alpha component value.</param>
+    /// <param name="alpha">The alpha component value.</param>
     /// <returns>The color created from the values.</returns>
-    public static Color FromScRgb(float r, float g, float b, float a = 1.0f) => new(a, r, g, b);
+    public static Color FromScRgb(float r, float g, float b, float alpha = 1.0f) => new(alpha, r, g, b);
 
     /// <summary>
     /// Creates a new <see cref="Color"/> from a HPPH color.
@@ -144,7 +156,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
         float resultAlpha = alpha + backgroundWeight;
 
         Vector128<float> blended = ((foreground.AsVector128() * alpha) + (background.AsVector128() * backgroundWeight)) * (1.0f / resultAlpha);
-        return FromVector128Clamped(blended.WithElement(0, resultAlpha));
+        return FromVector128(blended.WithElement(0, resultAlpha));
     }
 
     /// <summary>
@@ -157,7 +169,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     public static Color Lerp(in Color from, in Color to, float t)
     {
         t = t.Clamp(0, 1);
-        return FromVector128Clamped((from.AsVector128() * (1.0f - t)) + (to.AsVector128() * t));
+        return FromVector128((from.AsVector128() * (1.0f - t)) + (to.AsVector128() * t));
     }
 
     /// <summary>
@@ -165,7 +177,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// </summary>
     /// <param name="a">The new alpha component value in the range [0..1].</param>
     /// <returns>The new color.</returns>
-    public Color WithAlpha(float a) => FromVector128(AsVector128().WithElement(0, a.Clamp(0, 1)));
+    public Color WithAlpha(float a) => FromVector128Unclamped(AsVector128().WithElement(0, a.Clamp(0, 1)));
 
     /// <summary>
     /// Converts this <see cref="Color"/> to a <see cref="ColorBGRA"/>.
@@ -191,13 +203,19 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Vector128<float> AsVector128() => Unsafe.BitCast<Color, Vector128<float>>(this);
 
+    /// <summary>
+    /// Creates a new <see cref="Color"/> from a vector containing the components in the order A, R, G, B.
+    /// Values outside of [0..1] are clamped.
+    /// </summary>
+    /// <param name="vector">The vector containing the components.</param>
+    /// <returns>The color created from the vector.</returns>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static Color FromVector128(Vector128<float> vector)
+        => FromVector128Unclamped(Vector128.Min(Vector128.Max(vector, Vector128<float>.Zero), Vector128<float>.One));
+
     // the components in the order A, R, G, B need to be in [0..1] already
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static Color FromVector128(Vector128<float> vector) => Unsafe.BitCast<Vector128<float>, Color>(vector);
-
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    internal static Color FromVector128Clamped(Vector128<float> vector)
-        => FromVector128(Vector128.Min(Vector128.Max(vector, Vector128<float>.Zero), Vector128<float>.One));
+    internal static Color FromVector128Unclamped(Vector128<float> vector) => Unsafe.BitCast<Vector128<float>, Color>(vector);
 
     /// <summary>
     /// Parses a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.

@@ -100,10 +100,10 @@ public static class XyzColorExtensions
         /// <param name="x">The X component value in the range [0..95.046].</param>
         /// <param name="y">The Y component value in the range [0..100].</param>
         /// <param name="z">The Z component value in the range [0..108.906].</param>
-        /// <param name="a">The alpha component value in the range [0..1].</param>
+        /// <param name="alpha">The alpha component value in the range [0..1].</param>
         /// <returns>The color created from the values.</returns>
-        public static Color FromXyz(float x, float y, float z, float a = 1.0f)
-            => Color.FromVector128Clamped(RgbFromXyz(Vector128.Create(0, x, y, z)).WithElement(0, a));
+        public static Color FromXyz(float x, float y, float z, float alpha = 1.0f)
+            => Color.FromVector128(RgbFromXyz(Vector128.Create(0, x, y, z)).WithElement(0, alpha));
 
         #endregion
     }

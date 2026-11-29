@@ -379,7 +379,7 @@ public class RGBDeviceProviderTest
         device.ConnectionChanged += (_, args) => provider.Calls.Enqueue($"state {args.NewState}");
         provider.DevicesChanged += (_, args) => provider.Calls.Enqueue($"removed {args.Removed.Length}, loop running {loop.IsRunning}");
 
-        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
         await TestTime.WaitUntilAsync(() => loop.IsRunning);
 
@@ -443,7 +443,7 @@ public class RGBDeviceProviderTest
         TestDevice device = (TestDevice)provider.Devices.Single();
         device.TestQueue.Result = UpdateResult.SessionLost;
 
-        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
 
         await TestTime.WaitUntilAsync(() => provider.State == ProviderState.Lost);

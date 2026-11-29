@@ -122,9 +122,9 @@ public static class HsvColorExtensions
         /// <param name="hue">The hue as degree. It's wrapped into [0..360), NaN and infinity are taken as 0.</param>
         /// <param name="saturation">The saturation in the range [0..1].</param>
         /// <param name="value">The value in the range [0..1].</param>
-        /// <param name="a">The alpha component value in the range [0..1].</param>
+        /// <param name="alpha">The alpha component value in the range [0..1].</param>
         /// <returns>The color created from the values.</returns>
-        public static Color FromHsv(float hue, float saturation, float value, float a = 1.0f)
+        public static Color FromHsv(float hue, float saturation, float value, float alpha = 1.0f)
         {
             saturation = saturation.Clamp(0, 1);
             value = value.Clamp(0, 1);
@@ -142,7 +142,7 @@ public static class HsvColorExtensions
             x = Vector128.MaxNative(x, Vector128<float>.Zero);
 
             Vector128<float> argb = Vector128.Create(value) - (Vector128.Create(value * saturation) * x);
-            return Color.FromVector128(argb.WithElement(0, a.Clamp(0, 1)));
+            return Color.FromVector128Unclamped(argb.WithElement(0, alpha.Clamp(0, 1)));
         }
 
         #endregion

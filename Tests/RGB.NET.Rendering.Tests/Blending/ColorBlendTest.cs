@@ -38,7 +38,7 @@ public class ColorBlendTest
     public void ReplaceOverwritesIncludingAlpha()
     {
         Color foreground = new(0.5f, 1, 0, 0);
-        Assert.AreEqual(foreground, Blend(BlendMode.Replace, new Color(1, 1, 1, 1), foreground));
+        Assert.AreEqual(foreground, Blend(BlendMode.Replace, new Color(1f, 1, 1, 1), foreground));
         Assert.AreEqual(Color.Transparent, Blend(BlendMode.Replace, BACKGROUND, Color.Transparent));
     }
 

@@ -263,7 +263,7 @@ public class RGBSurfaceConcurrencyTest
 
         public void Render(in FrameContext context)
         {
-            Core.Color color = new(1, 1, 0, 0);
+            Core.Color color = new(1f, 1, 0, 0);
             foreach (IRGBDevice device in context.Devices)
                 context.GetColors(device).Fill(color);
         }

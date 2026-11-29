@@ -212,6 +212,22 @@ public class ColorTest
     }
 
     [TestMethod]
+    public void FromVector128Test()
+    {
+        Core.Color color = Core.Color.FromVector128(Vector128.Create(0.25f, 0.5f, 0.75f, 1f));
+
+        Assert.AreEqual(new Core.Color(0.25f, 0.5f, 0.75f, 1f), color);
+    }
+
+    [TestMethod]
+    public void FromVector128ClampTest()
+    {
+        Core.Color color = Core.Color.FromVector128(Vector128.Create(-1f, 1.1f, 0.5f, 2f));
+
+        Assert.AreEqual(new Core.Color(0f, 1f, 0.5f, 1f), color);
+    }
+
+    [TestMethod]
     public void FromRgbTest()
     {
         Core.Color color = Core.Color.FromRgb(10, 120, 255);
@@ -259,8 +275,8 @@ public class ColorTest
     [TestMethod]
     public void FromHsvTest()
     {
-        ColorAssert.AreClose(new Core.Color(1, 1, 0, 0), Core.Color.FromHsv(0, 1, 1));
-        ColorAssert.AreClose(new Core.Color(1, 0, 1, 0), Core.Color.FromHsv(120, 1, 1));
+        ColorAssert.AreClose(new Core.Color(1f, 1, 0, 0), Core.Color.FromHsv(0, 1, 1));
+        ColorAssert.AreClose(new Core.Color(1f, 0, 1, 0), Core.Color.FromHsv(120, 1, 1));
         ColorAssert.AreClose(new Core.Color(0.5f, 0, 0, 1), Core.Color.FromHsv(240, 1, 1, 0.5f));
     }
 
@@ -351,8 +367,8 @@ public class ColorTest
     [TestMethod]
     public void LerpClampTest()
     {
-        Core.Color from = new(1, 0, 0, 0);
-        Core.Color to = new(1, 1, 1, 1);
+        Core.Color from = new(1f, 0, 0, 0);
+        Core.Color to = new(1f, 1, 1, 1);
 
         Assert.AreEqual(from, Core.Color.Lerp(from, to, -1));
         Assert.AreEqual(to, Core.Color.Lerp(from, to, 2));

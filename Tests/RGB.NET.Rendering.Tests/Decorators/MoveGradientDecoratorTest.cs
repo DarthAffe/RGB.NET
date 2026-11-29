@@ -7,8 +7,8 @@ namespace RGB.NET.Rendering.Tests.Decorators;
 [TestClass]
 public class MoveGradientDecoratorTest
 {
-    private static readonly Color RED = new(1, 1, 0, 0);
-    private static readonly Color BLUE = new(1, 0, 0, 1);
+    private static readonly Color RED = new(1f, 1, 0, 0);
+    private static readonly Color BLUE = new(1f, 0, 0, 1);
 
     private static FrameTime Frame(long frameNumber, double deltaSeconds) => new(frameNumber, TimeSpan.FromSeconds(deltaSeconds), TimeSpan.Zero);
 

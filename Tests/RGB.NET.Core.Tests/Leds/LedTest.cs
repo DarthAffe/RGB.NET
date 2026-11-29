@@ -14,7 +14,7 @@ public class LedTest
         TestDevice device = TestDevice.CreateRow(1);
         Led led = device.Leds[0];
 
-        led.Color = new Core.Color(1, 1, 0, 0);
+        led.Color = new Core.Color(1f, 1, 0, 0);
         led.Color = new Core.Color(0.5f, 0, 0, 1);
 
         Assert.AreEqual(new Core.Color(0.5f, 0, 0, 1), led.Color);
@@ -25,9 +25,9 @@ public class LedTest
     {
         TestDevice device = TestDevice.CreateRow(3);
 
-        device.Leds[1].Color = new Core.Color(1, 0, 1, 0);
+        device.Leds[1].Color = new Core.Color(1f, 0, 1, 0);
 
-        Assert.AreEqual(new Core.Color(1, 0, 1, 0), device.Slots.Requested[1]);
+        Assert.AreEqual(new Core.Color(1f, 0, 1, 0), device.Slots.Requested[1]);
         Assert.AreEqual(default(Core.Color), device.Slots.Requested[0]);
     }
 
@@ -38,7 +38,7 @@ public class LedTest
         Led led = device.Leds[0];
         device.ConfigureLeds(leds => leds.Remove(led.Id));
 
-        led.Color = new Core.Color(1, 1, 1, 1);
+        led.Color = new Core.Color(1f, 1, 1, 1);
 
         Assert.AreEqual(-1, led.Index);
         Assert.AreEqual(Core.Color.Transparent, led.Color);
@@ -158,7 +158,7 @@ public class LedTest
         using RGBSurface surface = new();
         TestDevice device = TestDevice.CreateRow(2);
         surface.Attach(device);
-        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
         device.TestQueue.Write();
 
@@ -177,7 +177,7 @@ public class LedTest
         // no flush and the queue still knows the output
         device.Commit(false);
         Assert.IsNull(device.TestQueue.Write());
-        device.Leds[0].Color = new Core.Color(1, 0, 1, 0);
+        device.Leds[0].Color = new Core.Color(1f, 0, 1, 0);
         device.Commit(false);
         TestBatch batch = device.TestQueue.Write();
         Assert.IsFalse(batch.IsFlush);

@@ -59,7 +59,7 @@ internal sealed class SlotSet
         this.Corrected = new Color[leds.Count];
         this.Output = new Color[leds.Count];
 
-        Array.Fill(Output, new Color(1, 0, 0, 0));
+        Array.Fill(Output, new Color(1f, 0, 0, 0));
     }
 
     #endregion

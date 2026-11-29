@@ -22,7 +22,7 @@ public class RGBDeviceTest
 
     #region Constants
 
-    private static readonly Core.Color BLACK = new(1, 0, 0, 0);
+    private static readonly Core.Color BLACK = new(1f, 0, 0, 0);
 
     #endregion
 
@@ -78,11 +78,11 @@ public class RGBDeviceTest
     public void ConfigureLedsKeepsTheColorsOfRemainingLeds()
     {
         TestDevice device = TestDevice.CreateRow(3);
-        device.Leds[2].Color = new Core.Color(1, 1, 0, 0);
+        device.Leds[2].Color = new Core.Color(1f, 1, 0, 0);
 
         device.ConfigureLeds(leds => leds.Remove(LedId.Keyboard_Escape));
 
-        Assert.AreEqual(new Core.Color(1, 1, 0, 0), device.Leds[1].Color);
+        Assert.AreEqual(new Core.Color(1f, 1, 0, 0), device.Leds[1].Color);
         Assert.AreEqual(default(Core.Color), device.Leds[0].Color);
     }
 
@@ -192,11 +192,11 @@ public class RGBDeviceTest
     {
         TestDevice device = TestDevice.CreateRow(2);
 
-        device.Submit([new Core.Color(1, 1, 0, 0), new Core.Color(1, 0, 1, 0)]);
+        device.Submit([new Core.Color(1f, 1, 0, 0), new Core.Color(1f, 0, 1, 0)]);
 
-        Assert.AreEqual(new Core.Color(1, 1, 0, 0), device.Leds[0].Color);
-        Assert.AreEqual(new Core.Color(1, 0, 1, 0), device.Leds[1].Color);
-        Assert.ThrowsExactly<ArgumentException>(() => device.Submit([new Core.Color(1, 1, 1, 1)]));
+        Assert.AreEqual(new Core.Color(1f, 1, 0, 0), device.Leds[0].Color);
+        Assert.AreEqual(new Core.Color(1f, 0, 1, 0), device.Leds[1].Color);
+        Assert.ThrowsExactly<ArgumentException>(() => device.Submit([new Core.Color(1f, 1, 1, 1)]));
     }
 
     [TestMethod]
@@ -207,13 +207,13 @@ public class RGBDeviceTest
         device.Commit(false);
         device.TestQueue.Write();
 
-        device.Leds[0].Color = new Core.Color(1, 1, 1, 1);
+        device.Leds[0].Color = new Core.Color(1f, 1, 1, 1);
         device.Commit(false);
         TestBatch batch = device.TestQueue.Write();
 
         Core.Color expected = Snap(new Core.Color(1, 0.5f, 0.5f, 0.5f));
         Assert.AreEqual(expected, device.Leds[0].Output);
-        Assert.AreEqual(new Core.Color(1, 1, 1, 1), device.Leds[0].Color);
+        Assert.AreEqual(new Core.Color(1f, 1, 1, 1), device.Leds[0].Color);
         Assert.IsFalse(batch.IsFlush);
         CollectionAssert.AreEqual(new[] { (0, (int)LedId.Keyboard_Escape, expected) }, batch.Changed);
     }
@@ -226,7 +226,7 @@ public class RGBDeviceTest
         device.Commit(false);
         Assert.IsTrue(device.TestQueue.Write().IsFlush);
 
-        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
         Assert.IsFalse(device.TestQueue.Write().IsFlush);
 
@@ -241,7 +241,7 @@ public class RGBDeviceTest
     public void UnchangedOutputIsNotMarked()
     {
         TestDevice device = TestDevice.CreateRow(2);
-        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
         device.TestQueue.Write();
 
@@ -323,15 +323,15 @@ public class RGBDeviceTest
     public void TransparentSlotsAreNotSentAndKeepTheirOutput()
     {
         TestDevice device = TestDevice.CreateRow(20);
-        Core.Color red = new(1, 1, 0, 0);
-        device.Leds[1].Color = new Core.Color(1, 1, 0, 0);
-        device.Leds[17].Color = new Core.Color(1, 1, 0, 0);
+        Core.Color red = new(1f, 1, 0, 0);
+        device.Leds[1].Color = new Core.Color(1f, 1, 0, 0);
+        device.Leds[17].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
         device.TestQueue.Write();
 
-        device.Leds[1].Color = new Core.Color(0, 0, 1, 0);
+        device.Leds[1].Color = new Core.Color(0f, 0, 1, 0);
         device.Leds[17].Color = new Core.Color(0.001f, 0, 1, 0);
-        device.Leds[2].Color = new Core.Color(0, 1, 1, 1);
+        device.Leds[2].Color = new Core.Color(0f, 1, 1, 1);
         device.Commit(false);
 
         Assert.IsNull(device.TestQueue.Write());
@@ -380,7 +380,7 @@ public class RGBDeviceTest
             events.Add((args.Device, args.Leds, args.IsFlush, args.ChangedCount, args.Output.ToArray()));
         };
 
-        device.Leds[1].Color = new Core.Color(1, 0, 0, 1);
+        device.Leds[1].Color = new Core.Color(1f, 0, 0, 1);
         device.Commit(false);
         device.Commit(false);
 
@@ -390,7 +390,7 @@ public class RGBDeviceTest
 
         Assert.IsTrue(events[0].IsFlush);
         Assert.AreEqual(1, events[0].ChangedCount);
-        CollectionAssert.AreEqual(new[] { BLACK, new Core.Color(1, 0, 0, 1), BLACK }, events[0].Output);
+        CollectionAssert.AreEqual(new[] { BLACK, new Core.Color(1f, 0, 0, 1), BLACK }, events[0].Output);
 
         Assert.IsFalse(events[1].IsFlush);
         Assert.AreEqual(0, events[1].ChangedCount);

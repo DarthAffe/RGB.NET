@@ -136,7 +136,7 @@ public class DeviceReconcileTest
         TestDevice device = (TestDevice)provider.Devices.Single();
         ConcurrentQueue<DeviceConnectionChangedEventArgs> states = Record(device);
 
-        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
         await TestTime.WaitUntilAsync(() => device.TestQueue.Batches.Count == 1);
 
@@ -144,7 +144,7 @@ public class DeviceReconcileTest
         await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => states.Count == 1);
 
         // nothing is written while the device is disconnected
-        device.Leds[1].Color = new Core.Color(1, 0, 0, 1);
+        device.Leds[1].Color = new Core.Color(1f, 0, 0, 1);
         device.Commit(false);
         await Task.Delay(50);
         Assert.HasCount(1, device.TestQueue.Batches);
@@ -158,7 +158,7 @@ public class DeviceReconcileTest
         TestBatch flush = device.TestQueue.Batches[1];
         Assert.IsTrue(flush.IsFlush);
         Assert.HasCount(2, flush.Changed);
-        Assert.AreEqual(new Core.Color(1, 0, 0, 1), flush.Changed[1].Color);
+        Assert.AreEqual(new Core.Color(1f, 0, 0, 1), flush.Changed[1].Color);
         Assert.AreSame(device, provider.Devices.Single());
         Assert.Contains("rebound a", provider.Calls);
         Assert.IsEmpty(changes);
@@ -285,7 +285,7 @@ public class DeviceReconcileTest
         // the device is gone, but the watcher didn't notice
         provider.Present = [];
         device.TestQueue.Result = UpdateResult.Retry;
-        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
 
         await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => !states.IsEmpty);
@@ -306,7 +306,7 @@ public class DeviceReconcileTest
         ConcurrentQueue<DeviceConnectionChangedEventArgs> states = Record(device);
 
         device.TestQueue.Result = UpdateResult.DeviceGone;
-        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
         await TestTime.WaitUntilAsync(() => !states.IsEmpty);
 

@@ -7,7 +7,7 @@ namespace RGB.NET.Rendering.Tests.Decorators;
 [TestClass]
 public class FlashDecoratorTest
 {
-    private static readonly Color RED = new(1, 1, 0, 0);
+    private static readonly Color RED = new(1f, 1, 0, 0);
 
     // every phase is 0.25s and the frames are 0.125s, so all values are exact
     private static FlashDecorator CreateDecorator() => new()

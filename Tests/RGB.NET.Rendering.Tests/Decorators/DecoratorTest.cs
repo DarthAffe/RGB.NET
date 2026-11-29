@@ -6,7 +6,7 @@ namespace RGB.NET.Rendering.Tests.Decorators;
 [TestClass]
 public class DecoratorTest
 {
-    private static readonly Color RED = new(1, 1, 0, 0);
+    private static readonly Color RED = new(1f, 1, 0, 0);
 
     [TestMethod]
     public void AddingCallsOnAttachedOnce()

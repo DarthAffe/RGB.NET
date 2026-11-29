@@ -16,8 +16,8 @@ public class RGBSurfaceTest
     #region Constants
 
     private static readonly TimeSpan TIMEOUT = TimeSpan.FromSeconds(10);
-    private static readonly Core.Color RED = new(1, 1, 0, 0);
-    private static readonly Core.Color GREEN = new(1, 0, 1, 0);
+    private static readonly Core.Color RED = new(1f, 1, 0, 0);
+    private static readonly Core.Color GREEN = new(1f, 0, 1, 0);
 
     #endregion
 
@@ -50,7 +50,7 @@ public class RGBSurfaceTest
 
         surface.Update(UpdateFlags.SkipCommit);
 
-        Assert.AreEqual(new Core.Color(1, 0, 0, 0), device.Leds[0].Output);
+        Assert.AreEqual(new Core.Color(1f, 0, 0, 0), device.Leds[0].Output);
         Assert.IsNull(device.TestQueue.Write());
     }
 

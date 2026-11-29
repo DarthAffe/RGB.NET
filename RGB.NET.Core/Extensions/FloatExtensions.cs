@@ -6,7 +6,7 @@ namespace RGB.NET.Core;
 /// <summary>
 /// Offers some extensions and helper-methods for the work with floats.
 /// </summary>
-public static class FloatExtensions
+internal static class FloatExtensions
 {
     #region Constants
 
