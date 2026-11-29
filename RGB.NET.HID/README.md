@@ -26,3 +26,23 @@ protected override IDeviceWatcher<MyDeviceDescriptor> CreateWatcher()
                                                               (device, definition) => [new MyDeviceDescriptor(new DeviceId("MyProvider", device.GetSerialNumber()), device.DevicePath, definition)],
                                                               logger: Logger);
 ```
+
+## Detecting Unknown Devices
+Devices of known vendors that aren't defined can be detected as well. Defined devices always use their definition.
+A device is first detected by the HID LampArray (Windows Dynamic Lighting) it describes itself with, then by a rule of the provider, for example the range of its product id.
+The name of the device is the product name it reports. Every detected device is logged once.
+Virtual devices that vendor tools create for Dynamic Lighting are never reported, since they can't be matched to the hardware.
+```csharp
+HidDeviceDetection<MyDeviceData> detection = new([0x1234])
+{
+    Modes = HidDetectionModes.All,
+    FromLampArray = (device, lampArray) => lampArray.Kind == LampArrayKind.Keyboard
+                                               ? new(device.VendorId, device.ProductId, RGBDeviceType.Keyboard, device.ProductName ?? "Keyboard", new MyDeviceData(MyLedMappings.Keyboard, 64))
+                                               : null, // left to the product id
+    FromProductId = device => device.ProductId < 0x0100
+                                  ? new(device.VendorId, device.ProductId, RGBDeviceType.Mouse, device.ProductName ?? "Mouse", new MyDeviceData(MyLedMappings.Mouse, 32))
+                                  : null // skipped
+};
+
+new HidDeviceWatcher<MyDeviceDescriptor, MyDeviceData>(DEFINITIONS, describe, logger: Logger, detection: detection);
+```

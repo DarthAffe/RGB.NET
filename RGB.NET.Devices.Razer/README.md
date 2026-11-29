@@ -7,8 +7,9 @@ This provider follows the default pattern and does not require additional setup.
 await surface.AddProviderAsync(new RazerDeviceProvider());
 ```
 
-Since the Razer SDK does not provide device information only known devices will work.  
-You can add detection for additional devices by adding definitions for them:
+Since the Razer SDK does not provide device information, devices are found by their HID-definitions.  
+Devices that aren't defined are detected by their LampArray (Windows Dynamic Lighting) or, if they don't have one, by the range of their product id. This can be changed with `RazerDeviceProviderOptions.Detection`.  
+Every detected device is logged with its ids. If a device is detected wrong, you can fix it by adding a definition for it:
 
 ```csharp
 RazerDeviceProviderOptions options = new()

@@ -23,6 +23,16 @@ public sealed class RazerDeviceProviderOptions : NativeSdkProviderOptions
     public HidDeviceDefinitions<RazerDeviceData> DeviceDefinitions { get; set; } = RazerDeviceDefinitions.Default;
 
     /// <summary>
+    /// Gets or sets the ways Razer-devices are detected that aren't part of the <see cref="DeviceDefinitions"/>.
+    /// Defined devices always use their definition. Every detected device is logged with its ids, so it can be added to the definitions.
+    /// </summary>
+    /// <remarks>
+    /// A LampArray reporting a keyboard, mouse, headset or speaker decides the endpoint. Otherwise the range of the product id does,
+    /// which fits most devices but not keypads, speakers and docks, they are driven through the wrong endpoint until they are defined.
+    /// </remarks>
+    public HidDetectionModes Detection { get; set; } = HidDetectionModes.All;
+
+    /// <summary>
     /// Gets or sets the endpoints that get a device even if no device using them is found, for example to drive the Chroma emulator.
     /// </summary>
     public RazerEndpointType LoadEmulatorDevices { get; set; } = RazerEndpointType.None;

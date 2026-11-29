@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Channels;
@@ -17,6 +18,11 @@ namespace RGB.NET.HID;
 /// Represents a watcher for the connected HID-devices matching a set of <see cref="HidDeviceDefinitions{TData}"/>.
 /// It reports a snapshot of all matching devices whenever the device list of the system changes.
 /// </summary>
+/// <remarks>
+/// With a <see cref="HidDeviceDetection{TData}"/> devices of known vendors that aren't defined are detected as well.
+/// Defined devices are reported first, so they win if a detected device gets the same id.
+/// Virtual HID-devices created by software, like the Dynamic Lighting devices vendor tools create through the Windows Virtual HID Framework, are never reported.
+/// </remarks>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
 /// <typeparam name="TData">The type of the provider-specific data of the definitions.</typeparam>
 public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescriptor>
@@ -36,6 +42,11 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     private readonly TimeSpan _debounce;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
+    private readonly HidDeviceDetection<TData>? _detection;
+
+    // detected once per vendor and product id, since reading a LampArray opens the device
+    private readonly Lock _detectedLock = new();
+    private readonly Dictionary<(int VendorId, int ProductId), HidDeviceDefinition<TData>?> _detected = [];
 
     #endregion
 
@@ -52,14 +63,15 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     /// </param>
     /// <param name="debounce">The time the device list has to stay unchanged before a new snapshot is reported. If <c>null</c> 500ms are used.</param>
     /// <param name="timeProvider">The time provider used for the debounce. If <c>null</c> <see cref="TimeProvider.System"/> is used.</param>
-    /// <param name="logger">The logger used to report devices that can't be described.</param>
+    /// <param name="logger">The logger used to report devices that can't be described and the detected devices.</param>
+    /// <param name="detection">The detection of devices that aren't defined. If <c>null</c> only defined devices are reported.</param>
     public HidDeviceWatcher(HidDeviceDefinitions<TData> definitions, Func<HidDevice, HidDeviceDefinition<TData>, IEnumerable<TDescriptor>> describe,
-                            TimeSpan? debounce = null, TimeProvider? timeProvider = null, ILogger? logger = null)
-        : this(LocalHidDeviceList.Instance, definitions, describe, debounce, timeProvider, logger)
+                            TimeSpan? debounce = null, TimeProvider? timeProvider = null, ILogger? logger = null, HidDeviceDetection<TData>? detection = null)
+        : this(LocalHidDeviceList.Instance, definitions, describe, debounce, timeProvider, logger, detection)
     { }
 
     internal HidDeviceWatcher(IHidDeviceList deviceList, HidDeviceDefinitions<TData> definitions, Func<HidDevice, HidDeviceDefinition<TData>, IEnumerable<TDescriptor>> describe,
-                              TimeSpan? debounce = null, TimeProvider? timeProvider = null, ILogger? logger = null)
+                              TimeSpan? debounce = null, TimeProvider? timeProvider = null, ILogger? logger = null, HidDeviceDetection<TData>? detection = null)
     {
         ArgumentNullException.ThrowIfNull(deviceList);
         ArgumentNullException.ThrowIfNull(definitions);
@@ -73,6 +85,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         this._debounce = debounce ?? DEFAULT_DEBOUNCE;
         this._timeProvider = timeProvider ?? TimeProvider.System;
         this._logger = logger ?? NullLogger.Instance;
+        this._detection = detection;
     }
 
     #endregion
@@ -112,28 +125,143 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     {
         ImmutableArray<TDescriptor>.Builder present = ImmutableArray.CreateBuilder<TDescriptor>();
         HashSet<DeviceId> ids = [];
+        Dictionary<(int, int), List<HidDevice>>? unknown = null;
 
         foreach (HidDevice device in _deviceList.GetHidDevices())
         {
-            if (!_definitions.TryGet(device.VendorID, device.ProductID, out HidDeviceDefinition<TData>? definition)) continue;
+            if (IsVirtual(device)) continue;
 
-            TDescriptor[] descriptors;
-            try
+            if (_definitions.TryGet(device.VendorID, device.ProductID, out HidDeviceDefinition<TData>? definition))
+                Describe(device, definition, present, ids);
+            else if ((_detection != null) && _detection.VendorIds.Contains(device.VendorID))
             {
-                descriptors = [.. _describe(device, definition)];
-            }
-            catch (Exception ex)
-            {
-                _logger.HidDeviceDescribeFailed(ex, definition.Model, device.DevicePath);
-                continue;
-            }
+                unknown ??= [];
+                if (!unknown.TryGetValue((device.VendorID, device.ProductID), out List<HidDevice>? interfaces))
+                    unknown.Add((device.VendorID, device.ProductID), interfaces = []);
 
-            foreach (TDescriptor descriptor in descriptors)
-                if (ids.Add(descriptor.Id))
-                    present.Add(descriptor);
+                interfaces.Add(device);
+            }
         }
 
+        // after the defined devices, so they win if a detected device gets the same id
+        if (unknown != null)
+            foreach (List<HidDevice> interfaces in unknown.Values)
+                if (GetDetectedDefinition(interfaces) is { } definition)
+                    foreach (HidDevice device in interfaces)
+                        Describe(device, definition, present, ids);
+
         return new DeviceEvent<TDescriptor>.Snapshot(present.DrainToImmutable());
+    }
+
+    private void Describe(HidDevice device, HidDeviceDefinition<TData> definition, ImmutableArray<TDescriptor>.Builder present, HashSet<DeviceId> ids)
+    {
+        TDescriptor[] descriptors;
+        try
+        {
+            descriptors = [.. _describe(device, definition)];
+        }
+        catch (Exception ex)
+        {
+            _logger.HidDeviceDescribeFailed(ex, definition.Model, device.DevicePath);
+            return;
+        }
+
+        foreach (TDescriptor descriptor in descriptors)
+            if (ids.Add(descriptor.Id))
+                present.Add(descriptor);
+    }
+
+    private HidDeviceDefinition<TData>? GetDetectedDefinition(List<HidDevice> interfaces)
+    {
+        (int vendorId, int productId) = (interfaces[0].VendorID, interfaces[0].ProductID);
+        lock (_detectedLock)
+            if (_detected.TryGetValue((vendorId, productId), out HidDeviceDefinition<TData>? known))
+                return known;
+
+        HidDeviceDefinition<TData>? definition = null;
+        try
+        {
+            definition = Detect(_detection!, interfaces);
+        }
+        catch (Exception ex)
+        {
+            _logger.HidDeviceDetectFailed(ex, vendorId, productId);
+        }
+
+        lock (_detectedLock)
+            _detected[(vendorId, productId)] = definition;
+
+        return definition;
+    }
+
+    private HidDeviceDefinition<TData>? Detect(HidDeviceDetection<TData> detection, List<HidDevice> interfaces)
+    {
+        HidDevice first = interfaces[0];
+        string? productName = GetProductName(interfaces);
+
+        if (detection.UsesLampArray)
+            foreach (HidDevice device in interfaces)
+            {
+                if (!HidLampArray.HasLampArray(device)) continue;
+
+                // a device has one LampArray, if it can't be read or doesn't tell enough the product id decides
+                if ((TryReadLampArray(device) is { } attributes)
+                 && (detection.FromLampArray!(new HidUnknownDevice(device, productName), attributes) is { } fromLampArray))
+                {
+                    _logger.HidDeviceDetected(first.VendorID, first.ProductID, productName, HidDetectionModes.LampArray, fromLampArray.DeviceType, fromLampArray.Model);
+                    return fromLampArray;
+                }
+
+                break;
+            }
+
+        if (detection.UsesProductId && (detection.FromProductId!(new HidUnknownDevice(first, productName)) is { } fromProductId))
+        {
+            _logger.HidDeviceDetected(first.VendorID, first.ProductID, productName, HidDetectionModes.ProductId, fromProductId.DeviceType, fromProductId.Model);
+            return fromProductId;
+        }
+
+        _logger.HidDeviceNotDetected(first.VendorID, first.ProductID, productName);
+        return null;
+    }
+
+    private HidLampArrayAttributes? TryReadLampArray(HidDevice device)
+    {
+        try
+        {
+            return HidLampArray.ReadAttributes(device);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
+        {
+            _logger.HidLampArrayReadFailed(ex, device.VendorID, device.ProductID, device.DevicePath);
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Checks if the specified HID-interface was created by software through the Windows Virtual HID Framework.
+    /// </summary>
+    /// <remarks>
+    /// Vendor tools use it to offer their devices to Dynamic Lighting. They take the vendor id, but not the product id of the hardware, so they can't be matched to it.
+    /// </remarks>
+    /// <param name="device">The HID-interface to check.</param>
+    /// <returns><c>true</c> if the interface is virtual; otherwise, <c>false</c>.</returns>
+    internal static bool IsVirtual(HidDevice device) => device.DevicePath.Contains("hid_device_system_vhf", StringComparison.OrdinalIgnoreCase);
+
+    private static string? GetProductName(List<HidDevice> interfaces)
+    {
+        foreach (HidDevice device in interfaces)
+        {
+            try
+            {
+                string name = device.GetProductName();
+                if (!string.IsNullOrWhiteSpace(name)) return name.Trim();
+            }
+            // some interfaces don't answer, for example while the system holds them
+            catch (IOException) { }
+        }
+
+        return null;
     }
 
     #endregion

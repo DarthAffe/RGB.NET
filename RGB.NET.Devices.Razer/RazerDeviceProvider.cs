@@ -20,6 +20,7 @@ namespace RGB.NET.Devices.Razer;
 /// </summary>
 /// <remarks>
 /// The devices are found through their HID-definitions, see <see cref="RazerDeviceProviderOptions.DeviceDefinitions"/>.
+/// Devices that aren't defined are detected by their LampArray or their product id, see <see cref="RazerDeviceProviderOptions.Detection"/>.
 /// The SDK can't control multiple devices using the same endpoint separately, so only the first device of each endpoint is loaded.
 /// </remarks>
 public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDeviceProviderOptions, RazerDeviceDescriptor>
@@ -89,10 +90,19 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
     /// <inheritdoc />
     protected override IDeviceWatcher<RazerDeviceDescriptor> CreateWatcher()
     {
+        HidDeviceDetection<RazerDeviceData>? detection = Options.Detection == HidDetectionModes.None
+                                                             ? null
+                                                             : new HidDeviceDetection<RazerDeviceData>([RazerDeviceDefinitions.VENDOR_ID])
+                                                               {
+                                                                   Modes = Options.Detection,
+                                                                   FromLampArray = RazerDeviceDetection.FromLampArray,
+                                                                   FromProductId = RazerDeviceDetection.FromProductId
+                                                               };
+
         // every device of an endpoint gets the same id, the watcher only reports the first of them
         HidDeviceWatcher<RazerDeviceDescriptor, RazerDeviceData> hidWatcher = new(Options.DeviceDefinitions,
                                                                                     (_, definition) => [new RazerDeviceDescriptor(Name, definition.DeviceType, definition.Model, definition.ProviderData)],
-                                                                                    timeProvider: Options.TimeProvider, logger: Logger);
+                                                                                    timeProvider: Options.TimeProvider, logger: Logger, detection: detection);
 
         ImmutableArray<RazerDeviceDescriptor> emulatorDevices = GetEmulatorDevices();
         return emulatorDevices.IsEmpty ? hidWatcher : new RazerDeviceWatcher(hidWatcher, emulatorDevices);

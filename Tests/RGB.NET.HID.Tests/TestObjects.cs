@@ -1,5 +1,7 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using HidSharp;
 using Microsoft.Extensions.Time.Testing;
@@ -10,8 +12,15 @@ namespace RGB.NET.HID.Tests;
 
 internal sealed record TestDescriptor(string Key) : DeviceDescriptor(new DeviceId("Test", Key), RGBDeviceType.Keyboard, "Test", "Test");
 
-internal sealed class TestHidDevice(int vendorId, int productId, string path) : HidDevice
+/// <summary>
+/// A HID-interface. A <c>null</c> product name throws like an interface that doesn't answer; a feature report lets the interface be opened to read it.
+/// </summary>
+internal sealed class TestHidDevice(int vendorId, int productId, string path, string productName = "Test", byte[] reportDescriptor = null, byte[] feature = null) : HidDevice
 {
+    private int _openCount;
+
+    public int OpenCount => Volatile.Read(ref _openCount);
+
     public override string DevicePath => path;
     public override int VendorID => vendorId;
     public override int ProductID => productId;
@@ -19,15 +28,86 @@ internal sealed class TestHidDevice(int vendorId, int productId, string path) : 
 
     public override string GetFileSystemName() => path;
     public override string GetManufacturer(GetStringFlags flags) => "Test";
-    public override string GetProductName(GetStringFlags flags) => "Test";
+    public override string GetProductName(GetStringFlags flags) => productName ?? throw new IOException("The interface doesn't answer.");
     public override string GetSerialNumber(GetStringFlags flags) => path;
     public override int GetMaxInputReportLength() => 0;
     public override int GetMaxOutputReportLength() => 0;
-    public override int GetMaxFeatureReportLength() => 0;
-    public override byte[] GetRawReportDescriptor() => [];
+    public override int GetMaxFeatureReportLength() => feature?.Length ?? 0;
+    public override byte[] GetRawReportDescriptor() => reportDescriptor ?? [];
     public override bool HasImplementationDetail(Guid detail) => false;
 
-    protected override DeviceStream OpenDeviceDirectly(OpenConfiguration openConfig) => throw new NotSupportedException();
+    protected override DeviceStream OpenDeviceDirectly(OpenConfiguration openConfig)
+    {
+        Interlocked.Increment(ref _openCount);
+        return feature != null ? new TestHidStream(this, feature) : throw new IOException("The interface can't be opened.");
+    }
+}
+
+/// <summary>
+/// A stream that only answers feature reports with the configured data.
+/// </summary>
+internal sealed class TestHidStream(HidDevice device, byte[] feature) : HidStream(device)
+{
+    public override int ReadTimeout { get; set; }
+    public override int WriteTimeout { get; set; }
+
+    public override void GetFeature(byte[] buffer, int offset, int count) => feature.AsSpan(0, Math.Min(count, feature.Length)).CopyTo(buffer.AsSpan(offset, count));
+    public override void SetFeature(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override IAsyncResult BeginRead(byte[] buffer, int offset, int count, AsyncCallback callback, object state) => throw new NotSupportedException();
+    public override int EndRead(IAsyncResult asyncResult) => throw new NotSupportedException();
+    public override IAsyncResult BeginWrite(byte[] buffer, int offset, int count, AsyncCallback callback, object state) => throw new NotSupportedException();
+    public override void EndWrite(IAsyncResult asyncResult) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+}
+
+/// <summary>
+/// Builds the report descriptor and the attributes report of a LampArray like the one in the HID Lighting and Illumination spec.
+/// </summary>
+internal static class TestLampArray
+{
+    public const byte REPORT_ID = 1;
+
+    public static byte[] Descriptor { get; } =
+    [
+        0x05, 0x59,                         // Usage Page (Lighting and Illumination)
+        0x09, 0x01,                         // Usage (LampArray)
+        0xA1, 0x01,                         // Collection (Application)
+        0x85, REPORT_ID,                    //   Report ID
+        0x09, 0x02,                         //   Usage (LampArrayAttributesReport)
+        0xA1, 0x02,                         //   Collection (Logical)
+        0x09, 0x03,                         //     Usage (LampCount)
+        0x15, 0x00,                         //     Logical Minimum (0)
+        0x27, 0xFF, 0xFF, 0x00, 0x00,       //     Logical Maximum (65535)
+        0x75, 0x10,                         //     Report Size (16)
+        0x95, 0x01,                         //     Report Count (1)
+        0xB1, 0x03,                         //     Feature (Constant, Variable)
+        0x09, 0x04, 0x09, 0x05, 0x09, 0x06, //     Usage (BoundingBoxWidth, Height, Depth)
+        0x09, 0x07, 0x09, 0x08,             //     Usage (LampArrayKind, MinUpdateIntervalInMicroseconds)
+        0x15, 0x00,                         //     Logical Minimum (0)
+        0x27, 0xFF, 0xFF, 0xFF, 0x7F,       //     Logical Maximum (2147483647)
+        0x75, 0x20,                         //     Report Size (32)
+        0x95, 0x05,                         //     Report Count (5)
+        0xB1, 0x03,                         //     Feature (Constant, Variable)
+        0xC0,                               //   End Collection
+        0xC0                                // End Collection
+    ];
+
+    public static byte[] Attributes(LampArrayKind kind, ushort lampCount = 12, int width = 300_000, int height = 100_000, int depth = 5_000, int minUpdateInterval = 16_000)
+    {
+        byte[] report = new byte[23];
+        report[0] = REPORT_ID;
+        BinaryPrimitives.WriteUInt16LittleEndian(report.AsSpan(1), lampCount);
+        BinaryPrimitives.WriteInt32LittleEndian(report.AsSpan(3), width);
+        BinaryPrimitives.WriteInt32LittleEndian(report.AsSpan(7), height);
+        BinaryPrimitives.WriteInt32LittleEndian(report.AsSpan(11), depth);
+        BinaryPrimitives.WriteInt32LittleEndian(report.AsSpan(15), (int)kind);
+        BinaryPrimitives.WriteInt32LittleEndian(report.AsSpan(19), minUpdateInterval);
+        return report;
+    }
+
+    public static TestHidDevice Device(int vendorId, int productId, string path, LampArrayKind kind, string productName = "Test")
+        => new(vendorId, productId, path, productName, Descriptor, Attributes(kind));
 }
 
 internal sealed class TestHidDeviceList : IHidDeviceList
