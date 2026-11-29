@@ -150,7 +150,7 @@ public static class ColorSpanExtensions
         => Vector256.Min(Vector256.Max(Vector256.ConvertToInt32((values * 255.0f) + Vector256.Create(0.5f)), Vector256<int>.Zero), Vector256.Create(255)).AsUInt32();
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Vector128<uint> ToByteRange(Vector128<float> values)
+    internal static Vector128<uint> ToByteRange(Vector128<float> values)
         => Vector128.Min(Vector128.Max(Vector128.ConvertToInt32((values * 255.0f) + Vector128.Create(0.5f)), Vector128<int>.Zero), Vector128.Create(255)).AsUInt32();
 
     #endregion

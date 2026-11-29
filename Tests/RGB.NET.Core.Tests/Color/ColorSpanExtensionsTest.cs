@@ -40,13 +40,20 @@ public class ColorSpanExtensionsTest
         return colors;
     }
 
+    // both the span and the single color conversion need to match the scalar byte conversion
     private static void AssertMatchesScalar(Core.Color[] colors)
     {
         ColorBGRA[] result = new ColorBGRA[colors.Length];
         colors.ToColorBGRA(result);
 
         for (int i = 0; i < colors.Length; i++)
-            Assert.AreEqual(colors[i].ToColorBGRA(), result[i], $"Color {i} {colors[i].ToString("F")} differs");
+        {
+            Core.Color color = colors[i];
+            ColorBGRA expected = new(color.B.GetByteValueFromPercentage(), color.G.GetByteValueFromPercentage(), color.R.GetByteValueFromPercentage(), color.A.GetByteValueFromPercentage());
+
+            Assert.AreEqual(expected, result[i], $"Color {i} {color.ToString("F")} differs in the span conversion");
+            Assert.AreEqual(expected, color.ToColorBGRA(), $"Color {i} {color.ToString("F")} differs in the single conversion");
+        }
     }
 
     #endregion

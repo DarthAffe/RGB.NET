@@ -36,6 +36,28 @@ public class ColorBenchmark
     }
 
     [Benchmark]
+    public void Constructor()
+    {
+        for (int i = 0; i < COUNT; i++)
+            _result[i] = new Color(_foreground[i].A, _foreground[i].R, _foreground[i].G, _foreground[i].B);
+    }
+
+    [Benchmark]
+    public void FromRgb()
+    {
+        for (int i = 0; i < COUNT; i++)
+            _result[i] = Color.FromRgb((byte)i, (byte)(i * 3), (byte)(i * 7));
+    }
+
+    // a moved rainbow, partly outside of [0..360)
+    [Benchmark]
+    public void FromHsv()
+    {
+        for (int i = 0; i < COUNT; i++)
+            _result[i] = Color.FromHsv(-180 + (i * 0.9f), 1, 1);
+    }
+
+    [Benchmark]
     public void Blend()
     {
         for (int i = 0; i < COUNT; i++)

@@ -1,3 +1,4 @@
+using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Color;
@@ -97,6 +98,28 @@ public class HclColorExtensionsTest
         Assert.AreEqual(0.3f, color.WithHcl(l: 40).A);
         Assert.AreEqual(0.3f, color.AddHcl(h: 10).A);
         Assert.AreEqual(0.3f, color.MultiplyHcl(c: 0.9f).A);
+    }
+
+    #endregion
+
+    #region Reference
+
+    [TestMethod]
+    public void HclMatchesReferenceTest()
+    {
+        foreach (Core.Color color in ColorReference.Colors())
+        {
+            (double h, double c, double l) = ColorReference.Hcl(color);
+            (float actualH, float actualC, float actualL) = color.Hcl;
+
+            Assert.IsTrue((actualH >= 0) && (actualH < 360), $"{color.ToString("F")}: hue {actualH} is out of range");
+            if ((Math.Abs(c - actualC) > 1E-3) || (Math.Abs(l - actualL) > 1E-3))
+                Assert.Fail($"{color.ToString("F")}: expected c {c}, l {l} but was c {actualC}, l {actualL}");
+
+            // the hue of almost gray colors is just noise
+            if ((c >= 1) && (ColorReference.HueDifference(h, actualH) > 0.05))
+                Assert.Fail($"{color.ToString("F")}: expected hue {h} but was {actualH}");
+        }
     }
 
     #endregion

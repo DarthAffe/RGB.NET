@@ -2,6 +2,7 @@
 // ReSharper disable UnusedMember.Global
 
 using System;
+using System.Runtime.Intrinsics;
 
 namespace RGB.NET.Core;
 
@@ -10,13 +11,20 @@ namespace RGB.NET.Core;
 /// </summary>
 public static class HsvColorExtensions
 {
+    #region Constants
+
+    // n per component in the order A, R, G, B, alpha is replaced afterwards
+    private static readonly Vector128<float> HSV_OFFSETS = Vector128.Create(0.0f, 5.0f, 3.0f, 1.0f);
+
+    #endregion
+
     /// <param name="color">The color.</param>
     extension(Color color)
     {
         #region Properties & Fields
 
         /// <summary>
-        /// Gets the hue component value (HSV color space) of this <see cref="Color"/> as degree in the range [0..360].
+        /// Gets the hue component value (HSV color space) of this <see cref="Color"/> as degree in the range [0..360).
         /// </summary>
         public float Hue => color.Hsv.hue;
 
@@ -32,7 +40,7 @@ public static class HsvColorExtensions
 
         /// <summary>
         /// Gets the hue, saturation and value component values (HSV color space) of this <see cref="Color"/>.
-        /// Hue as degree in the range [0..360].
+        /// Hue as degree in the range [0..360).
         /// Saturation in the range [0..1].
         /// Value in the range [0..1].
         /// </summary>
@@ -45,7 +53,7 @@ public static class HsvColorExtensions
         /// <summary>
         /// Creates a copy of this <see cref="Color"/> with the specified hue.
         /// </summary>
-        /// <param name="hue">The new hue as degree. It's wrapped into [0..360].</param>
+        /// <param name="hue">The new hue as degree. It's wrapped into [0..360).</param>
         /// <returns>The new color.</returns>
         public Color WithHue(float hue)
         {
@@ -76,7 +84,7 @@ public static class HsvColorExtensions
         }
 
         /// <summary>
-        /// Adds the specified HSV values to this color. Hue is wrapped into [0..360], saturation and value are clamped to [0..1].
+        /// Adds the specified HSV values to this color. Hue is wrapped into [0..360), saturation and value are clamped to [0..1].
         /// </summary>
         /// <param name="hue">The hue value to add.</param>
         /// <param name="saturation">The saturation value to add.</param>
@@ -89,7 +97,7 @@ public static class HsvColorExtensions
         }
 
         /// <summary>
-        /// Multiplies the HSV values of this color with the specified values. Hue is wrapped into [0..360], saturation and value are clamped to [0..1].
+        /// Multiplies the HSV values of this color with the specified values. Hue is wrapped into [0..360), saturation and value are clamped to [0..1].
         /// </summary>
         /// <param name="hue">The value to multiply the hue with.</param>
         /// <param name="saturation">The value to multiply the saturation with.</param>
@@ -111,15 +119,30 @@ public static class HsvColorExtensions
         /// <summary>
         /// Creates a new <see cref="Color"/> from HSV values.
         /// </summary>
-        /// <param name="hue">The hue as degree. It's wrapped into [0..360].</param>
+        /// <param name="hue">The hue as degree. It's wrapped into [0..360), NaN and infinity are taken as 0.</param>
         /// <param name="saturation">The saturation in the range [0..1].</param>
         /// <param name="value">The value in the range [0..1].</param>
         /// <param name="a">The alpha component value in the range [0..1].</param>
         /// <returns>The color created from the values.</returns>
         public static Color FromHsv(float hue, float saturation, float value, float a = 1.0f)
         {
-            (float r, float g, float b) = CalculateRgbFromHsv(hue, saturation, value);
-            return new Color(a, r, g, b);
+            saturation = saturation.Clamp(0, 1);
+            value = value.Clamp(0, 1);
+
+            // f(n) = v - (v * s * max(0, min(k, 4 - k, 1))) with k = (n + (h / 60)) mod 6 and n = 5, 3, 1 for r, g, b
+            float h6 = float.IsFinite(hue) ? hue * (1.0f / 60.0f) : 0;
+            h6 -= 6.0f * MathF.Floor(h6 * (1.0f / 6.0f));
+
+            Vector128<float> six = Vector128.Create(6.0f);
+            Vector128<float> k = HSV_OFFSETS + Vector128.Create(h6);
+            k = Vector128.ConditionalSelect(Vector128.GreaterThanOrEqual(k, six), k - six, k);
+
+            // k is never NaN here, so the native min/max behave the same on every platform
+            Vector128<float> x = Vector128.MinNative(Vector128.MinNative(k, Vector128.Create(4.0f) - k), Vector128<float>.One);
+            x = Vector128.MaxNative(x, Vector128<float>.Zero);
+
+            Vector128<float> argb = Vector128.Create(value) - (Vector128.Create(value * saturation) * x);
+            return Color.FromVector128(argb.WithElement(0, a.Clamp(0, 1)));
         }
 
         #endregion
@@ -129,55 +152,27 @@ public static class HsvColorExtensions
 
     private static (float h, float s, float v) CalculateHsvFromRgb(float r, float g, float b)
     {
-        if (r.EqualsInTolerance(g) && g.EqualsInTolerance(b)) return (0, 0, r);
-
-        float min = Math.Min(Math.Min(r, g), b);
         float max = Math.Max(Math.Max(r, g), b);
+        float min = Math.Min(Math.Min(r, g), b);
+        float delta = max - min;
+        if (delta < FloatExtensions.TOLERANCE) return (0, 0, max);
 
+        // max is exactly one of the components, so they can be compared exactly
         float hue;
-        if (max.EqualsInTolerance(min))
-            hue = 0;
-        else if (max.EqualsInTolerance(r)) // r is max
-            hue = (g - b) / (max - min);
-        else if (max.EqualsInTolerance(g)) // g is max
-            hue = 2.0f + ((b - r) / (max - min));
-        else // b is max
-            hue = 4.0f + ((r - g) / (max - min));
+        if (max == r)
+            hue = (g - b) / delta;
+        else if (max == g)
+            hue = 2.0f + ((b - r) / delta);
+        else
+            hue = 4.0f + ((r - g) / delta);
 
         hue *= 60.0f;
-        hue = hue.Wrap(0, 360);
+        if (hue < 0) hue += 360.0f;
 
-        float saturation = max.EqualsInTolerance(0) ? 0 : 1.0f - (min / max);
-        float value = Math.Max(r, Math.Max(g, b));
+        // tiny negative hues round to 360
+        if (hue >= 360.0f) hue = 0;
 
-        return (hue, saturation, value);
-    }
-
-    private static (float r, float g, float b) CalculateRgbFromHsv(float h, float s, float v)
-    {
-        h = h.Wrap(0, 360);
-        s = s.Clamp(0, 1);
-        v = v.Clamp(0, 1);
-
-        if (s <= 0.0)
-            return (v, v, v);
-
-        float hh = h / 60.0f;
-        int i = (int)hh;
-        float ff = hh - i;
-        float p = v * (1.0f - s);
-        float q = v * (1.0f - (s * ff));
-        float t = v * (1.0f - (s * (1.0f - ff)));
-
-        return i switch
-        {
-            0 => (v, t, p),
-            1 => (q, v, p),
-            2 => (p, v, t),
-            3 => (p, q, v),
-            4 => (t, p, v),
-            _ => (v, p, q)
-        };
+        return (hue, delta / max, max);
     }
 
     #endregion

@@ -1,7 +1,7 @@
 // ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
 
-using System;
+using System.Runtime.Intrinsics;
 
 namespace RGB.NET.Core;
 
@@ -19,6 +19,10 @@ public static class LabColorExtensions
     private const float EPSILON = 216.0f / 24389.0f;
     private const float KAPPA = 24389.0f / 27.0f;
 
+    // lane 0 is alpha and stays 0
+    private static readonly Vector128<float> WHITE = Vector128.Create(0, WHITE_X, WHITE_Y, WHITE_Z);
+    private static readonly Vector128<float> INVERSE_WHITE = Vector128.Create(0, 1.0f / WHITE_X, 1.0f / WHITE_Y, 1.0f / WHITE_Z);
+
     #endregion
 
     /// <param name="color">The color.</param>
@@ -31,7 +35,14 @@ public static class LabColorExtensions
         /// L in the range [0..100].
         /// a and b around [-128..128].
         /// </summary>
-        public (float l, float a, float b) Lab => CalculateLabFromRgb(color.R, color.G, color.B);
+        public (float l, float a, float b) Lab
+        {
+            get
+            {
+                Vector128<float> lab = LabFromRgb(color.AsVector128());
+                return (lab.GetElement(1), lab.GetElement(2), lab.GetElement(3));
+            }
+        }
 
         #endregion
 
@@ -92,57 +103,43 @@ public static class LabColorExtensions
         /// <param name="alpha">The alpha component value in the range [0..1].</param>
         /// <returns>The color created from the values.</returns>
         public static Color FromLab(float l, float a, float b, float alpha = 1.0f)
-        {
-            // ReSharper disable once InconsistentNaming - b is used above
-            (float r, float g, float _b) = CalculateRgbFromLab(l, a, b);
-            return new Color(alpha, r, g, _b);
-        }
+            => Color.FromVector128Clamped(RgbFromLab(Vector128.Create(0, l, a, b)).WithElement(0, alpha));
 
         #endregion
     }
 
     #region Helper
 
-    internal static (float l, float a, float b) CalculateLabFromRgb(float r, float g, float b)
+    // the components are in lanes 1 to 3 (r, g, b or l, a, b), lane 0 is ignored and returned as 0
+    internal static Vector128<float> LabFromRgb(Vector128<float> argb) => LabFromXyz(XyzColorExtensions.XyzFromRgb(argb));
+
+    internal static Vector128<float> RgbFromLab(Vector128<float> lab) => XyzColorExtensions.RgbFromXyz(XyzFromLab(lab));
+
+    private static Vector128<float> LabFromXyz(Vector128<float> xyz)
     {
-        (float x, float y, float z) = XyzColorExtensions.CalculateXyzFromRgb(r, g, b);
-        return CalculateLabFromXyz(x, y, z);
+        Vector128<float> t = xyz * INVERSE_WHITE;
+        Vector128<float> f = Vector128.ConditionalSelect(Vector128.GreaterThan(t, Vector128.Create(EPSILON)),
+                                                         XyzColorExtensions.Pow(t, 1.0f / 3.0f),
+                                                         ((t * KAPPA) + Vector128.Create(16.0f)) * (1.0f / 116.0f));
+
+        // l = 116 * fy - 16, a = 500 * (fx - fy), b = 200 * (fy - fz)
+        Vector128<float> minuend = Vector128.Shuffle(f, Vector128.Create(0, 2, 1, 2));
+        Vector128<float> subtrahend = Vector128.Shuffle(f, Vector128.Create(0, 2, 2, 3)) * Vector128.Create(0, 0, 1.0f, 1.0f);
+        return ((minuend - subtrahend) * Vector128.Create(0, 116.0f, 500.0f, 200.0f)) - Vector128.Create(0, 16.0f, 0, 0);
     }
 
-    internal static (float r, float g, float b) CalculateRgbFromLab(float l, float a, float b)
+    private static Vector128<float> XyzFromLab(Vector128<float> lab)
     {
-        (float x, float y, float z) = CalculateXyzFromLab(l, a, b);
-        return XyzColorExtensions.CalculateRgbFromXyz(x, y, z);
-    }
+        // fy = (l + 16) / 116, fx = fy + (a / 500), fz = fy - (b / 200)
+        Vector128<float> scaled = (lab + Vector128.Create(0, 16.0f, 0, 0)) * Vector128.Create(0, 1.0f / 116.0f, 1.0f / 500.0f, -1.0f / 200.0f);
+        Vector128<float> fy = XyzColorExtensions.Broadcast(scaled, 1);
+        Vector128<float> f = Vector128.Shuffle(scaled + (fy * Vector128.Create(0, 0, 1.0f, 1.0f)), Vector128.Create(0, 2, 1, 3));
 
-    private static (float l, float a, float b) CalculateLabFromXyz(float x, float y, float z)
-    {
-        float fx = LabF(x / WHITE_X);
-        float fy = LabF(y / WHITE_Y);
-        float fz = LabF(z / WHITE_Z);
-
-        float l = (116.0f * fy) - 16.0f;
-        float a = 500.0f * (fx - fy);
-        float b = 200.0f * (fy - fz);
-
-        return (l, a, b);
-    }
-
-    private static (float x, float y, float z) CalculateXyzFromLab(float l, float a, float b)
-    {
-        float fy = (l + 16.0f) / 116.0f;
-        float fx = (a / 500.0f) + fy;
-        float fz = fy - (b / 200.0f);
-
-        return (InverseLabF(fx) * WHITE_X, InverseLabF(fy) * WHITE_Y, InverseLabF(fz) * WHITE_Z);
-    }
-
-    private static float LabF(float t) => (t > EPSILON) ? MathF.Cbrt(t) : (((KAPPA * t) + 16.0f) / 116.0f);
-
-    private static float InverseLabF(float f)
-    {
-        float cube = f * f * f;
-        return (cube > EPSILON) ? cube : (((116.0f * f) - 16.0f) / KAPPA);
+        Vector128<float> cube = f * f * f;
+        Vector128<float> t = Vector128.ConditionalSelect(Vector128.GreaterThan(cube, Vector128.Create(EPSILON)),
+                                                         cube,
+                                                         ((f * 116.0f) - Vector128.Create(16.0f)) * (1.0f / KAPPA));
+        return t * WHITE;
     }
 
     #endregion

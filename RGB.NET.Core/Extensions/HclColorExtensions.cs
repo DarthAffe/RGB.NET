@@ -2,6 +2,7 @@
 // ReSharper disable UnusedMember.Global
 
 using System;
+using System.Runtime.Intrinsics;
 
 namespace RGB.NET.Core;
 
@@ -17,11 +18,11 @@ public static class HclColorExtensions
 
         /// <summary>
         /// Gets the h, c and l component values (Hcl color space, based on CIELAB) of this <see cref="Color"/>.
-        /// h (hue) as degree in the range [0..360].
+        /// h (hue) as degree in the range [0..360).
         /// c (chroma) from 0 to about 134.
         /// l (luminance) in the range [0..100].
         /// </summary>
-        public (float h, float c, float l) Hcl => CalculateHclFromRgb(color.R, color.G, color.B);
+        public (float h, float c, float l) Hcl => CalculateHclFromRgb(color);
 
         #endregion
 
@@ -82,42 +83,44 @@ public static class HclColorExtensions
         /// <param name="a">The alpha component value in the range [0..1].</param>
         /// <returns>The color created from the values.</returns>
         public static Color FromHcl(float h, float c, float l, float a = 1.0f)
-        {
-            (float r, float g, float b) = CalculateRgbFromHcl(h, c, l);
-            return new Color(a, r, g, b);
-        }
+            => Color.FromVector128Clamped(CalculateRgbFromHcl(h, c, l).WithElement(0, a));
 
         #endregion
     }
 
     #region Helper
 
-    private static (float h, float c, float l) CalculateHclFromRgb(float r, float g, float b)
+    private static (float h, float c, float l) CalculateHclFromRgb(Color color)
     {
         const float RADIANS_DEGREES_CONVERSION = 180.0f / MathF.PI;
 
-        // ReSharper disable once InconsistentNaming - b is used above
-        (float l, float a, float _b) = LabColorExtensions.CalculateLabFromRgb(r, g, b);
+        Vector128<float> lab = LabColorExtensions.LabFromRgb(color.AsVector128());
+        float l = lab.GetElement(1);
+        float a = lab.GetElement(2);
+        float b = lab.GetElement(3);
 
         float h, c;
-        if (r.EqualsInTolerance(g) && r.EqualsInTolerance(b)) //DarthAffe 26.02.2021: The cumulated rounding errors are big enough to cause problems in that case
+        if (color.R.EqualsInTolerance(color.G) && color.R.EqualsInTolerance(color.B)) //DarthAffe 26.02.2021: The cumulated rounding errors are big enough to cause problems in that case
         {
             h = 0;
             c = 0;
         }
         else
         {
-            h = MathF.Atan2(_b, a);
-            if (h >= 0) h *= RADIANS_DEGREES_CONVERSION;
-            else h = 360 - (-h * RADIANS_DEGREES_CONVERSION);
+            h = MathF.Atan2(b, a) * RADIANS_DEGREES_CONVERSION;
+            if (h < 0) h += 360;
 
-            c = MathF.Sqrt((a * a) + (_b * _b));
+            // tiny negative angles round to 360
+            if (h >= 360) h = 0;
+
+            c = MathF.Sqrt((a * a) + (b * b));
         }
 
         return (h, c, l);
     }
 
-    private static (float r, float g, float b) CalculateRgbFromHcl(float h, float c, float l)
+    // MathF.SinCos is slower than both calls
+    private static Vector128<float> CalculateRgbFromHcl(float h, float c, float l)
     {
         const float DEGREES_RADIANS_CONVERSION = MathF.PI / 180.0f;
 
@@ -125,7 +128,7 @@ public static class HclColorExtensions
         float a = c * MathF.Cos(h);
         float b = c * MathF.Sin(h);
 
-        return LabColorExtensions.CalculateRgbFromLab(l, a, b);
+        return LabColorExtensions.RgbFromLab(Vector128.Create(0, l, a, b));
     }
 
     #endregion

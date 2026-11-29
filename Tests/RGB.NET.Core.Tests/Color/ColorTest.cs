@@ -241,6 +241,22 @@ public class ColorTest
     }
 
     [TestMethod]
+    public void FromArgbIsTheByteValueDividedBy255()
+    {
+        for (int i = 0; i <= byte.MaxValue; i++)
+        {
+            byte value = (byte)i;
+            float expected = value.GetPercentageFromByteValue();
+
+            Assert.AreEqual(new Core.Color(expected, expected, expected, expected), Core.Color.FromArgb(value, value, value, value), $"{value}");
+            Assert.AreEqual(expected, Core.Color.FromArgb(value, 0, 0, 0).A, $"A {value}");
+            Assert.AreEqual(expected, Core.Color.FromArgb(0, value, 0, 0).R, $"R {value}");
+            Assert.AreEqual(expected, Core.Color.FromArgb(0, 0, value, 0).G, $"G {value}");
+            Assert.AreEqual(expected, Core.Color.FromArgb(0, 0, 0, value).B, $"B {value}");
+        }
+    }
+
+    [TestMethod]
     public void FromHsvTest()
     {
         ColorAssert.AreClose(new Core.Color(1, 1, 0, 0), Core.Color.FromHsv(0, 1, 1));

@@ -29,6 +29,9 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
 
     private static readonly Color TRANSPARENT = new(0, 0, 0, 0);
 
+    // takes the low byte of the lanes A, R, G, B in the order B, G, R, A; 255 is out of range and becomes 0
+    private static readonly Vector128<byte> BGRA_SHUFFLE = Vector128.Create((byte)12, 8, 4, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255);
+
     #endregion
 
     #region Properties & Fields
@@ -75,10 +78,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// <param name="b">The blue component value of this <see cref="Color"/>.</param>
     public Color(float a, float r, float g, float b)
     {
-        this.A = a.Clamp(0, 1);
-        this.R = r.Clamp(0, 1);
-        this.G = g.Clamp(0, 1);
-        this.B = b.Clamp(0, 1);
+        this = FromVector128Clamped(Vector128.Create(a, r, g, b));
     }
 
     #endregion
@@ -103,7 +103,10 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// <param name="b">The blue component value.</param>
     /// <returns>The color created from the values.</returns>
     public static Color FromArgb(byte a, byte r, byte g, byte b)
-        => new(a.GetPercentageFromByteValue(), r.GetPercentageFromByteValue(), g.GetPercentageFromByteValue(), b.GetPercentageFromByteValue());
+    {
+        // the same division as GetPercentageFromByteValue, so the results are always in range
+        return FromVector128(Vector128.ConvertToSingle(Vector128.Create((int)a, r, g, b)) / Vector128.Create(255.0f));
+    }
 
     /// <summary>
     /// Creates a new <see cref="Color"/> from RGB-percent values in the range [0..1].
@@ -162,14 +165,15 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// </summary>
     /// <param name="a">The new alpha component value in the range [0..1].</param>
     /// <returns>The new color.</returns>
-    public Color WithAlpha(float a) => new(a, R, G, B);
+    public Color WithAlpha(float a) => FromVector128(AsVector128().WithElement(0, a.Clamp(0, 1)));
 
     /// <summary>
     /// Converts this <see cref="Color"/> to a <see cref="ColorBGRA"/>.
     /// The components are rounded to the nearest byte value.
     /// </summary>
     /// <returns>The converted color.</returns>
-    public ColorBGRA ToColorBGRA() => new(B.GetByteValueFromPercentage(), G.GetByteValueFromPercentage(), R.GetByteValueFromPercentage(), A.GetByteValueFromPercentage());
+    public ColorBGRA ToColorBGRA()
+        => Unsafe.BitCast<uint, ColorBGRA>(Vector128.Shuffle(ColorSpanExtensions.ToByteRange(AsVector128()).AsByte(), BGRA_SHUFFLE).AsUInt32().ToScalar());
 
     /// <summary>
     /// Tests whether the specified <see cref="Color"/> is equal to this <see cref="Color"/> within the specified tolerance.
@@ -187,9 +191,13 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public Vector128<float> AsVector128() => Unsafe.BitCast<Color, Vector128<float>>(this);
 
+    // the components in the order A, R, G, B need to be in [0..1] already
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static Color FromVector128Clamped(Vector128<float> vector)
-        => Unsafe.BitCast<Vector128<float>, Color>(Vector128.Min(Vector128.Max(vector, Vector128<float>.Zero), Vector128<float>.One));
+    internal static Color FromVector128(Vector128<float> vector) => Unsafe.BitCast<Vector128<float>, Color>(vector);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Color FromVector128Clamped(Vector128<float> vector)
+        => FromVector128(Vector128.Min(Vector128.Max(vector, Vector128<float>.Zero), Vector128<float>.One));
 
     /// <summary>
     /// Parses a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.

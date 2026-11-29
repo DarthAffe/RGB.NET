@@ -1,7 +1,8 @@
 // ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
 
-using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 
 namespace RGB.NET.Core;
 
@@ -10,6 +11,19 @@ namespace RGB.NET.Core;
 /// </summary>
 public static class XyzColorExtensions
 {
+    #region Constants
+
+    // the columns of the sRGB (D65) matrices, scaled to XYZ in [0..100]; lane 0 is alpha and stays 0
+    private static readonly Vector128<float> TO_XYZ_R = Vector128.Create(0, 41.23907993f, 21.26390059f, 1.933081872f);
+    private static readonly Vector128<float> TO_XYZ_G = Vector128.Create(0, 35.75843394f, 71.51686788f, 11.91947798f);
+    private static readonly Vector128<float> TO_XYZ_B = Vector128.Create(0, 18.04807884f, 7.219231536f, 95.05321522f);
+
+    private static readonly Vector128<float> TO_RGB_X = Vector128.Create(0, 0.03240969942f, -0.009692436363f, 0.000556300797f);
+    private static readonly Vector128<float> TO_RGB_Y = Vector128.Create(0, -0.01537383178f, 0.01875967502f, -0.002039769589f);
+    private static readonly Vector128<float> TO_RGB_Z = Vector128.Create(0, -0.004986107603f, 0.0004155505741f, 0.01056971514f);
+
+    #endregion
+
     /// <param name="color">The color.</param>
     extension(Color color)
     {
@@ -21,7 +35,14 @@ public static class XyzColorExtensions
         /// Y in the range [0..100].
         /// Z in the range [0..108.906].
         /// </summary>
-        public (float x, float y, float z) Xyz => CalculateXyzFromRgb(color.R, color.G, color.B);
+        public (float x, float y, float z) Xyz
+        {
+            get
+            {
+                Vector128<float> xyz = XyzFromRgb(color.AsVector128());
+                return (xyz.GetElement(1), xyz.GetElement(2), xyz.GetElement(3));
+            }
+        }
 
         #endregion
 
@@ -82,47 +103,36 @@ public static class XyzColorExtensions
         /// <param name="a">The alpha component value in the range [0..1].</param>
         /// <returns>The color created from the values.</returns>
         public static Color FromXyz(float x, float y, float z, float a = 1.0f)
-        {
-            (float r, float g, float b) = CalculateRgbFromXyz(x, y, z);
-            return new Color(a, r, g, b);
-        }
+            => Color.FromVector128Clamped(RgbFromXyz(Vector128.Create(0, x, y, z)).WithElement(0, a));
 
         #endregion
     }
 
     #region Helper
 
-    internal static (float x, float y, float z) CalculateXyzFromRgb(float r, float g, float b)
+    // the components are in lanes 1 to 3 (r, g, b or x, y, z), lane 0 is ignored and returned as 0
+    internal static Vector128<float> XyzFromRgb(Vector128<float> argb)
     {
-        r = ((r > 0.04045f) ? MathF.Pow(((r + 0.055f) / 1.055f), 2.4f) : (r / 12.92f)) * 100.0f;
-        g = ((g > 0.04045f) ? MathF.Pow(((g + 0.055f) / 1.055f), 2.4f) : (g / 12.92f)) * 100.0f;
-        b = ((b > 0.04045f) ? MathF.Pow(((b + 0.055f) / 1.055f), 2.4f) : (b / 12.92f)) * 100.0f;
+        Vector128<float> curved = Pow((argb + Vector128.Create(0.055f)) * (1.0f / 1.055f), 2.4f);
+        Vector128<float> linear = Vector128.ConditionalSelect(Vector128.GreaterThan(argb, Vector128.Create(0.04045f)), curved, argb * (1.0f / 12.92f));
 
-        float x = (r * 0.4123907993f) + (g * 0.3575843394f) + (b * 0.1804807884f);
-        float y = (r * 0.2126390059f) + (g * 0.7151686788f) + (b * 0.07219231536f);
-        float z = (r * 0.01933081872f) + (g * 0.1191947798f) + (b * 0.9505321522f);
-
-        return (x, y, z);
+        return (TO_XYZ_R * Broadcast(linear, 1)) + (TO_XYZ_G * Broadcast(linear, 2)) + (TO_XYZ_B * Broadcast(linear, 3));
     }
 
-    internal static (float r, float g, float b) CalculateRgbFromXyz(float x, float y, float z)
+    internal static Vector128<float> RgbFromXyz(Vector128<float> xyz)
     {
-        const float INVERSE_EXPONENT = 1.0f / 2.4f;
+        Vector128<float> linear = (TO_RGB_X * Broadcast(xyz, 1)) + (TO_RGB_Y * Broadcast(xyz, 2)) + (TO_RGB_Z * Broadcast(xyz, 3));
 
-        x /= 100.0f;
-        y /= 100.0f;
-        z /= 100.0f;
-
-        float r = (x * 3.240969942f) + (y * -1.537383178f) + (z * -0.4986107603f);
-        float g = (x * -0.9692436363f) + (y * 1.875967502f) + (z * 0.04155505741f);
-        float b = (x * 0.0556300797f) + (y * -0.2039769589f) + (z * 1.056971514f);
-
-        r = ((r > 0.0031308f) ? ((1.055f * (MathF.Pow(r, INVERSE_EXPONENT))) - 0.055f) : (12.92f * r));
-        g = ((g > 0.0031308f) ? ((1.055f * (MathF.Pow(g, INVERSE_EXPONENT))) - 0.055f) : (12.92f * g));
-        b = ((b > 0.0031308f) ? ((1.055f * (MathF.Pow(b, INVERSE_EXPONENT))) - 0.055f) : (12.92f * b));
-
-        return (r, g, b);
+        Vector128<float> curved = (Pow(linear, 1.0f / 2.4f) * 1.055f) - Vector128.Create(0.055f);
+        return Vector128.ConditionalSelect(Vector128.GreaterThan(linear, Vector128.Create(0.0031308f)), curved, linear * 12.92f);
     }
+
+    // only valid for positive values, the others need to be replaced by the caller
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<float> Pow(Vector128<float> values, float exponent) => Vector128.Exp(Vector128.Log(values) * exponent);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static Vector128<float> Broadcast(Vector128<float> vector, int lane) => Vector128.Shuffle(vector, Vector128.Create(lane));
 
     #endregion
 }

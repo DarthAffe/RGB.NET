@@ -1,4 +1,5 @@
 ﻿using System;
+using HPPH;
 
 namespace RGB.NET.Core;
 
@@ -20,13 +21,13 @@ public static class ColorExtensions
         /// <returns>The redmean distance between the two colors.</returns>
         public double DistanceTo(Color other)
         {
-            byte r1 = color.R8, g1 = color.G8, b1 = color.B8;
-            byte r2 = other.R8, g2 = other.G8, b2 = other.B8;
+            ColorBGRA color1 = color.ToColorBGRA();
+            ColorBGRA color2 = other.ToColorBGRA();
 
-            long rmean = (r1 + r2) / 2;
-            long r = r1 - r2;
-            long g = g1 - g2;
-            long b = b1 - b2;
+            long rmean = (color1.R + color2.R) / 2;
+            long r = color1.R - color2.R;
+            long g = color1.G - color2.G;
+            long b = color1.B - color2.B;
             return Math.Sqrt((((512 + rmean) * r * r) >> 8) + (4 * g * g) + (((767 - rmean) * b * b) >> 8));
         }
 

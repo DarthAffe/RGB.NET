@@ -1,3 +1,4 @@
+using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Color;
@@ -107,6 +108,23 @@ public class LabColorExtensionsTest
         Assert.AreEqual(0.3f, color.WithLab(l: 40).A);
         Assert.AreEqual(0.3f, color.AddLab(a: 1).A);
         Assert.AreEqual(0.3f, color.MultiplyLab(b: 0.9f).A);
+    }
+
+    #endregion
+
+    #region Reference
+
+    [TestMethod]
+    public void LabMatchesReferenceTest()
+    {
+        foreach (Core.Color color in ColorReference.Colors())
+        {
+            (double l, double a, double b) = ColorReference.Lab(color);
+            (float actualL, float actualA, float actualB) = color.Lab;
+
+            if ((Math.Abs(l - actualL) > 1E-3) || (Math.Abs(a - actualA) > 1E-3) || (Math.Abs(b - actualB) > 1E-3))
+                Assert.Fail($"{color.ToString("F")}: expected ({l}, {a}, {b}) but was ({actualL}, {actualA}, {actualB})");
+        }
     }
 
     #endregion

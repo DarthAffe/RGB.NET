@@ -1,3 +1,4 @@
+using System;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Color;
@@ -97,6 +98,23 @@ public class XyzColorExtensionsTest
         Assert.AreEqual(0.3f, color.WithXyz(y: 20).A);
         Assert.AreEqual(0.3f, color.AddXyz(x: 1).A);
         Assert.AreEqual(0.3f, color.MultiplyXyz(z: 0.9f).A);
+    }
+
+    #endregion
+
+    #region Reference
+
+    [TestMethod]
+    public void XyzMatchesReferenceTest()
+    {
+        foreach (Core.Color color in ColorReference.Colors())
+        {
+            (double x, double y, double z) = ColorReference.Xyz(color);
+            (float actualX, float actualY, float actualZ) = color.Xyz;
+
+            if ((Math.Abs(x - actualX) > 2E-4) || (Math.Abs(y - actualY) > 2E-4) || (Math.Abs(z - actualZ) > 2E-4))
+                Assert.Fail($"{color.ToString("F")}: expected ({x}, {y}, {z}) but was ({actualX}, {actualY}, {actualZ})");
+        }
     }
 
     #endregion

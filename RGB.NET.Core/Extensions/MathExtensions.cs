@@ -68,19 +68,20 @@ public static class FloatExtensions
     /// <param name="value">The value to wrap.</param>
     /// <param name="min">The lower value of the range the value is wrapped into.</param>
     /// <param name="max">The higher value of the range the value is wrapped into.</param>
-    /// <returns>The wrapped value.</returns>
+    /// <returns>The wrapped value in the range [min..max). NaN and infinity return NaN.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float Wrap(this float value, float min, float max)
     {
+        if ((value >= min) && (value < max)) return value;
+
+        // % is exact for every finite value, even far outside of the range
         float range = max - min;
+        float wrapped = (value - min) % range;
+        if (wrapped < 0) wrapped += range;
+        wrapped += min;
 
-        while (value >= max)
-            value -= range;
-
-        while (value < min)
-            value += range;
-
-        return value;
+        // rounding can push values just below an edge onto max
+        return wrapped >= max ? min : wrapped;
     }
 
     /// <summary>
