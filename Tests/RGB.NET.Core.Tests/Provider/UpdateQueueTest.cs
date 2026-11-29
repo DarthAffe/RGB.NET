@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.Intrinsics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Provider;
@@ -83,6 +84,15 @@ public class UpdateQueueTest
     #endregion
 
     #region Tests
+
+    [TestMethod]
+    public void QueueBaseCantBeDerivedOutsideOfCore()
+    {
+        ConstructorInfo[] constructors = typeof(UpdateQueue).GetConstructors(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+
+        Assert.IsNotEmpty(constructors);
+        Assert.IsTrue(constructors.All(x => x.IsFamilyAndAssembly));
+    }
 
     [TestMethod]
     public void NothingIsWrittenWithoutChanges()

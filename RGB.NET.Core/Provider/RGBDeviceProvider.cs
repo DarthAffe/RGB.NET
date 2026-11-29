@@ -255,7 +255,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     private protected virtual void OnStopped() { }
 
-    private void OnWriteFailed(IUpdateLoopQueue queue, UpdateResult result, int consecutiveFailures)
+    private void OnWriteFailed(UpdateQueue queue, UpdateResult result, int consecutiveFailures)
     {
         if (result == UpdateResult.SessionLost)
             ReportSessionLost();
@@ -656,7 +656,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
         entry.Descriptor = descriptor;
         CancelRemoveTimer(entry);
-        device.Rebind();
+        device.UpdateQueue.Rebind();
 
         ConnectionChangeReason reason = entry.DisconnectReason == ConnectionChangeReason.SessionLost ? ConnectionChangeReason.SessionRestored : ConnectionChangeReason.Rebound;
         DeviceConnectionState state = _isControlReleased ? DeviceConnectionState.Suspended : DeviceConnectionState.Connected;
@@ -967,7 +967,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     changes.AddConnectionChange(device.ChangeConnectionState(DeviceConnectionState.Suspended, ConnectionChangeReason.ControlReleased));
                 else if (!isReleased && (device.ConnectionState == DeviceConnectionState.Suspended))
                 {
-                    device.Flush();
+                    device.UpdateQueue.RequestFlush();
                     changes.AddConnectionChange(device.ChangeConnectionState(DeviceConnectionState.Connected, ConnectionChangeReason.ControlResumed));
                 }
             }

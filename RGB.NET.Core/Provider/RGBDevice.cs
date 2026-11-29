@@ -26,6 +26,11 @@ public abstract class RGBDevice : Placeable, IRGBDevice
 
     RGBDevice IRGBDevice.Implementation => this;
 
+    /// <summary>
+    /// Gets the queue writing this device.
+    /// </summary>
+    internal UpdateQueue UpdateQueue { get; }
+
     /// <inheritdoc />
     public DeviceId Id { get; }
 
@@ -60,13 +65,12 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     /// <inheritdoc />
     public TimeSpan? MinUpdateInterval
     {
-        get;
+        get => UpdateQueue.MinUpdateInterval;
         set
         {
             if (value < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(value), "The interval can't be negative.");
 
-            field = value;
-            OnMinUpdateIntervalChanged(value);
+            UpdateQueue.MinUpdateInterval = value;
         }
     }
 
@@ -90,13 +94,18 @@ public abstract class RGBDevice : Placeable, IRGBDevice
 
     #region Constructors
 
-    private protected RGBDevice(DeviceId id, IRGBDeviceInfo deviceInfo)
+    private protected RGBDevice(DeviceId id, IRGBDeviceInfo deviceInfo, UpdateQueue queue)
     {
         if (id == default) throw new ArgumentException("The device needs a valid id.", nameof(id));
         ArgumentNullException.ThrowIfNull(deviceInfo);
+        ArgumentNullException.ThrowIfNull(queue);
 
         this.Id = id;
         this.DeviceInfo = deviceInfo;
+        this.UpdateQueue = queue;
+
+        queue.Name = id.ToString();
+        queue.Device = this;
     }
 
     #endregion
@@ -116,26 +125,6 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     private protected abstract void OnLedsConfigured(SlotSet slots);
 
     /// <summary>
-    /// Called when <see cref="MinUpdateInterval"/> changed.
-    /// </summary>
-    /// <param name="interval">The new interval.</param>
-    private protected abstract void OnMinUpdateIntervalChanged(TimeSpan? interval);
-
-    /// <summary>
-    /// Hands the colors of a commit to the update queue, which updates the output and marks the changed LEDs.
-    /// </summary>
-    /// <param name="colors">The colors after the color corrections, one per slot.</param>
-    /// <param name="slots">The slots holding the output.</param>
-    /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
-    /// <returns>The number of slots whose output changed.</returns>
-    private protected abstract int CommitToQueue(ReadOnlySpan<Color> colors, SlotSet slots, bool flush);
-
-    /// <summary>
-    /// Disposes the update queue.
-    /// </summary>
-    private protected abstract void DisposeQueue();
-
-    /// <summary>
     /// Called once after the device was removed from its provider and its update queue was disposed.
     /// Devices release what they hold here, for example a HID stream.
     /// </summary>
@@ -148,7 +137,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     {
         if (Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
 
-        DisposeQueue();
+        UpdateQueue.Dispose();
         OnDisposed();
     }
 
@@ -276,7 +265,9 @@ public abstract class RGBDevice : Placeable, IRGBDevice
             colors = slots.Corrected;
         }
 
-        int changedCount = CommitToQueue(colors, slots, flush);
+        int changedCount = UpdateQueue.Commit(colors, slots.Output, flush);
+        if (flush || (changedCount > 0))
+            UpdateQueue.Signal();
 
         FrameCommitted?.Invoke(this, new DeviceFrameCommittedEventArgs(this, slots, flush, changedCount));
     }
@@ -312,7 +303,11 @@ public abstract class RGBDevice : Placeable, IRGBDevice
             ConnectionState = state;
         }
 
-        OnConnectionStateChanged(state);
+        if (state == DeviceConnectionState.Connected)
+            UpdateQueue.Resume();
+        else
+            UpdateQueue.Pause();
+
         return new DeviceConnectionChangedEventArgs(this, oldState, state, reason, exception);
     }
 
@@ -344,32 +339,6 @@ public abstract class RGBDevice : Placeable, IRGBDevice
             }
         }
     }
-
-    /// <summary>
-    /// Called after the <see cref="ConnectionState"/> changed, to pause or resume the update queue.
-    /// </summary>
-    /// <param name="state">The new state.</param>
-    private protected abstract void OnConnectionStateChanged(DeviceConnectionState state);
-
-    /// <summary>
-    /// Tells the update queue that the device got a new transport.
-    /// </summary>
-    private protected abstract void RebindQueue();
-
-    /// <summary>
-    /// Tells the update queue that the device got a new transport. The next write sends every LED.
-    /// </summary>
-    internal void Rebind() => RebindQueue();
-
-    /// <summary>
-    /// Sends the latest colors of all LEDs again with the next write.
-    /// </summary>
-    private protected abstract void FlushQueue();
-
-    /// <summary>
-    /// Sends the latest colors of all LEDs again with the next write, without waiting for a commit.
-    /// </summary>
-    internal void Flush() => FlushQueue();
 
     /// <summary>
     /// Changes the <see cref="Surface"/> if it's still the expected one.
@@ -457,15 +426,10 @@ public abstract class RGBDevice<TDeviceInfo, TKey> : RGBDevice, IRGBDevice<TDevi
     /// <param name="deviceInfo">The device-info of the device.</param>
     /// <param name="queue">The queue writing the device.</param>
     protected RGBDevice(DeviceId id, TDeviceInfo deviceInfo, UpdateQueue<TKey> queue)
-        : base(id, deviceInfo)
+        : base(id, deviceInfo, queue)
     {
-        ArgumentNullException.ThrowIfNull(queue);
-
         this.DeviceInfo = deviceInfo;
         this.Queue = queue;
-
-        Queue.Name = id.ToString();
-        Queue.Device = this;
     }
 
     #endregion
@@ -497,31 +461,6 @@ public abstract class RGBDevice<TDeviceInfo, TKey> : RGBDevice, IRGBDevice<TDevi
 
         Queue.Configure(slotSet.Output, slots.AsSpan(0, count), keys.AsSpan(0, count));
     }
-
-    private protected override void OnMinUpdateIntervalChanged(TimeSpan? interval) => Queue.MinUpdateInterval = interval;
-
-    private protected override int CommitToQueue(ReadOnlySpan<Color> colors, SlotSet slots, bool flush)
-    {
-        int changedCount = Queue.Commit(colors, slots.Output, flush);
-        if (flush || (changedCount > 0))
-            Queue.Signal();
-
-        return changedCount;
-    }
-
-    private protected override void DisposeQueue() => Queue.Dispose();
-
-    private protected override void OnConnectionStateChanged(DeviceConnectionState state)
-    {
-        if (state == DeviceConnectionState.Connected)
-            Queue.Resume();
-        else
-            Queue.Pause();
-    }
-
-    private protected override void RebindQueue() => Queue.Rebind();
-
-    private protected override void FlushQueue() => Queue.RequestFlush();
 
     #endregion
 }

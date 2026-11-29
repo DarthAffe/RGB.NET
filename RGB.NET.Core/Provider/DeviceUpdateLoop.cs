@@ -102,7 +102,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// <summary>
     /// Occurs on the loop thread after a write failed, with the result and the number of failures in a row. Handlers must not block.
     /// </summary>
-    internal event Action<IUpdateLoopQueue, UpdateResult, int>? WriteFailed;
+    internal event Action<UpdateQueue, UpdateResult, int>? WriteFailed;
 
     #endregion
 
@@ -134,7 +134,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// Adds the specified queue to this loop.
     /// </summary>
     /// <param name="queue">The queue to add.</param>
-    internal void Register(IUpdateLoopQueue queue)
+    internal void Register(UpdateQueue queue)
     {
         lock (_lock)
         {
@@ -151,7 +151,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// Removes the specified queue from this loop. Waits for a running write of the queue to finish.
     /// </summary>
     /// <param name="queue">The queue to remove.</param>
-    internal void Unregister(IUpdateLoopQueue queue)
+    internal void Unregister(UpdateQueue queue)
     {
         Entry? removed = null;
         lock (_lock)
@@ -173,7 +173,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// Resets the number of failed writes in a row of the specified queue. Waits for a running write of the queue to finish.
     /// </summary>
     /// <param name="queue">The queue to reset.</param>
-    internal void ResetFailures(IUpdateLoopQueue queue)
+    internal void ResetFailures(UpdateQueue queue)
     {
         foreach (Entry entry in _entries)
         {
@@ -296,7 +296,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
 
     private (long? due, bool isHeartbeat) GetNextWrite(Entry entry, long now)
     {
-        IUpdateLoopQueue queue = entry.Queue;
+        UpdateQueue queue = entry.Queue;
         if (queue.IsPaused) return (null, false);
 
         if (queue.HasPendingUpdate)
@@ -319,7 +319,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
 
     private void Write(Entry entry, bool isHeartbeat, long now)
     {
-        IUpdateLoopQueue queue = entry.Queue;
+        UpdateQueue queue = entry.Queue;
         entry.HasWritten = true;
         entry.LastWrite = now;
 
@@ -390,11 +390,11 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
 
     #endregion
 
-    private sealed class Entry(IUpdateLoopQueue queue)
+    private sealed class Entry(UpdateQueue queue)
     {
         #region Properties & Fields
 
-        public IUpdateLoopQueue Queue { get; } = queue;
+        public UpdateQueue Queue { get; } = queue;
         public Lock Gate { get; } = new();
         public bool IsRemoved { get; set; }
         public bool HasWritten { get; set; }
