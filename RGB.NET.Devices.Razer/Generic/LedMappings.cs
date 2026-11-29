@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.Razer;
 public static class LedMappings
 {
     /// <summary>
-    /// Gets the mapping for the full-size BlackWidow V4 Low-profile HyperSpeed (0x02CC).
+    /// Gets the mapping for the full-size BlackWidow V4 Low-profile HyperSpeed (wired 0x02CC and HyperSpeed dongle 0x02C9).
     /// </summary>
     public static LedMapping<int> BlackWidowV4LowProfileHyperSpeed { get; } = new()
     {
