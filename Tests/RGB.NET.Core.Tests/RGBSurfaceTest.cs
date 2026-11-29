@@ -50,7 +50,7 @@ public class RGBSurfaceTest
 
         surface.Update(UpdateFlags.SkipCommit);
 
-        Assert.AreEqual(new Core.Color(), device.Leds[0].Output);
+        Assert.AreEqual(new Core.Color(1, 0, 0, 0), device.Leds[0].Output);
         Assert.IsNull(device.TestQueue.Write());
     }
 

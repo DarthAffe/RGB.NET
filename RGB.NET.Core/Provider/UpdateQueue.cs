@@ -181,10 +181,11 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
     }
 
     /// <summary>
-    /// Rounds the colors to the <see cref="ColorResolution"/> and writes every one that differs from the output and has an alpha above 0 to the output.
+    /// Composites the colors over black, rounds them to the <see cref="ColorResolution"/> and writes every one that differs from the output to the output.
     /// The LEDs that changed are written with the next batch.
     /// </summary>
     /// <remarks>
+    /// A color with an alpha below 1 has its red, green and blue multiplied by the alpha, and its alpha set to 1, so the output is always opaque.
     /// A slot whose alpha rounds to 0 isn't driven and keeps its last output.
     /// </remarks>
     /// <param name="colors">The new colors, one per slot.</param>
@@ -203,15 +204,21 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
             ReadOnlySpan<Vector128<float>> next = MemoryMarshal.Cast<Color, Vector128<float>>(colors);
             Span<Vector128<float>> last = MemoryMarshal.Cast<Color, Vector128<float>>(output.AsSpan());
             Vector128<float> resolution = _resolution;
+            float alphaResolution = ColorResolution;
 
             int count = 0;
             for (int slot = 0; slot < next.Length; slot++)
             {
-                // dividing keeps 1 at exactly 1, so the queue gets the exact steps back by multiplying and rounding
-                Vector128<float> color = Vector128.Round(next[slot] * resolution) / resolution;
+                Vector128<float> requested = next[slot];
 
-                // alpha is the first component
-                if ((color.ToScalar() == 0) || Vector128.EqualsAll(color, last[slot])) continue;
+                // alpha is the first component, negative or NaN isn't driven either
+                float alpha = requested.ToScalar();
+                if (!(MathF.Round(alpha * alphaResolution) > 0)) continue;
+
+                // over black, the alpha of 1 survives the rounding exactly
+                // dividing keeps 1 at exactly 1, so the queue gets the exact steps back by multiplying and rounding
+                Vector128<float> color = Vector128.Round((requested * alpha).WithElement(0, 1.0f) * resolution) / resolution;
+                if (Vector128.EqualsAll(color, last[slot])) continue;
 
                 last[slot] = color;
                 count++;
@@ -365,9 +372,13 @@ public abstract class UpdateQueue<TKey> : IUpdateLoopQueue, IDisposable
             this.PendingDirty = new ulong[Bitset.GetWordCount(slots.Length)];
             this.WritingDirty = new ulong[PendingDirty.Length];
 
+            // a heartbeat before the first flush sends the output the device started with
             Entries.AsSpan().Fill(-1);
             for (int entry = 0; entry < Slots.Length; entry++)
+            {
                 Entries[Slots[entry]] = entry;
+                Colors[entry] = output[Slots[entry]];
+            }
         }
 
         #endregion

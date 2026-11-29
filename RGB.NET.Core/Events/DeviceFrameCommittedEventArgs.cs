@@ -24,7 +24,8 @@ public readonly ref struct DeviceFrameCommittedEventArgs
     public LedCollection Leds { get; }
 
     /// <summary>
-    /// Gets the colors handed to the update queue, one per slot, after the color corrections and rounded to the resolution of the device.
+    /// Gets the colors handed to the update queue, one per slot, after the color corrections, composited over black and rounded to the resolution of the device.
+    /// They are always opaque.
     /// </summary>
     public ReadOnlySpan<Color> Output { get; }
 

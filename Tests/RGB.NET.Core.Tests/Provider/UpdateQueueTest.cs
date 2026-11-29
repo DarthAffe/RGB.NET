@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.Intrinsics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Provider;
 
@@ -121,6 +122,43 @@ public class UpdateQueueTest
 
         Assert.IsFalse(queue.HasPendingUpdate);
         CollectionAssert.AreEqual(new[] { RED, default, GREEN, default }, queue.Output);
+    }
+
+    [TestMethod]
+    public void TranslucentColorsAreCompositedOverBlack()
+    {
+        TestQueue queue = CreateQueue();
+
+        Assert.AreEqual(3, Commit(queue, (0, new Core.Color(0.5f, 1, 0.5f, 0)), (1, new Core.Color(0.2f, 1, 1, 1)), (2, RED)));
+        queue.Process(false);
+
+        Core.Color[] expected = [Core.Color.FromRgb(128, 64, 0), Core.Color.FromRgb(51, 51, 51), RED];
+        CollectionAssert.AreEqual(expected, queue.Output[..3]);
+        CollectionAssert.AreEqual(expected, queue.Batches.Single().Changed.Select(x => x.Color).ToArray());
+        Assert.IsTrue(queue.Output[..3].All(x => x.A == 1));
+
+        // the same color at another alpha is a different output
+        Assert.AreEqual(1, Commit(queue, (2, new Core.Color(0.5f, 1, 0, 0))));
+        Assert.AreEqual(Core.Color.FromRgb(128, 0, 0), queue.Output[2]);
+    }
+
+    [TestMethod]
+    public void AlphaThatRoundsToZeroIsNotDriven()
+    {
+        TestQueue queue = CreateQueue();
+        Commit(queue, (0, RED), (1, RED), (2, RED), (3, RED));
+        queue.Process(false);
+
+        Core.Color negative = Core.Color.FromVector128(Vector128.Create(-1f, 0, 1, 0));
+        Core.Color nan = Core.Color.FromVector128(Vector128.Create(float.NaN, 0, 1, 0));
+        Assert.AreEqual(0, Commit(queue, (0, new Core.Color(0, 0, 1, 0)), (1, new Core.Color(0.001f, 0, 1, 0)), (2, negative), (3, nan)));
+
+        Assert.IsFalse(queue.HasPendingUpdate);
+        CollectionAssert.AreEqual(new[] { RED, RED, RED, RED }, queue.Output);
+
+        // the smallest alpha step is driven
+        Assert.AreEqual(1, Commit(queue, (1, new Core.Color(0.003f, 1, 1, 0))));
+        Assert.AreEqual(Core.Color.FromRgb(1, 1, 0), queue.Output[1]);
     }
 
     [TestMethod]

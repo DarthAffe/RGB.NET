@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core.Provider;
 using RGB.NET.Core.Tests.TestDevices;
 
 namespace RGB.NET.Core.Tests.Provider;
@@ -16,6 +17,12 @@ public class RGBDeviceTest
     {
         public void Apply(Span<Core.Color> colors) => colors.Multiply(0.5f);
     }
+
+    #endregion
+
+    #region Constants
+
+    private static readonly Core.Color BLACK = new(1, 0, 0, 0);
 
     #endregion
 
@@ -258,14 +265,14 @@ public class RGBDeviceTest
 
         int[] changed = [0, 3, 9, 31, 63, 64, 66, 69];
         foreach (int slot in changed)
-            device.Leds[slot].Color = new Core.Color(1, 0, 0, slot / 100f);
+            device.Leds[slot].Color = new Core.Color(1, 0, 0, (slot + 1) / 100f);
         device.Commit(false);
         TestBatch batch = device.TestQueue.Write();
 
         Assert.IsFalse(batch.IsFlush);
         CollectionAssert.AreEqual(changed, batch.Changed.Select(x => x.Slot).ToArray());
         foreach (int slot in changed)
-            Assert.AreEqual(Snap(new Core.Color(1, 0, 0, slot / 100f)), device.Leds[slot].Output);
+            Assert.AreEqual(Snap(new Core.Color(1, 0, 0, (slot + 1) / 100f)), device.Leds[slot].Output);
     }
 
     [TestMethod]
@@ -330,7 +337,7 @@ public class RGBDeviceTest
         Assert.IsNull(device.TestQueue.Write());
         Assert.AreEqual(red, device.Leds[1].Output);
         Assert.AreEqual(red, device.Leds[17].Output);
-        Assert.AreEqual(default(Core.Color), device.Leds[2].Output);
+        Assert.AreEqual(BLACK, device.Leds[2].Output);
 
         device.RequestFlush();
         device.Commit(false);
@@ -338,6 +345,28 @@ public class RGBDeviceTest
         Assert.IsTrue(batch.IsFlush);
         Assert.AreEqual(red, batch.Colors[1]);
         Assert.AreEqual(red, batch.Colors[17]);
+    }
+
+    [TestMethod]
+    public void UndrivenLedsAreOpaqueBlack()
+    {
+        TestDevice device = TestDevice.CreateRow(2);
+
+        // a heartbeat before the first commit
+        Assert.AreEqual(UpdateResult.Ok, device.TestQueue.Process(true));
+        CollectionAssert.AreEqual(new[] { BLACK, BLACK }, device.TestQueue.Batches.Single().Colors);
+
+        device.Leds[1].Color = new Core.Color(0.5f, 1, 0, 0);
+        device.Commit(false);
+        TestBatch batch = device.TestQueue.Write();
+
+        Assert.IsTrue(batch.IsFlush);
+        CollectionAssert.AreEqual(new[] { BLACK, Core.Color.FromRgb(128, 0, 0) }, batch.Colors);
+        Assert.AreEqual(BLACK, device.Leds[0].Output);
+
+        device.ConfigureLeds(leds => leds.Add(LedId.Keyboard_A, new Point(), new Size(1)));
+        Assert.AreEqual(Core.Color.FromRgb(128, 0, 0), device.Leds[1].Output);
+        Assert.AreEqual(BLACK, device.Leds[2].Output);
     }
 
     [TestMethod]
@@ -361,7 +390,7 @@ public class RGBDeviceTest
 
         Assert.IsTrue(events[0].IsFlush);
         Assert.AreEqual(1, events[0].ChangedCount);
-        CollectionAssert.AreEqual(new[] { default, new Core.Color(1, 0, 0, 1), default }, events[0].Output);
+        CollectionAssert.AreEqual(new[] { BLACK, new Core.Color(1, 0, 0, 1), BLACK }, events[0].Output);
 
         Assert.IsFalse(events[1].IsFlush);
         Assert.AreEqual(0, events[1].ChangedCount);

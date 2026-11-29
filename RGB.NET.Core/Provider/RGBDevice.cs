@@ -257,7 +257,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     /// Applies the color corrections to the requested colors and hands the slots whose output changed to the update queue.
     /// </summary>
     /// <remarks>
-    /// The colors are rounded to the resolution of the queue first, so changes the device can't show aren't sent.
+    /// The colors are composited over black and rounded to the resolution of the queue first, so changes the device can't show aren't sent.
     /// A slot whose alpha rounds to 0 isn't driven and keeps its last output.
     /// </remarks>
     /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>

@@ -64,6 +64,7 @@ public sealed class Led : Placeable
     /// Gets or sets the <see cref="Core.Color"/> requested for the next update. Setting it overwrites the previous value, it isn't blended.
     /// </summary>
     /// <remarks>
+    /// The device shows the color composited over black. A color whose alpha rounds to 0 isn't driven, the LED keeps its last <see cref="Output"/>.
     /// A LED that isn't part of its device returns <see cref="Color.Transparent"/> and ignores new values.
     /// </remarks>
     public Color Color
@@ -86,8 +87,11 @@ public sealed class Led : Placeable
     }
 
     /// <summary>
-    /// Gets the last value handed to the device, after the color corrections and rounded to the resolution of the device.
+    /// Gets the last value handed to the device, after the color corrections, composited over black and rounded to the resolution of the device.
     /// </summary>
+    /// <remarks>
+    /// It's always opaque, and opaque black until the LED was driven. A LED that isn't part of its device returns <c>default</c>.
+    /// </remarks>
     public Color Output
     {
         get

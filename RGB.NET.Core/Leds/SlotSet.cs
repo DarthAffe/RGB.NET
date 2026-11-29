@@ -1,4 +1,6 @@
-﻿namespace RGB.NET.Core;
+﻿using System;
+
+namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents one configuration of the LEDs of a device together with the arrays holding one entry per slot.
@@ -31,8 +33,9 @@ internal sealed class SlotSet
     public Color[] Corrected { get; }
 
     /// <summary>
-    /// Gets the last colors handed to the update queue, after the color corrections and rounded to its resolution.
+    /// Gets the last colors handed to the update queue, after the color corrections, composited over black and rounded to its resolution.
     /// It's only written by the update queue under its lock, which reads the colors to send from it.
+    /// New slots start as opaque black, so a flush before the first driven color sends black.
     /// </summary>
     public Color[] Output { get; }
 
@@ -55,6 +58,8 @@ internal sealed class SlotSet
         this.Requested = new Color[leds.Count];
         this.Corrected = new Color[leds.Count];
         this.Output = new Color[leds.Count];
+
+        Array.Fill(Output, new Color(1, 0, 0, 0));
     }
 
     #endregion
