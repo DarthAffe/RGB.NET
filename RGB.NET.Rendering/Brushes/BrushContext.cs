@@ -1,13 +1,14 @@
 // ReSharper disable MemberCanBePrivate.Global
 
+using System;
 using RGB.NET.Core;
 
 namespace RGB.NET.Rendering;
 
 /// <summary>
-/// Represents the information a <see cref="IBrush"/> is rendered with.
+/// Represents the information a <see cref="IBrush"/> is rendered with. It's only valid during the call it's passed to.
 /// </summary>
-public readonly struct BrushContext
+public readonly ref struct BrushContext
 {
     #region Properties & Fields
 
@@ -22,19 +23,39 @@ public readonly struct BrushContext
     /// </summary>
     public FrameTime Time { get; }
 
+    /// <summary>
+    /// Gets the <see cref="RenderTarget.Rectangle"/> of every target normalized to the <see cref="Area"/>, in the order of the targets.
+    /// (0, 0, 1, 1) is the whole area.
+    /// </summary>
+    /// <remarks>
+    /// It's empty if the caller doesn't provide them. Brushes that need them calculate them with <see cref="Rectangle.NormalizeTo"/> then.
+    /// </remarks>
+    public ReadOnlySpan<Rectangle> NormalizedRectangles { get; }
+
     #endregion
 
     #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="BrushContext"/> struct without normalized rectangles.
+    /// </summary>
+    /// <param name="area">The area the brush is rendered in.</param>
+    /// <param name="time">The timing of the rendered frame.</param>
+    public BrushContext(Rectangle area, FrameTime time)
+        : this(area, time, [])
+    { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="BrushContext"/> struct.
     /// </summary>
     /// <param name="area">The area the brush is rendered in.</param>
     /// <param name="time">The timing of the rendered frame.</param>
-    public BrushContext(Rectangle area, FrameTime time)
+    /// <param name="normalizedRectangles">The rectangle of every target normalized to the area, in the order of the targets.</param>
+    public BrushContext(Rectangle area, FrameTime time, ReadOnlySpan<Rectangle> normalizedRectangles)
     {
         this.Area = area;
         this.Time = time;
+        this.NormalizedRectangles = normalizedRectangles;
     }
 
     #endregion

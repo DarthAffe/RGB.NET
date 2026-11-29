@@ -14,7 +14,7 @@ namespace RGB.NET.Rendering;
 /// </summary>
 /// <remarks>
 /// The groups are drawn in ascending <see cref="LedGroup.ZIndex"/>.
-/// The targets of a group are cached until its LEDs, the layout of the surface or the <see cref="IBrush.Mode"/> changed, so a frame that changes nothing doesn't allocate.
+/// The targets of a group and their rectangles normalized to the area are cached until its LEDs, the layout of the surface or the <see cref="IBrush.Mode"/> changed, so a frame that changes nothing doesn't allocate.
 /// </remarks>
 public sealed class LedGroupRenderer : ISurfaceRenderer
 {
@@ -97,7 +97,7 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
             _results = new Color[count];
 
         Span<Color> results = _results.AsSpan(0, count);
-        brush.Render(new BrushContext(entry.Area, context.Time), entry.Targets, results);
+        brush.Render(new BrushContext(entry.Area, context.Time, entry.NormalizedRectangles), entry.Targets, results);
 
         float opacity = group.Opacity;
         if (opacity < 1)
@@ -115,10 +115,7 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
                 continue;
             }
 
-            ReadOnlySpan<int> slots = entry.Slots.AsSpan(run.Start, run.Count);
-            ReadOnlySpan<Color> runResults = results.Slice(run.Start, run.Count);
-            for (int i = 0; i < slots.Length; i++)
-                ColorBlend.Apply(blendMode, ref colors[slots[i]], runResults[i]);
+            ColorBlend.Apply(blendMode, colors, entry.Slots.AsSpan(run.Start, run.Count), results.Slice(run.Start, run.Count));
         }
     }
 
@@ -165,6 +162,7 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
         public LedGroup Group { get; } = group;
 
         public RenderTarget[] Targets { get; private set; } = [];
+        public Rectangle[] NormalizedRectangles { get; private set; } = [];
         public int[] Slots { get; private set; } = [];
         public DeviceRun[] Runs { get; private set; } = [];
         public Rectangle Area { get; private set; }
@@ -214,12 +212,13 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
             }
 
             RenderTarget[] targets = new RenderTarget[count];
+            Rectangle[] normalizedRectangles = new Rectangle[count];
             int[] slots = new int[count];
             List<DeviceRun> runs = [];
 
             Rectangle bounds = count == 0 ? new Rectangle() : new Rectangle(devices.SelectMany(x => x.targets).Select(x => x.led.AbsoluteBoundary));
             Point offset = _mode == RenderMode.Relative ? new Point(-bounds.Location.X, -bounds.Location.Y) : new Point();
-            Area = _mode == RenderMode.Relative ? new Rectangle(bounds.Size) : surface.Boundary;
+            Rectangle area = _mode == RenderMode.Relative ? new Rectangle(bounds.Size) : surface.Boundary;
 
             int index = 0;
             foreach ((IRGBDevice device, LedCollection deviceLeds, List<(Led led, int slot)> deviceTargets) in devices)
@@ -229,13 +228,17 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
                 runs.Add(new DeviceRun(device, deviceLeds, index, deviceTargets.Count));
                 foreach ((Led led, int slot) in deviceTargets)
                 {
-                    targets[index] = new RenderTarget(led, led.AbsoluteBoundary.Translate(offset));
+                    Rectangle rectangle = led.AbsoluteBoundary.Translate(offset);
+                    targets[index] = new RenderTarget(led, rectangle);
+                    normalizedRectangles[index] = rectangle.NormalizeTo(area);
                     slots[index] = slot;
                     index++;
                 }
             }
 
+            Area = area;
             Targets = targets;
+            NormalizedRectangles = normalizedRectangles;
             Slots = slots;
             Runs = [.. runs];
         }

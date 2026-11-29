@@ -10,12 +10,12 @@ namespace RGB.NET.Rendering.Tests.Brushes;
 public class BrushTest
 {
     private static readonly Color RED = new(1f, 1, 0, 0);
-    private static readonly BrushContext CONTEXT = new(new Rectangle(0, 0, 10, 10), TestTime.Frame(1));
+    private static BrushContext Context => new(new Rectangle(0, 0, 10, 10), TestTime.Frame(1));
 
     private static Color[] Render(IBrush brush, int count = 3)
     {
         Color[] results = new Color[count];
-        brush.Render(CONTEXT, new RenderTarget[count], results);
+        brush.Render(Context, new RenderTarget[count], results);
         return results;
     }
 
@@ -23,14 +23,14 @@ public class BrushTest
     public void RenderWritesOneColorPerTarget()
     {
         Color[] results = new Color[5];
-        new TestBrush(RED).Render(CONTEXT, new RenderTarget[3], results);
+        new TestBrush(RED).Render(Context, new RenderTarget[3], results);
 
         CollectionAssert.AreEqual(new[] { RED, RED, RED, default, default }, results);
     }
 
     [TestMethod]
     public void RenderThrowsIfResultsAreTooShort()
-        => Assert.ThrowsExactly<ArgumentException>(() => new TestBrush(RED).Render(CONTEXT, new RenderTarget[3], new Color[2]));
+        => Assert.ThrowsExactly<ArgumentException>(() => new TestBrush(RED).Render(Context, new RenderTarget[3], new Color[2]));
 
     [TestMethod]
     public void DecoratorsAreAppliedInAscendingOrder()

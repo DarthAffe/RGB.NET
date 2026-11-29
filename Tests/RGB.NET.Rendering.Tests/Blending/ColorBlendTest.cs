@@ -9,6 +9,8 @@ public class ColorBlendTest
 {
     private static readonly Color BACKGROUND = new(1, 0.5f, 0.2f, 0);
     private static readonly Color FOREGROUND = new(1, 0.3f, 0.9f, 0.4f);
+    private static readonly Color[] DESTINATIONS = [BACKGROUND, Color.Transparent, new(0.5f, 0.1f, 0.6f, 0.9f), new(1f, 1, 1, 1)];
+    private static readonly Color[] SOURCES = [FOREGROUND, FOREGROUND.WithAlpha(0), new(0.3f, 0.8f, 0.2f, 0.5f), new(1f, 0, 0, 0)];
 
     private static Color Blend(BlendMode mode, Color destination, Color source)
     {
@@ -68,4 +70,49 @@ public class ColorBlendTest
     [TestMethod]
     public void InvalidModeThrows()
         => Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => Blend((BlendMode)42, BACKGROUND, FOREGROUND));
+
+    [TestMethod]
+    [DataRow(BlendMode.Normal)]
+    [DataRow(BlendMode.Replace)]
+    [DataRow(BlendMode.Add)]
+    [DataRow(BlendMode.Multiply)]
+    [DataRow(BlendMode.Screen)]
+    [DataRow(BlendMode.Lighten)]
+    [DataRow(BlendMode.Darken)]
+    public void SpansBlendLikeSingleColors(BlendMode mode)
+    {
+        Color[] destination = [.. DESTINATIONS];
+        ColorBlend.Apply(mode, destination, SOURCES);
+
+        for (int i = 0; i < destination.Length; i++)
+            Assert.AreEqual(Blend(mode, DESTINATIONS[i], SOURCES[i]), destination[i], $"Index {i}");
+    }
+
+    [TestMethod]
+    [DataRow(BlendMode.Normal)]
+    [DataRow(BlendMode.Replace)]
+    [DataRow(BlendMode.Add)]
+    [DataRow(BlendMode.Multiply)]
+    [DataRow(BlendMode.Screen)]
+    [DataRow(BlendMode.Lighten)]
+    [DataRow(BlendMode.Darken)]
+    public void IndicesBlendLikeSingleColors(BlendMode mode)
+    {
+        int[] indices = [3, 0, 2];
+        Color[] destination = [.. DESTINATIONS];
+        ColorBlend.Apply(mode, destination, indices, SOURCES.AsSpan(0, 3));
+
+        Assert.AreEqual(Blend(mode, DESTINATIONS[3], SOURCES[0]), destination[3]);
+        Assert.AreEqual(Blend(mode, DESTINATIONS[0], SOURCES[1]), destination[0]);
+        Assert.AreEqual(Blend(mode, DESTINATIONS[2], SOURCES[2]), destination[2]);
+        Assert.AreEqual(DESTINATIONS[1], destination[1]);
+    }
+
+    [TestMethod]
+    public void ShorterDestinationThrows()
+        => Assert.ThrowsExactly<ArgumentException>(() => ColorBlend.Apply(BlendMode.Normal, new Color[1], SOURCES));
+
+    [TestMethod]
+    public void InvalidModeThrowsForSpans()
+        => Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => ColorBlend.Apply((BlendMode)42, new Color[1], new Color[1]));
 }

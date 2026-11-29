@@ -57,6 +57,14 @@ public sealed class TextureBrush : Brush
     protected override void RenderCore(in BrushContext context, ReadOnlySpan<RenderTarget> targets, Span<Color> results)
     {
         ITexture texture = Texture;
+
+        ReadOnlySpan<Rectangle> normalizedRectangles = context.NormalizedRectangles;
+        if (normalizedRectangles.Length == targets.Length)
+        {
+            texture.Sample(normalizedRectangles, results);
+            return;
+        }
+
         Rectangle area = context.Area;
 
         Span<Rectangle> normalizedAreas = stackalloc Rectangle[CHUNK_SIZE];

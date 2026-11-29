@@ -178,6 +178,22 @@ public class LedGroupRendererTest
     }
 
     [TestMethod]
+    public void NormalizedRectanglesArePassedToTheBrush()
+    {
+        (RGBSurface surface, TestDevice device) = CreateSurface();
+        device.Location = new Point(100, 50);
+        RecordingBrush brush = new(RED);
+        _ = new ListLedGroup(surface, [device.Leds[1], device.Leds[2]]) { Brush = brush };
+
+        Render(surface);
+        CollectionAssert.AreEqual(new[] { new Rectangle(0, 0, 0.5f, 1), new Rectangle(0.5f, 0, 0.5f, 1) }, brush.NormalizedRectangles);
+
+        brush.Mode = RenderMode.Absolute;
+        Render(surface);
+        CollectionAssert.AreEqual(new[] { new Rectangle(1 / 3.0f, 0, 1 / 3.0f, 1), new Rectangle(2 / 3.0f, 0, 1 / 3.0f, 1) }, brush.NormalizedRectangles);
+    }
+
+    [TestMethod]
     public void RelativeModeRendersInGroupBounds()
     {
         (RGBSurface surface, TestDevice device) = CreateSurface();

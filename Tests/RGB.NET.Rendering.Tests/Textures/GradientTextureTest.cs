@@ -80,6 +80,22 @@ public class GradientTextureTest
     }
 
     [TestMethod]
+    public void TextureBrushSamplesTheProvidedNormalizedRectanglesAtOnce()
+    {
+        RecordingTexture texture = new();
+        TextureBrush brush = new(texture);
+        RenderTarget[] targets = new RenderTarget[100];
+        Rectangle[] normalized = new Rectangle[100];
+        for (int i = 0; i < normalized.Length; i++)
+            normalized[i] = new Rectangle(i / 100.0f, 0, 0.01f, 1);
+
+        brush.Render(new BrushContext(new Rectangle(0, 0, 10, 10), TestTime.Frame(1), normalized), targets, new Color[100]);
+
+        Assert.AreEqual(1, texture.SampleCalls);
+        CollectionAssert.AreEqual(normalized, texture.Areas);
+    }
+
+    [TestMethod]
     public void TextureBrushRendersMoreTargetsThanOneChunk()
     {
         TextureBrush brush = new(new LinearGradientTexture(CreateOffsetGradient()));
@@ -111,12 +127,19 @@ public class GradientTextureTest
     private sealed class RecordingTexture : ITexture
     {
         public List<Rectangle> Areas { get; } = [];
-        public Size Size => new(1, 1);
+        public int SampleCalls { get; private set; }
 
         public Color Sample(in Rectangle normalizedArea)
         {
             Areas.Add(normalizedArea);
             return default;
+        }
+
+        public void Sample(ReadOnlySpan<Rectangle> normalizedAreas, Span<Color> results)
+        {
+            SampleCalls++;
+            foreach (Rectangle area in normalizedAreas)
+                Areas.Add(area);
         }
     }
 

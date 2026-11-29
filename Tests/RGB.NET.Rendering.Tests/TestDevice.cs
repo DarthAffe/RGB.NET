@@ -60,6 +60,7 @@ internal sealed class RecordingBrush(Color color) : Brush
 {
     public Rectangle Area { get; private set; }
     public List<(Led Led, Rectangle Rectangle)> Targets { get; } = [];
+    public Rectangle[] NormalizedRectangles { get; private set; } = [];
     public int AdvanceCount { get; private set; }
     public bool Throw { get; set; }
 
@@ -70,6 +71,7 @@ internal sealed class RecordingBrush(Color color) : Brush
         if (Throw) throw new InvalidOperationException("Test");
 
         Area = context.Area;
+        NormalizedRectangles = context.NormalizedRectangles.ToArray();
         Targets.Clear();
         foreach (RenderTarget target in targets)
             Targets.Add((target.Led, target.Rectangle));
