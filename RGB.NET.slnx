@@ -6,6 +6,7 @@
     <Project Path="RGB.NET.Devices.Debug/RGB.NET.Devices.Debug.csproj" />
     <Project Path="RGB.NET.Devices.Logitech/RGB.NET.Devices.Logitech.csproj" />
     <Project Path="RGB.NET.Devices.Razer/RGB.NET.Devices.Razer.csproj" />
+    <Project Path="RGB.NET.Devices.SteelSeries/RGB.NET.Devices.SteelSeries.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/RGB.NET.Core.Tests/RGB.NET.Core.Tests.csproj" />

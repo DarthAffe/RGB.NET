@@ -4,7 +4,7 @@ namespace RGB.NET.Devices.SteelSeries;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a generic information for a SteelSeries-<see cref="T:RGB.NET.Core.IRGBDevice" />.
+/// Represents a generic information for a SteelSeries-<see cref="IRGBDevice" />.
 /// </summary>
 public sealed class SteelSeriesRGBDeviceInfo : IRGBDeviceInfo
 {
@@ -17,13 +17,10 @@ public sealed class SteelSeriesRGBDeviceInfo : IRGBDeviceInfo
     public string DeviceName { get; }
 
     /// <inheritdoc />
-    public string Manufacturer => "SteelSeries";
+    public string Manufacturer { get; }
 
     /// <inheritdoc />
     public string Model { get; }
-
-    /// <inheritdoc />
-    public object? LayoutMetadata { get; set; }
 
     /// <summary>
     /// Gets the type of this device used in the SDK.
@@ -37,16 +34,15 @@ public sealed class SteelSeriesRGBDeviceInfo : IRGBDeviceInfo
     /// <summary>
     /// Internal constructor of managed <see cref="SteelSeriesRGBDeviceInfo"/>.
     /// </summary>
-    /// <param name="deviceType">The type of the <see cref="IRGBDevice"/>.</param>
-    /// <param name="model">The represented device model.</param>
-    /// <param name="steelSeriesDeviceType">The type of this device used in the SDK.</param>
-    internal SteelSeriesRGBDeviceInfo(RGBDeviceType deviceType, string model, SteelSeriesDeviceType steelSeriesDeviceType)
+    /// <param name="descriptor">The description of the device.</param>
+    /// <param name="deviceName">The unique name of the device.</param>
+    internal SteelSeriesRGBDeviceInfo(SteelSeriesDeviceDescriptor descriptor, string deviceName)
     {
-        this.DeviceType = deviceType;
-        this.Model = model;
-        this.SteelSeriesDeviceType = steelSeriesDeviceType;
-
-        DeviceName = DeviceHelper.CreateDeviceName(Manufacturer, Model);
+        this.DeviceType = descriptor.DeviceType;
+        this.DeviceName = deviceName;
+        this.Manufacturer = descriptor.Manufacturer;
+        this.Model = descriptor.Model;
+        this.SteelSeriesDeviceType = descriptor.SteelSeriesDeviceType;
     }
 
     #endregion

@@ -10,7 +10,7 @@ public static class LedMappings
     /// <summary>
     /// Gets the uk-mapping for keyboards.
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> KeyboardMappingUk { get; } = new()
+    public static LedMapping<SteelSeriesLedId> KeyboardMappingUk { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Logo, SteelSeriesLedId.Logo },
         { LedId.Keyboard_Escape, SteelSeriesLedId.Escape },
@@ -119,12 +119,12 @@ public static class LedMappings
         { LedId.Keyboard_Num3, SteelSeriesLedId.Keypad3 },
         { LedId.Keyboard_Num0, SteelSeriesLedId.Keypad0 },
         { LedId.Keyboard_NumPeriodAndDelete, SteelSeriesLedId.KeypadPeriod }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the uk-tkl-mapping for keyboards.
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> KeyboardTklMappingUk { get; } = new()
+    public static LedMapping<SteelSeriesLedId> KeyboardTklMappingUk { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Logo, SteelSeriesLedId.Logo },
         { LedId.Keyboard_Escape, SteelSeriesLedId.Escape },
@@ -215,12 +215,12 @@ public static class LedMappings
         { LedId.Keyboard_ArrowLeft, SteelSeriesLedId.LeftArrow },
         { LedId.Keyboard_ArrowDown, SteelSeriesLedId.DownArrow },
         { LedId.Keyboard_ArrowRight, SteelSeriesLedId.RightArrow }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the uk-notebook-mapping for keyboards.
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> KeyboardNotebookMappingUk { get; } = new()
+    public static LedMapping<SteelSeriesLedId> KeyboardNotebookMappingUk { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Logo, SteelSeriesLedId.Logo },
         { LedId.Keyboard_Escape, SteelSeriesLedId.Escape },
@@ -313,13 +313,13 @@ public static class LedMappings
         { LedId.Keyboard_ArrowRight, SteelSeriesLedId.RightArrow },
         { LedId.Keyboard_Function, SteelSeriesLedId.Fn },
         { LedId.Keyboard_Custom1, SteelSeriesLedId.Power },
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for GE78HX keyboards.
     /// </summary>
     // ReSharper disable once InconsistentNaming
-    public static LedMapping<SteelSeriesLedId> KeyboardMSIGE78Mapping { get; } = new()
+    public static LedMapping<SteelSeriesLedId> KeyboardMSIGE78Mapping { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Keyboard_Escape, SteelSeriesLedId.Escape },
         { LedId.Keyboard_F1, SteelSeriesLedId.F1 },
@@ -420,39 +420,39 @@ public static class LedMappings
         { LedId.Keyboard_Num0, SteelSeriesLedId.Keypad0 },
         { LedId.Keyboard_NumPeriodAndDelete, SteelSeriesLedId.KeypadPeriod },
         { LedId.Keyboard_NumEnter, SteelSeriesLedId.KeypadEnter },
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for one-zone mice.
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> MouseOneZone { get; } = new()
+    public static LedMapping<SteelSeriesLedId> MouseOneZone { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Mouse1, SteelSeriesLedId.ZoneOne }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for two-zone mice.
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> MouseTwoZone { get; } = new()
+    public static LedMapping<SteelSeriesLedId> MouseTwoZone { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Mouse1, SteelSeriesLedId.ZoneOne },
         { LedId.Mouse2, SteelSeriesLedId.ZoneTwo }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for three-zone mice.
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> MouseThreeZone { get; } = new()
+    public static LedMapping<SteelSeriesLedId> MouseThreeZone { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Mouse1, SteelSeriesLedId.ZoneOne },
         { LedId.Mouse2, SteelSeriesLedId.ZoneTwo },
         { LedId.Mouse3, SteelSeriesLedId.ZoneThree }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for eight-zone mice.
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> MouseEightZone { get; } = new()
+    public static LedMapping<SteelSeriesLedId> MouseEightZone { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Mouse1, SteelSeriesLedId.ZoneOne },
         { LedId.Mouse2, SteelSeriesLedId.ZoneTwo },
@@ -462,12 +462,12 @@ public static class LedMappings
         { LedId.Mouse6, SteelSeriesLedId.ZoneSix },
         { LedId.Mouse7, SteelSeriesLedId.ZoneSeven },
         { LedId.Mouse8, SteelSeriesLedId.ZoneEight }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for ten-zone mice.
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> MouseTenZone { get; } = new()
+    public static LedMapping<SteelSeriesLedId> MouseTenZone { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Mouse1, SteelSeriesLedId.ZoneOne },
         { LedId.Mouse2, SteelSeriesLedId.ZoneTwo },
@@ -479,21 +479,21 @@ public static class LedMappings
         { LedId.Mouse8, SteelSeriesLedId.ZoneEight },
         { LedId.Mouse9, SteelSeriesLedId.ZoneNine },
         { LedId.Mouse10, SteelSeriesLedId.ZoneTen }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for two-zone headsets.
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> HeadsetTwoZone { get; } = new()
+    public static LedMapping<SteelSeriesLedId> HeadsetTwoZone { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Headset1, SteelSeriesLedId.ZoneOne },
         { LedId.Headset2, SteelSeriesLedId.ZoneTwo }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for twelve-zone mousepads
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> MousepadTwelveZone { get; } = new()
+    public static LedMapping<SteelSeriesLedId> MousepadTwelveZone { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Mousepad1, SteelSeriesLedId.ZoneOne },
         { LedId.Mousepad2, SteelSeriesLedId.ZoneTwo },
@@ -507,21 +507,21 @@ public static class LedMappings
         { LedId.Mousepad10, SteelSeriesLedId.ZoneTen },
         { LedId.Mousepad11, SteelSeriesLedId.ZoneEleven },
         { LedId.Mousepad12, SteelSeriesLedId.ZoneTwelve },
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for two-zone mousepads
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> MousepadTwoZone { get; } = new()
+    public static LedMapping<SteelSeriesLedId> MousepadTwoZone { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Mousepad1, SteelSeriesLedId.ZoneOne },
         { LedId.Mousepad2, SteelSeriesLedId.ZoneTwo }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for 103-zone led strip devices (monitor).
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> MonitorOnehundredandthreeZone { get; } = new()
+    public static LedMapping<SteelSeriesLedId> MonitorOnehundredandthreeZone { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.LedStripe1, SteelSeriesLedId.ZoneOne },
         { LedId.LedStripe2, SteelSeriesLedId.ZoneTwo },
@@ -626,12 +626,12 @@ public static class LedMappings
         { LedId.LedStripe101, SteelSeriesLedId.ZoneOneHundredOne },
         { LedId.LedStripe102, SteelSeriesLedId.ZoneOneHundredTwo },
         { LedId.LedStripe103, SteelSeriesLedId.ZoneOneHundredThree }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for 10-zone kayboard.
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> KeyboardTenZone { get; } = new()
+    public static LedMapping<SteelSeriesLedId> KeyboardTenZone { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Keyboard_Custom1, SteelSeriesLedId.ZoneOne },
         { LedId.Keyboard_Custom2, SteelSeriesLedId.ZoneTwo },
@@ -643,16 +643,16 @@ public static class LedMappings
         { LedId.Keyboard_Custom8, SteelSeriesLedId.ZoneEight },
         { LedId.Keyboard_Custom9, SteelSeriesLedId.ZoneNine },
         { LedId.Keyboard_Custom10, SteelSeriesLedId.ZoneTen }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for 4-zone speakers.
     /// </summary>
-    public static LedMapping<SteelSeriesLedId> SpeakerFourZone { get; } = new()
+    public static LedMapping<SteelSeriesLedId> SpeakerFourZone { get; } = new LedMapping<SteelSeriesLedId>
     {
         { LedId.Speaker1, SteelSeriesLedId.ZoneOne },
         { LedId.Speaker2, SteelSeriesLedId.ZoneTwo },
         { LedId.Speaker3, SteelSeriesLedId.ZoneThree },
         { LedId.Speaker4, SteelSeriesLedId.ZoneFour },
-    };
+    }.Freeze();
 }
