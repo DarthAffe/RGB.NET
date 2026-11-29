@@ -35,7 +35,12 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
     public Func<ValueTask> OnRelease { get; set; }
     public Func<ValueTask> OnResume { get; set; }
 
+    // not part of Calls, it runs on the loop thread whenever a write succeeded
+    public Action<int> PassCompleted { get; set; }
+
     protected override TimeSpan DefaultMinUpdateInterval => DefaultInterval;
+
+    protected override void OnUpdatePassCompleted(int group) => PassCompleted?.Invoke(group);
     protected override bool SupportsControlHandoffCore => SupportsHandoff;
 
     protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)

@@ -28,6 +28,7 @@ public sealed class DeviceUpdateLoop
     private ImmutableArray<Entry> _entries = [];
     private volatile bool _isStopRequested;
     private bool _isDisposed;
+    private int _passCompletedFailures;
 
     /// <summary>
     /// Gets the name of this loop.
@@ -104,6 +105,12 @@ public sealed class DeviceUpdateLoop
     /// Occurs on the loop thread after a write failed, with the result and the number of failures in a row. Handlers must not block.
     /// </summary>
     internal event Action<UpdateQueue, UpdateResult, int>? WriteFailed;
+
+    /// <summary>
+    /// Gets or sets the action called on the loop thread after a pass over all queues in which at least one write succeeded.
+    /// Exceptions are logged, and the loop continues.
+    /// </summary>
+    internal Action? PassCompleted { get; set; }
 
     #endregion
 
@@ -265,22 +272,28 @@ public sealed class DeviceUpdateLoop
     private TimeSpan? ProcessQueues()
     {
         long? nextDue = null;
+        bool hasWritten = false;
         foreach (Entry entry in _entries)
         {
-            if (_isStopRequested) return null;
+            if (_isStopRequested) break;
 
-            long? due = ProcessEntry(entry);
+            long? due = ProcessEntry(entry, ref hasWritten);
             if (due.HasValue && (!nextDue.HasValue || (due.Value < nextDue.Value)))
                 nextDue = due;
         }
 
-        if (!nextDue.HasValue) return null;
+        // what was written in a pass interrupted by a stop still needs to be completed
+        if (hasWritten)
+            CompletePass();
 
+        if (_isStopRequested || !nextDue.HasValue) return null;
+
+        // taken after the pass completed, so a slow completion doesn't shorten the interval
         long now = _timeProvider.GetTimestamp();
         return nextDue.Value <= now ? TimeSpan.Zero : _timeProvider.GetElapsedTime(now, nextDue.Value);
     }
 
-    private long? ProcessEntry(Entry entry)
+    private long? ProcessEntry(Entry entry, ref bool hasWritten)
     {
         lock (entry.Gate)
         {
@@ -290,8 +303,30 @@ public sealed class DeviceUpdateLoop
             (long? due, bool isHeartbeat) = GetNextWrite(entry, now);
             if (!due.HasValue || (due.Value > now)) return due;
 
-            Write(entry, isHeartbeat, now);
+            hasWritten |= Write(entry, isHeartbeat, now);
             return GetNextWrite(entry, now).due;
+        }
+    }
+
+    private void CompletePass()
+    {
+        Action? passCompleted = PassCompleted;
+        if (passCompleted == null) return;
+
+        try
+        {
+            passCompleted();
+
+            if (_passCompletedFailures > 0)
+                _logger.UpdatePassRecovered(Name, _passCompletedFailures);
+
+            _passCompletedFailures = 0;
+        }
+        catch (Exception ex)
+        {
+            // only the first failure in a row is logged, the rest is counted
+            if (++_passCompletedFailures == 1)
+                _logger.UpdatePassThrew(ex, Name);
         }
     }
 
@@ -318,7 +353,7 @@ public sealed class DeviceUpdateLoop
         return (null, false);
     }
 
-    private void Write(Entry entry, bool isHeartbeat, long now)
+    private bool Write(Entry entry, bool isHeartbeat, long now)
     {
         UpdateQueue queue = entry.Queue;
         entry.HasWritten = true;
@@ -342,19 +377,21 @@ public sealed class DeviceUpdateLoop
                 _logger.QueueUpdateRecovered(Name, queue.Name, entry.ConsecutiveFailures);
 
             entry.ConsecutiveFailures = 0;
-            return;
+            return true;
         }
 
         entry.ConsecutiveFailures++;
         WriteFailed?.Invoke(queue, result, entry.ConsecutiveFailures);
 
         // only the first failure in a row is logged, the rest is counted
-        if (entry.ConsecutiveFailures > 1) return;
+        if (entry.ConsecutiveFailures > 1) return false;
 
         if (exception != null)
             _logger.QueueUpdateThrew(exception, Name, queue.Name);
         else
             _logger.QueueUpdateFailed(Name, queue.Name, result);
+
+        return false;
     }
 
     private static TimeSpan Max(TimeSpan span1, TimeSpan span2) => span1 >= span2 ? span1 : span2;

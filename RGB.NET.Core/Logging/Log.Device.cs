@@ -25,4 +25,10 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 3012, Level = LogLevel.Information, Message = "Writing '{Queue}' on update loop '{Loop}' recovered after {Failures} failed attempts.")]
     public static partial void QueueUpdateRecovered(this ILogger logger, string loop, string queue, int failures);
+
+    [LoggerMessage(EventId = 3013, Level = LogLevel.Error, Message = "Completing an update pass on update loop '{Loop}' threw an exception. Further failures are counted until it recovers.")]
+    public static partial void UpdatePassThrew(this ILogger logger, Exception exception, string loop);
+
+    [LoggerMessage(EventId = 3014, Level = LogLevel.Information, Message = "Completing an update pass on update loop '{Loop}' recovered after {Failures} failed attempts.")]
+    public static partial void UpdatePassRecovered(this ILogger logger, string loop, int failures);
 }

@@ -105,9 +105,11 @@ public class DeviceUpdateLoopTest
 
         public void CommitAndSignal()
         {
-            Commit(_output, _output, true);
+            CommitOnly();
             Signal();
         }
+
+        public void CommitOnly() => Commit(_output, _output, true);
 
         public bool NextWrite()
         {
@@ -360,6 +362,79 @@ public class DeviceUpdateLoopTest
         Assert.IsTrue(loop.IsRunning);
         Assert.AreEqual(1, logger.Count(3012));
         Assert.IsInstanceOfType<InvalidOperationException>(logger.Entries.Single(x => x.EventId == 3011).Exception);
+    }
+
+    [TestMethod]
+    public void PassCompletedIsCalledOncePerPassThatWrote()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        int passes = 0;
+        loop.PassCompleted = () => passes++;
+        LoopProbe probe = new(loop);
+        LoopQueue first = new(loop);
+        LoopQueue second = new(loop);
+
+        first.CommitOnly();
+        second.CommitOnly();
+        first.Signal();
+
+        first.NextWrite();
+        second.NextWrite();
+        Assert.IsNull(probe.NextWait());
+        Assert.AreEqual(1, passes);
+
+        // a signal without changes writes nothing
+        first.Signal();
+        Assert.IsNull(probe.NextWait());
+        Assert.AreEqual(1, passes);
+    }
+
+    [TestMethod]
+    public void PassCompletedNeedsASucceededWrite()
+    {
+        FakeTimeProvider time = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time));
+        int passes = 0;
+        loop.PassCompleted = () => passes++;
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+        queue.Results.Enqueue(UpdateResult.Retry);
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        Assert.AreEqual(loop.RetryDelay, probe.NextWait());
+        Assert.AreEqual(0, passes);
+
+        time.Advance(loop.RetryDelay);
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+        Assert.AreEqual(1, passes);
+    }
+
+    [TestMethod]
+    public void PassCompletedFailuresAreLoggedOnceAndTheLoopContinues()
+    {
+        TestLogger logger = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider(), logger));
+        int calls = 0;
+        loop.PassCompleted = () =>
+        {
+            if (++calls <= 2) throw new InvalidOperationException();
+        };
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+
+        for (int i = 0; i < 3; i++)
+        {
+            queue.CommitAndSignal();
+            queue.NextWrite();
+            Assert.IsNull(probe.NextWait());
+        }
+
+        Assert.AreEqual(3, calls);
+        Assert.IsInstanceOfType<InvalidOperationException>(logger.Entries.Single(x => x.EventId == 3013).Exception);
+        Assert.AreEqual(1, logger.Count(3014));
+        Assert.IsTrue(loop.IsRunning);
     }
 
     [TestMethod]

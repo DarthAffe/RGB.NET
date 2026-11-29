@@ -271,6 +271,27 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task UpdatePassCompletedIsCalledWithTheGroupOfTheLoop()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a")] };
+        ConcurrentQueue<int> groups = new();
+        provider.PassCompleted = groups.Enqueue;
+        await provider.StartAsync();
+        TestDevice device = (TestDevice)provider.Devices.Single();
+
+        device.Commit(false);
+        await TestTime.WaitUntilAsync(() => groups.Contains(0));
+
+        TestDevice grouped = TestDevice.CreateForProvider(new DeviceId("Test", "grouped"), "Grouped", provider.Loop(3));
+        grouped.Initialize();
+        grouped.Commit(false);
+        await TestTime.WaitUntilAsync(() => groups.Contains(3));
+
+        Assert.IsTrue(groups.All(x => x is 0 or 3));
+        grouped.Dispose();
+    }
+
+    [TestMethod]
     public async Task ReportedSessionLossReconnects()
     {
         FakeTimeProvider time = new();

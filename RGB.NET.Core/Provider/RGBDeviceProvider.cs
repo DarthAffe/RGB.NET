@@ -200,6 +200,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                            MinUpdateInterval = Options.MinUpdateInterval ?? DefaultMinUpdateInterval
                        };
                 loop.WriteFailed += OnWriteFailed;
+                loop.PassCompleted = () => OnUpdatePassCompleted(group);
                 _updateLoops.Add(group, loop);
             }
 
@@ -244,6 +245,16 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
         sessionEnded?.TrySetResult(reason);
     }
+
+    /// <summary>
+    /// Called on the thread of an update loop after a pass over its queues in which at least one write succeeded, heartbeats included.
+    /// </summary>
+    /// <remarks>
+    /// SDKs that buffer the colors of all devices and need an explicit flush call it here, once per pass instead of once per device.
+    /// The loop waits for it before its next pass, so it shouldn't block. Exceptions are logged and don't stop the loop.
+    /// </remarks>
+    /// <param name="group">The group of the loop, as passed to <see cref="GetUpdateLoop"/>.</param>
+    protected virtual void OnUpdatePassCompleted(int group) { }
 
     /// <summary>
     /// Called right before every <see cref="ConnectSessionAsync"/>. An exception counts as a failed connect.
