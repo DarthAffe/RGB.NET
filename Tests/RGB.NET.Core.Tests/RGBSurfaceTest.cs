@@ -441,7 +441,7 @@ public class RGBSurfaceTest
         Assert.HasCount(1, layoutChanged);
 
         version = surface.LayoutVersion;
-        device.Leds[0].Location = new Point(2, 2);
+        device.ConfigureLeds(leds => leds.Place(leds[LedId.Keyboard_Escape]!, new Point(2, 2), new Size(10, 10)));
         Assert.IsGreaterThan(version, surface.LayoutVersion);
         Assert.HasCount(2, layoutChanged);
 

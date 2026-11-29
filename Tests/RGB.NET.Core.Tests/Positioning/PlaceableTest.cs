@@ -18,12 +18,6 @@ public class PlaceableTest
 
         public Lock Lock => LayoutLock;
 
-        public TestPlaceable() { }
-
-        public TestPlaceable(Placeable parent)
-            : base(parent)
-        { }
-
         protected override void OnLayoutChanged()
         {
             LayoutChangedCount++;
@@ -38,15 +32,6 @@ public class PlaceableTest
             LockHeldOnLayoutApplied = LayoutLock.IsHeldByCurrentThread;
 
             base.OnLayoutApplied();
-        }
-
-        public void FollowParent()
-        {
-            (Point, Size, Rectangle) old;
-            lock (LayoutLock)
-                old = ApplyParentPlacement();
-
-            RaisePlacementChanged(old);
         }
 
         public bool SetSizeFromContent(Size size) => SetImplicitSize(size);
@@ -119,65 +104,13 @@ public class PlaceableTest
     }
 
     [TestMethod]
-    public void ChildFollowsParentWhenTheParentAppliesItsPlacement()
+    public void RotationChangesOnlyTheBoundary()
     {
-        Placeable parent = new(new Point(0, 0), new Size(10, 10));
-        TestPlaceable child = new(parent) { Location = new Point(2, 3), Size = new Size(1, 1) };
-        List<string> properties = [];
-        child.PropertyChanged += (_, args) => properties.Add(args.PropertyName);
+        Placeable placeable = new(new Point(10, 20), new Size(20, 10)) { Rotation = new Rotation(90) };
 
-        parent.Scale = new Scale(2);
-        Assert.AreEqual(new Rectangle(2, 3, 1, 1), child.Boundary);
-
-        child.FollowParent();
-        Assert.AreEqual(new Rectangle(4, 6, 2, 2), child.Boundary);
-        CollectionAssert.AreEquivalent(new[] { nameof(Placeable.ActualLocation), nameof(Placeable.ActualSize), nameof(Placeable.Boundary) }, properties);
-    }
-
-    [TestMethod]
-    public void ChildCreatedInScaledParentIsScaled()
-    {
-        Placeable parent = new(new Point(0, 0), new Size(10, 10)) { Scale = new Scale(2) };
-        TestPlaceable child = new(parent) { Location = new Point(1, 1), Size = new Size(1, 1) };
-
-        Assert.AreEqual(new Rectangle(2, 2, 2, 2), child.Boundary);
-    }
-
-    [TestMethod]
-    public void ChildSharesLayoutLockOfParent()
-    {
-        TestPlaceable parent = new();
-        TestPlaceable child = new(parent);
-
-        Assert.AreSame(parent.Lock, child.Lock);
-    }
-
-    [TestMethod]
-    public void ChildChangesAreReportedToParent()
-    {
-        TestPlaceable parent = new();
-        TestPlaceable child = new(parent);
-
-        child.Location = new Point(1, 1);
-        Assert.AreEqual(1, parent.LayoutChangedCount);
-        Assert.AreEqual(1, parent.LayoutAppliedCount);
-
-        parent.Scale = new Scale(2);
-        Assert.AreEqual(2, parent.LayoutChangedCount);
-        Assert.AreEqual(1, child.LayoutChangedCount);
-    }
-
-    [TestMethod]
-    public void ReleasedChildStopsReportingToParent()
-    {
-        TestPlaceable parent = new();
-        TestPlaceable child = new(parent) { Size = new Size(1, 1) };
-        child.ReleaseParent();
-
-        child.Location = new Point(1, 1);
-
-        Assert.AreEqual(1, parent.LayoutChangedCount);
-        Assert.AreEqual(1, parent.LayoutAppliedCount);
+        Assert.AreEqual(new Point(10, 20), placeable.ActualLocation);
+        Assert.AreEqual(new Size(20, 10), placeable.ActualSize);
+        Assert.IsTrue(placeable.Boundary.IsCloseTo(new Rectangle(10, 20, 10, 20), 0.0001f));
     }
 
     [TestMethod]

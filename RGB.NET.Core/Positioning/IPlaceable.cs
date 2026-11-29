@@ -16,7 +16,7 @@ public interface IPlaceable : INotifyPropertyChanged
     Point Location { get; set; }
 
     /// <summary>
-    /// Gets the size of the <see cref="IPlaceable"/>.
+    /// Gets or sets the size of the <see cref="IPlaceable"/>.
     /// </summary>
     Size Size { get; set; }
 
@@ -31,8 +31,8 @@ public interface IPlaceable : INotifyPropertyChanged
     Rotation Rotation { get; set; }
 
     /// <summary>
-    /// Gets  the actual location of the <see cref="IPlaceable"/>.
-    /// This includes the <see cref="Rotation"/>.
+    /// Gets the actual location of the <see cref="IPlaceable"/>.
+    /// It's the same as the <see cref="Location"/>: <see cref="Scale"/> and <see cref="Rotation"/> don't move it, they only change the <see cref="ActualSize"/> and the <see cref="Boundary"/>.
     /// </summary>
     Point ActualLocation { get; }
 

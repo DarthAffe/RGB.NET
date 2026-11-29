@@ -173,5 +173,46 @@ public static class RectangleExtensions
         return points;
     }
 
+    /// <summary>
+    /// Gets the smallest <see cref="Rectangle"/> containing the specified rectangle rotated around the specified origin.
+    /// </summary>
+    /// <remarks>
+    /// The same as a <see cref="Rectangle"/> built from the points of <see cref="Rotate(Rectangle, Rotation, Point)"/>, without the array.
+    /// </remarks>
+    /// <param name="rect">The <see cref="Rectangle"/> to rotate.</param>
+    /// <param name="rotation">The rotation.</param>
+    /// <param name="origin">The origin to rotate around. [0,0] if not set.</param>
+    /// <returns>The bounds of the rotated rectangle.</returns>
+    internal static Rectangle GetRotatedBounds(this in Rectangle rect, Rotation rotation, Point origin = new())
+    {
+        float sin = MathF.Sin(rotation.Radians);
+        float cos = MathF.Cos(rotation.Radians);
+
+        // the same operations as Rotate, so both give the same bits
+        float left = rect.Location.X - origin.X;
+        float top = rect.Location.Y - origin.Y;
+        float right = (rect.Location.X + rect.Size.Width) - origin.X;
+        float bottom = (rect.Location.Y + rect.Size.Height) - origin.Y;
+
+        float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
+        AddCorner(left, top);
+        AddCorner(right, top);
+        AddCorner(right, bottom);
+        AddCorner(left, bottom);
+
+        return new Rectangle(minX, minY, maxX - minX, maxY - minY);
+
+        void AddCorner(float x, float y)
+        {
+            float rotatedX = ((x * cos) - (y * sin)) + origin.X;
+            float rotatedY = ((x * sin) + (y * cos)) + origin.Y;
+
+            minX = Math.Min(minX, rotatedX);
+            minY = Math.Min(minY, rotatedY);
+            maxX = Math.Max(maxX, rotatedX);
+            maxY = Math.Max(maxY, rotatedY);
+        }
+    }
+
     #endregion
 }

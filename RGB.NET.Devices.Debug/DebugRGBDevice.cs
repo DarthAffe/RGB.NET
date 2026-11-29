@@ -48,10 +48,7 @@ public sealed class DebugRGBDevice : RGBDevice<DebugRGBDeviceInfo, LedId>
             // a LED listed twice gets the placement of its last entry
             Led? led = leds[id];
             if (led != null)
-            {
-                led.Location = location;
-                led.Size = size;
-            }
+                leds.Place(led, location, size);
             else
                 led = leds.Add(id, location, size);
 

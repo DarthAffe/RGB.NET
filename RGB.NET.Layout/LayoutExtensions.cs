@@ -53,10 +53,7 @@ public static class LayoutExtensions
 
                 Led? led = leds[id.Value];
                 if (led != null)
-                {
-                    led.Location = location;
-                    led.Size = size;
-                }
+                    leds.Place(led, location, size);
                 else if (createMissingLeds)
                     led = leds.Add(id.Value, location, size);
                 else

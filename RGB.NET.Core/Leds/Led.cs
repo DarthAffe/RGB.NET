@@ -11,15 +11,16 @@ namespace RGB.NET.Core;
 /// </summary>
 /// <remarks>
 /// The colors live in the slot of the LED on its device, the LED only points to it.
+/// The placement of the LED only changes through <see cref="IRGBDevice.ConfigureLeds"/> and follows the placement of its device.
+/// It's guarded by the layout lock of the device, notifications are raised after it is released.
 /// </remarks>
 [DebuggerDisplay("{Id} {Color}")]
-public sealed class Led : Placeable
+public sealed class Led : AbstractBindable
 {
     #region Properties & Fields
 
     private readonly RGBDevice _device;
-    private (Point actualLocation, Size actualSize, Rectangle boundary) _beforeDeviceChange;
-    private Rectangle _previousAbsoluteBoundary;
+    private Geometry _reported;
 
     /// <summary>
     /// Gets the <see cref="IRGBDevice"/> this <see cref="Led"/> is associated with.
@@ -38,6 +39,39 @@ public sealed class Led : Placeable
     public int Index { get; internal set; } = -1;
 
     /// <summary>
+    /// Gets the location of the LED relative to the device, without the scale and rotation of the device.
+    /// It only changes through <see cref="LedCollection.Builder.Place"/>.
+    /// </summary>
+    public Point Location { get; private set; }
+
+    /// <summary>
+    /// Gets the size of the LED, without the scale of the device.
+    /// It only changes through <see cref="LedCollection.Builder.Place"/>.
+    /// </summary>
+    public Size Size { get; private set; }
+
+    /// <summary>
+    /// Gets the location of the LED relative to the device, with the scale and rotation of the device.
+    /// For a rotated device it's the rotated top left corner of the LED.
+    /// </summary>
+    public Point ActualLocation { get; private set; }
+
+    /// <summary>
+    /// Gets the size of the LED with the scale of the device.
+    /// </summary>
+    public Size ActualSize { get; private set; }
+
+    /// <summary>
+    /// Gets a rectangle containing the whole LED relative to the device, with the scale and rotation of the device.
+    /// </summary>
+    public Rectangle Boundary { get; private set; }
+
+    /// <summary>
+    /// Gets a rectangle representing the logical location of the <see cref="Led"/> on the <see cref="RGBSurface"/>.
+    /// </summary>
+    public Rectangle AbsoluteBoundary { get; private set; }
+
+    /// <summary>
     /// Gets or sets the <see cref="Core.Shape"/> of the <see cref="Led"/>.
     /// </summary>
     public Shape Shape
@@ -54,11 +88,6 @@ public sealed class Led : Placeable
         get;
         set => SetProperty(ref field, value);
     }
-
-    /// <summary>
-    /// Gets a rectangle representing the logical location of the <see cref="Led"/> on the <see cref="RGBSurface"/>.
-    /// </summary>
-    public Rectangle AbsoluteBoundary { get; private set; }
 
     /// <summary>
     /// Gets or sets the <see cref="Core.Color"/> requested for the next update. Setting it overwrites the previous value, it isn't blended.
@@ -112,54 +141,100 @@ public sealed class Led : Placeable
     #region Constructors
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="Led"/> class.
+    /// Initializes a new instance of the <see cref="Led"/> class. Called inside the layout lock of the device.
     /// </summary>
     /// <param name="device">The <see cref="IRGBDevice"/> the <see cref="Led"/> is associated with.</param>
     /// <param name="id">The <see cref="LedId"/> of the <see cref="Led"/>.</param>
     /// <param name="location">The physical location of the <see cref="Led"/> relative to the <see cref="Device"/>.</param>
     /// <param name="size">The size of the <see cref="Led"/>.</param>
     internal Led(RGBDevice device, LedId id, Point location, Size size)
-        : base(device)
     {
         this._device = device;
         this.Id = id;
         this.Location = location;
         this.Size = size;
+
+        ApplyDevicePlacement();
+
+        // a new LED is reported by LedsChanged, not by its properties
+        _reported = GetGeometry();
     }
 
     #endregion
 
     #region Methods
 
-    /// <inheritdoc />
-    protected override void UpdateActualPlaceableData()
+    /// <summary>
+    /// Changes the location and size. Called inside the layout lock of the device, the notifications follow with <see cref="RaiseGeometryChanged"/>.
+    /// </summary>
+    /// <param name="location">The new location relative to the device.</param>
+    /// <param name="size">The new size.</param>
+    internal void Place(Point location, Size size)
     {
-        base.UpdateActualPlaceableData();
-
-        // Parent instead of Device, this already runs in the base constructor
-        _previousAbsoluteBoundary = AbsoluteBoundary;
-        AbsoluteBoundary = Boundary.Translate(Parent!.Location);
+        Location = location;
+        Size = size;
+        ApplyDevicePlacement();
     }
 
     /// <summary>
-    /// Recalculates the placement after the placement of the device changed. Called inside the layout lock of the device.
+    /// Recalculates the placement from the placement of the device. Called inside the layout lock of the device.
     /// </summary>
-    internal void ApplyDevicePlacement() => _beforeDeviceChange = ApplyParentPlacement();
+    internal void ApplyDevicePlacement()
+    {
+        RGBDevice device = _device;
+        Scale scale = device.Scale;
+        Rotation rotation = device.Rotation;
+
+        Size actualSize = Size * scale;
+        Point actualLocation = Location * scale;
+        Rectangle boundary = new(actualLocation, actualSize);
+
+        if (rotation.IsRotated)
+        {
+            // rotated around the center of the scaled device, then moved so the rotated device starts at its location
+            Point center = new Rectangle(device.ActualSize).Center;
+            Point rotatedCenter = new Rectangle(device.Boundary.Size).Center;
+            Point centerOffset = new(rotatedCenter.X - center.X, rotatedCenter.Y - center.Y);
+
+            actualLocation = actualLocation.Rotate(rotation, center) + centerOffset;
+            boundary = boundary.GetRotatedBounds(rotation, center).Translate(centerOffset);
+        }
+
+        ActualLocation = actualLocation;
+        ActualSize = actualSize;
+        Boundary = boundary;
+        AbsoluteBoundary = boundary.Translate(device.Location);
+    }
 
     /// <summary>
-    /// Raises the notifications for the last <see cref="ApplyDevicePlacement"/>. Called after the layout lock of the device was released.
+    /// Raises the notifications for every geometry property that changed since the last call. Called outside the layout lock of the device.
     /// </summary>
-    internal void RaiseDevicePlacementChanged() => RaisePlacementChanged(_beforeDeviceChange);
-
-    private protected override void RaisePlacementChanged((Point actualLocation, Size actualSize, Rectangle boundary) old)
+    /// <remarks>
+    /// The last reported values are swapped under the lock, so every change is reported once, by whichever thread comes first.
+    /// </remarks>
+    internal void RaiseGeometryChanged()
     {
-        base.RaisePlacementChanged(old);
+        Geometry current, reported;
+        lock (_device.LayoutLock)
+        {
+            current = GetGeometry();
+            reported = _reported;
+            _reported = current;
+        }
 
-        // a moved device doesn't change the boundary, only the absolute one
-        if (AbsoluteBoundary != _previousAbsoluteBoundary)
-            // ReSharper disable once ExplicitCallerInfoArgument
-            OnPropertyChanged(nameof(AbsoluteBoundary));
+        if (current == reported) return;
+
+        // ReSharper disable ExplicitCallerInfoArgument
+        if (current.Location != reported.Location) OnPropertyChanged(nameof(Location));
+        if (current.Size != reported.Size) OnPropertyChanged(nameof(Size));
+        if (current.ActualLocation != reported.ActualLocation) OnPropertyChanged(nameof(ActualLocation));
+        if (current.ActualSize != reported.ActualSize) OnPropertyChanged(nameof(ActualSize));
+        if (current.Boundary != reported.Boundary) OnPropertyChanged(nameof(Boundary));
+        if (current.AbsoluteBoundary != reported.AbsoluteBoundary) OnPropertyChanged(nameof(AbsoluteBoundary));
+        // ReSharper restore ExplicitCallerInfoArgument
     }
+
+    private Geometry GetGeometry() => new(Location, Size, ActualLocation, ActualSize, Boundary, AbsoluteBoundary);
 
     /// <summary>
     /// Converts the <see cref="Id"/> and the <see cref="Color"/> of this <see cref="Led"/> to a human-readable string.
@@ -187,4 +262,6 @@ public sealed class Led : Placeable
     public static implicit operator Rectangle(Led led) => led.Boundary;
 
     #endregion
+
+    private readonly record struct Geometry(Point Location, Size Size, Point ActualLocation, Size ActualSize, Rectangle Boundary, Rectangle AbsoluteBoundary);
 }

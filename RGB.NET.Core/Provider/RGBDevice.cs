@@ -1,6 +1,6 @@
 ﻿using System;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using System.Threading;
 
 namespace RGB.NET.Core.Provider;
@@ -160,7 +160,8 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     {
         ArgumentNullException.ThrowIfNull(configure);
 
-        LedsChangedEventArgs args;
+        LedsChangedEventArgs? args;
+        LedCollection leds;
         Size ledBounds;
         lock (LayoutLock)
         {
@@ -182,34 +183,22 @@ public abstract class RGBDevice : Placeable, IRGBDevice
                     throw;
                 }
 
-                SlotSet slots = new(builder.Complete());
-                for (int i = 0; i < slots.Count; i++)
+                // only moved LEDs keep the slots, the queue and its pending changes, the first configuration always sets up the queue
+                if (builder.IsPlacementOnly && (oldSlots != SlotSet.Empty))
                 {
-                    Led led = slots.Leds[i];
-                    int oldIndex = led.Index;
-                    if ((oldIndex >= 0) && (oldIndex < oldSlots.Count) && (oldSlots.Leds[oldIndex] == led))
-                    {
-                        slots.Requested[i] = oldSlots.Requested[oldIndex];
-                        slots.Output[i] = oldSlots.Output[oldIndex];
-                    }
+                    builder.CompletePlacement();
+                    leds = oldSlots.Leds;
+                    args = null;
+                }
+                else
+                {
+                    SlotSet slots = ReplaceSlots(oldSlots, builder.Complete(), builder.Removed);
+                    leds = slots.Leds;
+                    args = new LedsChangedEventArgs(this, builder.Added, builder.Removed);
                 }
 
-                for (int i = 0; i < slots.Count; i++)
-                    slots.Leds[i].Index = i;
-
-                foreach (Led led in builder.Removed)
-                {
-                    led.Index = -1;
-                    led.ReleaseParent();
-                }
-
-                Volatile.Write(ref _slots, slots);
-                OnLedsConfigured(slots);
-                RequestFlush();
                 OnLayoutChanged();
-
-                ledBounds = GetLedBounds(slots.Leds);
-                args = new LedsChangedEventArgs(this, builder.Added, builder.Removed);
+                ledBounds = GetLedBounds(leds);
             }
             finally
             {
@@ -217,17 +206,58 @@ public abstract class RGBDevice : Placeable, IRGBDevice
             }
         }
 
-        // a new size already reported the change
+        // a new size already reported the change and the placement of the LEDs
         bool isSizeChanged = SetImplicitSize(ledBounds);
-        LedsChanged?.Invoke(this, args);
+        foreach (Led led in leds)
+            led.RaiseGeometryChanged();
+
+        if (args != null)
+            LedsChanged?.Invoke(this, args);
+
         if (!isSizeChanged)
             OnLayoutApplied();
     }
 
+    private SlotSet ReplaceSlots(SlotSet oldSlots, LedCollection leds, ImmutableArray<Led> removed)
+    {
+        SlotSet slots = new(leds);
+        for (int i = 0; i < slots.Count; i++)
+        {
+            Led led = slots.Leds[i];
+            int oldIndex = led.Index;
+            if ((oldIndex >= 0) && (oldIndex < oldSlots.Count) && (oldSlots.Leds[oldIndex] == led))
+            {
+                slots.Requested[i] = oldSlots.Requested[oldIndex];
+                slots.Output[i] = oldSlots.Output[oldIndex];
+            }
+        }
+
+        for (int i = 0; i < slots.Count; i++)
+            slots.Leds[i].Index = i;
+
+        // a removed LED is no longer placed with the device
+        foreach (Led led in removed)
+            led.Index = -1;
+
+        Volatile.Write(ref _slots, slots);
+        OnLedsConfigured(slots);
+        RequestFlush();
+        return slots;
+    }
+
     private static Size GetLedBounds(LedCollection leds)
     {
-        Rectangle bounds = new(leds.Select(x => new Rectangle(x.Location, x.Size)));
-        return new Size(bounds.Location.X + bounds.Size.Width, bounds.Location.Y + bounds.Size.Height);
+        if (leds.Count == 0) return new Size(0, 0);
+
+        float right = float.MinValue;
+        float bottom = float.MinValue;
+        foreach (Led led in leds)
+        {
+            right = Math.Max(right, led.Location.X + led.Size.Width);
+            bottom = Math.Max(bottom, led.Location.Y + led.Size.Height);
+        }
+
+        return new Size(right, bottom);
     }
 
     /// <inheritdoc />
@@ -365,8 +395,11 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     {
         base.RaisePlacementChanged(old);
 
+        // inside ConfigureLeds the LEDs are reported once it completes
+        if (LayoutLock.IsHeldByCurrentThread) return;
+
         foreach (Led led in Slots.Leds)
-            led.RaiseDevicePlacementChanged();
+            led.RaiseGeometryChanged();
     }
 
     /// <inheritdoc />
@@ -379,7 +412,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     /// <inheritdoc />
     protected override void OnLayoutApplied()
     {
-        // LEDs placed inside ConfigureLeds are reported once it completes
+        // a placement changed inside ConfigureLeds is reported once it completes
         if (LayoutLock.IsHeldByCurrentThread) return;
 
         base.OnLayoutApplied();

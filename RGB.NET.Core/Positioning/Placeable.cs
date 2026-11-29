@@ -13,19 +13,12 @@ public class Placeable : AbstractBindable, IPlaceable
 {
     #region Properties & Fields
 
-    private Placeable? _layoutParent;
     private bool _isSizeSet;
 
     /// <summary>
-    /// Gets the parent this placeable is placed in.
-    /// </summary>
-    protected IPlaceable? Parent { get; }
-
-    /// <summary>
     /// Gets the lock guarding the placement of this placeable.
-    /// A placeable placed in another <see cref="Placeable"/> shares the lock of its parent.
     /// </summary>
-    protected Lock LayoutLock { get; }
+    protected internal Lock LayoutLock { get; } = new();
 
     /// <inheritdoc />
     public Point Location
@@ -76,9 +69,7 @@ public class Placeable : AbstractBindable, IPlaceable
     /// Initializes a new instance of the <see cref="Placeable" /> class.
     /// </summary>
     public Placeable()
-    {
-        this.LayoutLock = new Lock();
-    }
+    { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Placeable" /> class.
@@ -86,27 +77,9 @@ public class Placeable : AbstractBindable, IPlaceable
     /// <param name="location">The location of this placeable.</param>
     /// <param name="size">The size of this placeable.</param>
     public Placeable(Point location, Size size)
-        : this()
     {
         this.Location = location;
         this.Size = size;
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="Placeable" /> class placed in the specified parent.
-    /// </summary>
-    /// <remarks>
-    /// The parent has to call <see cref="ApplyParentPlacement"/> inside its <see cref="LayoutLock"/> when its placement changed.
-    /// </remarks>
-    /// <param name="parent">The parent this placeable is placed in.</param>
-    private protected Placeable(Placeable parent)
-    {
-        this.Parent = parent;
-        this._layoutParent = parent;
-        this.LayoutLock = parent.LayoutLock;
-
-        lock (LayoutLock)
-            UpdateActualPlaceableData();
     }
 
     #endregion
@@ -121,46 +94,20 @@ public class Placeable : AbstractBindable, IPlaceable
     /// </remarks>
     protected virtual void UpdateActualPlaceableData()
     {
-        if (Parent != null)
-        {
-            Size actualSize = Size * Parent.Scale;
-            Point actualLocation = (Location * Parent.Scale);
-            Rectangle boundary = new(actualLocation, actualSize);
-
-            if (Parent.Rotation.IsRotated)
-            {
-                Point parentCenter = new Rectangle(Parent.ActualSize).Center;
-                Point actualParentCenter = new Rectangle(Parent.Boundary.Size).Center;
-                Point centerOffset = new(actualParentCenter.X - parentCenter.X, actualParentCenter.Y - parentCenter.Y);
-
-                actualLocation = actualLocation.Rotate(Parent.Rotation, new Rectangle(Parent.ActualSize).Center) + centerOffset;
-                boundary = new Rectangle(boundary.Rotate(Parent.Rotation, new Rectangle(Parent.ActualSize).Center)).Translate(centerOffset);
-            }
-
-            ActualLocation = actualLocation;
-            ActualSize = actualSize;
-            Boundary = boundary;
-        }
-        else
-        {
-            ActualLocation = Location;
-            ActualSize = Size * Scale;
-            Boundary = new Rectangle(Location, new Rectangle(new Rectangle(Location, ActualSize).Rotate(Rotation)).Size);
-        }
+        ActualLocation = Location;
+        ActualSize = Size * Scale;
+        Boundary = new Rectangle(Location, new Rectangle(Location, ActualSize).GetRotatedBounds(Rotation).Size);
     }
 
     /// <summary>
-    /// Called inside the <see cref="LayoutLock"/> after the placement of this placeable or one of its children was changed.
+    /// Called inside the <see cref="LayoutLock"/> after the placement of this placeable was changed.
     /// </summary>
-    /// <remarks>
-    /// Changes caused by the parent are not reported, the parent already reported them.
-    /// </remarks>
-    protected virtual void OnLayoutChanged() => _layoutParent?.OnLayoutChanged();
+    protected virtual void OnLayoutChanged() { }
 
     /// <summary>
     /// Called after the <see cref="LayoutLock"/> was released and the notifications of a change reported by <see cref="OnLayoutChanged"/> were raised.
     /// </summary>
-    protected virtual void OnLayoutApplied() => _layoutParent?.OnLayoutApplied();
+    protected virtual void OnLayoutApplied() { }
 
     /// <summary>
     /// Sets the <see cref="Size"/> unless it was set explicitly.
@@ -168,26 +115,6 @@ public class Placeable : AbstractBindable, IPlaceable
     /// <param name="size">The size derived from the content of this placeable.</param>
     /// <returns><c>true</c> if the size was changed; otherwise, <c>false</c>.</returns>
     protected bool SetImplicitSize(Size size) => SetSize(size, false);
-
-    /// <summary>
-    /// Stops reporting changes to the parent.
-    /// </summary>
-    internal void ReleaseParent()
-    {
-        lock (LayoutLock)
-            _layoutParent = null;
-    }
-
-    /// <summary>
-    /// Recalculates the placement after the placement of the parent changed. Called by the parent inside its <see cref="LayoutLock"/>.
-    /// </summary>
-    /// <returns>The placement before the change, to be passed to <see cref="RaisePlacementChanged"/> once the lock is released.</returns>
-    private protected (Point actualLocation, Size actualSize, Rectangle boundary) ApplyParentPlacement()
-    {
-        (Point, Size, Rectangle) old = (ActualLocation, ActualSize, Boundary);
-        UpdateActualPlaceableData();
-        return old;
-    }
 
     private void SetPlacement<T>(ref T storage, T value, [CallerMemberName] string? propertyName = null)
     {

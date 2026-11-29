@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Tests.TestDevices;
@@ -66,10 +67,148 @@ public class LedTest
         int count = 0;
         led.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(Led.AbsoluteBoundary)) count++; };
 
-        led.Location = new Point(5, 5);
+        device.ConfigureLeds(leds => leds.Place(led, new Point(5, 5), new Size(10, 10)));
         device.Scale = new Scale(2);
 
         Assert.AreEqual(2, count);
+    }
+
+    [TestMethod]
+    public void PlaceChangesTheGeometryAndNotifiesAfterConfigureLeds()
+    {
+        TestDevice device = TestDevice.CreateRow(2);
+        Led led = device.Leds[1];
+        List<string> properties = [];
+        bool notifiedInside = false;
+        bool isConfiguring = false;
+        led.PropertyChanged += (_, args) =>
+        {
+            properties.Add(args.PropertyName);
+            notifiedInside |= isConfiguring;
+        };
+
+        device.ConfigureLeds(leds =>
+        {
+            isConfiguring = true;
+            leds.Place(led, new Point(30, 5), new Size(20, 10));
+            leds.Place(led, new Point(40, 5), new Size(20, 10));
+
+            // visible right away
+            Assert.AreEqual(new Rectangle(40, 5, 20, 10), led.Boundary);
+            isConfiguring = false;
+        });
+
+        Assert.IsFalse(notifiedInside);
+        Assert.AreEqual(new Point(40, 5), led.Location);
+        Assert.AreEqual(new Size(20, 10), led.Size);
+        CollectionAssert.AreEquivalent(new[] { nameof(Led.Location), nameof(Led.Size), nameof(Led.ActualLocation), nameof(Led.ActualSize), nameof(Led.Boundary), nameof(Led.AbsoluteBoundary) },
+                                       properties);
+        Assert.AreEqual(new Size(60, 15), device.Size);
+    }
+
+    [TestMethod]
+    public void PlaceOnlyAcceptsLedsOfTheBuilder()
+    {
+        TestDevice device = TestDevice.CreateRow(2);
+        TestDevice other = TestDevice.CreateRow(1, hardwareKey: "other");
+        Led removed = device.Leds[0];
+        Led foreign = other.Leds[0];
+
+        Assert.ThrowsExactly<ArgumentException>(() => device.ConfigureLeds(leds => leds.Place(foreign, new Point(), new Size(1))));
+        Assert.ThrowsExactly<ArgumentException>(() => device.ConfigureLeds(leds =>
+        {
+            leds.Remove(removed.Id);
+            leds.Place(removed, new Point(), new Size(1));
+        }));
+
+        // a LED added in the same call can be placed
+        device.ConfigureLeds(leds => leds.Place(leds.Add(LedId.Keyboard_A, new Point(), new Size(1)), new Point(50, 0), new Size(5, 5)));
+        Assert.AreEqual(new Point(50, 0), device.Leds[LedId.Keyboard_A]!.Location);
+
+        LedCollection.Builder stale = null;
+        device.ConfigureLeds(leds => stale = leds);
+        Assert.ThrowsExactly<InvalidOperationException>(() => stale.Place(device.Leds[0], new Point(), new Size(1)));
+    }
+
+    [TestMethod]
+    public void FailedConfigureLedsPutsPlacedLedsBack()
+    {
+        TestDevice device = TestDevice.CreateRow(2);
+        Led led = device.Leds[1];
+        int count = 0;
+        led.PropertyChanged += (_, _) => count++;
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => device.ConfigureLeds(leds =>
+        {
+            leds.Place(led, new Point(50, 50), new Size(1));
+            leds.Place(led, new Point(60, 60), new Size(2));
+            throw new InvalidOperationException();
+        }));
+
+        Assert.AreEqual(new Point(10, 0), led.Location);
+        Assert.AreEqual(new Size(10, 10), led.Size);
+        Assert.AreEqual(new Rectangle(10, 0, 10, 10), led.Boundary);
+        Assert.AreEqual(0, count);
+        Assert.AreEqual(new Size(20, 10), device.Size);
+    }
+
+    [TestMethod]
+    public void PlacementOnlyKeepsTheSlotsAndSendsNothing()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(2);
+        surface.Attach(device);
+        device.Leds[0].Color = new Core.Color(1, 1, 0, 0);
+        device.Commit(false);
+        device.TestQueue.Write();
+
+        SlotSet slots = device.Slots;
+        int ledsChanged = 0;
+        device.LedsChanged += (_, _) => ledsChanged++;
+        long version = surface.LayoutVersion;
+
+        device.ConfigureLeds(leds => leds.Place(leds[LedId.Keyboard_Escape + 1]!, new Point(30, 0), new Size(10, 10)));
+
+        Assert.AreSame(slots, device.Slots);
+        Assert.AreEqual(0, ledsChanged);
+        Assert.IsGreaterThan(version, surface.LayoutVersion);
+        Assert.AreEqual(new Size(40, 10), device.Size);
+
+        // no flush and the queue still knows the output
+        device.Commit(false);
+        Assert.IsNull(device.TestQueue.Write());
+        device.Leds[0].Color = new Core.Color(1, 0, 1, 0);
+        device.Commit(false);
+        TestBatch batch = device.TestQueue.Write();
+        Assert.IsFalse(batch.IsFlush);
+        Assert.HasCount(1, batch.Changed);
+    }
+
+    [TestMethod]
+    public void LedsFollowARotatedDevice()
+    {
+        TestDevice device = TestDevice.Create(leds => leds.Add(LedId.Keyboard_A, new Point(0, 0), new Size(20, 10)));
+        Led led = device.Leds[0];
+
+        device.Rotation = new Rotation(90);
+
+        // the device is 20x10, rotated around its center it's 10x20 and starts at its location again
+        Assert.IsTrue(device.Boundary.IsCloseTo(new Rectangle(0, 0, 10, 20), 0.0001f));
+        Assert.IsTrue(led.Boundary.IsCloseTo(new Rectangle(0, 0, 10, 20), 0.0001f));
+        Assert.IsTrue(new Rectangle(led.ActualLocation, new Size()).IsCloseTo(new Rectangle(10, 0, 0, 0), 0.0001f));
+        Assert.AreEqual(new Size(20, 10), led.ActualSize);
+    }
+
+    [TestMethod]
+    public void RotatedBoundsMatchTheRotatedCorners()
+    {
+        Rectangle rect = new(3, 4, 20, 10);
+        Point origin = new(7, 2);
+        foreach (float degrees in new[] { 0f, 30f, 90f, 135f, 270f, 333.3f })
+        {
+            Rotation rotation = new(degrees);
+            Assert.AreEqual(new Rectangle(rect.Rotate(rotation, origin)), rect.GetRotatedBounds(rotation, origin), $"{degrees}°");
+        }
     }
 
     [TestMethod]

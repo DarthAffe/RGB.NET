@@ -75,8 +75,11 @@ public interface IRGBDevice : IPlaceable
     event EventHandler<DeviceConnectionChangedEventArgs>? ConnectionChanged;
 
     /// <summary>
-    /// Occurs once after <see cref="ConfigureLeds"/> changed the LEDs.
+    /// Occurs once after <see cref="ConfigureLeds"/> added or removed LEDs.
     /// </summary>
+    /// <remarks>
+    /// LEDs that were only placed again report it through their own property notifications.
+    /// </remarks>
     event EventHandler<LedsChangedEventArgs>? LedsChanged;
 
     /// <summary>
@@ -105,6 +108,10 @@ public interface IRGBDevice : IPlaceable
     /// <summary>
     /// Adds, removes or re-places LEDs in one step. LEDs that stay keep their identity, but might get a new <see cref="Led.Index"/>.
     /// </summary>
+    /// <remarks>
+    /// Adding or removing LEDs gives every LED a new slot and sends all of them with the next update.
+    /// If LEDs are only placed again, they keep their slots and nothing is sent again.
+    /// </remarks>
     /// <param name="configure">The action configuring the LEDs.</param>
     /// <exception cref="InvalidOperationException">It's called from inside another <see cref="ConfigureLeds"/> of the same device.</exception>
     void ConfigureLeds(Action<LedCollection.Builder> configure);

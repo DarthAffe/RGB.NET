@@ -124,12 +124,18 @@ public sealed class LedCollection : IReadOnlyList<Led>
         private readonly Dictionary<LedId, Led> _ledsById;
         private readonly List<Led> _added = [];
         private readonly List<Led> _removed = [];
+        private readonly Dictionary<Led, (Point location, Size size)> _originalPlacements = [];
         private bool _isCompleted;
 
         /// <summary>
         /// Gets the number of LEDs.
         /// </summary>
         public int Count => _leds.Count;
+
+        /// <summary>
+        /// Gets a value indicating whether no LED was added or removed, so only the placement of existing LEDs changed.
+        /// </summary>
+        internal bool IsPlacementOnly => (_added.Count == 0) && (_removed.Count == 0);
 
         /// <summary>
         /// Gets the LEDs that were added.
@@ -198,12 +204,34 @@ public sealed class LedCollection : IReadOnlyList<Led>
             if (!_ledsById.Remove(id, out Led? led)) return false;
 
             _leds.Remove(led);
-            if (_added.Remove(led))
-                led.ReleaseParent();
-            else
+            if (!_added.Remove(led))
                 _removed.Add(led);
 
             return true;
+        }
+
+        /// <summary>
+        /// Changes the location and size of a LED of this builder.
+        /// </summary>
+        /// <remarks>
+        /// The change is visible on the LED right away. Its notifications are raised once <see cref="IRGBDevice.ConfigureLeds"/> completes,
+        /// and a failed <see cref="IRGBDevice.ConfigureLeds"/> puts the LED back where it was.
+        /// </remarks>
+        /// <param name="led">The LED to place.</param>
+        /// <param name="location">The new location relative to the device.</param>
+        /// <param name="size">The new size.</param>
+        /// <exception cref="ArgumentException"><paramref name="led"/> isn't one of the LEDs of this builder.</exception>
+        public void Place(Led led, Point location, Size size)
+        {
+            ArgumentNullException.ThrowIfNull(led);
+            ThrowIfCompleted();
+            if (!_ledsById.TryGetValue(led.Id, out Led? current) || (current != led)) throw new ArgumentException($"The LED '{led.Id}' isn't part of this builder.", nameof(led));
+
+            // added LEDs have no slot yet and are thrown away anyway if the configuration fails
+            if (led.Index >= 0)
+                _originalPlacements.TryAdd(led, (led.Location, led.Size));
+
+            led.Place(location, size);
         }
 
         /// <summary>
@@ -217,13 +245,18 @@ public sealed class LedCollection : IReadOnlyList<Led>
         }
 
         /// <summary>
-        /// Completes the builder without applying the changes.
+        /// Completes the builder and keeps the current collection. Only valid if <see cref="IsPlacementOnly"/>.
+        /// </summary>
+        internal void CompletePlacement() => _isCompleted = true;
+
+        /// <summary>
+        /// Completes the builder without applying the changes. LEDs that were placed are put back.
         /// </summary>
         internal void Discard()
         {
             _isCompleted = true;
-            foreach (Led led in _added)
-                led.ReleaseParent();
+            foreach ((Led led, (Point location, Size size)) in _originalPlacements)
+                led.Place(location, size);
         }
 
         private void ThrowIfCompleted()
