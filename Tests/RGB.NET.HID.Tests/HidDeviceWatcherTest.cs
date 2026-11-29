@@ -1,0 +1,241 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using HidSharp;
+using Microsoft.Extensions.Logging;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core;
+using RGB.NET.Core.Provider;
+
+namespace RGB.NET.HID.Tests;
+
+[TestClass]
+public class HidDeviceWatcherTest
+{
+    #region Constants
+
+    private const int VENDOR = 0x1234;
+    private const int KEYBOARD = 0x0001;
+    private const int MOUSE = 0x0002;
+    private const int UNKNOWN = 0x0003;
+
+    private static readonly TimeSpan DEBOUNCE = TimeSpan.FromMilliseconds(500);
+
+    private static readonly HidDeviceDefinitions<int> DEFINITIONS = new([
+        new HidDeviceDefinition<int>(VENDOR, KEYBOARD, RGBDeviceType.Keyboard, "Keyboard", "Keyboard", 1),
+        new HidDeviceDefinition<int>(VENDOR, MOUSE, RGBDeviceType.Mouse, "Mouse", "Mouse", 2)
+    ]);
+
+    #endregion
+
+    #region Properties & Fields
+
+    private TestHidDeviceList _deviceList;
+    private CountingTimeProvider _time;
+
+    #endregion
+
+    #region Setup
+
+    [TestInitialize]
+    public void Initialize()
+    {
+        _deviceList = new TestHidDeviceList();
+        _time = new CountingTimeProvider();
+    }
+
+    #endregion
+
+    #region Helper
+
+    private static IEnumerable<TestDescriptor> DescribeByPath(HidDevice device, HidDeviceDefinition<int> definition) => [new TestDescriptor(device.DevicePath)];
+
+    private HidDeviceWatcher<TestDescriptor, int> CreateWatcher(Func<HidDevice, HidDeviceDefinition<int>, IEnumerable<TestDescriptor>> describe = null, ILogger logger = null)
+        => new(_deviceList, DEFINITIONS, describe ?? DescribeByPath, DEBOUNCE, _time, logger);
+
+    private async Task WaitForTimersAsync(int count) => await TestTime.WaitUntilAsync(() => _time.Timers >= count);
+
+    #endregion
+
+    #region Tests
+
+    [TestMethod]
+    public async Task ReportsTheDefinedDevicesRightAway()
+    {
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, UNKNOWN, "b"), new TestHidDevice(0x4321, KEYBOARD, "c"), new TestHidDevice(VENDOR, MOUSE, "d"));
+        await using WatchReader reader = new(CreateWatcher());
+
+        CollectionAssert.AreEqual(new[] { "a", "d" }, await reader.NextSnapshotAsync());
+        Assert.IsTrue(reader.IsPending);
+    }
+
+    [TestMethod]
+    public async Task DescribeGetsTheMatchingDefinition()
+    {
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, MOUSE, "b"));
+        await using WatchReader reader = new(CreateWatcher((device, definition) => [new TestDescriptor($"{device.DevicePath}-{definition.Model}-{definition.ProviderData}")]));
+
+        CollectionAssert.AreEqual(new[] { "a-Keyboard-1", "b-Mouse-2" }, await reader.NextSnapshotAsync());
+    }
+
+    [TestMethod]
+    public async Task DescribeCanReportNoneOrMultipleDescriptors()
+    {
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, MOUSE, "b"));
+        await using WatchReader reader = new(CreateWatcher((device, definition) => definition.ProductId == KEYBOARD ? [] : [new TestDescriptor("b/ch1"), new TestDescriptor("b/ch2")]));
+
+        CollectionAssert.AreEqual(new[] { "b/ch1", "b/ch2" }, await reader.NextSnapshotAsync());
+    }
+
+    [TestMethod]
+    public async Task InterfacesOfTheSameDeviceAreReportedOnce()
+    {
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "if0"), new TestHidDevice(VENDOR, KEYBOARD, "if1"), new TestHidDevice(VENDOR, MOUSE, "mouse"));
+        await using WatchReader reader = new(CreateWatcher((device, definition) => [new TestDescriptor(definition.Model)]));
+
+        CollectionAssert.AreEqual(new[] { "Keyboard", "Mouse" }, await reader.NextSnapshotAsync());
+    }
+
+    [TestMethod]
+    public async Task ReportsASnapshotAfterTheListStaysUnchangedForTheDebounce()
+    {
+        await using WatchReader reader = new(CreateWatcher());
+        CollectionAssert.AreEqual(Array.Empty<string>(), await reader.NextSnapshotAsync());
+        Assert.IsTrue(reader.IsPending);
+
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"));
+        _deviceList.RaiseChanged();
+        await WaitForTimersAsync(1);
+
+        _time.Advance(DEBOUNCE - TimeSpan.FromTicks(1));
+        Assert.IsTrue(reader.IsPending);
+
+        _time.Advance(TimeSpan.FromTicks(1));
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+        Assert.IsTrue(reader.IsPending);
+    }
+
+    [TestMethod]
+    public async Task ChangesDuringTheDebounceRestartItAndGiveOneSnapshot()
+    {
+        await using WatchReader reader = new(CreateWatcher());
+        await reader.NextSnapshotAsync();
+        Assert.IsTrue(reader.IsPending);
+
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"));
+        _deviceList.RaiseChanged();
+        await WaitForTimersAsync(1);
+        _time.Advance(DEBOUNCE - TimeSpan.FromTicks(1));
+
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, MOUSE, "b"));
+        _deviceList.RaiseChanged();
+        _deviceList.RaiseChanged();
+        _time.Advance(TimeSpan.FromTicks(1));
+        await WaitForTimersAsync(2);
+        Assert.IsTrue(reader.IsPending);
+
+        _time.Advance(DEBOUNCE);
+        CollectionAssert.AreEqual(new[] { "a", "b" }, await reader.NextSnapshotAsync());
+        Assert.IsTrue(reader.IsPending);
+        Assert.AreEqual(2, _time.Timers);
+    }
+
+    [TestMethod]
+    public async Task ChangesWhileDescribingAreNotLost()
+    {
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"));
+        bool first = true;
+        await using WatchReader reader = new(CreateWatcher((device, definition) =>
+        {
+            if (first)
+            {
+                first = false;
+                _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, MOUSE, "b"));
+                _deviceList.RaiseChanged();
+            }
+
+            return DescribeByPath(device, definition);
+        }));
+
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+        Assert.IsTrue(reader.IsPending);
+
+        await WaitForTimersAsync(1);
+        _time.Advance(DEBOUNCE);
+        CollectionAssert.AreEqual(new[] { "a", "b" }, await reader.NextSnapshotAsync());
+    }
+
+    [TestMethod]
+    public async Task DescribeExceptionsSkipTheDeviceAndAreLogged()
+    {
+        TestLogger logger = new();
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "gone"), new TestHidDevice(VENDOR, MOUSE, "b"));
+        await using WatchReader reader = new(CreateWatcher((device, definition) => device.DevicePath == "gone" ? throw new InvalidOperationException("Device is gone.") : DescribeByPath(device, definition), logger));
+
+        CollectionAssert.AreEqual(new[] { "b" }, await reader.NextSnapshotAsync());
+        Assert.IsTrue(reader.IsPending);
+
+        (int eventId, LogLevel level, Exception exception) = logger.Entries.Single();
+        Assert.AreEqual(5000, eventId);
+        Assert.AreEqual(LogLevel.Warning, level);
+        Assert.IsInstanceOfType<InvalidOperationException>(exception);
+    }
+
+    [TestMethod]
+    public async Task CancellationEndsTheEnumerationAndUnsubscribes()
+    {
+        using CancellationTokenSource cts = new();
+        await using WatchReader reader = new(CreateWatcher(), cts.Token);
+        await reader.NextSnapshotAsync();
+        Assert.IsTrue(reader.IsPending);
+        Assert.AreEqual(1, _deviceList.SubscriberCount);
+
+        await cts.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(reader.NextSnapshotAsync);
+        Assert.AreEqual(0, _deviceList.SubscriberCount);
+    }
+
+    [TestMethod]
+    public async Task DisposeEndsTheEnumerationAndUnsubscribes()
+    {
+        HidDeviceWatcher<TestDescriptor, int> watcher = CreateWatcher();
+        await using WatchReader reader = new(watcher);
+        await reader.NextSnapshotAsync();
+        Assert.IsTrue(reader.IsPending);
+
+        await watcher.DisposeAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(reader.NextSnapshotAsync);
+        Assert.AreEqual(0, _deviceList.SubscriberCount);
+        Assert.ThrowsExactly<ObjectDisposedException>(() => watcher.WatchAsync(CancellationToken.None));
+    }
+
+    [TestMethod]
+    public async Task WatchingAgainStartsWithAFreshSnapshot()
+    {
+        HidDeviceWatcher<TestDescriptor, int> watcher = CreateWatcher();
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"));
+
+        using (CancellationTokenSource cts = new())
+        {
+            IAsyncEnumerator<DeviceEvent<TestDescriptor>> enumerator = watcher.WatchAsync(cts.Token).GetAsyncEnumerator();
+            Assert.IsTrue(await enumerator.MoveNextAsync());
+            await enumerator.DisposeAsync();
+        }
+
+        Assert.AreEqual(0, _deviceList.SubscriberCount);
+
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, MOUSE, "b"));
+        await using WatchReader reader = new(watcher);
+        CollectionAssert.AreEqual(new[] { "a", "b" }, await reader.NextSnapshotAsync());
+    }
+
+    [TestMethod]
+    public void DebounceMustNotBeNegative()
+        => Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new HidDeviceWatcher<TestDescriptor, int>(_deviceList, DEFINITIONS, DescribeByPath, TimeSpan.FromTicks(-1)));
+
+    #endregion
+}
