@@ -83,14 +83,36 @@ public sealed class LinearGradient : Gradient
     /// </summary>
     public override Color GetColor(float offset)
     {
+        int beforeIndex = 0;
+        return GetColor(_stops, _shift, WrapGradient, offset, ref beforeIndex);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// All colors are taken from the same state of the gradient, even if it's changed meanwhile.
+    /// </remarks>
+    public override void GetColors(ReadOnlySpan<float> offsets, Span<Color> results)
+    {
+        if (results.Length < offsets.Length) throw new ArgumentException("The results are shorter than the offsets.", nameof(results));
+
         Stop[] stops = _stops;
+        float shift = _shift;
+        bool wrapGradient = WrapGradient;
+
+        int beforeIndex = 0;
+        for (int i = 0; i < offsets.Length; i++)
+            results[i] = GetColor(stops, shift, wrapGradient, offsets[i], ref beforeIndex);
+    }
+
+    private static Color GetColor(Stop[] stops, float shift, bool wrapGradient, float offset, ref int beforeIndex)
+    {
         if (stops.Length == 0) return Color.Transparent;
         if (stops.Length == 1) return stops[0].Color;
 
-        offset -= _shift;
+        offset -= shift;
 
         float first = stops[0].Offset;
-        if (WrapGradient)
+        if (wrapGradient)
         {
             // into [first, first + 1)
             float remainder = (offset - first) % 1.0f;
@@ -99,7 +121,10 @@ public sealed class LinearGradient : Gradient
         else
             offset = Math.Clamp(offset, first, stops[^1].Offset);
 
-        int beforeIndex = 0;
+        // offsets next to each other are usually close, so the search starts at the stop of the last one
+        if (stops[beforeIndex].Offset > offset)
+            beforeIndex = 0;
+
         while (((beforeIndex + 1) < stops.Length) && (stops[beforeIndex + 1].Offset <= offset))
             beforeIndex++;
 

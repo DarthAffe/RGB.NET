@@ -31,6 +31,15 @@ public abstract class Gradient : Decoratable<IGradientDecorator>, IGradient
     public abstract Color GetColor(float offset);
 
     /// <inheritdoc />
+    public virtual void GetColors(ReadOnlySpan<float> offsets, Span<Color> results)
+    {
+        if (results.Length < offsets.Length) throw new ArgumentException("The results are shorter than the offsets.", nameof(results));
+
+        for (int i = 0; i < offsets.Length; i++)
+            results[i] = GetColor(offsets[i]);
+    }
+
+    /// <inheritdoc />
     public abstract void Move(float offset);
 
     /// <inheritdoc />

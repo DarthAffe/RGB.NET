@@ -1,0 +1,113 @@
+// ReSharper disable MemberCanBePrivate.Global
+
+using System;
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
+
+namespace RGB.NET.Rendering;
+
+/// <inheritdoc />
+/// <summary>
+/// Represents value noise: a random value at every grid point, smoothly interpolated in between.
+/// It forms soft blobs that line up with the axes.
+/// </summary>
+public sealed class ValueNoise : INoise
+{
+    #region Properties & Fields
+
+    private readonly int _seedTerm;
+
+    /// <summary>
+    /// Gets the seed of the noise. Different seeds give different patterns.
+    /// </summary>
+    public int Seed { get; }
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ValueNoise"/> class.
+    /// </summary>
+    /// <param name="seed">The seed of the noise.</param>
+    public ValueNoise(int seed = 0)
+    {
+        this.Seed = seed;
+        this._seedTerm = NoiseHash.GetSeedTerm(seed);
+    }
+
+    #endregion
+
+    #region Methods
+
+    /// <inheritdoc />
+    public float GetValue(float x, float y)
+    {
+        float floorX = MathF.Floor(x);
+        float floorY = MathF.Floor(y);
+        int cellX = (int)floorX;
+        int cellY = (int)floorY;
+        float tx = x - floorX;
+        float ty = y - floorY;
+        float sx = tx * tx * (3 - (2 * tx));
+        float sy = ty * ty * (3 - (2 * ty));
+
+        float topLeft = GetCornerValue(cellX, cellY);
+        float topRight = GetCornerValue(cellX + 1, cellY);
+        float bottomLeft = GetCornerValue(cellX, cellY + 1);
+        float bottomRight = GetCornerValue(cellX + 1, cellY + 1);
+
+        float top = topLeft + ((topRight - topLeft) * sx);
+        float bottom = bottomLeft + ((bottomRight - bottomLeft) * sx);
+        return top + ((bottom - top) * sy);
+    }
+
+    /// <inheritdoc />
+    public void GetValues(ReadOnlySpan<float> x, ReadOnlySpan<float> y, Span<float> results)
+    {
+        NoiseHash.ThrowIfTooShort(x, y, results);
+
+        int i = 0;
+        if (Vector256.IsHardwareAccelerated)
+        {
+            Vector256<int> seedTerm = Vector256.Create(_seedTerm);
+            for (; (i + Vector256<float>.Count) <= x.Length; i += Vector256<float>.Count)
+                GetValue(Vector256.Create(x[i..]), Vector256.Create(y[i..]), seedTerm).CopyTo(results[i..]);
+        }
+
+        for (; i < x.Length; i++)
+            results[i] = GetValue(x[i], y[i]);
+    }
+
+    private static Vector256<float> GetValue(Vector256<float> x, Vector256<float> y, Vector256<int> seedTerm)
+    {
+        Vector256<float> floorX = Vector256.Floor(x);
+        Vector256<float> floorY = Vector256.Floor(y);
+        Vector256<int> cellX = Vector256.ConvertToInt32(floorX);
+        Vector256<int> cellY = Vector256.ConvertToInt32(floorY);
+        Vector256<float> tx = x - floorX;
+        Vector256<float> ty = y - floorY;
+        Vector256<float> sx = tx * tx * (Vector256.Create(3.0f) - (Vector256.Create(2.0f) * tx));
+        Vector256<float> sy = ty * ty * (Vector256.Create(3.0f) - (Vector256.Create(2.0f) * ty));
+
+        Vector256<int> one = Vector256<int>.One;
+        Vector256<float> topLeft = GetCornerValue(cellX, cellY, seedTerm);
+        Vector256<float> topRight = GetCornerValue(cellX + one, cellY, seedTerm);
+        Vector256<float> bottomLeft = GetCornerValue(cellX, cellY + one, seedTerm);
+        Vector256<float> bottomRight = GetCornerValue(cellX + one, cellY + one, seedTerm);
+
+        Vector256<float> top = topLeft + ((topRight - topLeft) * sx);
+        Vector256<float> bottom = bottomLeft + ((bottomRight - bottomLeft) * sx);
+        return top + ((bottom - top) * sy);
+    }
+
+    // the lower 24 bits of the hash as [0..1)
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private float GetCornerValue(int x, int y) => (NoiseHash.Get(x, y, _seedTerm) & 0xFFFFFF) * (1.0f / 16777216.0f);
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector256<float> GetCornerValue(Vector256<int> x, Vector256<int> y, Vector256<int> seedTerm)
+        => Vector256.ConvertToSingle((NoiseHash.Get(x, y, seedTerm) & Vector256.Create(0xFFFFFFu)).AsInt32()) * Vector256.Create(1.0f / 16777216.0f);
+
+    #endregion
+}

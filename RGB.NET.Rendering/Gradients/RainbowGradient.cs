@@ -67,6 +67,17 @@ public sealed class RainbowGradient : Gradient
     }
 
     /// <inheritdoc />
+    public override void GetColors(ReadOnlySpan<float> offsets, Span<Color> results)
+    {
+        if (results.Length < offsets.Length) throw new ArgumentException("The results are shorter than the offsets.", nameof(results));
+
+        float startHue = StartHue;
+        float range = EndHue - startHue;
+        for (int i = 0; i < offsets.Length; i++)
+            results[i] = Color.FromHsv(startHue + (range * offsets[i]), 1, 1);
+    }
+
+    /// <inheritdoc />
     /// <remarks>
     /// One unit moves both hues by one degree.
     /// </remarks>

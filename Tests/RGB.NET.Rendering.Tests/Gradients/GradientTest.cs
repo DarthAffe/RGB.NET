@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Immutable;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 
@@ -9,6 +11,9 @@ public class GradientTest
     private static readonly Color RED = new(1f, 1, 0, 0);
     private static readonly Color GREEN = new(1f, 0, 1, 0);
     private static readonly Color BLUE = new(1f, 0, 0, 1);
+
+    // ascending, jumping back like the next row of LEDs, descending, outside of [0..1] and on the stops
+    private static readonly float[] OFFSETS = [0, 0.1f, 0.3f, 0.5f, 0.7f, 0.95f, 0, 0.05f, 0.6f, 0.4f, 0.2f, -0.3f, 1.7f, 0.25f, 0.25f, 1, -2.5f, 0.75f];
 
     [TestMethod]
     public void LinearGradientInterpolatesBetweenStops()
@@ -158,6 +163,64 @@ public class GradientTest
     {
         Assert.AreEqual(0.5f, GradientHelper.CalculateLinearGradientOffset(new Point(0, 0), new Point(1, 1), new Point(1, 0)), 1E-6f);
         Assert.AreEqual(0, GradientHelper.CalculateLinearGradientOffset(new Point(0.5f, 0.5f), new Point(0.5f, 0.5f), new Point(1, 0)));
+    }
+
+    private static void AssertColorsMatch(IGradient gradient)
+    {
+        Color[] results = new Color[OFFSETS.Length];
+        gradient.GetColors(OFFSETS, results);
+
+        for (int i = 0; i < OFFSETS.Length; i++)
+            Assert.AreEqual(gradient.GetColor(OFFSETS[i]), results[i], $"Offset {OFFSETS[i]}");
+    }
+
+    [TestMethod]
+    [DataRow(false, 0)]
+    [DataRow(true, 0)]
+    [DataRow(false, 90)]
+    [DataRow(true, -500)]
+    public void LinearGradientGetColorsMatchesGetColor(bool wrapGradient, float move)
+    {
+        LinearGradient gradient = new(wrapGradient, new GradientStop(0.75f, BLUE), new GradientStop(0.25f, GREEN), new GradientStop(0.25f, RED), new GradientStop(0.1f, BLUE));
+        gradient.Move(move);
+
+        AssertColorsMatch(gradient);
+    }
+
+    [TestMethod]
+    public void LinearGradientGetColorsWithFewStops()
+    {
+        AssertColorsMatch(new LinearGradient());
+        AssertColorsMatch(new LinearGradient(new GradientStop(0.5f, RED)));
+    }
+
+    [TestMethod]
+    public void RainbowGradientGetColorsMatchesGetColor() => AssertColorsMatch(new RainbowGradient(30, 300));
+
+    [TestMethod]
+    public void DefaultGetColorsMatchesGetColor() => AssertColorsMatch(new OffsetGradient());
+
+    [TestMethod]
+    public void GetColorsWithShorterResultsThrows()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => new LinearGradient().GetColors(OFFSETS, new Color[1]));
+        Assert.ThrowsExactly<ArgumentException>(() => new RainbowGradient().GetColors(OFFSETS, new Color[1]));
+        Assert.ThrowsExactly<ArgumentException>(() => ((IGradient)new OffsetGradient()).GetColors(OFFSETS, new Color[1]));
+    }
+
+    // only implements the interface, so the default GetColors is used
+    private sealed class OffsetGradient : IGradient
+    {
+        public event EventHandler GradientChanged { add { } remove { } }
+
+        public ImmutableArray<IGradientDecorator> Decorators => [];
+
+        public Color GetColor(float offset) => new(1f, Math.Clamp(offset, 0, 1), 0, 0);
+        public void Move(float offset) { }
+        public void Advance(in FrameTime time) { }
+        public void AddDecorator(IGradientDecorator decorator) { }
+        public bool RemoveDecorator(IGradientDecorator decorator) => false;
+        public bool RemoveDecorator(IDecorator decorator) => false;
     }
 
     private sealed class TestGradientDecorator : Decorator, IGradientDecorator

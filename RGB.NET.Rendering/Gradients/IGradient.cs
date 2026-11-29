@@ -23,6 +23,23 @@ public interface IGradient : IDecoratable<IGradientDecorator>
     Color GetColor(float offset);
 
     /// <summary>
+    /// Gets the colors of the gradient at the specified offsets.
+    /// </summary>
+    /// <remarks>
+    /// The default implementation calls <see cref="GetColor"/> for each offset. Gradients can override it to be faster.
+    /// </remarks>
+    /// <param name="offsets">The offsets to take the colors from, usually in the range [0..1].</param>
+    /// <param name="results">The buffer to write the colors to, one per offset. Needs at least as many elements as <paramref name="offsets"/>.</param>
+    /// <exception cref="ArgumentException"><paramref name="results"/> is shorter than <paramref name="offsets"/>.</exception>
+    void GetColors(ReadOnlySpan<float> offsets, Span<Color> results)
+    {
+        if (results.Length < offsets.Length) throw new ArgumentException("The results are shorter than the offsets.", nameof(results));
+
+        for (int i = 0; i < offsets.Length; i++)
+            results[i] = GetColor(offsets[i]);
+    }
+
+    /// <summary>
     /// Moves the gradient by the specified offset. 360 units are always one complete cycle.
     /// </summary>
     /// <param name="offset">The offset to move the gradient by.</param>
