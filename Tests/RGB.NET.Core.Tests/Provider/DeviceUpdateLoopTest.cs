@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -19,6 +20,30 @@ public class DeviceUpdateLoopTest
     private static readonly TimeSpan TEST_TIMEOUT = TimeSpan.FromSeconds(10);
 
     private const int SLOT_COUNT = 4;
+
+    #endregion
+
+    #region Properties & Fields
+
+    private readonly List<DeviceUpdateLoop> _ownedLoops = [];
+
+    #endregion
+
+    #region Setup
+
+    // the loops aren't disposable outside of Core, providers own them
+    private DeviceUpdateLoop Own(DeviceUpdateLoop loop)
+    {
+        _ownedLoops.Add(loop);
+        return loop;
+    }
+
+    [TestCleanup]
+    public void Cleanup()
+    {
+        foreach (DeviceUpdateLoop loop in _ownedLoops)
+            loop.Dispose();
+    }
 
     #endregion
 
@@ -70,7 +95,13 @@ public class DeviceUpdateLoopTest
             }
         }
 
-        protected override void Dispose(bool disposing) => WasDisposedWhileWriting = IsWriting;
+        public int DisposeCount { get; private set; }
+
+        protected override void OnDisposed()
+        {
+            DisposeCount++;
+            WasDisposedWhileWriting = IsWriting;
+        }
 
         public void CommitAndSignal()
         {
@@ -103,9 +134,30 @@ public class DeviceUpdateLoopTest
     #region Tests
 
     [TestMethod]
+    public void LoopsAndQueuesAreOwnedByCore()
+    {
+        Assert.IsEmpty(typeof(DeviceUpdateLoop).GetConstructors());
+        Assert.IsFalse(typeof(IDisposable).IsAssignableFrom(typeof(DeviceUpdateLoop)));
+        Assert.IsFalse(typeof(IAsyncDisposable).IsAssignableFrom(typeof(DeviceUpdateLoop)));
+        Assert.IsFalse(typeof(IDisposable).IsAssignableFrom(typeof(UpdateQueue)));
+    }
+
+    [TestMethod]
+    public void QueueIsDisposedOnce()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        LoopQueue queue = new(loop);
+
+        queue.Dispose();
+        queue.Dispose();
+
+        Assert.AreEqual(1, queue.DisposeCount);
+    }
+
+    [TestMethod]
     public void ThreadStartsWithTheFirstSignal()
     {
-        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
         LoopQueue queue = new(loop);
 
         Assert.IsFalse(loop.IsRunning);
@@ -119,7 +171,7 @@ public class DeviceUpdateLoopTest
     [TestMethod]
     public void CommittedChangesAreWritten()
     {
-        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
 
@@ -133,7 +185,7 @@ public class DeviceUpdateLoopTest
     [TestMethod]
     public void PausedQueueIsWrittenAfterResume()
     {
-        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
 
@@ -151,7 +203,7 @@ public class DeviceUpdateLoopTest
     [TestMethod]
     public void ResumeResetsTheFailures()
     {
-        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
         ConcurrentQueue<int> failures = new();
         loop.WriteFailed += (_, _, count) => failures.Enqueue(count);
         LoopQueue queue = new(loop);
@@ -172,7 +224,7 @@ public class DeviceUpdateLoopTest
     public void MinUpdateIntervalIsEnforced()
     {
         FakeTimeProvider time = new();
-        using DeviceUpdateLoop loop = new("Test", time) { MinUpdateInterval = TimeSpan.FromMilliseconds(100) };
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time) { MinUpdateInterval = TimeSpan.FromMilliseconds(100) });
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
 
@@ -199,7 +251,7 @@ public class DeviceUpdateLoopTest
     [DataRow(0, 50, 50)]
     public void QueuesCanOnlyMakeTheIntervalLonger(int loopInterval, int? queueInterval, int expected)
     {
-        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider()) { MinUpdateInterval = TimeSpan.FromMilliseconds(loopInterval) };
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()) { MinUpdateInterval = TimeSpan.FromMilliseconds(loopInterval) });
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop) { MinUpdateInterval = queueInterval.HasValue ? TimeSpan.FromMilliseconds(queueInterval.Value) : null };
 
@@ -215,7 +267,7 @@ public class DeviceUpdateLoopTest
     public void HeartbeatIsSentAfterTheInterval()
     {
         FakeTimeProvider time = new();
-        using DeviceUpdateLoop loop = new("Test", time) { HeartbeatInterval = TimeSpan.FromSeconds(1) };
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time) { HeartbeatInterval = TimeSpan.FromSeconds(1) });
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
 
@@ -231,7 +283,7 @@ public class DeviceUpdateLoopTest
     [TestMethod]
     public void NoHeartbeatBeforeTheFirstWrite()
     {
-        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider()) { HeartbeatInterval = TimeSpan.FromSeconds(1) };
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()) { HeartbeatInterval = TimeSpan.FromSeconds(1) });
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
 
@@ -246,7 +298,7 @@ public class DeviceUpdateLoopTest
     {
         FakeTimeProvider time = new();
         TestLogger logger = new();
-        using DeviceUpdateLoop loop = new("Test", time, logger);
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time, logger));
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
         queue.Results.Enqueue(UpdateResult.Retry);
@@ -267,7 +319,7 @@ public class DeviceUpdateLoopTest
     {
         FakeTimeProvider time = new();
         TestLogger logger = new();
-        using DeviceUpdateLoop loop = new("Test", time, logger);
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time, logger));
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
         queue.Results.Enqueue(UpdateResult.Retry);
@@ -293,7 +345,7 @@ public class DeviceUpdateLoopTest
     {
         FakeTimeProvider time = new();
         TestLogger logger = new();
-        using DeviceUpdateLoop loop = new("Test", time, logger);
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time, logger));
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop) { NextException = new InvalidOperationException() };
 
@@ -377,7 +429,7 @@ public class DeviceUpdateLoopTest
     [TestMethod]
     public void DisposingAQueueWaitsForItsRunningWrite()
     {
-        using DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
         using ManualResetEventSlim gate = new();
         LoopQueue queue = new(loop) { Gate = gate };
 
@@ -405,7 +457,7 @@ public class DeviceUpdateLoopTest
     [TestMethod]
     public void InvalidSettingsThrow()
     {
-        using DeviceUpdateLoop loop = new("Test");
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test"));
 
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => loop.MinUpdateInterval = TimeSpan.FromSeconds(-1));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => loop.RetryDelay = TimeSpan.FromSeconds(-1));

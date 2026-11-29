@@ -13,8 +13,9 @@ namespace RGB.NET.Core.Provider;
 /// <remarks>
 /// The loop wakes up if a queue is signaled or a deadline is reached. It enforces the rate limits, sends heartbeats and keeps running if a write fails.
 /// The thread is started with the first signal.
+/// Providers get their loops from <see cref="RGBDeviceProvider{TOptions,TDescriptor}.GetUpdateLoop"/>, which also stops and disposes them.
 /// </remarks>
-public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
+public sealed class DeviceUpdateLoop
 {
     #region Properties & Fields
 
@@ -114,7 +115,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// <param name="name">The name of the loop, used for the thread and in logs.</param>
     /// <param name="timeProvider">The time provider used for all deadlines. <see cref="TimeProvider.System"/> if <c>null</c>.</param>
     /// <param name="loggerFactory">The logger factory used to create the logger of this loop.</param>
-    public DeviceUpdateLoop(string name, TimeProvider? timeProvider = null, ILoggerFactory? loggerFactory = null)
+    internal DeviceUpdateLoop(string name, TimeProvider? timeProvider = null, ILoggerFactory? loggerFactory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
@@ -217,7 +218,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel waiting for the thread.</param>
     /// <returns>A task that completes when the thread has exited.</returns>
-    public Task StopAsync(CancellationToken cancellationToken = default)
+    internal Task StopAsync(CancellationToken cancellationToken = default)
     {
         lock (_lock)
             _isStopRequested = true;
@@ -363,7 +364,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// <summary>
     /// Stops the loop and waits up to five seconds for the thread to exit.
     /// </summary>
-    public void Dispose()
+    internal void Dispose()
     {
         MarkDisposed();
         _worker.Dispose();
@@ -373,7 +374,7 @@ public sealed class DeviceUpdateLoop : IAsyncDisposable, IDisposable
     /// Stops the loop and waits up to five seconds for the thread to exit.
     /// </summary>
     /// <returns>A task that completes when the loop is disposed.</returns>
-    public ValueTask DisposeAsync()
+    internal ValueTask DisposeAsync()
     {
         MarkDisposed();
         return _worker.DisposeAsync();

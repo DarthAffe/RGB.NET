@@ -15,5 +15,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="RGB.NET.Core.Tests" />
     <InternalsVisibleTo Include="RGB.NET.Benchmarks" />
+    <InternalsVisibleTo Include="RGB.NET.Layout.Tests" />
+    <InternalsVisibleTo Include="RGB.NET.Rendering.Tests" />
   </ItemGroup>
 </Project>

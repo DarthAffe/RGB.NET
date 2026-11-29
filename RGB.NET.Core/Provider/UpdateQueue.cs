@@ -12,8 +12,9 @@ namespace RGB.NET.Core.Provider;
 /// The frame thread commits the colors and marks the changed LEDs, the update thread takes them and writes them without holding the lock,
 /// so a slow write never blocks a frame. If frames arrive faster than the device is written, the newest color per LED wins.
 /// Only LEDs with a key are part of the queue.
+/// The queue lives as long as its device. It's disposed after the device was removed from its provider.
 /// </remarks>
-public abstract class UpdateQueue : IDisposable
+public abstract class UpdateQueue
 {
     #region Constants
 
@@ -30,6 +31,8 @@ public abstract class UpdateQueue : IDisposable
     #endregion
 
     #region Properties & Fields
+
+    private int _isDisposed;
 
     /// <summary>
     /// Gets the loop writing this queue.
@@ -155,20 +158,21 @@ public abstract class UpdateQueue : IDisposable
     }
 
     /// <summary>
-    /// Removes the queue from its loop and releases its resources. A running write is finished first.
+    /// Called once after the queue was removed from its loop, so it's no longer written.
+    /// Queues release what they hold here, for example a native buffer.
     /// </summary>
-    public void Dispose()
-    {
-        Loop.Unregister(this);
-        Dispose(true);
-        GC.SuppressFinalize(this);
-    }
+    protected virtual void OnDisposed() { }
 
     /// <summary>
-    /// Releases the resources of the queue. Called after the queue was removed from its loop, so it's no longer written.
+    /// Removes the queue from its loop and releases its resources. A running write is finished first. Called by the device when it's disposed.
     /// </summary>
-    /// <param name="disposing"><c>true</c> if called from <see cref="Dispose()"/>.</param>
-    protected virtual void Dispose(bool disposing) { }
+    internal void Dispose()
+    {
+        if (Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
+
+        Loop.Unregister(this);
+        OnDisposed();
+    }
 
     #endregion
 }
