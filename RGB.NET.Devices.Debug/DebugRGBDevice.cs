@@ -32,31 +32,7 @@ public sealed class DebugRGBDevice : RGBDevice<DebugRGBDeviceInfo, LedId>
     #region Methods
 
     /// <inheritdoc />
-    protected override void InitializeLeds(LedCollection.Builder leds)
-    {
-        if ((Layout.Width > 0) && (Layout.Height > 0))
-            Size = new Size(Layout.Width, Layout.Height);
-        LayoutMetadata = Layout.CustomData;
-
-        foreach (LedLayout ledLayout in Layout.Leds)
-        {
-            if (ledLayout.LedId is not LedId id) continue;
-
-            Point location = new(ledLayout.X, ledLayout.Y);
-            Size size = new(ledLayout.Width, ledLayout.Height);
-
-            // a LED listed twice gets the placement of its last entry
-            Led? led = leds[id];
-            if (led != null)
-                leds.Place(led, location, size);
-            else
-                led = leds.Add(id, location, size);
-
-            led.Shape = ledLayout.Shape;
-            led.ShapeData = ledLayout.ShapeData;
-            led.LayoutMetadata = ledLayout.CustomData;
-        }
-    }
+    protected override void InitializeLeds(LedCollection.Builder leds) => Layout.ApplyTo(leds, new LayoutApplyOptions { CreateMissingLeds = true });
 
     /// <inheritdoc />
     protected override bool TryResolveKey(LedId id, out LedId key)

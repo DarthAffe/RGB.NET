@@ -100,13 +100,21 @@ public class LedCollectionTest
 
         device.ConfigureLeds(leds =>
         {
+            Assert.AreSame(device, leds.Device);
             Assert.AreEqual(2, leds.Count);
             Assert.AreSame(device.Leds[0], leds[LedId.Keyboard_Escape]);
+            CollectionAssert.AreEqual(device.Leds.ToArray(), leds.Leds.ToArray());
 
             Assert.IsTrue(leds.Remove(LedId.Keyboard_Escape));
             Assert.IsFalse(leds.Remove(LedId.Keyboard_Escape));
             Assert.IsNull(leds[LedId.Keyboard_Escape]);
             Assert.AreEqual(1, leds.Count);
+
+            Led added = leds.Add(LedId.Keyboard_A, new Point(), new Size(1));
+            CollectionAssert.AreEqual(new[] { device.Leds[1], added }, leds.Leds.ToArray());
+
+            // the view can't be used to change the LEDs
+            Assert.IsNotInstanceOfType<List<Led>>(leds.Leds);
         });
     }
 }

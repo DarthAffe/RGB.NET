@@ -21,7 +21,7 @@ public static class LayoutExtensions
     /// <remarks>
     /// Sets the size of the device if the layout has one, the <see cref="IRGBDevice.LayoutMetadata"/> to <see cref="DeviceLayout.CustomData"/>
     /// and the placement, shape and <see cref="Led.LayoutMetadata"/> of every LED.
-    /// LEDs whose id names no <see cref="LedId"/> are skipped.
+    /// LEDs whose id names no <see cref="LedId"/> are skipped. A LED listed twice gets the placement of its last entry.
     /// </remarks>
     /// <param name="layout">The layout to apply.</param>
     /// <param name="device">The device to apply the layout to.</param>
@@ -31,47 +31,68 @@ public static class LayoutExtensions
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(device);
 
+        device.ConfigureLeds(leds => layout.ApplyTo(leds, options));
+    }
+
+    /// <summary>
+    /// Applies the layout to the LEDs of a running <see cref="IRGBDevice.ConfigureLeds"/>, for example in the InitializeLeds of a device built from a layout.
+    /// </summary>
+    /// <remarks>
+    /// Sets the size of the device if the layout has one, the <see cref="IRGBDevice.LayoutMetadata"/> to <see cref="DeviceLayout.CustomData"/>
+    /// and the placement, shape and <see cref="Led.LayoutMetadata"/> of every LED.
+    /// LEDs whose id names no <see cref="LedId"/> are skipped. A LED listed twice gets the placement of its last entry.
+    /// </remarks>
+    /// <param name="layout">The layout to apply.</param>
+    /// <param name="leds">The builder of the LEDs to apply the layout to.</param>
+    /// <param name="options">The options used to apply the layout. By default LEDs are neither created nor removed.</param>
+    public static void ApplyTo(this DeviceLayout layout, LedCollection.Builder leds, LayoutApplyOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(leds);
+
         bool createMissingLeds = options?.CreateMissingLeds ?? false;
         bool removeExcessLeds = options?.RemoveExcessLeds ?? false;
 
-        device.ConfigureLeds(leds =>
+        IRGBDevice device = leds.Device;
+        if ((layout.Width > 0) && (layout.Height > 0))
+            device.Size = new Size(layout.Width, layout.Height);
+        device.LayoutMetadata = layout.CustomData;
+
+        HashSet<LedId>? layoutIds = removeExcessLeds ? [] : null;
+        foreach (LedLayout ledLayout in layout.Leds)
         {
-            if ((layout.Width > 0) && (layout.Height > 0))
-                device.Size = new Size(layout.Width, layout.Height);
-            device.LayoutMetadata = layout.CustomData;
+            LedId? id = ledLayout.LedId;
+            if (id == null) continue;
 
-            HashSet<LedId>? layoutIds = removeExcessLeds ? [] : null;
-            foreach (LedLayout ledLayout in layout.Leds)
-            {
-                LedId? id = ledLayout.LedId;
-                if (id == null) continue;
+            layoutIds?.Add(id.Value);
 
-                layoutIds?.Add(id.Value);
+            Point location = new(ledLayout.X, ledLayout.Y);
+            Size size = new(ledLayout.Width, ledLayout.Height);
 
-                Point location = new(ledLayout.X, ledLayout.Y);
-                Size size = new(ledLayout.Width, ledLayout.Height);
+            Led? led = leds[id.Value];
+            if (led != null)
+                leds.Place(led, location, size);
+            else if (createMissingLeds)
+                led = leds.Add(id.Value, location, size);
+            else
+                continue;
 
-                Led? led = leds[id.Value];
-                if (led != null)
-                    leds.Place(led, location, size);
-                else if (createMissingLeds)
-                    led = leds.Add(id.Value, location, size);
-                else
-                    continue;
+            led.Shape = ledLayout.Shape;
+            led.ShapeData = ledLayout.ShapeData;
+            led.LayoutMetadata = ledLayout.CustomData;
+        }
 
-                led.Shape = ledLayout.Shape;
-                led.ShapeData = ledLayout.ShapeData;
-                led.LayoutMetadata = ledLayout.CustomData;
-            }
+        if (layoutIds == null) return;
 
-            if (layoutIds != null)
-            {
-                // the device keeps its old LEDs until ConfigureLeds completes
-                foreach (Led led in device.Leds)
-                    if (!layoutIds.Contains(led.Id))
-                        leds.Remove(led.Id);
-            }
-        });
+        // collected first, removing changes the LEDs of the builder
+        List<LedId>? excess = null;
+        foreach (Led led in leds.Leds)
+            if (!layoutIds.Contains(led.Id))
+                (excess ??= []).Add(led.Id);
+
+        if (excess != null)
+            foreach (LedId id in excess)
+                leds.Remove(id);
     }
 
     /// <summary>

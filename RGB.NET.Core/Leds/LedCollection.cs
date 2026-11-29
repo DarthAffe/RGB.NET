@@ -128,6 +128,19 @@ public sealed class LedCollection : IReadOnlyList<Led>
         private bool _isCompleted;
 
         /// <summary>
+        /// Gets the device whose LEDs are configured.
+        /// </summary>
+        public IRGBDevice Device => _device;
+
+        /// <summary>
+        /// Gets the LEDs as they are now in slot order, including the ones added and without the ones removed so far.
+        /// </summary>
+        /// <remarks>
+        /// It changes with <see cref="Add"/> and <see cref="Remove"/>, so LEDs can't be removed while it's enumerated.
+        /// </remarks>
+        public IReadOnlyList<Led> Leds { get; }
+
+        /// <summary>
         /// Gets the number of LEDs.
         /// </summary>
         public int Count => _leds.Count;
@@ -167,6 +180,7 @@ public sealed class LedCollection : IReadOnlyList<Led>
             this._device = device;
             this._leds = [.. leds];
             this._ledsById = new Dictionary<LedId, Led>(leds._ledsById);
+            this.Leds = _leds.AsReadOnly();
         }
 
         #endregion

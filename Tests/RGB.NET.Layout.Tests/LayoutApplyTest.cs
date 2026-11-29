@@ -159,6 +159,27 @@ public class LayoutApplyTest
     }
 
     [TestMethod]
+    public void LedListedTwiceGetsItsLastEntryTest()
+    {
+        TestDevice device = TestDevice.Create();
+        DeviceLayout layout = Load("""
+                                   <Device>
+                                     <Leds>
+                                       <Led Id="Keyboard_A"><X>10</X><Width>5</Width></Led>
+                                       <Led Id="Keyboard_A"><X>50</X><Width>8</Width></Led>
+                                     </Leds>
+                                   </Device>
+                                   """);
+
+        layout.ApplyTo(device, new LayoutApplyOptions { CreateMissingLeds = true });
+
+        Assert.HasCount(1, device.Leds);
+        Assert.AreNotEqual(layout.Leds[0].Width, layout.Leds[1].Width);
+        Assert.AreEqual(new Point(layout.Leds[1].X, layout.Leds[1].Y), device.Leds[LedId.Keyboard_A].Location);
+        Assert.AreEqual(new Size(layout.Leds[1].Width, layout.Leds[1].Height), device.Leds[LedId.Keyboard_A].Size);
+    }
+
+    [TestMethod]
     public void LayoutWithoutSizeTest()
     {
         TestDevice device = TestDevice.Create(LedId.Keyboard_Escape);
@@ -171,10 +192,46 @@ public class LayoutApplyTest
     }
 
     [TestMethod]
+    public void ApplyToBuilderJoinsTheRunningConfigurationTest()
+    {
+        TestDevice device = TestDevice.Create(LedId.Keyboard_Escape, LedId.Keyboard_F12);
+        int ledsChanged = 0;
+        LedsChangedEventArgs args = null;
+        device.LedsChanged += (_, e) =>
+        {
+            ledsChanged++;
+            args = e;
+        };
+
+        device.ConfigureLeds(leds =>
+        {
+            leds.Add(LedId.Mouse1, new Point(200, 0), new Size(10, 10));
+            LoadKeyboard().ApplyTo(leds, new LayoutApplyOptions { CreateMissingLeds = true });
+        });
+
+        Assert.AreEqual(1, ledsChanged);
+        LedId[] expected = [LedId.Keyboard_Escape, LedId.Keyboard_F12, LedId.Mouse1, LedId.Keyboard_F1, LedId.Keyboard_F2, LedId.Keyboard_1, LedId.Keyboard_Enter, LedId.Keyboard_Custom1];
+        CollectionAssert.AreEqual(expected, device.Leds.Select(x => x.Id).ToArray());
+        CollectionAssert.AreEqual(expected[2..], args.Added.Select(x => x.Id).ToArray());
+        Assert.AreEqual(new Size(120, 45.5f), device.Size);
+
+        // excess LEDs include the ones added earlier in the same call
+        device.ConfigureLeds(leds =>
+        {
+            leds.Add(LedId.Mouse2, new Point(), new Size(1));
+            LoadKeyboard().ApplyTo(leds, new LayoutApplyOptions { RemoveExcessLeds = true });
+        });
+
+        CollectionAssert.AreEqual(expected[3..].Prepend(LedId.Keyboard_Escape).ToArray(), device.Leds.Select(x => x.Id).ToArray());
+    }
+
+    [TestMethod]
     public void ApplyArgumentsTest()
     {
         Assert.ThrowsExactly<ArgumentNullException>(() => ((DeviceLayout)null).ApplyTo(TestDevice.Create()));
-        Assert.ThrowsExactly<ArgumentNullException>(() => new DeviceLayout().ApplyTo(null));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new DeviceLayout().ApplyTo((IRGBDevice)null));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new DeviceLayout().ApplyTo((LedCollection.Builder)null));
+        Assert.ThrowsExactly<ArgumentNullException>(() => TestDevice.Create().ConfigureLeds(leds => ((DeviceLayout)null).ApplyTo(leds)));
     }
 
     #endregion
