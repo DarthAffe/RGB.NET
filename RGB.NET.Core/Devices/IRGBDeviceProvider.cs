@@ -10,9 +10,18 @@ namespace RGB.NET.Core;
 /// <summary>
 /// Represents a generic device provider.
 /// </summary>
+/// <remarks>
+/// The interface has internal members, so it's only implemented by providers derived from <see cref="Provider.RGBDeviceProvider{TOptions,TDescriptor}"/>.
+/// The surface relies on what the base class guarantees, for example that devices are initialized before they are published.
+/// </remarks>
 public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
 {
     #region Properties & Fields
+
+    /// <summary>
+    /// Gets a value indicating that the provider is implemented in Core. Nothing reads it, it only keeps other assemblies from implementing the interface.
+    /// </summary>
+    internal bool IsCoreImplementation { get; }
 
     /// <summary>
     /// Gets the name of this provider. It's also the <see cref="DeviceId.Provider"/> of its devices.

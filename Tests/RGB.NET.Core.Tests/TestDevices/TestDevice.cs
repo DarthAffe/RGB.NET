@@ -20,6 +20,8 @@ internal sealed class TestProvider : IRGBDeviceProvider
 {
     public List<IRGBDevice> DeviceList { get; } = [];
 
+    bool IRGBDeviceProvider.IsCoreImplementation => true;
+
     public string Name => "Test";
     public ProviderState State => ProviderState.Ready;
     public ImmutableArray<IRGBDevice> Devices => [.. DeviceList];

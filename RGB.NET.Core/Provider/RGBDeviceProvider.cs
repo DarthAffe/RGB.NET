@@ -53,6 +53,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private bool _isControlReleased;
     private bool _isDisposed;
 
+    bool IRGBDeviceProvider.IsCoreImplementation => true;
+
     /// <inheritdoc />
     public string Name { get; }
 

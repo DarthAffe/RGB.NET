@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -22,6 +23,16 @@ public class RGBDeviceProviderTest
     #endregion
 
     #region Tests
+
+    [TestMethod]
+    public void ProviderInterfaceCantBeImplementedOutsideOfCore()
+    {
+        PropertyInfo marker = typeof(IRGBDeviceProvider).GetProperty("IsCoreImplementation", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        Assert.IsNotNull(marker);
+        Assert.IsTrue(marker.GetMethod.IsAssembly);
+        Assert.IsTrue(marker.GetMethod.IsAbstract);
+    }
 
     [TestMethod]
     public async Task StartReturnsTheDevicesOfTheFirstSnapshot()

@@ -77,6 +77,8 @@ internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>
     {
         public List<IRGBDevice> DeviceList { get; } = [];
 
+        bool IRGBDeviceProvider.IsCoreImplementation => true;
+
         public string Name => "Benchmark";
         public ProviderState State => ProviderState.Ready;
         public ImmutableArray<IRGBDevice> Devices => [.. DeviceList];
