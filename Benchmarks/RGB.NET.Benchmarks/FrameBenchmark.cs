@@ -1,13 +1,15 @@
+using System;
 using System.Linq;
 using BenchmarkDotNet.Attributes;
 using RGB.NET.Core;
 using RGB.NET.Devices.Debug;
 using RGB.NET.Layout;
+using RGB.NET.Rendering;
 
 namespace RGB.NET.Benchmarks;
 
 /// <summary>
-/// One <see cref="RGBSurface.Update"/> with stub renderers on Debug devices. Gradients and layered groups follow with RGB.NET.Rendering.
+/// One <see cref="RGBSurface.Update"/> on Debug devices, with stub renderers or LED groups from RGB.NET.Rendering.
 /// </summary>
 /// <remarks>
 /// The devices are written by their update loop like real ones, the benchmark measures the frame thread.
@@ -37,7 +39,7 @@ public class FrameBenchmark
 
     #region Methods
 
-    private void Setup(ISurfaceRenderer? renderer)
+    private void Setup(Action<RGBSurface>? configure)
     {
         _surface = new RGBSurface();
 
@@ -48,8 +50,8 @@ public class FrameBenchmark
 
         _surface.AddProviderAsync(provider, options => options.OwnsProvider = true).GetAwaiter().GetResult();
 
-        if (renderer != null)
-            _surface.AddRenderer(renderer);
+        _surface.AlignDevices();
+        configure?.Invoke(_surface);
 
         // the first frame sends everything, the benchmark measures the steady state
         _surface.Update();
@@ -59,10 +61,33 @@ public class FrameBenchmark
     public void SetupStatic() => Setup(null);
 
     [GlobalSetup(Target = nameof(Solid))]
-    public void SetupSolid() => Setup(new SolidRenderer());
+    public void SetupSolid() => Setup(surface => surface.AddRenderer(new SolidRenderer()));
 
     [GlobalSetup(Target = nameof(AllChange))]
-    public void SetupAllChange() => Setup(new AlternatingRenderer());
+    public void SetupAllChange() => Setup(surface => surface.AddRenderer(new AlternatingRenderer()));
+
+    [GlobalSetup(Target = nameof(Gradient))]
+    public void SetupGradient() => Setup(surface =>
+    {
+        _ = new SurfaceLedGroup(surface) { Brush = new TextureBrush(CreateMovingGradient()) };
+    });
+
+    [GlobalSetup(Target = nameof(LayeredGroups))]
+    public void SetupLayeredGroups() => Setup(surface =>
+    {
+        Rectangle boundary = surface.Boundary;
+
+        _ = new SurfaceLedGroup(surface) { Brush = new SolidColorBrush(Color.FromRgb(0, 0, 255)), ZIndex = 0 };
+        _ = new RectangleLedGroup(surface, new Rectangle(boundary.Location, new Size(boundary.Size.Width / 2, boundary.Size.Height))) { Brush = new TextureBrush(CreateMovingGradient()), ZIndex = 1 };
+        _ = new RectangleLedGroup(surface, new Rectangle(new Point(boundary.Size.Width / 3, 0), new Size(boundary.Size.Width / 3, boundary.Size.Height))) { Brush = new SolidColorBrush(new Color(0.5f, 1, 1, 1)), ZIndex = 2 };
+    });
+
+    private static LinearGradientTexture CreateMovingGradient()
+    {
+        RainbowGradient gradient = new();
+        gradient.AddDecorator(new MoveGradientDecorator());
+        return new LinearGradientTexture(new Size(100, 100), gradient);
+    }
 
     [GlobalCleanup]
     public void Cleanup() => _surface.Dispose();
@@ -75,6 +100,12 @@ public class FrameBenchmark
 
     [Benchmark]
     public void AllChange() => _surface.Update();
+
+    [Benchmark]
+    public void Gradient() => _surface.Update();
+
+    [Benchmark]
+    public void LayeredGroups() => _surface.Update();
 
     #endregion
 
