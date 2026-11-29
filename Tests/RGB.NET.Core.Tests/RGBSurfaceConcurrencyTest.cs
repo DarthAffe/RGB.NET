@@ -127,6 +127,43 @@ public class RGBSurfaceConcurrencyTest
     }
 
     [TestMethod]
+    public void EveryReconfigurationIsFlushedWhileFramesRun()
+    {
+        TestLogger logger = new();
+        using RGBSurface surface = new(null, logger);
+        TestDevice[] devices = Enumerable.Range(0, WORKERS).Select(x => TestDevice.CreateRow(LEDS_PER_DEVICE, hardwareKey: x.ToString())).ToArray();
+        LedCollection[] flushed = new LedCollection[WORKERS];
+        for (int i = 0; i < WORKERS; i++)
+        {
+            int index = i;
+            devices[i].FrameCommitted += (_, args) =>
+            {
+                if (args.IsFlush)
+                    Volatile.Write(ref flushed[index], args.Leds);
+            };
+            surface.Attach(devices[i]);
+        }
+
+        RunWhileFramesRun(surface, worker =>
+        {
+            TestDevice device = devices[worker];
+            for (int round = 0; round < ROUNDS; round++)
+            {
+                if ((round % 2) == 0)
+                    device.ConfigureLeds(leds => leds.Add(LedId.Custom1, new Point(100, 0), new Size(10, 10)));
+                else
+                    device.ConfigureLeds(leds => leds.Remove(LedId.Custom1));
+
+                // a frame racing the reconfiguration must not use up its flush
+                LedCollection leds = device.Leds;
+                Assert.IsTrue(SpinWait.SpinUntil(() => Volatile.Read(ref flushed[worker]) == leds, TIMEOUT));
+            }
+        });
+
+        Assert.IsEmpty(logger.Entries);
+    }
+
+    [TestMethod]
     public void RenderersChangeWhileFramesRun()
     {
         TestLogger logger = new();

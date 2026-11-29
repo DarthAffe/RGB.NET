@@ -106,6 +106,7 @@ public interface IRGBDevice : IPlaceable
     /// Adds, removes or re-places LEDs in one step. LEDs that stay keep their identity, but might get a new <see cref="Led.Index"/>.
     /// </summary>
     /// <param name="configure">The action configuring the LEDs.</param>
+    /// <exception cref="InvalidOperationException">It's called from inside another <see cref="ConfigureLeds"/> of the same device.</exception>
     void ConfigureLeds(Action<LedCollection.Builder> configure);
 
     #endregion

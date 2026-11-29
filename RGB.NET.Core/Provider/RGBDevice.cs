@@ -17,6 +17,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     private int _isFlushRequested;
     private int _isDisposed;
     private bool _isInitialized;
+    private bool _isConfiguringLeds;
 
     /// <summary>
     /// Gets the current LEDs and their per-slot arrays.
@@ -174,46 +175,57 @@ public abstract class RGBDevice : Placeable, IRGBDevice
         Size ledBounds;
         lock (LayoutLock)
         {
-            SlotSet oldSlots = _slots;
-            LedCollection.Builder builder = new(this, oldSlots.Leds);
+            // the lock is reentrant, an inner call would be overwritten by the outer one
+            if (_isConfiguringLeds) throw new InvalidOperationException($"The LEDs of the device '{Id}' can't be configured from inside ConfigureLeds.");
+
+            _isConfiguringLeds = true;
             try
             {
-                configure(builder);
-            }
-            catch
-            {
-                builder.Discard();
-                throw;
-            }
-
-            SlotSet slots = new(builder.Complete());
-            for (int i = 0; i < slots.Count; i++)
-            {
-                Led led = slots.Leds[i];
-                int oldIndex = led.Index;
-                if ((oldIndex >= 0) && (oldIndex < oldSlots.Count) && (oldSlots.Leds[oldIndex] == led))
+                SlotSet oldSlots = _slots;
+                LedCollection.Builder builder = new(this, oldSlots.Leds);
+                try
                 {
-                    slots.Requested[i] = oldSlots.Requested[oldIndex];
-                    slots.Output[i] = oldSlots.Output[oldIndex];
+                    configure(builder);
                 }
+                catch
+                {
+                    builder.Discard();
+                    throw;
+                }
+
+                SlotSet slots = new(builder.Complete());
+                for (int i = 0; i < slots.Count; i++)
+                {
+                    Led led = slots.Leds[i];
+                    int oldIndex = led.Index;
+                    if ((oldIndex >= 0) && (oldIndex < oldSlots.Count) && (oldSlots.Leds[oldIndex] == led))
+                    {
+                        slots.Requested[i] = oldSlots.Requested[oldIndex];
+                        slots.Output[i] = oldSlots.Output[oldIndex];
+                    }
+                }
+
+                for (int i = 0; i < slots.Count; i++)
+                    slots.Leds[i].Index = i;
+
+                foreach (Led led in builder.Removed)
+                {
+                    led.Index = -1;
+                    led.ReleaseParent();
+                }
+
+                Volatile.Write(ref _slots, slots);
+                OnLedsConfigured(slots);
+                RequestFlush();
+                OnLayoutChanged();
+
+                ledBounds = GetLedBounds(slots.Leds);
+                args = new LedsChangedEventArgs(this, builder.Added, builder.Removed);
             }
-
-            for (int i = 0; i < slots.Count; i++)
-                slots.Leds[i].Index = i;
-
-            foreach (Led led in builder.Removed)
+            finally
             {
-                led.Index = -1;
-                led.ReleaseParent();
+                _isConfiguringLeds = false;
             }
-
-            Volatile.Write(ref _slots, slots);
-            OnLedsConfigured(slots);
-            RequestFlush();
-            OnLayoutChanged();
-
-            ledBounds = GetLedBounds(slots.Leds);
-            args = new LedsChangedEventArgs(this, builder.Added, builder.Removed);
         }
 
         // a new size already reported the change
@@ -251,10 +263,11 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
     internal void Commit(bool flush)
     {
-        SlotSet slots = Slots;
+        // the flag first, ConfigureLeds sets it after the slots, so a racing frame can't use up the flush of the new ones
         if (Interlocked.Exchange(ref _isFlushRequested, 0) != 0)
             flush = true;
 
+        SlotSet slots = Slots;
         Color[] colors = slots.Requested;
         if (ColorCorrections.Count > 0)
         {

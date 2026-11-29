@@ -127,6 +127,31 @@ public class RGBDeviceTest
     }
 
     [TestMethod]
+    public void NestedConfigureLedsThrowsAndChangesNothing()
+    {
+        TestDevice device = TestDevice.CreateRow(2);
+        LedCollection before = device.Leds;
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => device.ConfigureLeds(leds =>
+        {
+            leds.Add(LedId.Keyboard_A, new Point(), new Size(1));
+            device.ConfigureLeds(inner => inner.Add(LedId.Keyboard_B, new Point(), new Size(1)));
+        }));
+        Assert.AreSame(before, device.Leds);
+
+        // the outer call still works if it handles the inner one
+        device.ConfigureLeds(leds =>
+        {
+            leds.Add(LedId.Keyboard_A, new Point(), new Size(1));
+            Assert.ThrowsExactly<InvalidOperationException>(() => device.ConfigureLeds(inner => inner.Add(LedId.Keyboard_B, new Point(), new Size(1))));
+        });
+        CollectionAssert.AreEqual(new[] { LedId.Keyboard_Escape, LedId.Keyboard_Escape + 1, LedId.Keyboard_A }, device.Leds.Select(x => x.Id).ToArray());
+
+        device.ConfigureLeds(leds => leds.Remove(LedId.Keyboard_A));
+        Assert.HasCount(2, device.Leds);
+    }
+
+    [TestMethod]
     public void DeviceSizeFollowsLedBoundsUntilSet()
     {
         TestDevice device = TestDevice.Create(leds =>
