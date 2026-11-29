@@ -12,7 +12,7 @@ public class HidDeviceDefinitionsTest
     private const int OTHER_VENDOR = 0x4321;
 
     private static HidDeviceDefinition<int> Definition(int vendorId, int productId, string model = "Test", int data = 0)
-        => new(vendorId, productId, RGBDeviceType.Keyboard, model, "Keyboard", data);
+        => new(vendorId, productId, RGBDeviceType.Keyboard, model, data);
 
     [TestMethod]
     public void TryGetFindsDefinitionByVendorAndProduct()

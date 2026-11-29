@@ -24,8 +24,8 @@ public class HidDeviceWatcherTest
     private static readonly TimeSpan DEBOUNCE = TimeSpan.FromMilliseconds(500);
 
     private static readonly HidDeviceDefinitions<int> DEFINITIONS = new([
-        new HidDeviceDefinition<int>(VENDOR, KEYBOARD, RGBDeviceType.Keyboard, "Keyboard", "Keyboard", 1),
-        new HidDeviceDefinition<int>(VENDOR, MOUSE, RGBDeviceType.Mouse, "Mouse", "Mouse", 2)
+        new HidDeviceDefinition<int>(VENDOR, KEYBOARD, RGBDeviceType.Keyboard, "Keyboard", 1),
+        new HidDeviceDefinition<int>(VENDOR, MOUSE, RGBDeviceType.Mouse, "Mouse", 2)
     ]);
 
     #endregion

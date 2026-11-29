@@ -10,6 +10,5 @@ namespace RGB.NET.HID;
 /// <param name="ProductId">The product id of the HID-device.</param>
 /// <param name="DeviceType">The type of the device.</param>
 /// <param name="Model">The model name of the device.</param>
-/// <param name="LedMappingName">The name of the led mapping the provider uses for the device.</param>
-/// <param name="ProviderData">Some provider-specific data attached to the device.</param>
-public sealed record HidDeviceDefinition<TData>(int VendorId, int ProductId, RGBDeviceType DeviceType, string Model, string LedMappingName, TData ProviderData);
+/// <param name="ProviderData">Some provider-specific data attached to the device, for example the led mapping the provider uses for it.</param>
+public sealed record HidDeviceDefinition<TData>(int VendorId, int ProductId, RGBDeviceType DeviceType, string Model, TData ProviderData);

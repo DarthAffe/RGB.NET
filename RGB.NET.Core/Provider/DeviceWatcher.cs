@@ -50,7 +50,7 @@ public abstract class DeviceWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
     {
         if (Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
 
-        await _disposeCts.CancelAsync();
+        await _disposeCts.CancelAsync().ConfigureAwait(false);
         await OnDisposedAsync().ConfigureAwait(false);
 
         GC.SuppressFinalize(this);
