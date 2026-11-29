@@ -31,7 +31,9 @@ public sealed class ImageTexture : ITexture
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Gets the size of the texture in pixels.
+    /// </summary>
     public Size Size
     {
         get

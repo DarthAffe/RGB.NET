@@ -86,6 +86,17 @@ public class FlashDecoratorTest
     }
 
     [TestMethod]
+    public void TheAlphaOfTheBrushIsKept()
+    {
+        TestBrush brush = new(RED.WithAlpha(0.5f));
+        brush.AddDecorator(CreateDecorator());
+
+        brush.Advance(Frame(1, 0.375));
+
+        Assert.AreEqual(0.375f, RenderAlpha(brush));
+    }
+
+    [TestMethod]
     public void RemovesItselfAfterTheRepetitions()
     {
         TestBrush brush = new(RED);

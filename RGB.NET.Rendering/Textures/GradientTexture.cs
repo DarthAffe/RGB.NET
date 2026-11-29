@@ -24,9 +24,6 @@ public abstract class GradientTexture : AbstractBindable, ITexture
     /// </summary>
     public IGradient Gradient { get; }
 
-    /// <inheritdoc />
-    public Size Size { get; }
-
     #endregion
 
     #region Constructors
@@ -34,13 +31,11 @@ public abstract class GradientTexture : AbstractBindable, ITexture
     /// <summary>
     /// Initializes a new instance of the <see cref="GradientTexture" /> class.
     /// </summary>
-    /// <param name="size">The size of the texture.</param>
     /// <param name="gradient">The gradient drawn by this texture.</param>
-    protected GradientTexture(Size size, IGradient gradient)
+    protected GradientTexture(IGradient gradient)
     {
         ArgumentNullException.ThrowIfNull(gradient);
 
-        this.Size = size;
         this.Gradient = gradient;
     }
 

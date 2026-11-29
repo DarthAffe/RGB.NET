@@ -136,6 +136,48 @@ public class LedGroupRendererTest
     }
 
     [TestMethod]
+    public void AttachingAfterTheSurfaceIsDisposedMovesTheGroup()
+    {
+        (RGBSurface surface, _) = CreateSurface();
+        (RGBSurface other, TestDevice device) = CreateSurface();
+        ListLedGroup group = new(surface, device.Leds) { Brush = new SolidColorBrush(RED) };
+
+        surface.Dispose();
+        group.Attach(other);
+        Render(other);
+
+        Assert.AreSame(other, group.Surface);
+        Assert.AreEqual(RED, device.Leds[0].Color);
+    }
+
+    [TestMethod]
+    public void AttachingAfterTheRendererIsRemovedAddsItAgain()
+    {
+        (RGBSurface surface, TestDevice device) = CreateSurface();
+        ListLedGroup group = new(surface, device.Leds) { Brush = new SolidColorBrush(RED) };
+
+        surface.RemoveRenderer(surface.Renderers[0]);
+        group.Attach(surface);
+        Render(surface);
+
+        Assert.HasCount(1, surface.Renderers);
+        Assert.AreEqual(RED, device.Leds[0].Color);
+    }
+
+    [TestMethod]
+    public void AttachingToADisposedSurfaceKeepsTheGroup()
+    {
+        (RGBSurface surface, TestDevice device) = CreateSurface();
+        ListLedGroup group = new(surface, device.Leds);
+        RGBSurface disposed = new();
+        surface.Dispose();
+        disposed.Dispose();
+
+        Assert.ThrowsExactly<ObjectDisposedException>(() => group.Attach(disposed));
+        Assert.AreSame(surface, group.Surface);
+    }
+
+    [TestMethod]
     public void RelativeModeRendersInGroupBounds()
     {
         (RGBSurface surface, TestDevice device) = CreateSurface();

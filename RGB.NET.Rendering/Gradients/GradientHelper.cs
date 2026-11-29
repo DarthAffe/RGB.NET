@@ -8,7 +8,7 @@ namespace RGB.NET.Rendering;
 /// <summary>
 /// Offers some extensions and helper-methods for gradient related things.
 /// </summary>
-public static class GradientHelper
+internal static class GradientHelper
 {
     #region Methods
 

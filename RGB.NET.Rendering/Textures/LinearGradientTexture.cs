@@ -38,21 +38,19 @@ public sealed class LinearGradientTexture : GradientTexture
     /// <summary>
     /// Initializes a new instance of the <see cref="LinearGradientTexture" /> class drawing from left to right.
     /// </summary>
-    /// <param name="size">The size of the texture.</param>
     /// <param name="gradient">The gradient drawn by this texture.</param>
-    public LinearGradientTexture(Size size, IGradient gradient)
-        : base(size, gradient)
+    public LinearGradientTexture(IGradient gradient)
+        : base(gradient)
     { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LinearGradientTexture" /> class.
     /// </summary>
-    /// <param name="size">The size of the texture.</param>
     /// <param name="gradient">The gradient drawn by this texture.</param>
     /// <param name="startPoint">The start of the gradient, normalized to the size of the texture.</param>
     /// <param name="endPoint">The end of the gradient, normalized to the size of the texture.</param>
-    public LinearGradientTexture(Size size, IGradient gradient, Point startPoint, Point endPoint)
-        : base(size, gradient)
+    public LinearGradientTexture(IGradient gradient, Point startPoint, Point endPoint)
+        : base(gradient)
     {
         this.StartPoint = startPoint;
         this.EndPoint = endPoint;

@@ -87,25 +87,36 @@ public abstract class LedGroup : AbstractBindable
     /// <summary>
     /// Attaches this group to the specified surface, so it's drawn on every frame. Does nothing if it's already attached to that surface.
     /// </summary>
+    /// <remarks>
+    /// If the surface of the group doesn't draw it anymore, for example because it's disposed, the group is detached from it first.
+    /// </remarks>
     /// <param name="surface">The surface to attach to.</param>
     /// <exception cref="InvalidOperationException">The group is already attached to another surface.</exception>
+    /// <exception cref="ObjectDisposedException"><paramref name="surface"/> is disposed.</exception>
     public void Attach(RGBSurface surface)
     {
         ArgumentNullException.ThrowIfNull(surface);
 
+        RGBSurface? oldSurface;
         lock (_attachLock)
         {
-            if (Surface == surface) return;
-            if (Surface != null) throw new InvalidOperationException("The group is already attached to another surface.");
+            oldSurface = Surface;
+            if ((_renderer != null) && (oldSurface != null) && oldSurface.Renderers.Contains(_renderer))
+            {
+                if (oldSurface == surface) return;
+                throw new InvalidOperationException("The group is already attached to another surface.");
+            }
 
             LedGroupRenderer renderer = surface.GetOrAddRenderer(static _ => new LedGroupRenderer());
+            _renderer?.Remove(this);
             renderer.Add(this);
 
             _renderer = renderer;
             Surface = surface;
         }
 
-        OnPropertyChanged(nameof(Surface));
+        if (oldSurface != surface)
+            OnPropertyChanged(nameof(Surface));
     }
 
     /// <summary>

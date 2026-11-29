@@ -26,10 +26,10 @@ ILedGroup allLeds = new ListLedGroup(surface, surface.Leds);
 RainbowGradient rainbow = new RainbowGradient();
 
 // Animate the gradient to steadily move
-rainbow.AddDecorator(new MoveGradientDecorator(surface));
+rainbow.AddDecorator(new MoveGradientDecorator());
 
 // Create a texture rendering that gradient
-ITexture texture = new ConicalGradientTexture(new Size(10, 10), rainbow);
+ITexture texture = new ConicalGradientTexture(rainbow);
 
 // Create a brush rendering the texture and assign it to the group
 allLeds.Brush = new TextureBrush(texture);

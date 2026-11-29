@@ -86,7 +86,7 @@ public class FrameBenchmark
     {
         RainbowGradient gradient = new();
         gradient.AddDecorator(new MoveGradientDecorator());
-        return new LinearGradientTexture(new Size(100, 100), gradient);
+        return new LinearGradientTexture(gradient);
     }
 
     [GlobalCleanup]

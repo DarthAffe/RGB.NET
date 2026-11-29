@@ -8,8 +8,6 @@ namespace RGB.NET.Rendering.Tests.Textures;
 [TestClass]
 public class GradientTextureTest
 {
-    private static readonly Size SIZE = new(10, 10);
-
     // the color at an offset is (1, offset, 0, 0), so the sampled color tells the offset
     private static LinearGradient CreateOffsetGradient() => new(new GradientStop(0, new Color(1f, 0, 0, 0)), new GradientStop(1, new Color(1f, 1, 0, 0)));
 
@@ -18,7 +16,7 @@ public class GradientTextureTest
     [TestMethod]
     public void LinearGradientTextureSamplesTheCenter()
     {
-        LinearGradientTexture texture = new(SIZE, CreateOffsetGradient());
+        LinearGradientTexture texture = new(CreateOffsetGradient());
 
         Assert.AreEqual(0.25f, texture.Sample(new Rectangle(0, 0, 0.5f, 1)).R, 1E-6f);
 
@@ -30,7 +28,7 @@ public class GradientTextureTest
     [TestMethod]
     public void RadialGradientTextureReachesOneAtTheFarthestCorner()
     {
-        RadialGradientTexture texture = new(SIZE, CreateOffsetGradient());
+        RadialGradientTexture texture = new(CreateOffsetGradient());
 
         Assert.AreEqual(0, SampleOffset(texture, 0.5f, 0.5f), 1E-6f);
         Assert.AreEqual(1, SampleOffset(texture, 0, 0), 1E-6f);
@@ -47,8 +45,8 @@ public class GradientTextureTest
     [DataRow(0.0f, 0.5f, 0.75f)]
     public void ConicalGradientTextureGoesClockwiseFromTheTop(float x, float y, float expected)
     {
-        ConicalGradientTexture texture = new(SIZE, CreateOffsetGradient());
-        ConicalGradientTexture turned = new(SIZE, CreateOffsetGradient(), new Point(0.5f, 0.5f), texture.Origin - (MathF.PI * 4));
+        ConicalGradientTexture texture = new(CreateOffsetGradient());
+        ConicalGradientTexture turned = new(CreateOffsetGradient(), new Point(0.5f, 0.5f), texture.Origin - (MathF.PI * 4));
 
         Assert.AreEqual(expected, SampleOffset(texture, x, y), 1E-5f);
         Assert.AreEqual(expected, SampleOffset(turned, x, y), 1E-5f);
@@ -58,7 +56,7 @@ public class GradientTextureTest
     public void AdvanceForwardsToTheGradientOncePerFrame()
     {
         CountingGradient gradient = new();
-        TextureBrush brush = new(new LinearGradientTexture(SIZE, gradient));
+        TextureBrush brush = new(new LinearGradientTexture(gradient));
 
         brush.Advance(TestTime.Frame(1));
         brush.Texture.Advance(TestTime.Frame(1));
@@ -84,7 +82,7 @@ public class GradientTextureTest
     [TestMethod]
     public void TextureBrushRendersMoreTargetsThanOneChunk()
     {
-        TextureBrush brush = new(new LinearGradientTexture(SIZE, CreateOffsetGradient()));
+        TextureBrush brush = new(new LinearGradientTexture(CreateOffsetGradient()));
         RenderTarget[] targets = new RenderTarget[150];
         for (int i = 0; i < targets.Length; i++)
             targets[i] = new RenderTarget(null, new Rectangle(i, 0, 1, 1));
@@ -102,7 +100,7 @@ public class GradientTextureTest
         RGBSurface surface = new();
         TestDevice device = TestDevice.CreateRow(3);
         surface.Attach(device);
-        _ = new ListLedGroup(surface, device.Leds) { Brush = new TextureBrush(new LinearGradientTexture(SIZE, CreateOffsetGradient())) };
+        _ = new ListLedGroup(surface, device.Leds) { Brush = new TextureBrush(new LinearGradientTexture(CreateOffsetGradient())) };
 
         surface.Update(UpdateFlags.SkipCommit);
 

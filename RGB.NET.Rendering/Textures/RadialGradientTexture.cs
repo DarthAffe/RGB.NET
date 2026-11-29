@@ -36,20 +36,18 @@ public sealed class RadialGradientTexture : GradientTexture
     /// <summary>
     /// Initializes a new instance of the <see cref="RadialGradientTexture" /> class around the center of the texture.
     /// </summary>
-    /// <param name="size">The size of the texture.</param>
     /// <param name="gradient">The gradient drawn by this texture.</param>
-    public RadialGradientTexture(Size size, IGradient gradient)
-        : base(size, gradient)
+    public RadialGradientTexture(IGradient gradient)
+        : base(gradient)
     { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RadialGradientTexture" /> class.
     /// </summary>
-    /// <param name="size">The size of the texture.</param>
     /// <param name="gradient">The gradient drawn by this texture.</param>
     /// <param name="center">The center of the gradient, normalized to the size of the texture.</param>
-    public RadialGradientTexture(Size size, IGradient gradient, Point center)
-        : base(size, gradient)
+    public RadialGradientTexture(IGradient gradient, Point center)
+        : base(gradient)
     {
         this.Center = center;
     }

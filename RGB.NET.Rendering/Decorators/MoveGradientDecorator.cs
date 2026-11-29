@@ -15,17 +15,7 @@ public sealed class MoveGradientDecorator : Decorator, IGradientDecorator
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the direction the <see cref="IGradient"/> is moved.
-    /// True leads to an offset-increment (normally moving to the right), false to an offset-decrement (normally moving to the left).
-    /// </summary>
-    public bool Direction
-    {
-        get;
-        set => SetProperty(ref field, value);
-    }
-
-    /// <summary>
-    /// Gets or sets the speed of the movement in units per second.
+    /// Gets or sets the speed of the movement in units per second. A negative speed moves the <see cref="IGradient"/> backwards.
     /// The meaning of units differs for the different <see cref="IGradient"/>, but 360 units will always be one complete cycle:
     ///   <see cref="LinearGradient"/>: 360 unit = 1 offset.
     ///   <see cref="RainbowGradient"/>: 1 unit = 1 degree.
@@ -44,11 +34,9 @@ public sealed class MoveGradientDecorator : Decorator, IGradientDecorator
     /// Initializes a new instance of the <see cref="MoveGradientDecorator" /> class.
     /// </summary>
     /// <param name="speed">The speed of the movement in units per second (see <see cref="Speed"/>).</param>
-    /// <param name="direction">The direction the <see cref="IGradient" /> is moved (see <see cref="Direction"/>).</param>
-    public MoveGradientDecorator(float speed = 180.0f, bool direction = true)
+    public MoveGradientDecorator(float speed = 180.0f)
     {
         this.Speed = speed;
-        this.Direction = direction;
     }
 
     #endregion
@@ -59,8 +47,6 @@ public sealed class MoveGradientDecorator : Decorator, IGradientDecorator
     protected override void AdvanceCore(in FrameTime time)
     {
         float movement = Speed * (float)time.Delta.TotalSeconds;
-        if (!Direction)
-            movement = -movement;
 
         foreach (IDecoratable decoratedObject in DecoratedObjects)
             if (decoratedObject is IGradient gradient)

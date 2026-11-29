@@ -58,12 +58,12 @@ RainbowGradient rainbow = new RainbowGradient();
 
 3. Add a decorator to the gradient to make it move. (Decorators are 
 ```csharp
-rainbow.AddDecorator(new MoveGradientDecorator(surface));
+rainbow.AddDecorator(new MoveGradientDecorator());
 ```
 
-4. Create a texture (the size - in this example 10, 10 - is not important here since the gradient shoukd be stretched anyway)
+4. Create a texture drawing the gradient (it's stretched over the LEDs of the group)
 ```csharp
-ITexture texture = new ConicalGradientTexture(new Size(10, 10), rainbow);
+ITexture texture = new ConicalGradientTexture(rainbow);
 ```
 
 5. Add a brush rendering the texture to the led-group
@@ -81,7 +81,7 @@ surface.RegisterUpdateTrigger(new TimerUpdateTrigger());
 
 ILedGroup allLeds = new ListLedGroup(surface, surface.Leds);
 RainbowGradient rainbow = new RainbowGradient();
-rainbow.AddDecorator(new MoveGradientDecorator(surface));
-ITexture texture = new ConicalGradientTexture(new Size(10, 10), rainbow);
+rainbow.AddDecorator(new MoveGradientDecorator());
+ITexture texture = new ConicalGradientTexture(rainbow);
 allLeds.Brush = new TextureBrush(texture);
 ```

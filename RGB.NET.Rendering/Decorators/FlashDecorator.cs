@@ -124,13 +124,13 @@ public sealed class FlashDecorator : Decorator, IBrushDecorator
 
     /// <inheritdoc />
     /// <remarks>
-    /// Sets the alpha of every color to the current value of the envelope.
+    /// Multiplies the alpha of every color with the current value of the envelope.
     /// </remarks>
     public void Apply(in BrushContext context, ReadOnlySpan<RenderTarget> targets, Span<Color> colors)
     {
         float value = _currentValue;
         for (int i = 0; i < colors.Length; i++)
-            colors[i] = colors[i].WithAlpha(value);
+            colors[i] = colors[i].WithAlpha(colors[i].A * value);
     }
 
     /// <inheritdoc />

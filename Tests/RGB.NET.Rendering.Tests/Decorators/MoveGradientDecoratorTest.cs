@@ -25,10 +25,10 @@ public class MoveGradientDecoratorTest
     }
 
     [TestMethod]
-    public void DirectionFalseMovesBackwards()
+    public void NegativeSpeedMovesBackwards()
     {
         RainbowGradient gradient = new();
-        gradient.AddDecorator(new MoveGradientDecorator(180, false));
+        gradient.AddDecorator(new MoveGradientDecorator(-180));
 
         gradient.Advance(Frame(1, 0.5));
 
@@ -70,7 +70,7 @@ public class MoveGradientDecoratorTest
     {
         RainbowGradient gradient = new();
         gradient.AddDecorator(new MoveGradientDecorator(180));
-        TextureBrush brush = new(new LinearGradientTexture(new Size(10, 10), gradient));
+        TextureBrush brush = new(new LinearGradientTexture(gradient));
 
         brush.Advance(Frame(1, 0.5));
         brush.Advance(Frame(2, 0.5));

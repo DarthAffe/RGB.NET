@@ -7,15 +7,10 @@ namespace RGB.NET.Rendering;
 /// Represents a basic texture.
 /// </summary>
 /// <remarks>
-/// Areas are normalized: (0, 0, 1, 1) is the whole texture, whatever its <see cref="Size"/> is.
+/// Areas are normalized: (0, 0, 1, 1) is the whole texture.
 /// </remarks>
 public interface ITexture
 {
-    /// <summary>
-    /// Gets the size of the texture.
-    /// </summary>
-    Size Size { get; }
-
     /// <summary>
     /// Advances the animation of the texture to the specified frame.
     /// </summary>

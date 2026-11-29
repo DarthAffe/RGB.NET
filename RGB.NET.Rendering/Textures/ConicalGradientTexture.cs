@@ -45,20 +45,18 @@ public sealed class ConicalGradientTexture : GradientTexture
     /// <summary>
     /// Initializes a new instance of the <see cref="ConicalGradientTexture" /> class around the center of the texture.
     /// </summary>
-    /// <param name="size">The size of the texture.</param>
     /// <param name="gradient">The gradient drawn by this texture.</param>
-    public ConicalGradientTexture(Size size, IGradient gradient)
-        : base(size, gradient)
+    public ConicalGradientTexture(IGradient gradient)
+        : base(gradient)
     { }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ConicalGradientTexture" /> class.
     /// </summary>
-    /// <param name="size">The size of the texture.</param>
     /// <param name="gradient">The gradient drawn by this texture.</param>
     /// <param name="center">The center of the gradient, normalized to the size of the texture.</param>
-    public ConicalGradientTexture(Size size, IGradient gradient, Point center)
-        : base(size, gradient)
+    public ConicalGradientTexture(IGradient gradient, Point center)
+        : base(gradient)
     {
         this.Center = center;
     }
@@ -66,12 +64,11 @@ public sealed class ConicalGradientTexture : GradientTexture
     /// <summary>
     /// Initializes a new instance of the <see cref="ConicalGradientTexture" /> class.
     /// </summary>
-    /// <param name="size">The size of the texture.</param>
     /// <param name="gradient">The gradient drawn by this texture.</param>
     /// <param name="center">The center of the gradient, normalized to the size of the texture.</param>
     /// <param name="origin">The angle (in radians) the gradient starts at.</param>
-    public ConicalGradientTexture(Size size, IGradient gradient, Point center, float origin)
-        : base(size, gradient)
+    public ConicalGradientTexture(IGradient gradient, Point center, float origin)
+        : base(gradient)
     {
         this.Center = center;
         this.Origin = origin;
