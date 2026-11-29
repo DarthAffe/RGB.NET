@@ -65,18 +65,22 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// Starts this provider and waits for the first enumeration of devices.
     /// </summary>
     /// <remarks>
-    /// Problems like a missing SDK or a stopped service don't throw. They are reported in the result and the provider keeps retrying while watching is enabled.
+    /// Problems like a missing SDK or a stopped service don't throw. They are reported in the result and the provider keeps retrying as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
+    /// A provider whose session ended because it isn't retried can be started again, what was left of the session is stopped first.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the start.</param>
     /// <returns>The state, the devices and the problems after the start.</returns>
     /// <exception cref="ObjectDisposedException">The provider is disposed.</exception>
-    /// <exception cref="InvalidOperationException">The provider is already started.</exception>
+    /// <exception cref="InvalidOperationException">The provider is already started and its session is still running.</exception>
     /// <exception cref="OperationCanceledException">The start was cancelled.</exception>
     Task<ProviderStartResult> StartAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Stops this provider and removes all its devices.
     /// </summary>
+    /// <remarks>
+    /// From a handler of an event of the provider or of its devices await it, don't wait for it, the stop waits for the thread raising the event.
+    /// </remarks>
     /// <param name="cancellationToken">The token to cancel the stop.</param>
     Task StopAsync(CancellationToken cancellationToken = default);
 

@@ -40,6 +40,34 @@ public class RGBSurfaceProviderTest
     }
 
     [TestMethod]
+    public async Task SyncDisposeFromAProviderEventHandlerThrows()
+    {
+        await using RGBSurface surface = new();
+        await using TestDeviceProvider provider = Create(new FakeTimeProvider(), "a");
+        Exception exception = null;
+        provider.DevicesChanged += (_, _) =>
+        {
+            try
+            {
+                surface.Dispose();
+            }
+            catch (Exception ex)
+            {
+                exception = ex;
+            }
+        };
+
+        await surface.AddProviderAsync(provider, options => options.OwnsProvider = true);
+
+        Assert.IsInstanceOfType<InvalidOperationException>(exception);
+        Assert.HasCount(1, surface.Devices);
+
+        // outside of the handler it still works and disposes the provider
+        surface.Dispose();
+        Assert.AreEqual(ProviderState.Stopped, provider.State);
+    }
+
+    [TestMethod]
     public async Task StartedProviderIsNotStartedAgain()
     {
         await using RGBSurface surface = new();

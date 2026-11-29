@@ -1,0 +1,60 @@
+using System;
+
+namespace RGB.NET.Core.Provider;
+
+/// <summary>
+/// Marks the threads that are raising an event of a provider or one of its devices.
+/// </summary>
+/// <remarks>
+/// A synchronous dispose from such a handler would wait for the thread it runs on, so it throws instead.
+/// </remarks>
+internal static class ProviderEventScope
+{
+    #region Properties & Fields
+
+    [ThreadStatic]
+    private static int _depth;
+
+    /// <summary>
+    /// Gets a value indicating whether the current thread is raising an event of a provider or one of its devices.
+    /// </summary>
+    public static bool IsActive => _depth > 0;
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Marks the current thread until the returned scope is disposed. Scopes can be nested.
+    /// </summary>
+    /// <returns>The scope.</returns>
+    public static Scope Enter()
+    {
+        _depth++;
+        return new Scope();
+    }
+
+    /// <summary>
+    /// Throws if the current thread is raising an event of a provider or one of its devices.
+    /// </summary>
+    /// <param name="name">The name of what is disposed, used in the message.</param>
+    /// <exception cref="InvalidOperationException">The current thread is raising an event of a provider or one of its devices.</exception>
+    public static void ThrowIfActive(string name)
+    {
+        if (IsActive)
+            throw new InvalidOperationException($"{name} can't be disposed synchronously from a handler of a provider or device event, it would wait for the thread the handler runs on. Await DisposeAsync instead.");
+    }
+
+    #endregion
+
+    /// <summary>
+    /// Represents the marking of the current thread.
+    /// </summary>
+    public readonly ref struct Scope
+    {
+        /// <summary>
+        /// Removes the marking of the current thread.
+        /// </summary>
+        public void Dispose() => _depth--;
+    }
+}

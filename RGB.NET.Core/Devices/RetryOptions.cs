@@ -10,6 +10,11 @@ public sealed class RetryOptions
     #region Properties & Fields
 
     /// <summary>
+    /// Gets or sets a bool indicating if it's retried at all.
+    /// </summary>
+    public bool Enabled { get; set; } = true;
+
+    /// <summary>
     /// Gets or sets the delay before the first retry.
     /// </summary>
     public TimeSpan InitialDelay { get; set; } = TimeSpan.FromSeconds(1);

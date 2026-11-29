@@ -131,7 +131,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// Loads the SDK and connects to its service.
     /// </summary>
     /// <remarks>
-    /// An exception means the session isn't available and the start is retried while watching is enabled. The provider has to clean up a failed connect itself,
+    /// An exception means the session isn't available and the start is retried as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>. The provider has to clean up a failed connect itself,
     /// <see cref="DisconnectSessionAsync"/> is only called after a successful one.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the connect.</param>
@@ -285,7 +285,15 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         try
         {
             ObjectDisposedException.ThrowIf(_isDisposed, this);
-            if (_sessionTask != null) throw new InvalidOperationException($"The provider '{Name}' is already started.");
+            if (_sessionTask != null)
+            {
+                // without retries a failed or lost session ends by itself, it might still be on its way out
+                bool hasSessionEnded = _sessionTask.IsCompleted || (!Options.SessionRetry.Enabled && (State is ProviderState.Unavailable or ProviderState.Lost));
+                if (!hasSessionEnded) throw new InvalidOperationException($"The provider '{Name}' is already started.");
+
+                // its devices, loops and session are cleaned up like after a stop
+                await StopCoreAsync().ConfigureAwait(false);
+            }
 
             lock (_lock)
             {
@@ -373,7 +381,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     SetUnavailable(problem);
                 }
 
-                if (!Options.Watch.Enabled) return;
+                if (!Options.SessionRetry.Enabled) return;
 
                 TimeSpan delay = Options.SessionRetry.GetDelay(attempt++);
                 Logger.SessionRetryScheduled(Name, delay);
@@ -818,6 +826,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// <remarks>
     /// The watcher stops first, then the update loops. After that the devices are removed and disposed and the session is disconnected.
     /// The token only cancels waiting for a running start or stop, a stop that began always completes.
+    /// From a handler of an event of the provider or of its devices await it, don't wait for it, the stop waits for the thread raising the event.
     /// </remarks>
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
@@ -1072,6 +1081,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         if (handler == null) return;
 
+        using ProviderEventScope.Scope scope = ProviderEventScope.Enter();
         foreach (EventHandler<TArgs> invocation in Delegate.EnumerateInvocationList(handler))
         {
             try
@@ -1088,6 +1098,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// <summary>
     /// Stops the provider and waits up to five seconds for it.
     /// </summary>
+    /// <remarks>
+    /// This is the one to use from a handler of <see cref="DevicesChanged"/>, <see cref="StateChanged"/> or <see cref="IRGBDevice.ConnectionChanged"/>.
+    /// Await it there, don't wait for it, the stop waits for the thread raising the event.
+    /// </remarks>
     /// <returns>A task that completes when the provider is disposed.</returns>
     public async ValueTask DisposeAsync()
     {
@@ -1119,8 +1133,14 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// <summary>
     /// Stops the provider and waits up to five seconds for it.
     /// </summary>
+    /// <exception cref="InvalidOperationException">It's called from a handler of an event of a provider or of the connection of a device, await <see cref="DisposeAsync"/> there.</exception>
     public void Dispose()
     {
+        lock (_lock)
+            if (_isDisposed) return;
+
+        ProviderEventScope.ThrowIfActive($"The provider '{Name}'");
+
         // runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
         Task.Run(async () => await DisposeAsync().ConfigureAwait(false)).GetAwaiter().GetResult();
         GC.SuppressFinalize(this);

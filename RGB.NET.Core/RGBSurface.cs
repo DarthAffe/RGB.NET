@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
 
@@ -725,8 +726,14 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Stops the timer created by <see cref="StartUpdating"/>, detaches all devices and disposes the providers the surface owns.
     /// Other triggers and providers are not stopped.
     /// </summary>
+    /// <exception cref="InvalidOperationException">It's called from a handler of an event of a provider or of the connection of a device, await <see cref="DisposeAsync"/> there.</exception>
     public void Dispose()
     {
+        lock (_collectionLock)
+            if (_isDisposed) return;
+
+        ProviderEventScope.ThrowIfActive("The surface");
+
         if (!BeginDispose(out TimerUpdateTrigger? ownedTrigger, out ImmutableArray<ProviderAttachment> attachments)) return;
 
         ownedTrigger?.Dispose();
@@ -741,6 +748,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Stops the timer created by <see cref="StartUpdating"/>, detaches all devices and disposes the providers the surface owns.
     /// Other triggers and providers are not stopped.
     /// </summary>
+    /// <remarks>
+    /// This is the one to use from a handler of an event of a provider or of the connection of a device.
+    /// Await it there, don't wait for it, stopping a provider waits for the thread raising its events.
+    /// </remarks>
     /// <returns>A task that completes when the surface is disposed.</returns>
     public async ValueTask DisposeAsync()
     {

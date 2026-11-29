@@ -351,6 +351,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
         EventHandler<DeviceConnectionChangedEventArgs>? handler = ConnectionChanged;
         if (handler == null) return;
 
+        using ProviderEventScope.Scope scope = ProviderEventScope.Enter();
         if (onHandlerFailed == null)
         {
             handler(this, args);

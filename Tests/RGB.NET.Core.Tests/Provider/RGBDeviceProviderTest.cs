@@ -162,10 +162,10 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
-    public async Task FailedConnectIsNotRetriedWithoutWatching()
+    public async Task FailedConnectIsNotRetriedWithoutRetries()
     {
         FakeTimeProvider time = new();
-        await using TestDeviceProvider provider = new(Options(time, options => options.Watch.Enabled = false));
+        await using TestDeviceProvider provider = new(Options(time, options => options.SessionRetry.Enabled = false));
         provider.Connect = _ => throw new InvalidOperationException("Service not running.");
 
         ProviderStartResult result = await provider.StartAsync();
@@ -177,6 +177,117 @@ public class RGBDeviceProviderTest
 
         Assert.AreEqual(ProviderState.Unavailable, provider.State);
         Assert.AreEqual(1, provider.ConnectCount);
+    }
+
+    [TestMethod]
+    public async Task LostSessionIsRetriedWithoutWatching()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time, options => options.Watch.Enabled = false)) { Present = [new("a")], Rebind = (_, _) => true };
+        await provider.StartAsync();
+        await TestTime.WaitUntilAsync(() => provider.Calls.Contains("watcher disposed"));
+
+        provider.LoseSession();
+        await TestTime.WaitUntilAsync(() => provider.State == ProviderState.Lost);
+        await TestTime.AdvanceUntilAsync(time, STEP, () => provider.Calls.Contains("rebound a"));
+
+        Assert.AreEqual(ProviderState.Ready, provider.State);
+        Assert.AreEqual(2, provider.Calls.Count(x => x == "watch"));
+        Assert.AreEqual(DeviceConnectionState.Connected, provider.Devices.Single().ConnectionState);
+    }
+
+    [TestMethod]
+    public async Task ProviderCanBeStartedAgainAfterAFailedSessionEnded()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider(), options => options.SessionRetry.Enabled = false)) { Present = [new("a")] };
+        provider.Connect = _ => provider.ConnectCount == 1 ? throw new InvalidOperationException("Service not running.") : ValueTask.CompletedTask;
+
+        Assert.AreEqual(ProviderState.Unavailable, (await provider.StartAsync()).State);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.HasCount(1, result.Devices);
+        Assert.AreEqual(2, provider.ConnectCount);
+    }
+
+    [TestMethod]
+    public async Task ProviderCanBeStartedAgainAfterALostSessionEnded()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider(), options => options.SessionRetry.Enabled = false)) { Present = [new("a")] };
+        await provider.StartAsync();
+        IRGBDevice first = provider.Devices.Single();
+
+        provider.LoseSession();
+        await TestTime.WaitUntilAsync(() => provider.State == ProviderState.Lost);
+        ProviderStartResult result = await provider.StartAsync();
+
+        // the old session was stopped, so its device is gone and a new one is created
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.AreNotSame(first, result.Devices.Single());
+        Assert.AreEqual(DeviceConnectionState.Removed, first.ConnectionState);
+        CollectionAssert.AreEqual(new[] { "connect", "watch", "create a", "watcher disposed", "disconnect", "dispose a", "connect", "watch", "create a" }, provider.Calls.ToArray());
+    }
+
+    [TestMethod]
+    public async Task SyncDisposeFromAnEventHandlerThrows()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a")] };
+        ConcurrentQueue<string> failed = new();
+        void TryDispose(string eventName)
+        {
+            try
+            {
+                provider.Dispose();
+            }
+            catch (InvalidOperationException)
+            {
+                failed.Enqueue(eventName);
+            }
+        }
+
+        provider.StateChanged += (_, args) =>
+        {
+            if (args.NewState == ProviderState.Ready)
+                TryDispose(nameof(provider.StateChanged));
+        };
+        provider.DevicesChanged += (_, args) =>
+        {
+            if (args.Added.Length > 0)
+            {
+                TryDispose(nameof(provider.DevicesChanged));
+                args.Added[0].ConnectionChanged += (_, _) => TryDispose(nameof(IRGBDevice.ConnectionChanged));
+            }
+        };
+
+        await provider.StartAsync();
+        await TestTime.WaitUntilAsync(() => failed.Count == 2);
+        await provider.StopAsync();
+
+        CollectionAssert.AreEquivalent(new[] { nameof(provider.StateChanged), nameof(provider.DevicesChanged), nameof(IRGBDevice.ConnectionChanged) }, failed.ToArray());
+
+        // outside of the handlers it still works
+        provider.Dispose();
+        Assert.ThrowsExactly<ObjectDisposedException>(() => provider.Loop());
+    }
+
+    [TestMethod]
+    public async Task AwaitedDisposeFromAnEventHandlerCompletes()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a")] };
+        Task dispose = null;
+        provider.StateChanged += (_, args) =>
+        {
+            if (args.NewState == ProviderState.Ready)
+                dispose = provider.DisposeAsync().AsTask();
+        };
+
+        await provider.StartAsync();
+        await TestTime.WaitUntilAsync(() => dispose != null);
+        await dispose.WaitAsync(TestTime.TIMEOUT);
+
+        Assert.AreEqual(ProviderState.Stopped, provider.State);
+        Assert.Contains("disconnect", provider.Calls);
     }
 
     [TestMethod]

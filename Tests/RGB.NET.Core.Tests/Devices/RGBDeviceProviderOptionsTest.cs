@@ -26,6 +26,7 @@ public class RGBDeviceProviderOptionsTest
         Assert.AreEqual(Timeout.InfiniteTimeSpan, options.Watch.RemoveAfter);
         Assert.AreEqual(3, options.Watch.FailuresUntilDisconnected);
 
+        Assert.IsTrue(options.SessionRetry.Enabled);
         Assert.AreEqual(TimeSpan.FromSeconds(1), options.SessionRetry.InitialDelay);
         Assert.AreEqual(2, options.SessionRetry.Multiplier);
         Assert.AreEqual(TimeSpan.FromSeconds(30), options.SessionRetry.MaxDelay);

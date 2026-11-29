@@ -31,6 +31,7 @@ public class RGBDeviceProviderOptions
 
     /// <summary>
     /// Gets or sets the options for connecting the session again after it failed or was lost.
+    /// Without retries the session ends, and the provider can be started again.
     /// </summary>
     public RetryOptions SessionRetry { get; set; } = new();
 
