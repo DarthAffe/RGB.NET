@@ -7,14 +7,14 @@ namespace RGB.NET.Devices.Corsair;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents an exception thrown by the CUE.
+/// Represents an exception thrown by the iCUE SDK.
 /// </summary>
-public sealed class CUEException : ApplicationException
+public sealed class CUEException : Exception
 {
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the <see cref="CorsairError" /> provided by CUE.
+    /// Gets the <see cref="CorsairError" /> provided by the SDK.
     /// </summary>
     public CorsairError Error { get; }
 
@@ -24,10 +24,20 @@ public sealed class CUEException : ApplicationException
 
     /// <inheritdoc />
     /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Corsair.CUEException" /> class.
+    /// Initializes a new instance of the <see cref="CUEException" /> class.
     /// </summary>
-    /// <param name="error">The <see cref="T:RGB.NET.Devices.Corsair.CorsairError" /> provided by CUE, which leads to this exception.</param>
+    /// <param name="error">The <see cref="CorsairError" /> provided by the SDK, which leads to this exception.</param>
     public CUEException(CorsairError error)
+        : this(error, $"The iCUE SDK returned the error '{error}'.")
+    { }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CUEException" /> class.
+    /// </summary>
+    /// <param name="error">The <see cref="CorsairError" /> provided by the SDK, which leads to this exception.</param>
+    /// <param name="message">The message which describes what failed.</param>
+    public CUEException(CorsairError error, string message)
+        : base($"{message} (Error: {error})")
     {
         this.Error = error;
     }

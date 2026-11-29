@@ -5,28 +5,32 @@ using RGB.NET.Devices.Corsair.Native;
 namespace RGB.NET.Devices.Corsair;
 
 /// <summary>
-/// Represents version information for the Corsair-SDK
+/// Represents version information for the iCUE SDK.
 /// </summary>
 public sealed class CorsairSessionDetails
 {
     #region Properties & Fields
 
+    /// <summary>
+    /// Gets the version of the SDK client.
+    /// </summary>
     public string ClientVersion { get; }
+
+    /// <summary>
+    /// Gets the version of the SDK server.
+    /// </summary>
     public string ServerVersion { get; }
+
+    /// <summary>
+    /// Gets the version of iCUE.
+    /// </summary>
     public string ServerHostVersion { get; }
 
     #endregion
 
     #region Constructors
 
-    internal CorsairSessionDetails()
-    {
-        ClientVersion = string.Empty;
-        ServerVersion = string.Empty;
-        ServerHostVersion = string.Empty;
-    }
-
-    internal CorsairSessionDetails(_CorsairSessionDetails nativeDetails)
+    internal CorsairSessionDetails(in _CorsairSessionDetails nativeDetails)
     {
         this.ClientVersion = nativeDetails.clientVersion.ToString();
         this.ServerVersion = nativeDetails.serverVersion.ToString();

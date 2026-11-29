@@ -1,37 +1,22 @@
-﻿#pragma warning disable IDE1006 // Naming Styles
-// ReSharper disable UnusedMethodReturnValue.Global
-// ReSharper disable UnusedMember.Global
+#pragma warning disable IDE1006 // Naming Styles
+// ReSharper disable InconsistentNaming
 
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices;
-using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Corsair.Native;
 
-internal delegate void CorsairSessionStateChangedHandler(nint context, _CorsairSessionStateChanged eventData);
-
-// ReSharper disable once InconsistentNaming
-internal static unsafe class _CUESDK
+/// <summary>
+/// Represents the functions of a loaded iCUE SDK.
+/// </summary>
+internal sealed unsafe class _CUESDK
 {
     #region Constants
-
-    /// <summary>
-    /// iCUE-SDK: small string length
-    /// </summary>
-    internal const int CORSAIR_STRING_SIZE_S = 64;
 
     /// <summary>
     /// iCUE-SDK: medium string length
     /// </summary>
     internal const int CORSAIR_STRING_SIZE_M = 128;
-
-    /// <summary>
-    /// iCUE-SDK: maximum level of layer’s priority that can be used in CorsairSetLayerPriority
-    /// </summary>
-    internal const int CORSAIR_LAYER_PRIORITY_MAX = 255;
 
     /// <summary>
     /// iCUE-SDK: maximum number of devices to be discovered
@@ -47,301 +32,173 @@ internal static unsafe class _CUESDK
 
     #region Properties & Fields
 
-    // ReSharper disable once NotAccessedField.Local - This is important, the delegate can be collected if it's not stored!
-    private static readonly CorsairSessionStateChangedHandler SESSION_STATE_CHANGED_CALLBACK;
+    private readonly delegate* unmanaged[Cdecl]<delegate* unmanaged[Cdecl]<void*, _CorsairSessionStateChanged*, void>, void*, CorsairError> _connect;
+    private readonly delegate* unmanaged[Cdecl]<_CorsairSessionDetails*, CorsairError> _getSessionDetails;
+    private readonly delegate* unmanaged[Cdecl]<CorsairError> _disconnect;
+    private readonly delegate* unmanaged[Cdecl]<delegate* unmanaged[Cdecl]<void*, _CorsairEvent*, void>, void*, CorsairError> _subscribeForEvents;
+    private readonly delegate* unmanaged[Cdecl]<CorsairError> _unsubscribeFromEvents;
+    private readonly delegate* unmanaged[Cdecl]<_CorsairDeviceFilter*, int, _CorsairDeviceInfo*, int*, CorsairError> _getDevices;
+    private readonly delegate* unmanaged[Cdecl]<_CorsairString*, int, _CorsairLedPosition*, int*, CorsairError> _getLedPositions;
+    private readonly delegate* unmanaged[Cdecl]<_CorsairString*, int, _CorsairLedColor*, CorsairError> _setLedColors;
+    private readonly delegate* unmanaged[Cdecl]<_CorsairString*, CorsairAccessLevel, CorsairError> _requestControl;
+    private readonly delegate* unmanaged[Cdecl]<_CorsairString*, CorsairError> _releaseControl;
+    private readonly delegate* unmanaged[Cdecl]<_CorsairString*, CorsairDevicePropertyId, uint, _CorsairProperty*, CorsairError> _readDeviceProperty;
+    private readonly delegate* unmanaged[Cdecl]<_CorsairProperty*, CorsairError> _freeProperty;
 
-    internal static bool IsConnected => SesionState == CorsairSessionState.Connected;
-    internal static CorsairSessionState SesionState { get; private set; }
-
-    #endregion
-
-    #region Events
-
-    internal static event EventHandler<CorsairSessionState>? SessionStateChanged;
+    /// <summary>
+    /// Gets the library the functions are loaded from.
+    /// </summary>
+    internal NativeLibraryHandle Library { get; }
 
     #endregion
 
     #region Constructors
 
-    static _CUESDK()
+    /// <summary>
+    /// Initializes a new instance of the <see cref="_CUESDK"/> class.
+    /// </summary>
+    /// <param name="library">The loaded SDK.</param>
+    /// <exception cref="EntryPointNotFoundException">A function is missing in the library.</exception>
+    internal _CUESDK(NativeLibraryHandle library)
     {
-        SESSION_STATE_CHANGED_CALLBACK = CorsairSessionStateChangedCallback;
+        this.Library = library;
+
+        _connect = (delegate* unmanaged[Cdecl]<delegate* unmanaged[Cdecl]<void*, _CorsairSessionStateChanged*, void>, void*, CorsairError>)library.GetExport("CorsairConnect");
+        _getSessionDetails = (delegate* unmanaged[Cdecl]<_CorsairSessionDetails*, CorsairError>)library.GetExport("CorsairGetSessionDetails");
+        _disconnect = (delegate* unmanaged[Cdecl]<CorsairError>)library.GetExport("CorsairDisconnect");
+        _subscribeForEvents = (delegate* unmanaged[Cdecl]<delegate* unmanaged[Cdecl]<void*, _CorsairEvent*, void>, void*, CorsairError>)library.GetExport("CorsairSubscribeForEvents");
+        _unsubscribeFromEvents = (delegate* unmanaged[Cdecl]<CorsairError>)library.GetExport("CorsairUnsubscribeFromEvents");
+        _getDevices = (delegate* unmanaged[Cdecl]<_CorsairDeviceFilter*, int, _CorsairDeviceInfo*, int*, CorsairError>)library.GetExport("CorsairGetDevices");
+        _getLedPositions = (delegate* unmanaged[Cdecl]<_CorsairString*, int, _CorsairLedPosition*, int*, CorsairError>)library.GetExport("CorsairGetLedPositions");
+        _setLedColors = (delegate* unmanaged[Cdecl]<_CorsairString*, int, _CorsairLedColor*, CorsairError>)library.GetExport("CorsairSetLedColors");
+        _requestControl = (delegate* unmanaged[Cdecl]<_CorsairString*, CorsairAccessLevel, CorsairError>)library.GetExport("CorsairRequestControl");
+        _releaseControl = (delegate* unmanaged[Cdecl]<_CorsairString*, CorsairError>)library.GetExport("CorsairReleaseControl");
+        _readDeviceProperty = (delegate* unmanaged[Cdecl]<_CorsairString*, CorsairDevicePropertyId, uint, _CorsairProperty*, CorsairError>)library.GetExport("CorsairReadDeviceProperty");
+        _freeProperty = (delegate* unmanaged[Cdecl]<_CorsairProperty*, CorsairError>)library.GetExport("CorsairFreeProperty");
     }
 
     #endregion
 
     #region Methods
 
-    private static void CorsairSessionStateChangedCallback(nint context, _CorsairSessionStateChanged eventdata)
+    internal CorsairError Connect(delegate* unmanaged[Cdecl]<void*, _CorsairSessionStateChanged*, void> onStateChanged) => _connect(onStateChanged, null);
+
+    internal CorsairError GetSessionDetails(out _CorsairSessionDetails details)
     {
-        SesionState = eventdata.state;
-        SessionStateChanged?.Invoke(null, eventdata.state);
+        details = default;
+        fixed (_CorsairSessionDetails* detailsPtr = &details)
+            return _getSessionDetails(detailsPtr);
     }
 
-    #endregion
+    internal CorsairError Disconnect() => _disconnect();
 
-    #region Libary Management
+    internal CorsairError SubscribeForEvents(delegate* unmanaged[Cdecl]<void*, _CorsairEvent*, void> onEvent) => _subscribeForEvents(onEvent, null);
 
-    private static nint _handle = 0;
+    internal CorsairError UnsubscribeFromEvents() => _unsubscribeFromEvents();
+
+    internal CorsairError GetDevices(CorsairDeviceType deviceTypes, Span<_CorsairDeviceInfo> devices, out int count)
+    {
+        _CorsairDeviceFilter filter = new(deviceTypes);
+        int size = 0;
+
+        CorsairError error;
+        fixed (_CorsairDeviceInfo* devicesPtr = devices)
+            error = _getDevices(&filter, devices.Length, devicesPtr, &size);
+
+        count = Math.Clamp(size, 0, devices.Length);
+        return error;
+    }
+
+    internal CorsairError GetLedPositions(in _CorsairString deviceId, Span<_CorsairLedPosition> positions, out int count)
+    {
+        int size = 0;
+
+        CorsairError error;
+        fixed (_CorsairString* deviceIdPtr = &deviceId)
+        fixed (_CorsairLedPosition* positionsPtr = positions)
+            error = _getLedPositions(deviceIdPtr, positions.Length, positionsPtr, &size);
+
+        count = Math.Clamp(size, 0, positions.Length);
+        return error;
+    }
+
+    internal CorsairError SetLedColors(_CorsairString* deviceId, int count, _CorsairLedColor* colors) => _setLedColors(deviceId, count, colors);
+
+    internal CorsairError RequestControl(in _CorsairString deviceId, CorsairAccessLevel accessLevel)
+    {
+        fixed (_CorsairString* deviceIdPtr = &deviceId)
+            return _requestControl(deviceIdPtr, accessLevel);
+    }
+
+    internal CorsairError ReleaseControl(in _CorsairString deviceId)
+    {
+        fixed (_CorsairString* deviceIdPtr = &deviceId)
+            return _releaseControl(deviceIdPtr);
+    }
 
     /// <summary>
-    /// Reloads the SDK.
+    /// Reads an integer property of the specified device.
     /// </summary>
-    internal static void Reload()
+    /// <param name="deviceId">The id of the device.</param>
+    /// <param name="propertyId">The property to read.</param>
+    /// <param name="index">The index of indexed properties, like the channel.</param>
+    /// <returns>The value of the property.</returns>
+    /// <exception cref="CUEException">The property couldn't be read or isn't an integer.</exception>
+    internal int ReadInt32(in _CorsairString deviceId, CorsairDevicePropertyId propertyId, uint index = 0)
     {
-        UnloadCUESDK();
-        LoadCUESDK();
-    }
-
-    private static void LoadCUESDK()
-    {
-        if (_handle != 0) return;
-
-        List<string> possiblePathList = GetPossibleLibraryPaths().ToList();
-
-        string? dllPath = possiblePathList.FirstOrDefault(File.Exists);
-        if (dllPath == null) throw new RGBDeviceException($"Can't find the CUE-SDK at one of the expected locations:\r\n '{string.Join("\r\n", possiblePathList.Select(Path.GetFullPath))}'");
-
-        if (!NativeLibrary.TryLoad(dllPath, out _handle))
-            throw new RGBDeviceException($"Corsair LoadLibrary failed with error code {Marshal.GetLastPInvokeError()}");
-
-        _corsairConnectPtr = (delegate* unmanaged[Cdecl]<CorsairSessionStateChangedHandler, nint, CorsairError>)LoadFunction("CorsairConnect");
-        _corsairGetSessionDetails = (delegate* unmanaged[Cdecl]<nint, CorsairError>)LoadFunction("CorsairGetSessionDetails");
-        _corsairDisconnect = (delegate* unmanaged[Cdecl]<CorsairError>)LoadFunction("CorsairDisconnect");
-        _corsairGetDevices = (delegate* unmanaged[Cdecl]<_CorsairDeviceFilter, int, nint, out int, CorsairError>)LoadFunction("CorsairGetDevices");
-        _corsairGetDeviceInfo = (delegate* unmanaged[Cdecl]<string, _CorsairDeviceInfo, CorsairError>)LoadFunction("CorsairGetDeviceInfo");
-        _corsairGetLedPositions = (delegate* unmanaged[Cdecl]<string, int, nint, out int, CorsairError>)LoadFunction("CorsairGetLedPositions");
-        _corsairSetLedColors = (delegate* unmanaged[Cdecl]<string, int, nint, CorsairError>)LoadFunction("CorsairSetLedColors");
-        _corsairSetLayerPriority = (delegate* unmanaged[Cdecl]<uint, CorsairError>)LoadFunction("CorsairSetLayerPriority");
-        _corsairGetLedLuidForKeyName = (delegate* unmanaged[Cdecl]<string, char, out uint, CorsairError>)LoadFunction("CorsairGetLedLuidForKeyName");
-        _corsairRequestControl = (delegate* unmanaged[Cdecl]<string, CorsairAccessLevel, CorsairError>)LoadFunction("CorsairRequestControl");
-        _corsairReleaseControl = (delegate* unmanaged[Cdecl]<string, CorsairError>)LoadFunction("CorsairReleaseControl");
-        _getDevicePropertyInfo = (delegate* unmanaged[Cdecl]<string, CorsairDevicePropertyId, uint, out CorsairDataType, out CorsairPropertyFlag, CorsairError>)LoadFunction("CorsairGetDevicePropertyInfo");
-        _readDeviceProperty = (delegate* unmanaged[Cdecl]<string, CorsairDevicePropertyId, uint, nint, CorsairError>)LoadFunction("CorsairReadDeviceProperty");
-    }
-
-    private static nint LoadFunction(string function)
-    {
-        if (!NativeLibrary.TryGetExport(_handle, function, out nint ptr)) throw new RGBDeviceException($"Failed to load Corsair function '{function}'");
-        return ptr;
-    }
-
-    private static IEnumerable<string> GetPossibleLibraryPaths()
-    {
-        IEnumerable<string> possibleLibraryPaths;
-
-        if (OperatingSystem.IsWindows())
-            possibleLibraryPaths = Environment.Is64BitProcess ? CorsairDeviceProvider.PossibleX64NativePaths : CorsairDeviceProvider.PossibleX86NativePaths;
-        else
-            possibleLibraryPaths = [];
-
-        return possibleLibraryPaths.Select(Environment.ExpandEnvironmentVariables);
-    }
-
-    internal static void UnloadCUESDK()
-    {
-        if (_handle == 0) return;
-
-        _corsairConnectPtr = null;
-        _corsairGetSessionDetails = null;
-        _corsairDisconnect = null;
-        _corsairGetDevices = null;
-        _corsairGetDeviceInfo = null;
-        _corsairGetLedPositions = null;
-        _corsairSetLedColors = null;
-        _corsairSetLayerPriority = null;
-        _corsairGetLedLuidForKeyName = null;
-        _corsairRequestControl = null;
-        _corsairReleaseControl = null;
-        _getDevicePropertyInfo = null;
-        _readDeviceProperty = null;
-
-        NativeLibrary.Free(_handle);
-        _handle = 0;
-    }
-
-    #endregion
-
-    #region SDK-METHODS
-
-    #region Pointers
-
-    private static delegate* unmanaged[Cdecl]<CorsairSessionStateChangedHandler, nint, CorsairError> _corsairConnectPtr;
-    private static delegate* unmanaged[Cdecl]<nint, CorsairError> _corsairGetSessionDetails;
-    private static delegate* unmanaged[Cdecl]<CorsairError> _corsairDisconnect;
-    private static delegate* unmanaged[Cdecl]<_CorsairDeviceFilter, int, nint, out int, CorsairError> _corsairGetDevices;
-    private static delegate* unmanaged[Cdecl]<string, _CorsairDeviceInfo, CorsairError> _corsairGetDeviceInfo;
-    private static delegate* unmanaged[Cdecl]<string, int, nint, out int, CorsairError> _corsairGetLedPositions;
-    private static delegate* unmanaged[Cdecl]<string, int, nint, CorsairError> _corsairSetLedColors;
-    private static delegate* unmanaged[Cdecl]<uint, CorsairError> _corsairSetLayerPriority;
-    private static delegate* unmanaged[Cdecl]<string, char, out uint, CorsairError> _corsairGetLedLuidForKeyName;
-    private static delegate* unmanaged[Cdecl]<string, CorsairAccessLevel, CorsairError> _corsairRequestControl;
-    private static delegate* unmanaged[Cdecl]<string, CorsairError> _corsairReleaseControl;
-    private static delegate* unmanaged[Cdecl]<string, CorsairDevicePropertyId, uint, out CorsairDataType, out CorsairPropertyFlag, CorsairError> _getDevicePropertyInfo;
-    private static delegate* unmanaged[Cdecl]<string, CorsairDevicePropertyId, uint, nint, CorsairError> _readDeviceProperty;
-
-    #endregion
-
-    internal static CorsairError CorsairConnect()
-    {
-        if (_corsairConnectPtr == null) throw new RGBDeviceException("The Corsair-SDK is not initialized.");
-        if (IsConnected) throw new RGBDeviceException("The Corsair-SDK is already connected.");
-        return _corsairConnectPtr(SESSION_STATE_CHANGED_CALLBACK, 0);
-    }
-
-    internal static CorsairError CorsairGetSessionDetails(out _CorsairSessionDetails? details)
-    {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-
-        nint sessionDetailPtr = Marshal.AllocHGlobal(Marshal.SizeOf<_CorsairSessionDetails>());
+        _CorsairProperty property = ReadProperty(deviceId, propertyId, index);
         try
         {
-            CorsairError error = _corsairGetSessionDetails(sessionDetailPtr);
-            details = Marshal.PtrToStructure<_CorsairSessionDetails>(sessionDetailPtr);
-
-            return error;
+            ThrowIfWrongType(property, CorsairDataType.Int32, propertyId);
+            return property.value.int32;
         }
         finally
         {
-            Marshal.FreeHGlobal(sessionDetailPtr);
+            _freeProperty(&property);
         }
     }
 
-    internal static CorsairError CorsairDisconnect()
+    /// <summary>
+    /// Reads an integer array property of the specified device.
+    /// </summary>
+    /// <param name="deviceId">The id of the device.</param>
+    /// <param name="propertyId">The property to read.</param>
+    /// <param name="index">The index of indexed properties, like the channel.</param>
+    /// <returns>The values of the property.</returns>
+    /// <exception cref="CUEException">The property couldn't be read or isn't an integer array.</exception>
+    internal int[] ReadInt32Array(in _CorsairString deviceId, CorsairDevicePropertyId propertyId, uint index = 0)
     {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-        return _corsairDisconnect();
-    }
-
-    internal static CorsairError CorsairGetDevices(_CorsairDeviceFilter filter, out _CorsairDeviceInfo[] devices)
-    {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-
-        int structSize = Marshal.SizeOf<_CorsairDeviceInfo>();
-        nint devicePtr = Marshal.AllocHGlobal(structSize * CORSAIR_DEVICE_COUNT_MAX);
+        _CorsairProperty property = ReadProperty(deviceId, propertyId, index);
         try
         {
-            CorsairError error = _corsairGetDevices(filter, CORSAIR_DEVICE_COUNT_MAX, devicePtr, out int size);
-            devices = devicePtr.ToArray<_CorsairDeviceInfo>(size);
+            ThrowIfWrongType(property, CorsairDataType.Int32Array, propertyId);
 
-            return error;
+            _CorsairDataValue.CorsairDataTypeArray array = property.value.array;
+            return array.count == 0 ? [] : new ReadOnlySpan<int>(array.items, checked((int)array.count)).ToArray();
         }
         finally
         {
-            Marshal.FreeHGlobal(devicePtr);
+            // the array is owned by the SDK
+            _freeProperty(&property);
         }
     }
 
-    internal static CorsairError CorsairGetDeviceInfo(string deviceId, _CorsairDeviceInfo deviceInfo)
+    private _CorsairProperty ReadProperty(in _CorsairString deviceId, CorsairDevicePropertyId propertyId, uint index)
     {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-        return _corsairGetDeviceInfo(deviceId, deviceInfo);
+        _CorsairProperty property = default;
+
+        CorsairError error;
+        fixed (_CorsairString* deviceIdPtr = &deviceId)
+            error = _readDeviceProperty(deviceIdPtr, propertyId, index, &property);
+
+        if (error != CorsairError.Success) throw new CUEException(error, $"Reading the property '{propertyId}' ({index}) of the iCUE device '{deviceId}' failed.");
+        return property;
     }
 
-    internal static CorsairError CorsairGetLedPositions(string deviceId, out _CorsairLedPosition[] ledPositions)
+    private static void ThrowIfWrongType(in _CorsairProperty property, CorsairDataType expected, CorsairDevicePropertyId propertyId)
     {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-
-        int structSize = Marshal.SizeOf<_CorsairLedPosition>();
-        nint ledPositionsPtr = Marshal.AllocHGlobal(structSize * CORSAIR_DEVICE_LEDCOUNT_MAX);
-        try
-        {
-            CorsairError error = _corsairGetLedPositions(deviceId, CORSAIR_DEVICE_LEDCOUNT_MAX, ledPositionsPtr, out int size);
-            ledPositions = ledPositionsPtr.ToArray<_CorsairLedPosition>(size);
-
-            return error;
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(ledPositionsPtr);
-        }
-    }
-
-    internal static CorsairError CorsairSetLedColors(string deviceId, int ledCount, nint ledColorsPtr)
-    {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-        return _corsairSetLedColors(deviceId, ledCount, ledColorsPtr);
-    }
-
-    internal static CorsairError CorsairSetLayerPriority(uint priority)
-    {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-        return _corsairSetLayerPriority(priority);
-    }
-
-    internal static CorsairError CorsairGetLedLuidForKeyName(string deviceId, char keyName, out uint ledId)
-    {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-        return _corsairGetLedLuidForKeyName(deviceId, keyName, out ledId);
-    }
-
-    internal static CorsairError CorsairRequestControl(string deviceId, CorsairAccessLevel accessLevel)
-    {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-        return _corsairRequestControl(deviceId, accessLevel);
-    }
-
-    internal static CorsairError CorsairReleaseControl(string deviceId)
-    {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-        return _corsairReleaseControl(deviceId);
-    }
-
-    internal static CorsairError GetDevicePropertyInfo(string deviceId, CorsairDevicePropertyId propertyId, uint index, out CorsairDataType dataType, out CorsairPropertyFlag flags)
-    {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-        return _getDevicePropertyInfo(deviceId, propertyId, index, out dataType, out flags);
-    }
-
-    internal static CorsairError ReadDeviceProperty(string deviceId, CorsairDevicePropertyId propertyId, uint index, out _CorsairProperty? property)
-    {
-        if (!IsConnected) throw new RGBDeviceException("The Corsair-SDK is not connected.");
-
-        nint propertyPtr = Marshal.AllocHGlobal(Marshal.SizeOf<_CorsairProperty>());
-        try
-        {
-            CorsairError error = _readDeviceProperty(deviceId, propertyId, index, propertyPtr);
-            property = Marshal.PtrToStructure<_CorsairProperty>(propertyPtr);
-
-            return error;
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(propertyPtr);
-        }
-    }
-
-    internal static int ReadDevicePropertySimpleInt32(string deviceId, CorsairDevicePropertyId propertyId, uint index = 0) => ReadDevicePropertySimple(deviceId, propertyId, CorsairDataType.Int32, index).int32;
-
-    internal static int[] ReadDevicePropertySimpleInt32Array(string deviceId, CorsairDevicePropertyId propertyId, uint index = 0)
-    {
-        _CorsairDataValue dataValue = ReadDevicePropertySimple(deviceId, propertyId, CorsairDataType.Int32Array, index);
-        return dataValue.int32Array.items.ToArray<int>((int)dataValue.int32Array.count);
-    }
-
-    internal static _CorsairDataValue ReadDevicePropertySimple(string deviceId, CorsairDevicePropertyId propertyId, CorsairDataType expectedDataType, uint index = 0)
-    {
-        CorsairError errorCode = GetDevicePropertyInfo(deviceId, propertyId, index, out CorsairDataType dataType, out CorsairPropertyFlag flags);
-        if (errorCode != CorsairError.Success)
-            throw new RGBDeviceException($"Failed to read device-property-info '{propertyId}' for corsair device '{deviceId}'. (ErrorCode: {errorCode})");
-
-        if (dataType != expectedDataType)
-            throw new RGBDeviceException($"Failed to read device-property-info '{propertyId}' for corsair device '{deviceId}'. (Wrong data-type '{dataType}', expected: '{expectedDataType}')");
-
-        if (!flags.HasFlag(CorsairPropertyFlag.CanRead))
-            throw new RGBDeviceException($"Failed to read device-property-info '{propertyId}' for corsair device '{deviceId}'. (Not readable)");
-
-        errorCode = ReadDeviceProperty(deviceId, propertyId, index, out _CorsairProperty? property);
-        if (errorCode != CorsairError.Success)
-            throw new RGBDeviceException($"Failed to read device-property '{propertyId}' for corsair device '{deviceId}'. (ErrorCode: {errorCode})");
-
-        if (property == null)
-            throw new RGBDeviceException($"Failed to read device-property '{propertyId}' for corsair device '{deviceId}'. (Invalid return value)");
-
-        if (property.Value.type != expectedDataType)
-            throw new RGBDeviceException($"Failed to read device-property '{propertyId}' for corsair device '{deviceId}'. (Wrong data-type '{dataType}', expected: '{expectedDataType}')");
-
-        return property.Value.value;
+        if (property.type != expected)
+            throw new CUEException(CorsairError.InvalidOperation, $"The property '{propertyId}' is a '{property.type}', expected '{expected}'.");
     }
 
     #endregion

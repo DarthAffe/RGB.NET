@@ -1,4 +1,6 @@
-﻿namespace RGB.NET.Devices.Corsair;
+﻿#pragma warning disable CA1720 // Identifier contains type name - the names follow the SDK
+
+namespace RGB.NET.Devices.Corsair;
 
 /// <summary>
 /// iCUE-SDK: contains list of available property types

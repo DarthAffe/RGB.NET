@@ -2,12 +2,11 @@
 // ReSharper disable UnusedMember.Global
 
 using RGB.NET.Core;
-using RGB.NET.Devices.Corsair.Native;
 
 namespace RGB.NET.Devices.Corsair;
 
 /// <summary>
-/// Represents a generic information for a <see cref="T:RGB.NET.Devices.Corsair.CorsairKeyboardRGBDevice" />.
+/// Represents a generic information for a <see cref="CorsairKeyboardRGBDevice" />.
 /// </summary>
 public sealed class CorsairKeyboardRGBDeviceInfo : CorsairRGBDeviceInfo, IKeyboardDeviceInfo
 {
@@ -32,17 +31,25 @@ public sealed class CorsairKeyboardRGBDeviceInfo : CorsairRGBDeviceInfo, IKeyboa
 
     /// <inheritdoc />
     /// <summary>
-    /// Internal constructor of managed <see cref="T:RGB.NET.Devices.Corsair.CorsairKeyboardRGBDeviceInfo" />.
+    /// Internal constructor of managed <see cref="CorsairKeyboardRGBDeviceInfo" />.
     /// </summary>
-    /// <param name="deviceIndex">The index of the <see cref="T:RGB.NET.Devices.Corsair.CorsairKeyboardRGBDevice" />.</param>
-    /// <param name="nativeInfo">The native <see cref="T:RGB.NET.Devices.Corsair.Native._CorsairDeviceInfo" />-struct</param>
-    internal CorsairKeyboardRGBDeviceInfo(_CorsairDeviceInfo nativeInfo, int ledCount, int ledOffset)
-        : base(RGBDeviceType.Keyboard, nativeInfo, ledCount, ledOffset)
+    /// <param name="descriptor">The description of the keyboard.</param>
+    /// <param name="deviceName">The unique name of the keyboard.</param>
+    internal CorsairKeyboardRGBDeviceInfo(CorsairDeviceDescriptor descriptor, string deviceName)
+        : base(descriptor, deviceName)
     {
-        PhysicalLayout = (CorsairPhysicalKeyboardLayout)_CUESDK.ReadDevicePropertySimpleInt32(nativeInfo.id!, CorsairDevicePropertyId.PhysicalLayout);
-        LogicalLayout = (CorsairLogicalKeyboardLayout)_CUESDK.ReadDevicePropertySimpleInt32(nativeInfo.id!, CorsairDevicePropertyId.LogicalLayout);
+        this.PhysicalLayout = descriptor.PhysicalLayout;
+        this.LogicalLayout = descriptor.LogicalLayout;
 
-        this.Layout = PhysicalLayout switch
+        this.Layout = GetLayoutType(PhysicalLayout);
+    }
+
+    #endregion
+
+    #region Methods
+
+    internal static KeyboardLayoutType GetLayoutType(CorsairPhysicalKeyboardLayout layout)
+        => layout switch
         {
             CorsairPhysicalKeyboardLayout.US => KeyboardLayoutType.ANSI,
             CorsairPhysicalKeyboardLayout.UK => KeyboardLayoutType.ISO,
@@ -51,7 +58,6 @@ public sealed class CorsairKeyboardRGBDeviceInfo : CorsairRGBDeviceInfo, IKeyboa
             CorsairPhysicalKeyboardLayout.KR => KeyboardLayoutType.KS,
             _ => KeyboardLayoutType.Unknown
         };
-    }
 
     #endregion
 }

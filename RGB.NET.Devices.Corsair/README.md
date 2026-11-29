@@ -4,8 +4,19 @@
 This provider follows the default pattern and does not require additional setup.
 
 ```csharp
-surface.Load(CorsairDeviceProvider.Instance);
+await surface.AddProviderAsync(new CorsairDeviceProvider());
 ```
+
+iCUE needs to be running. The provider connects to it when started and connects again if iCUE is restarted.  
+Devices connected to a controller, like fans, pumps or LED strips, are loaded as separate devices.
+
+By default the control over the lighting is shared with iCUE. To take exclusive control, set `CorsairDeviceProviderOptions.ExclusiveAccess`:
+
+```csharp
+await surface.AddProviderAsync(new CorsairDeviceProvider(new CorsairDeviceProviderOptions { ExclusiveAccess = true }));
+```
+
+The iCUE SDK only supports one session per process, so only one `CorsairDeviceProvider` can be started at a time.
 
 # Required SDK
 This providers requires native SDK-dlls.   
@@ -18,9 +29,7 @@ Since the SDK-dlls are native it's important to use the correct architecture you
 ### x64
 `redist\x64\iCUESDK.x64_2019.dll` from the SDK-zip needs to be distributed as `<application-directory>\x64\iCUESDK.x64_2019.dll` (or simply named `iCUESDK.dll`)
 
-You can use other, custom paths by adding them to `CorsairDeviceProvider.PossibleX64NativePaths`.
-
 ### x86 (only SDKs before v4.0.84) 
 `redist\i386\iCUESDK_2019.dll` from the SDK-zip needs to be distributed as `<application-directory>\x86\iCUESDK_2019.dll` (or simply named `iCUESDK.dll`)
 
-You can use other, custom paths by adding them to `CorsairDeviceProvider.PossibleX86NativePaths`.
+You can use other, custom paths by adding them to `CorsairDeviceProviderOptions.LibrarySearchPaths`.

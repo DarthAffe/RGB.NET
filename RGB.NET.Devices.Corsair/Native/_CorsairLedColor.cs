@@ -1,6 +1,3 @@
-﻿#pragma warning disable 169 // Field 'x' is never used
-#pragma warning disable 414 // Field 'x' is assigned but its value never used
-#pragma warning disable 649 // Field 'x' is never assigned
 #pragma warning disable IDE1006 // Naming Styles
 // ReSharper disable NotAccessedField.Global
 
@@ -8,7 +5,7 @@ using System.Runtime.InteropServices;
 
 namespace RGB.NET.Devices.Corsair.Native;
 
-// ReSharper disable once InconsistentNaming    
+// ReSharper disable once InconsistentNaming
 /// <summary>
 /// iCUE-SDK: contains information about led and its color
 /// </summary>
@@ -23,17 +20,17 @@ internal struct _CorsairLedColor
     internal CorsairLedId ledId;
 
     /// <summary>
-    /// iCUE-SDK: red   brightness[0..255]
+    /// iCUE-SDK: red brightness [0..255]
     /// </summary>
     internal byte r;
 
     /// <summary>
-    /// iCUE-SDK: green brightness[0..255]
+    /// iCUE-SDK: green brightness [0..255]
     /// </summary>
     internal byte g;
 
     /// <summary>
-    /// iCUE-SDK: blue  brightness[0..255]
+    /// iCUE-SDK: blue brightness [0..255]
     /// </summary>
     internal byte b;
 
@@ -46,8 +43,6 @@ internal struct _CorsairLedColor
 
     #region Constructors
 
-    public _CorsairLedColor() { }
-
     public _CorsairLedColor(CorsairLedId ledId, byte r, byte g, byte b, byte a)
     {
         this.ledId = ledId;
@@ -58,4 +53,4 @@ internal struct _CorsairLedColor
     }
 
     #endregion
-};
+}

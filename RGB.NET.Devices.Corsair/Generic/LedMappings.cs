@@ -11,10 +11,9 @@ internal static class LedMappings
 {
     #region Constants
 
-    // ReSharper disable once InconsistentNaming
-    private static LedMapping<CorsairLedId> KEYBOARD_MAPPING => new()
+    // the known keys, a keyboard only gets the ones it reports
+    private static readonly LedMapping<CorsairLedId> KEYBOARD_KEYS = new LedMapping<CorsairLedId>
     {
-        { LedId.Invalid, new CorsairLedId(CorsairLedGroup.Keyboard, CorsairLedIdKeyboard.Invalid) },
         { LedId.Keyboard_Escape, new CorsairLedId(CorsairLedGroup.Keyboard, CorsairLedIdKeyboard.Escape) },
         { LedId.Keyboard_F1, new CorsairLedId(CorsairLedGroup.Keyboard, CorsairLedIdKeyboard.F1) },
         { LedId.Keyboard_F2, new CorsairLedId(CorsairLedGroup.Keyboard, CorsairLedIdKeyboard.F2) },
@@ -144,68 +143,74 @@ internal static class LedMappings
         { LedId.Keyboard_International4, new CorsairLedId(CorsairLedGroup.Keyboard, CorsairLedIdKeyboard.International4) },
         { LedId.Keyboard_LedProgramming, new CorsairLedId(CorsairLedGroup.Keyboard, CorsairLedIdKeyboard.LedProgramming) },
         { LedId.Keyboard_Function, new CorsairLedId(CorsairLedGroup.Keyboard, CorsairLedIdKeyboard.Fn) }
-    };
+    }.Freeze();
 
     #endregion
 
     #region Methods
 
-    internal static LedMapping<CorsairLedId> CreateFanMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.Fan1);
-    internal static LedMapping<CorsairLedId> CreateCoolerMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.Cooler1);
-    internal static LedMapping<CorsairLedId> CreateLedStripMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.LedStripe1);
-    internal static LedMapping<CorsairLedId> CreateGraphicsCardMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.GraphicsCard1);
-    internal static LedMapping<CorsairLedId> CreateHeadsetStandMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.HeadsetStand1);
-    internal static LedMapping<CorsairLedId> CreateMainboardMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.Mainboard1);
-    internal static LedMapping<CorsairLedId> CreateMemoryMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.DRAM1);
-    internal static LedMapping<CorsairLedId> CreateMousepadMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.Mousepad1);
-    internal static LedMapping<CorsairLedId> CreateHeadsetMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.Headset1);
-    internal static LedMapping<CorsairLedId> CreateMouseMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.Mouse1);
-    internal static LedMapping<CorsairLedId> CreateGameControllerMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.GameController1);
-    internal static LedMapping<CorsairLedId> CreateUnknownMapping(IEnumerable<CorsairLedId> ids) => CreateMapping(ids, LedId.Unknown1);
+    /// <summary>
+    /// Creates the mapping of the specified LEDs of a device of the specified type.
+    /// Keyboards get their keys, every other device numbers its LEDs in the order of their ids, like Fan1, Fan2 ...
+    /// </summary>
+    /// <param name="deviceType">The type of the device.</param>
+    /// <param name="ids">The ids of the LEDs reported by the SDK. Duplicates are ignored.</param>
+    /// <returns>The frozen mapping.</returns>
+    internal static LedMapping<CorsairLedId> Create(RGBDeviceType deviceType, IEnumerable<CorsairLedId> ids)
+        => deviceType switch
+        {
+            RGBDeviceType.Keyboard => CreateKeyboardMapping(ids),
+            RGBDeviceType.Mouse => CreateMapping(ids, LedId.Mouse1),
+            RGBDeviceType.Headset => CreateMapping(ids, LedId.Headset1),
+            RGBDeviceType.Mousepad => CreateMapping(ids, LedId.Mousepad1),
+            RGBDeviceType.HeadsetStand => CreateMapping(ids, LedId.HeadsetStand1),
+            RGBDeviceType.DRAM => CreateMapping(ids, LedId.DRAM1),
+            RGBDeviceType.Mainboard => CreateMapping(ids, LedId.Mainboard1),
+            RGBDeviceType.GraphicsCard => CreateMapping(ids, LedId.GraphicsCard1),
+            RGBDeviceType.LedStripe => CreateMapping(ids, LedId.LedStripe1),
+            RGBDeviceType.Cooler => CreateMapping(ids, LedId.Cooler1),
+            RGBDeviceType.GameController => CreateMapping(ids, LedId.GameController1),
+            RGBDeviceType.Fan => CreateMapping(ids, LedId.Fan1),
+            _ => CreateMapping(ids, LedId.Unknown1)
+        };
 
-    internal static LedMapping<CorsairLedId> CreateMapping(IEnumerable<CorsairLedId> ids, LedId referenceId)
+    private static LedMapping<CorsairLedId> CreateMapping(IEnumerable<CorsairLedId> ids, LedId referenceId)
     {
         LedMapping<CorsairLedId> mapping = [];
         int counter = 0;
-        foreach (CorsairLedId corsairLedId in ids.OrderBy(x => x))
+        foreach (CorsairLedId corsairLedId in ids.Distinct().Order())
             mapping.Add(referenceId + counter++, corsairLedId);
 
-        return mapping;
+        return mapping.Freeze();
     }
 
-    internal static LedMapping<CorsairLedId> CreateKeyboardMapping(IEnumerable<CorsairLedId> ids)
+    private static LedMapping<CorsairLedId> CreateKeyboardMapping(IEnumerable<CorsairLedId> ids)
     {
-        Dictionary<CorsairLedGroup, int> groupCounter = new()
+        int oemCounter = 0;
+        int gKeyCounter = 0;
+        int edgeCounter = 0;
+        int unknownCounter = 0;
+
+        LedMapping<CorsairLedId> mapping = [];
+        foreach (CorsairLedId corsairLedId in ids.Distinct().Order())
         {
-            [CorsairLedGroup.KeyboardOem] = 0,
-            [CorsairLedGroup.KeyboardGKeys] = 0,
-            [CorsairLedGroup.KeyboardEdge] = 0,
-            [CorsairLedGroup.Keyboard] = 0 // Workaround for unknown keys
-        };
-
-        LedMapping<CorsairLedId> mapping = KEYBOARD_MAPPING;
-
-        foreach (CorsairLedId corsairLedId in ids.OrderBy(x => x).Where(x => x.Group != CorsairLedGroup.Keyboard))
-            switch (corsairLedId.Group)
+            if ((corsairLedId.Group == CorsairLedGroup.Keyboard) && KEYBOARD_KEYS.TryGetValue(corsairLedId, out LedId key))
             {
-                case CorsairLedGroup.KeyboardOem:
-                    mapping.Add(LedId.Keyboard_Custom1 + groupCounter[CorsairLedGroup.KeyboardOem]++, corsairLedId);
-                    break;
-
-                case CorsairLedGroup.KeyboardGKeys:
-                    mapping.Add(LedId.Keyboard_Programmable1 + groupCounter[CorsairLedGroup.KeyboardGKeys]++, corsairLedId);
-                    break;
-
-                case CorsairLedGroup.KeyboardEdge:
-                    mapping.Add(LedId.LedStripe1 + groupCounter[CorsairLedGroup.KeyboardEdge]++, corsairLedId);
-                    break;
-
-                default:
-                    mapping.Add(LedId.Unknown1 + groupCounter[CorsairLedGroup.Keyboard]++, corsairLedId);
-                    break;
+                mapping.Add(key, corsairLedId);
+                continue;
             }
 
-        return mapping;
+            LedId ledId = corsairLedId.Group switch
+            {
+                CorsairLedGroup.KeyboardOem => LedId.Keyboard_Custom1 + oemCounter++,
+                CorsairLedGroup.KeyboardGKeys => LedId.Keyboard_Programmable1 + gKeyCounter++,
+                CorsairLedGroup.KeyboardEdge => LedId.LedStripe1 + edgeCounter++,
+                _ => LedId.Unknown1 + unknownCounter++
+            };
+            mapping.Add(ledId, corsairLedId);
+        }
+
+        return mapping.Freeze();
     }
 
     #endregion

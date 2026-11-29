@@ -1,6 +1,3 @@
-﻿#pragma warning disable 169 // Field 'x' is never used
-#pragma warning disable 414 // Field 'x' is assigned but its value never used
-#pragma warning disable 649 // Field 'x' is never assigned
 #pragma warning disable IDE1006 // Naming Styles
 
 using System.Runtime.InteropServices;
@@ -12,7 +9,7 @@ namespace RGB.NET.Devices.Corsair.Native;
 /// iCUE-SDK: contains device search filter
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-internal sealed class _CorsairDeviceFilter
+internal struct _CorsairDeviceFilter
 {
     #region Properties & Fields
 
@@ -25,8 +22,6 @@ internal sealed class _CorsairDeviceFilter
     #endregion
 
     #region Constructors
-
-    public _CorsairDeviceFilter() { }
 
     public _CorsairDeviceFilter(CorsairDeviceType filter)
     {
