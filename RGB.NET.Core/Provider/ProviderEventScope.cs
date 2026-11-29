@@ -55,6 +55,8 @@ internal static class ProviderEventScope
         /// <summary>
         /// Removes the marking of the current thread.
         /// </summary>
+#pragma warning disable CA1822 // using needs an instance Dispose
         public void Dispose() => _depth--;
+#pragma warning restore CA1822
     }
 }

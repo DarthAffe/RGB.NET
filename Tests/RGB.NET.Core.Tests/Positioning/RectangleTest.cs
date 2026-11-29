@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Positioning;
@@ -59,9 +60,20 @@ public class RectangleTest
     public void BoundsOfNothing() => Assert.AreEqual(new Rectangle(0, 0, 0, 0), new Rectangle(System.Array.Empty<Rectangle>()));
 
     [TestMethod]
+    public void BoundsOfEnumerablesMatchSpans()
+    {
+        Rectangle[] rectangles = [new Rectangle(10, 10, 5, 5), new Rectangle(-5, 2, 3, 3)];
+        Point[] points = [new Point(3, 8), new Point(-1, 2), new Point(5, 4)];
+
+        Assert.AreEqual(new Rectangle(rectangles), new Rectangle(new List<Rectangle>(rectangles)));
+        Assert.AreEqual(new Rectangle(points), new Rectangle(new List<Point>(points)));
+        Assert.AreEqual(new Rectangle(0, 0, 0, 0), new Rectangle(new List<Point>()));
+    }
+
+    [TestMethod]
     public void NormalizeWithZeroOrigin()
     {
-        Rectangle normalized = new Rectangle(5, 10, 5, 10) / new Rectangle(0, 0, 10, 20);
+        Rectangle normalized = new Rectangle(5, 10, 5, 10).NormalizeTo(new Rectangle(0, 0, 10, 20));
 
         Assert.AreEqual(new Rectangle(0.5f, 0.5f, 0.5f, 0.5f), normalized);
     }
@@ -69,7 +81,7 @@ public class RectangleTest
     [TestMethod]
     public void NormalizeWithOffsetOrigin()
     {
-        Rectangle normalized = new Rectangle(15, 30, 5, 10) / new Rectangle(10, 20, 10, 20);
+        Rectangle normalized = new Rectangle(15, 30, 5, 10).NormalizeTo(new Rectangle(10, 20, 10, 20));
 
         Assert.AreEqual(new Rectangle(0.5f, 0.5f, 0.5f, 0.5f), normalized);
     }

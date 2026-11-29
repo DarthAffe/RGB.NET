@@ -11,4 +11,4 @@ public readonly record struct UpdateRequest(UpdateFlags Flags = UpdateFlags.None
 /// </summary>
 /// <param name="sender">The trigger requesting the update.</param>
 /// <param name="request">The requested update.</param>
-public delegate void UpdateRequestedHandler(IUpdateTrigger sender, in UpdateRequest request);
+public delegate void UpdateRequestedHandler(IUpdateTrigger sender, UpdateRequest request);

@@ -169,7 +169,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         RunFrame(null, flags);
     }
 
-    private void OnUpdateRequested(IUpdateTrigger sender, in UpdateRequest request) => RunFrame(sender, request.Flags);
+    private void OnUpdateRequested(IUpdateTrigger sender, UpdateRequest request) => RunFrame(sender, request.Flags);
 
     private void RunFrame(IUpdateTrigger? trigger, UpdateFlags flags)
     {

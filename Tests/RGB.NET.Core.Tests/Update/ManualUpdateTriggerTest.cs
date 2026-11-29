@@ -94,7 +94,7 @@ public class ManualUpdateTriggerTest
         using ManualResetEventSlim release = new(false);
         using ManualResetEventSlim entered = new(false);
         bool hasReturned = false;
-        trigger.UpdateRequested += (IUpdateTrigger _, in UpdateRequest _) =>
+        trigger.UpdateRequested += (IUpdateTrigger _, UpdateRequest _) =>
         {
             entered.Set();
             release.Wait(TIMEOUT);
@@ -136,7 +136,7 @@ public class ManualUpdateTriggerTest
         TestLogger logger = new();
         using ManualUpdateTrigger trigger = new(logger);
         using ManualResetEventSlim thrown = new(false);
-        trigger.UpdateRequested += (IUpdateTrigger _, in UpdateRequest _) =>
+        trigger.UpdateRequested += (IUpdateTrigger _, UpdateRequest _) =>
         {
             if (thrown.IsSet) return;
 
@@ -160,7 +160,7 @@ public class ManualUpdateTriggerTest
     public void DisposeFromTheUpdateDoesntBlock()
     {
         ManualUpdateTrigger trigger = new();
-        trigger.UpdateRequested += (IUpdateTrigger sender, in UpdateRequest _) => sender.Dispose();
+        trigger.UpdateRequested += (IUpdateTrigger sender, UpdateRequest _) => sender.Dispose();
         Recorder recorder = new(trigger);
         trigger.Start();
 
@@ -199,7 +199,7 @@ public class ManualUpdateTriggerTest
 
         public Recorder(IUpdateTrigger trigger, Action onRequest = null)
         {
-            trigger.UpdateRequested += (IUpdateTrigger sender, in UpdateRequest request) =>
+            trigger.UpdateRequested += (IUpdateTrigger sender, UpdateRequest request) =>
             {
                 _requests.Add((sender, request.Flags, Thread.CurrentThread));
                 onRequest?.Invoke();

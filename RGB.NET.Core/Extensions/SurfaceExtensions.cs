@@ -26,10 +26,10 @@ public static class SurfaceExtensions
     /// Gets all devices of the specified <see cref="RGBDeviceType"/>.
     /// </summary>
     /// <param name="surface">The surface to get the devices from.</param>
-    /// <param name="deviceType">The <see cref="RGBDeviceType"/> of the devices to get. Several types can be combined.</param>
+    /// <param name="deviceType">The <see cref="RGBDeviceType"/> of the devices to get. Several types can be combined, a device matches if it has any of them.</param>
     /// <returns>A collection of devices matching the specified <see cref="RGBDeviceType"/>.</returns>
     public static IEnumerable<IRGBDevice> GetDevices(this RGBSurface surface, RGBDeviceType deviceType)
-        => surface.Devices.Where(d => deviceType.HasFlag(d.DeviceInfo.DeviceType));
+        => surface.Devices.Where(d => (d.DeviceInfo.DeviceType & deviceType) != 0);
 
     /// <summary>
     /// Gets the attached device with the specified id.
@@ -56,10 +56,9 @@ public static class SurfaceExtensions
         float x = 0;
         foreach (IRGBDevice device in surface.Devices)
         {
-            // rotated devices don't start at their location, so their boundary is aligned instead
-            Rectangle boundary = device.Boundary;
-            device.Location = new Point(x - (boundary.Location.X - device.Location.X), device.Location.Y - boundary.Location.Y);
-            x += boundary.Size.Width + spacing;
+            // the boundary starts at the location, rotation and scale only change its size
+            device.Location = new Point(x, 0);
+            x += device.Boundary.Size.Width + spacing;
         }
     }
 

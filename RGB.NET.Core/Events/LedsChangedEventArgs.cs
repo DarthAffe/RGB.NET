@@ -33,13 +33,13 @@ public sealed class LedsChangedEventArgs : EventArgs
     /// Initializes a new instance of the <see cref="LedsChangedEventArgs"/> class.
     /// </summary>
     /// <param name="device">The device whose LEDs changed.</param>
-    /// <param name="added">The LEDs that were added.</param>
-    /// <param name="removed">The LEDs that were removed.</param>
+    /// <param name="added">The LEDs that were added. A default array is taken as empty.</param>
+    /// <param name="removed">The LEDs that were removed. A default array is taken as empty.</param>
     public LedsChangedEventArgs(IRGBDevice device, ImmutableArray<Led> added, ImmutableArray<Led> removed)
     {
         this.Device = device;
-        this.Added = added;
-        this.Removed = removed;
+        this.Added = added.IsDefault ? [] : added;
+        this.Removed = removed.IsDefault ? [] : removed;
     }
 
     #endregion

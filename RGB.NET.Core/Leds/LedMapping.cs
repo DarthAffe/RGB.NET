@@ -21,7 +21,9 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     /// <summary>
     /// Gets a frozen mapping without entries.
     /// </summary>
+#pragma warning disable CA1000 // like ImmutableArray<T>.Empty
     public static LedMapping<T> Empty { get; } = new LedMapping<T>().Freeze();
+#pragma warning restore CA1000
 
     private Dictionary<LedId, T>? _mapping = [];
     private Dictionary<T, LedId>? _reverseMapping = [];

@@ -10,7 +10,7 @@ namespace RGB.NET.Core.Tests.TestDevices;
 
 internal sealed class TestDeviceInfo : IRGBDeviceInfo
 {
-    public RGBDeviceType DeviceType => RGBDeviceType.Unknown;
+    public RGBDeviceType DeviceType { get; init; } = RGBDeviceType.Unknown;
     public string DeviceName { get; init; } = "Test Device";
     public string Manufacturer => "Test";
     public string Model => "Test";
@@ -98,12 +98,13 @@ internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
         this._isSendable = isSendable;
     }
 
-    public static TestDevice Create(Action<LedCollection.Builder> initializeLeds, Func<LedId, bool> isSendable = null, string hardwareKey = "test", int colorResolution = 255)
+    public static TestDevice Create(Action<LedCollection.Builder> initializeLeds, Func<LedId, bool> isSendable = null, string hardwareKey = "test", int colorResolution = 255,
+                                    RGBDeviceType deviceType = RGBDeviceType.Unknown)
     {
         DeviceUpdateLoop loop = new("Test");
         loop.StopAsync();
 
-        TestDevice device = new(new DeviceId("Test", hardwareKey), new TestDeviceInfo(), new TestQueue(loop, colorResolution), initializeLeds, isSendable ?? (_ => true));
+        TestDevice device = new(new DeviceId("Test", hardwareKey), new TestDeviceInfo { DeviceType = deviceType }, new TestQueue(loop, colorResolution), initializeLeds, isSendable ?? (_ => true));
         TestProvider provider = new();
         provider.DeviceList.Add(device);
         device.Provider = provider;
@@ -124,12 +125,13 @@ internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
     /// <summary>
     /// Creates a device with the specified number of LEDs in a row, 10x10 each, starting at Keyboard_Escape.
     /// </summary>
-    public static TestDevice CreateRow(int ledCount, Func<LedId, bool> isSendable = null, string hardwareKey = "test", int colorResolution = 255)
+    public static TestDevice CreateRow(int ledCount, Func<LedId, bool> isSendable = null, string hardwareKey = "test", int colorResolution = 255,
+                                       RGBDeviceType deviceType = RGBDeviceType.Unknown)
         => Create(leds =>
         {
             for (int i = 0; i < ledCount; i++)
                 leds.Add(LedId.Keyboard_Escape + i, new Point(i * 10, 0), new Size(10, 10));
-        }, isSendable, hardwareKey, colorResolution);
+        }, isSendable, hardwareKey, colorResolution, deviceType);
 
     protected override void InitializeLeds(LedCollection.Builder leds) => _initializeLeds(leds);
 

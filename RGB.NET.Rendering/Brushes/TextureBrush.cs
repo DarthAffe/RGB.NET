@@ -64,7 +64,7 @@ public sealed class TextureBrush : Brush
         {
             int count = Math.Min(CHUNK_SIZE, targets.Length - start);
             for (int i = 0; i < count; i++)
-                normalizedAreas[i] = targets[start + i].Rectangle / area;
+                normalizedAreas[i] = targets[start + i].Rectangle.NormalizeTo(area);
 
             texture.Sample(normalizedAreas[..count], results.Slice(start, count));
         }

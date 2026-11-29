@@ -4,7 +4,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
 
 namespace RGB.NET.Core;
 
@@ -53,12 +52,12 @@ public readonly record struct Rectangle(Point Location, Size Size)
     { }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="Rectangle" /> class using the specified array of <see cref="Rectangle" />.
+    /// Initializes a new instance of the <see cref="Rectangle" /> class using the specified <see cref="Rectangle" />s.
     /// The <see cref="Location" /> and <see cref="Size" /> is calculated to completely contain all rectangles provided as parameters.
     /// </summary>
-    /// <param name="rectangles">The array of <see cref="Rectangle" /> used to calculate the <see cref="Location" /> and <see cref="Size" />.</param>
-    public Rectangle(params Rectangle[] rectangles)
-        : this(rectangles.AsEnumerable())
+    /// <param name="rectangles">The <see cref="Rectangle" />s used to calculate the <see cref="Location" /> and <see cref="Size" />.</param>
+    public Rectangle(params ReadOnlySpan<Rectangle> rectangles)
+        : this(GetBounds(rectangles))
     { }
 
     /// <summary>
@@ -71,12 +70,12 @@ public readonly record struct Rectangle(Point Location, Size Size)
     { }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="Rectangle" /> class using the specified array of <see cref="Point" />.
+    /// Initializes a new instance of the <see cref="Rectangle" /> class using the specified <see cref="Point" />s.
     /// The <see cref="Location" /> and <see cref="Size" /> is calculated to contain all points provided as parameters.
     /// </summary>
-    /// <param name="points">The array of <see cref="Point" /> used to calculate the <see cref="Location" /> and <see cref="Size" />.</param>
-    public Rectangle(params Point[] points)
-        : this(points.AsEnumerable())
+    /// <param name="points">The <see cref="Point" />s used to calculate the <see cref="Location" /> and <see cref="Size" />.</param>
+    public Rectangle(params ReadOnlySpan<Point> points)
+        : this(GetBounds(points))
     { }
 
     /// <summary>
@@ -98,42 +97,38 @@ public readonly record struct Rectangle(Point Location, Size Size)
 
     private static (Point location, Size size) GetBounds(IEnumerable<Rectangle> rectangles)
     {
-        bool hasPoint = false;
-        float posX = float.MaxValue;
-        float posY = float.MaxValue;
-        float posX2 = float.MinValue;
-        float posY2 = float.MinValue;
-
+        Bounds bounds = new();
         foreach (Rectangle rectangle in rectangles)
-        {
-            hasPoint = true;
-            posX = Math.Min(posX, rectangle.Location.X);
-            posY = Math.Min(posY, rectangle.Location.Y);
-            posX2 = Math.Max(posX2, rectangle.Location.X + rectangle.Size.Width);
-            posY2 = Math.Max(posY2, rectangle.Location.Y + rectangle.Size.Height);
-        }
+            bounds.Add(rectangle);
 
-        return hasPoint ? InitializeFromPoints(new Point(posX, posY), new Point(posX2, posY2)) : InitializeFromPoints(new Point(0, 0), new Point(0, 0));
+        return bounds.ToBounds();
+    }
+
+    private static (Point location, Size size) GetBounds(ReadOnlySpan<Rectangle> rectangles)
+    {
+        Bounds bounds = new();
+        foreach (Rectangle rectangle in rectangles)
+            bounds.Add(rectangle);
+
+        return bounds.ToBounds();
     }
 
     private static (Point location, Size size) GetBounds(IEnumerable<Point> points)
     {
-        bool hasPoint = false;
-        float posX = float.MaxValue;
-        float posY = float.MaxValue;
-        float posX2 = float.MinValue;
-        float posY2 = float.MinValue;
-
+        Bounds bounds = new();
         foreach (Point point in points)
-        {
-            hasPoint = true;
-            posX = Math.Min(posX, point.X);
-            posY = Math.Min(posY, point.Y);
-            posX2 = Math.Max(posX2, point.X);
-            posY2 = Math.Max(posY2, point.Y);
-        }
+            bounds.Add(point);
 
-        return hasPoint ? InitializeFromPoints(new Point(posX, posY), new Point(posX2, posY2)) : InitializeFromPoints(new Point(0, 0), new Point(0, 0));
+        return bounds.ToBounds();
+    }
+
+    private static (Point location, Size size) GetBounds(ReadOnlySpan<Point> points)
+    {
+        Bounds bounds = new();
+        foreach (Point point in points)
+            bounds.Add(point);
+
+        return bounds.ToBounds();
     }
 
     private static (Point location, Size size) InitializeFromPoints(Point point1, Point point2)
@@ -156,6 +151,19 @@ public readonly record struct Rectangle(Point Location, Size Size)
         => Location.IsCloseTo(other.Location, tolerance) && Size.IsCloseTo(other.Size, tolerance);
 
     /// <summary>
+    /// Returns this <see cref="Rectangle"/> normalized to the specified reference.
+    /// [0, 0] is the top-left corner of the reference and [1, 1] the bottom-right corner.
+    /// </summary>
+    /// <param name="reference">The reference used for normalization.</param>
+    /// <returns>The normalized rectangle.</returns>
+    public Rectangle NormalizeTo(Rectangle reference)
+    {
+        float x = (Location.X - reference.Location.X) / reference.Size.Width;
+        float y = (Location.Y - reference.Location.Y) / reference.Size.Height;
+        return new Rectangle(new Point(x, y), Size / reference.Size);
+    }
+
+    /// <summary>
     /// Converts the <see cref="Location"/>- and <see cref="Size"/>-position of this <see cref="Rectangle"/> to a human-readable string.
     /// </summary>
     /// <returns>A string that contains the <see cref="Location"/> and <see cref="Size"/>  of this <see cref="Rectangle"/>. For example "[Location: [X: 100, Y: 10], Size: [Width: 20, Height: [40]]".</returns>
@@ -163,22 +171,37 @@ public readonly record struct Rectangle(Point Location, Size Size)
 
     #endregion
 
-    #region Operators
+    #region Bounds
 
-    // DarthAffe 20.02.2021: Used for normalization
-    /// <summary>
-    /// Returns a <see cref="Rectangle"/> normalized to the specified reference.
-    /// [0, 0] is the top-left corner of the reference and [1, 1] the bottom-right corner.
-    /// </summary>
-    /// <param name="rectangle1">The rectangle to normalize.</param>
-    /// <param name="rectangle2">The reference used for normalization.</param>
-    /// <returns>A normalized rectangle.</returns>
-    public static Rectangle operator /(Rectangle rectangle1, Rectangle rectangle2)
+    // collects the bounds of points and rectangles, [0, 0, 0, 0] if nothing is added
+    private struct Bounds()
     {
-        float x = (rectangle1.Location.X - rectangle2.Location.X) / rectangle2.Size.Width;
-        float y = (rectangle1.Location.Y - rectangle2.Location.Y) / rectangle2.Size.Height;
-        Size size = rectangle1.Size / rectangle2.Size;
-        return new Rectangle(new Point(x, y), size);
+        private bool _hasPoint;
+        private float _left = float.MaxValue;
+        private float _top = float.MaxValue;
+        private float _right = float.MinValue;
+        private float _bottom = float.MinValue;
+
+        public void Add(Point point)
+        {
+            _hasPoint = true;
+            _left = Math.Min(_left, point.X);
+            _top = Math.Min(_top, point.Y);
+            _right = Math.Max(_right, point.X);
+            _bottom = Math.Max(_bottom, point.Y);
+        }
+
+        public void Add(Rectangle rectangle)
+        {
+            _hasPoint = true;
+            _left = Math.Min(_left, rectangle.Location.X);
+            _top = Math.Min(_top, rectangle.Location.Y);
+            _right = Math.Max(_right, rectangle.Location.X + rectangle.Size.Width);
+            _bottom = Math.Max(_bottom, rectangle.Location.Y + rectangle.Size.Height);
+        }
+
+        public readonly (Point location, Size size) ToBounds()
+            => _hasPoint ? InitializeFromPoints(new Point(_left, _top), new Point(_right, _bottom)) : InitializeFromPoints(new Point(0, 0), new Point(0, 0));
     }
 
     #endregion

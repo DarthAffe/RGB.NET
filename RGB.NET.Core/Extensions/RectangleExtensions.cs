@@ -10,54 +10,6 @@ public static class RectangleExtensions
     #region Methods
 
     /// <summary>
-    /// Sets the <see cref="Rectangle.Location"/> of the specified rectangle.
-    /// </summary>
-    /// <param name="rect">The rectangle to modify.</param>
-    /// <param name="location">The new location of the rectangle.</param>
-    /// <returns>The modified <see cref="Rectangle"/>.</returns>
-    public static Rectangle SetLocation(this Rectangle rect, Point location) => new(location, rect.Size);
-
-    /// <summary>
-    /// Sets the <see cref="Point.X"/> of the <see cref="Rectangle.Location"/> of the specified rectangle.
-    /// </summary>
-    /// <param name="rect">The rectangle to modify.</param>
-    /// <param name="x">The new x-location of the rectangle.</param>
-    /// <returns>The modified <see cref="Rectangle"/>.</returns>
-    public static Rectangle SetX(this Rectangle rect, float x) => new(new Point(x, rect.Location.Y), rect.Size);
-
-    /// <summary>
-    /// Sets the <see cref="Point.Y"/> of the <see cref="Rectangle.Location"/> of the specified rectangle.
-    /// </summary>
-    /// <param name="rect">The rectangle to modify.</param>
-    /// <param name="y">The new y-location of the rectangle.</param>
-    /// <returns>The modified <see cref="Rectangle"/>.</returns>
-    public static Rectangle SetY(this Rectangle rect, float y) => new(new Point(rect.Location.X, y), rect.Size);
-
-    /// <summary>
-    /// Sets the <see cref="Rectangle.Size"/> of the specified rectangle.
-    /// </summary>
-    /// <param name="rect">The rectangle to modify.</param>
-    /// <param name="size">The new size of the rectangle.</param>
-    /// <returns>The modified <see cref="Rectangle"/>.</returns>
-    public static Rectangle SetSize(this Rectangle rect, Size size) => new(rect.Location, size);
-
-    /// <summary>
-    /// Sets the <see cref="Size.Width"/> of the <see cref="Rectangle.Size"/> of the specified rectangle.
-    /// </summary>
-    /// <param name="rect">The rectangle to modify.</param>
-    /// <param name="width">The new width of the rectangle.</param>
-    /// <returns>The modified <see cref="Rectangle"/>.</returns>
-    public static Rectangle SetWidth(this Rectangle rect, float width) => new(rect.Location, new Size(width, rect.Size.Height));
-
-    /// <summary>
-    /// Sets the <see cref="Size.Height"/> of the <see cref="Rectangle.Size"/> of the specified rectangle.
-    /// </summary>
-    /// <param name="rect">The rectangle to modify.</param>
-    /// <param name="height">The new height of the rectangle.</param>
-    /// <returns>The modified <see cref="Rectangle"/>.</returns>
-    public static Rectangle SetHeight(this Rectangle rect, float height) => new(rect.Location, new Size(rect.Size.Width, height));
-
-    /// <summary>
     /// Calculates the percentage of intersection of a rectangle.
     /// </summary>
     /// <param name="rect">The rectangle to calculate the intersection for.</param>

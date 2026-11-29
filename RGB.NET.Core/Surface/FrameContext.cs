@@ -57,6 +57,7 @@ public readonly ref struct FrameContext
     /// </remarks>
     /// <param name="device">The device to get the colors of.</param>
     /// <returns>The colors to write to.</returns>
+#pragma warning disable CA1822 // only valid while the frame runs, so it's on the context
     public Span<Color> GetColors(IRGBDevice device) => device.Implementation.Slots.Requested;
 
     /// <summary>
@@ -75,6 +76,7 @@ public readonly ref struct FrameContext
         leds = slots.Leds;
         return slots.Requested;
     }
+#pragma warning restore CA1822
 
     #endregion
 }

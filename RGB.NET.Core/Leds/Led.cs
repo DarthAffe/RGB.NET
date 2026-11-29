@@ -246,22 +246,5 @@ public sealed class Led : AbstractBindable
 
     #endregion
 
-    #region Operators
-
-    /// <summary>
-    /// Converts a <see cref="Led" /> to a <see cref="Core.Color" />.
-    /// </summary>
-    /// <param name="led">The <see cref="Led"/> to convert.</param>
-    /// <returns>The <see cref="Color"/> requested for the next update.</returns>
-    public static implicit operator Color(Led led) => led.Color;
-
-    /// <summary>
-    /// Converts a <see cref="Led" /> to a <see cref="Rectangle" />.
-    /// </summary>
-    /// <param name="led">The <see cref="Led"/> to convert.</param>
-    public static implicit operator Rectangle(Led led) => led.Boundary;
-
-    #endregion
-
     private readonly record struct Geometry(Point Location, Size Size, Point ActualLocation, Size ActualSize, Rectangle Boundary, Rectangle AbsoluteBoundary);
 }

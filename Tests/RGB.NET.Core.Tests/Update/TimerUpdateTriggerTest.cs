@@ -175,7 +175,7 @@ public class TimerUpdateTriggerTest
         FakeTimeProvider time = new();
         using TimerUpdateTrigger trigger = new(INTERVAL, time, logger);
         int calls = 0;
-        trigger.UpdateRequested += (IUpdateTrigger _, in UpdateRequest _) =>
+        trigger.UpdateRequested += (IUpdateTrigger _, UpdateRequest _) =>
         {
             if (Interlocked.Increment(ref calls) == 1)
                 throw new InvalidOperationException("Test");
@@ -195,7 +195,7 @@ public class TimerUpdateTriggerTest
     {
         FakeTimeProvider time = new();
         TimerUpdateTrigger trigger = new(INTERVAL, time);
-        trigger.UpdateRequested += (IUpdateTrigger sender, in UpdateRequest _) => sender.Dispose();
+        trigger.UpdateRequested += (IUpdateTrigger sender, UpdateRequest _) => sender.Dispose();
         Probe probe = new(trigger, time);
 
         trigger.Start();
@@ -232,7 +232,7 @@ public class TimerUpdateTriggerTest
         // only checks that the platform wait works, the timing isn't asserted
         await using TimerUpdateTrigger trigger = new(TimeSpan.FromMilliseconds(1));
         using CountdownEvent frames = new(3);
-        trigger.UpdateRequested += (IUpdateTrigger _, in UpdateRequest _) =>
+        trigger.UpdateRequested += (IUpdateTrigger _, UpdateRequest _) =>
         {
             if (!frames.IsSet)
                 frames.Signal();
@@ -277,7 +277,7 @@ public class TimerUpdateTriggerTest
             this.Time = time;
             this._start = Time.GetUtcNow();
 
-            trigger.UpdateRequested += (IUpdateTrigger _, in UpdateRequest _) =>
+            trigger.UpdateRequested += (IUpdateTrigger _, UpdateRequest _) =>
             {
                 _frames.Add(Time.GetUtcNow() - _start);
                 if (FrameDurations.TryDequeue(out TimeSpan duration))
