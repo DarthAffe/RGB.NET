@@ -1,49 +1,46 @@
-﻿using System;
-using RGB.NET.Core;
+﻿using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Logitech.Native;
 
 namespace RGB.NET.Devices.Logitech;
 
-/// <inheritdoc />
 /// <summary>
-/// Represents the update-queue performing updates for logitech per-device devices.
+/// Represents the update-queue writing the single-color devices of the SDK.
 /// </summary>
-public sealed class LogitechPerDeviceUpdateQueue : UpdateQueue
+internal sealed class LogitechPerDeviceUpdateQueue : UpdateQueue<int>
 {
+    #region Properties & Fields
+
+    private readonly _LogitechGSDK _sdk;
+
+    #endregion
+
     #region Constructors
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LogitechPerDeviceUpdateQueue"/> class.
     /// </summary>
-    /// <param name="updateTrigger">The update trigger used by this queue.</param>
-    public LogitechPerDeviceUpdateQueue(IDeviceUpdateTrigger updateTrigger)
-        : base(updateTrigger)
-    { }
+    /// <param name="loop">The loop writing this queue. The SDK has one target device for all calls, so all queues have to share it.</param>
+    /// <param name="sdk">The SDK used to write the color.</param>
+    internal LogitechPerDeviceUpdateQueue(DeviceUpdateLoop loop, _LogitechGSDK sdk)
+        : base(loop, _LogitechGSDK.COLOR_RESOLUTION)
+    {
+        this._sdk = sdk;
+    }
 
     #endregion
 
     #region Methods
 
     /// <inheritdoc />
-    protected override bool Update(ReadOnlySpan<(object key, Color color)> dataSet)
+    protected override UpdateResult Update(in UpdateBatch<int> batch)
     {
-        try
-        {
-            Color color = dataSet[0].color;
+        if (batch.Changed.IsEmpty) return UpdateResult.Ok;
+        if (!_sdk.SetTargetDevice(LogitechDeviceCaps.DeviceRGB)) return UpdateResult.SessionLost;
 
-            _LogitechGSDK.LogiLedSetTargetDevice(LogitechDeviceCaps.DeviceRGB);
-            _LogitechGSDK.LogiLedSetLighting((int)Math.Round(color.R * 100),
-                                             (int)Math.Round(color.G * 100),
-                                             (int)Math.Round(color.B * 100));
+        // like the keys, a failed write doesn't tell if the device is gone
+        _sdk.SetLighting(batch.Changed[^1].Color);
 
-            return true;
-        }
-        catch (Exception ex)
-        {
-            LogitechDeviceProvider.Instance.Throw(ex);
-        }
-
-        return false;
+        return UpdateResult.Ok;
     }
 
     #endregion

@@ -1,0 +1,81 @@
+using System;
+using System.Collections.Immutable;
+using System.Linq;
+using RGB.NET.Core;
+using RGB.NET.HID;
+
+namespace RGB.NET.Devices.Logitech;
+
+/// <summary>
+/// Represents the options of the <see cref="LogitechDeviceProvider"/>.
+/// </summary>
+public sealed class LogitechDeviceProviderOptions : NativeSdkProviderOptions
+{
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets or sets the definitions of the wired devices the provider looks for.
+    /// Since the Logitech SDK doesn't report its devices, only defined devices are found.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// options.DeviceDefinitions = LogitechDeviceDefinitions.Default.With([new(LogitechDeviceDefinitions.VENDOR_ID, 0x1234, RGBDeviceType.Mouse, "New Mouse", new LogitechZoneData(LedMappings.ZoneMouse, LogitechDeviceType.Mouse, 2))]);
+    /// </code>
+    /// </example>
+    public HidDeviceDefinitions<LogitechDeviceData> DeviceDefinitions { get; set; } = LogitechDeviceDefinitions.Default;
+
+    /// <summary>
+    /// Gets or sets the definitions of the wireless devices connected through a Lightspeed receiver.
+    /// Their product id is the one the receiver reports for them.
+    /// </summary>
+    public HidDeviceDefinitions<LogitechDeviceData> WirelessDeviceDefinitions { get; set; } = LogitechDeviceDefinitions.Wireless;
+
+    /// <summary>
+    /// Gets or sets the product ids of the Lightspeed receivers that are asked for their wireless devices.
+    /// A receiver can be part of the <see cref="DeviceDefinitions"/> as well, for example as the keyboard it comes with.
+    /// </summary>
+    public ImmutableArray<int> ReceiverProductIds { get; set; } = LogitechDeviceDefinitions.Receivers;
+
+    #endregion
+
+    #region Methods
+
+    /// <inheritdoc />
+    protected override void Validate()
+    {
+        base.Validate();
+
+        Validate(DeviceDefinitions, nameof(DeviceDefinitions));
+        Validate(WirelessDeviceDefinitions, nameof(WirelessDeviceDefinitions));
+        if (ReceiverProductIds.IsDefault) throw new ArgumentException($"Invalid provider options: {nameof(ReceiverProductIds)} can't be default.");
+    }
+
+    private static void Validate(HidDeviceDefinitions<LogitechDeviceData> definitions, string name)
+    {
+        if (definitions == null) throw new ArgumentException($"Invalid provider options: {name} can't be null.");
+
+        foreach (HidDeviceDefinition<LogitechDeviceData> definition in definitions)
+            if (GetError(definition.ProviderData) is { } error)
+                throw new ArgumentException($"Invalid provider options: the device {definition.VendorId:X4}:{definition.ProductId:X4} in {name} {error}.");
+    }
+
+    /// <summary>
+    /// Gets what's wrong with the specified data.
+    /// </summary>
+    /// <param name="data">The data to check.</param>
+    /// <returns>The error, <c>null</c> if the data is valid.</returns>
+    internal static string? GetError(LogitechDeviceData? data)
+        => data switch
+        {
+            null => $"has no {nameof(LogitechDeviceData)}",
+            LogitechPerKeyData { LedMapping: null } or LogitechZoneData { LedMapping: null } or LogitechPerDeviceData { LedMapping: null } => "has no led mapping",
+            LogitechZoneData { Zones: < 1 } => "needs at least one zone",
+            LogitechZoneData { ZoneOffset: < 0 } => "can't start at a negative zone",
+            LogitechZoneData zone when zone.GetLedIds().Count() != zone.Zones => "has zones without a led",
+            LogitechPerDeviceData { LedMapping.Count: not 1 } => "needs exactly one led",
+            LogitechPerKeyData or LogitechZoneData or LogitechPerDeviceData => null,
+            _ => $"has the unsupported data '{data.GetType().Name}'"
+        };
+
+    #endregion
+}

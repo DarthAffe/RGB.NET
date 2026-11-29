@@ -10,7 +10,7 @@ public static class LedMappings
     /// <summary>
     /// Gets the mapping for per key devices.
     /// </summary>
-    public static LedMapping<LogitechLedId> PerKey { get; } = new()
+    public static LedMapping<LogitechLedId> PerKey { get; } = new LedMapping<LogitechLedId>
     {
         { LedId.Keyboard_Escape, LogitechLedId.ESC },
         { LedId.Keyboard_F1, LogitechLedId.F1 },
@@ -135,20 +135,20 @@ public static class LedMappings
         { LedId.Keyboard_Programmable9, LogitechLedId.G_9 },
         { LedId.Logo, LogitechLedId.G_LOGO },
         { LedId.Keyboard_Custom1, LogitechLedId.G_BADGE },
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for per device devices.
     /// </summary>
-    public static LedMapping<int> Device { get; } = new()
+    public static LedMapping<int> Device { get; } = new LedMapping<int>
     {
         { LedId.Custom1, 0 }
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for per zone keyboards.
     /// </summary>
-    public static LedMapping<int> ZoneKeyboard { get; } = new()
+    public static LedMapping<int> ZoneKeyboard { get; } = new LedMapping<int>
     {
         { LedId.Keyboard_Programmable1, 0 },
         { LedId.Keyboard_Programmable2, 1 },
@@ -182,12 +182,12 @@ public static class LedMappings
         { LedId.Keyboard_Programmable30, 29 },
         { LedId.Keyboard_Programmable31, 30 },
         { LedId.Keyboard_Programmable32, 31 },
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for per zone mice.
     /// </summary>
-    public static LedMapping<int> ZoneMouse { get; } = new()
+    public static LedMapping<int> ZoneMouse { get; } = new LedMapping<int>
     {
         { LedId.Mouse1, 0 },
         { LedId.Mouse2, 1 },
@@ -221,12 +221,12 @@ public static class LedMappings
         { LedId.Mouse30, 29 },
         { LedId.Mouse31, 30 },
         { LedId.Mouse32, 31 },
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for per zone headsets.
     /// </summary>
-    public static LedMapping<int> ZoneHeadset { get; } = new()
+    public static LedMapping<int> ZoneHeadset { get; } = new LedMapping<int>
     {
         { LedId.Headset1, 0 },
         { LedId.Headset2, 1 },
@@ -260,12 +260,12 @@ public static class LedMappings
         { LedId.Headset30, 29 },
         { LedId.Headset31, 30 },
         { LedId.Headset32, 31 },
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for per zone mousepads.
     /// </summary>
-    public static LedMapping<int> ZoneMousepad { get; } = new()
+    public static LedMapping<int> ZoneMousepad { get; } = new LedMapping<int>
     {
         { LedId.Mousepad1, 0 },
         { LedId.Mousepad2, 1 },
@@ -299,12 +299,12 @@ public static class LedMappings
         { LedId.Mousepad30, 29 },
         { LedId.Mousepad31, 30 },
         { LedId.Mousepad32, 31 },
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for per zone speakers.
     /// </summary>
-    public static LedMapping<int> ZoneSpeaker { get; } = new()
+    public static LedMapping<int> ZoneSpeaker { get; } = new LedMapping<int>
     {
         { LedId.Speaker1, 0 },
         { LedId.Speaker2, 1 },
@@ -338,5 +338,5 @@ public static class LedMappings
         { LedId.Speaker30, 29 },
         { LedId.Speaker31, 30 },
         { LedId.Speaker32, 31 },
-    };
+    }.Freeze();
 }

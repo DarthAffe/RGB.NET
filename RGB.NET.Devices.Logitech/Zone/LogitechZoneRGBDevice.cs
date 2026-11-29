@@ -2,43 +2,40 @@
 
 namespace RGB.NET.Devices.Logitech;
 
-/// <inheritdoc cref="LogitechRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="LogitechRGBDevice" />
 /// <summary>
 /// Represents a logitech zone-lightable device.
 /// </summary>
-public sealed class LogitechZoneRGBDevice : LogitechRGBDevice<LogitechRGBDeviceInfo>, IUnknownDevice //TODO DarthAffe 18.04.2020: It's know which kind of device this is, but they would need to be separated
+public sealed class LogitechZoneRGBDevice : LogitechRGBDevice, IUnknownDevice //TODO DarthAffe 18.04.2020: It's know which kind of device this is, but they would need to be separated
 {
     #region Properties & Fields
 
-    private readonly LedMapping<int> _ledMapping;
+    private readonly LogitechZoneData _data;
 
     #endregion
 
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Logitech.LogitechZoneRGBDevice" /> class.
-    /// </summary>
-    internal LogitechZoneRGBDevice(LogitechRGBDeviceInfo info, IUpdateQueue updateQueue, LedMapping<int> ledMapping)
-        : base(info, updateQueue)
+    internal LogitechZoneRGBDevice(LogitechDeviceDescriptor descriptor, LogitechZoneData data, string deviceName, LogitechZoneUpdateQueue queue)
+        : base(descriptor, deviceName, queue)
     {
-        this._ledMapping = ledMapping;
-
-        InitializeLayout();
+        this._data = data;
     }
 
     #endregion
 
     #region Methods
-    private void InitializeLayout()
+
+    /// <inheritdoc />
+    protected override void InitializeLeds(LedCollection.Builder leds)
     {
-        for (int i = DeviceInfo.ZoneOffset; i < (DeviceInfo.ZoneOffset + DeviceInfo.Zones); i++)
-            AddLed(_ledMapping[i], new Point(i * 10, 0), new Size(10, 10));
+        int position = 0;
+        foreach (LedId id in _data.GetLedIds())
+            leds.Add(id, new Point(position++ * 10, 0), new Size(10, 10));
     }
 
     /// <inheritdoc />
-    protected override object GetLedCustomData(LedId ledId) => _ledMapping[ledId];
+    protected override bool TryResolveKey(LedId id, out int key) => _data.LedMapping.TryGetValue(id, out key) && _data.IsZone(key);
 
     #endregion
 }

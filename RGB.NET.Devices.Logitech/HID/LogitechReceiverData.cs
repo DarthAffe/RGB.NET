@@ -1,0 +1,16 @@
+namespace RGB.NET.Devices.Logitech.HID;
+
+/// <summary>
+/// Represents the data of a Lightspeed receiver that isn't defined as a device itself. Only its wireless devices are reported.
+/// </summary>
+internal sealed record LogitechReceiverData : LogitechDeviceData
+{
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets the instance of the <see cref="LogitechReceiverData"/>.
+    /// </summary>
+    internal static LogitechReceiverData Instance { get; } = new();
+
+    #endregion
+}

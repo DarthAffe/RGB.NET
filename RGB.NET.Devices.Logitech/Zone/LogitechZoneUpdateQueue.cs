@@ -1,17 +1,17 @@
-﻿using System;
-using RGB.NET.Core;
+﻿using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Logitech.Native;
 
 namespace RGB.NET.Devices.Logitech;
 
 /// <summary>
-/// Represents the update-queue performing updates for logitech zone devices.
+/// Represents the update-queue writing the zones of one device type of the SDK.
 /// </summary>
-public sealed class LogitechZoneUpdateQueue : UpdateQueue
+internal sealed class LogitechZoneUpdateQueue : UpdateQueue<int>
 {
     #region Properties & Fields
 
-    private readonly LogitechDeviceType _deviceType;
+    private readonly _LogitechGSDK _sdk;
+    private readonly LogitechDeviceType _zoneType;
 
     #endregion
 
@@ -20,12 +20,14 @@ public sealed class LogitechZoneUpdateQueue : UpdateQueue
     /// <summary>
     /// Initializes a new instance of the <see cref="LogitechZoneUpdateQueue"/> class.
     /// </summary>
-    /// <param name="updateTrigger">The update trigger used by this queue.</param>
-    /// <param name="deviceType">The tpye of the device this queue is updating.</param>
-    public LogitechZoneUpdateQueue(IDeviceUpdateTrigger updateTrigger, LogitechDeviceType deviceType)
-        : base(updateTrigger)
+    /// <param name="loop">The loop writing this queue. The SDK has one target device for all calls, so all queues have to share it.</param>
+    /// <param name="sdk">The SDK used to write the zones.</param>
+    /// <param name="zoneType">The device type the zones are addressed with.</param>
+    internal LogitechZoneUpdateQueue(DeviceUpdateLoop loop, _LogitechGSDK sdk, LogitechDeviceType zoneType)
+        : base(loop, _LogitechGSDK.COLOR_RESOLUTION)
     {
-        this._deviceType = deviceType;
+        this._sdk = sdk;
+        this._zoneType = zoneType;
     }
 
     #endregion
@@ -33,29 +35,15 @@ public sealed class LogitechZoneUpdateQueue : UpdateQueue
     #region Methods
 
     /// <inheritdoc />
-    protected override bool Update(ReadOnlySpan<(object key, Color color)> dataSet)
+    protected override UpdateResult Update(in UpdateBatch<int> batch)
     {
-        try
-        {
-            _LogitechGSDK.LogiLedSetTargetDevice(LogitechDeviceCaps.All);
+        if (!_sdk.SetTargetDevice(LogitechDeviceCaps.All)) return UpdateResult.SessionLost;
 
-            foreach ((object key, Color color) in dataSet)
-            {
-                int zone = (int)key;
-                _LogitechGSDK.LogiLedSetLightingForTargetZone(_deviceType, zone,
-                                                              (int)MathF.Round(color.R * 100),
-                                                              (int)MathF.Round(color.G * 100),
-                                                              (int)MathF.Round(color.B * 100));
-            }
+        // like the keys, a failed zone doesn't tell if the device is gone
+        foreach (LedUpdate<int> update in batch.Changed)
+            _sdk.SetLightingForTargetZone(_zoneType, update.Key, update.Color);
 
-            return true;
-        }
-        catch (Exception ex)
-        {
-            LogitechDeviceProvider.Instance.Throw(ex);
-        }
-
-        return false;
+        return UpdateResult.Ok;
     }
 
     #endregion

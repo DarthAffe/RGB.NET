@@ -2,11 +2,11 @@
 
 namespace RGB.NET.Devices.Logitech;
 
-/// <inheritdoc cref="LogitechRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="LogitechRGBDevice" />
 /// <summary>
 /// Represents a logitech per-key-lightable device.
 /// </summary>
-public sealed class LogitechPerKeyRGBDevice : LogitechRGBDevice<LogitechRGBDeviceInfo>, IUnknownDevice //TODO DarthAffe 18.04.2020: It's know which kind of device this is, but they would need to be separated
+public sealed class LogitechPerKeyRGBDevice : LogitechRGBDevice, IUnknownDevice //TODO DarthAffe 18.04.2020: It's know which kind of device this is, but they would need to be separated
 {
     #region Properties & Fields
 
@@ -16,32 +16,31 @@ public sealed class LogitechPerKeyRGBDevice : LogitechRGBDevice<LogitechRGBDevic
 
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Logitech.LogitechPerKeyRGBDevice" /> class.
-    /// </summary>
-    internal LogitechPerKeyRGBDevice(LogitechRGBDeviceInfo info, IUpdateQueue updateQueue, LedMapping<LogitechLedId> ledMapping)
-        : base(info, updateQueue)
+    internal LogitechPerKeyRGBDevice(LogitechDeviceDescriptor descriptor, LogitechPerKeyData data, string deviceName, LogitechPerKeyUpdateQueue queue)
+        : base(descriptor, deviceName, queue)
     {
-        this._ledMapping = ledMapping;
-
-        InitializeLayout();
+        this._ledMapping = data.LedMapping;
     }
 
     #endregion
 
     #region Methods
 
-    private void InitializeLayout()
+    /// <inheritdoc />
+    protected override void InitializeLeds(LedCollection.Builder leds)
     {
-        int pos = 0;
-            
-        foreach ((LedId ledId, LogitechLedId mapping) in _ledMapping)
-            AddLed(ledId, new Point(pos++ * 19, 0), new Size(19, 19));
+        int position = 0;
+        foreach ((LedId id, _) in _ledMapping)
+            leds.Add(id, new Point(position++ * 19, 0), new Size(19, 19));
     }
 
     /// <inheritdoc />
-    protected override object GetLedCustomData(LedId ledId) => _ledMapping.TryGetValue(ledId, out LogitechLedId logitechLedId) ? logitechLedId : -1;
+    protected override bool TryResolveKey(LedId id, out int key)
+    {
+        bool isMapped = _ledMapping.TryGetValue(id, out LogitechLedId keyName);
+        key = (int)keyName;
+        return isMapped;
+    }
 
     #endregion
 }

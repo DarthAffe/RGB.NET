@@ -2,11 +2,11 @@
 
 namespace RGB.NET.Devices.Logitech;
 
-/// <inheritdoc cref="LogitechRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="LogitechRGBDevice" />
 /// <summary>
 /// Represents a logitech per-device-lightable device.
 /// </summary>
-public sealed class LogitechPerDeviceRGBDevice : LogitechRGBDevice<LogitechRGBDeviceInfo>, IUnknownDevice //TODO DarthAffe 18.04.2020: It's know which kind of device this is, but they would need to be separated
+public sealed class LogitechPerDeviceRGBDevice : LogitechRGBDevice, IUnknownDevice //TODO DarthAffe 18.04.2020: It's know which kind of device this is, but they would need to be separated
 {
     #region Properties & Fields
 
@@ -16,29 +16,25 @@ public sealed class LogitechPerDeviceRGBDevice : LogitechRGBDevice<LogitechRGBDe
 
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Logitech.LogitechPerDeviceRGBDevice" /> class.
-    /// </summary>
-    internal LogitechPerDeviceRGBDevice(LogitechRGBDeviceInfo info, IUpdateQueue updateQueue, LedMapping<int> ledMapping)
-        : base(info, updateQueue)
+    internal LogitechPerDeviceRGBDevice(LogitechDeviceDescriptor descriptor, LogitechPerDeviceData data, string deviceName, LogitechPerDeviceUpdateQueue queue)
+        : base(descriptor, deviceName, queue)
     {
-        this._ledMapping = ledMapping;
-
-        InitializeLayout();
+        this._ledMapping = data.LedMapping;
     }
 
     #endregion
 
     #region Methods
 
-    private void InitializeLayout()
+    /// <inheritdoc />
+    protected override void InitializeLeds(LedCollection.Builder leds)
     {
-        AddLed(LedId.Custom1, new Point(0, 0), new Size(10, 10));
+        foreach ((LedId id, _) in _ledMapping)
+            leds.Add(id, new Point(0, 0), new Size(10, 10));
     }
 
     /// <inheritdoc />
-    protected override object GetLedCustomData(LedId ledId) => _ledMapping[ledId];
+    protected override bool TryResolveKey(LedId id, out int key) => _ledMapping.TryGetValue(id, out key);
 
     #endregion
 }

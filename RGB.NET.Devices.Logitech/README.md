@@ -4,14 +4,31 @@
 This provider follows the default pattern and does not require additional setup.
 
 ```csharp
-surface.Load(LogitechDeviceProvider.Instance);
+await surface.AddProviderAsync(new LogitechDeviceProvider());
 ```
 
-Since the logitech SDK does not provide device information only known devices will work.   
-You can add detection for additional devices by adding entires for them to the respective static `DeviceDefinitions` on the `LogitechDeviceProvider`.
+Since the Logitech SDK does not provide device information, devices are found by their HID-definitions.  
+Wireless devices are found through their Lightspeed receiver, which is asked for the devices connected to it.  
+You can add detection for additional devices by adding definitions for them:
+
+```csharp
+LogitechDeviceProviderOptions options = new()
+{
+    DeviceDefinitions = LogitechDeviceDefinitions.Default.With(
+    [
+        new(LogitechDeviceDefinitions.VENDOR_ID, 0x1234, RGBDeviceType.Mouse, "New Mouse", new LogitechZoneData(LedMappings.ZoneMouse, LogitechDeviceType.Mouse, 2))
+    ])
+};
+
+await surface.AddProviderAsync(new LogitechDeviceProvider(options));
+```
+
+Wireless devices go into `LogitechDeviceProviderOptions.WirelessDeviceDefinitions` with the product id their receiver reports, new receivers into `LogitechDeviceProviderOptions.ReceiverProductIds`.
+
+The SDK can't control multiple devices of the same kind separately, so only the first per-key device, the first single-color device and the first zone device of each type is loaded.
 
 # Required SDK
-This providers requires native SDK-dlls.   
+This providers requires native SDK-dlls and G HUB or LGS to be running.  
 You can get them directly from Logitech at [https://www.logitechg.com/en-us/innovation/developer-lab.html](https://www.logitechg.com/en-us/innovation/developer-lab.html) (Direct Link: [https://www.logitechg.com/sdk/LED_SDK_9.00.zip](https://www.logitechg.com/sdk/LED_SDK_9.00.zip))
 
 Since the SDK-dlls are native it's important to use the correct architecture you're building your application for. (If in doubt you can always include both.)
@@ -19,9 +36,7 @@ Since the SDK-dlls are native it's important to use the correct architecture you
 ### x64
 `Lib\LogitechLedEnginesWrapper\x64\LogitechLedEnginesWrapper.dll` from the SDK-zip needs to be distributed as `<application-directory>\x64\LogitechLedEnginesWrapper.dll`
 
-You can use other, custom paths by adding them to `LogitechDeviceProvider.PossibleX64NativePaths`.
-
 ### x86
 `Lib\LogitechLedEnginesWrapper\x86\LogitechLedEnginesWrapper.dll` from the SDK-zip needs to be distributed as `<application-directory>\x86\LogitechLedEnginesWrapper.dll`
 
-You can use other, custom paths by adding them to `LogitechDeviceProvider.PossibleX86NativePaths`.
+You can use other, custom paths by adding them to `LogitechDeviceProviderOptions.LibrarySearchPaths`.
