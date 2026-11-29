@@ -12,7 +12,7 @@ namespace RGB.NET.Core.Provider;
 /// An optional probe checks if the devices are reachable.
 /// </summary>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
-public sealed class StaticWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
+public sealed class StaticWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     where TDescriptor : DeviceDescriptor
 {
     #region Properties & Fields
@@ -21,7 +21,6 @@ public sealed class StaticWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
     private readonly Func<TDescriptor, CancellationToken, ValueTask<bool>>? _probe;
     private readonly TimeSpan _probeInterval;
     private readonly TimeProvider _timeProvider = TimeProvider.System;
-    private readonly CancellationTokenSource _disposeCts = new();
 
     #endregion
 
@@ -63,14 +62,7 @@ public sealed class StaticWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
     #region Methods
 
     /// <inheritdoc />
-    public IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchAsync(CancellationToken cancellationToken)
-    {
-        ObjectDisposedException.ThrowIf(_disposeCts.IsCancellationRequested, this);
-
-        return WatchCoreAsync(cancellationToken);
-    }
-
-    private async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+    protected override async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
         if (_probe == null)
         {
@@ -78,9 +70,7 @@ public sealed class StaticWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
             yield break;
         }
 
-        using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _disposeCts.Token);
-
-        bool[] present = await ProbeAllAsync(_probe, cts.Token).ConfigureAwait(false);
+        bool[] present = await ProbeAllAsync(_probe, cancellationToken).ConfigureAwait(false);
         ImmutableArray<TDescriptor>.Builder snapshot = ImmutableArray.CreateBuilder<TDescriptor>(_configured.Length);
         for (int i = 0; i < present.Length; i++)
             if (present[i])
@@ -90,9 +80,9 @@ public sealed class StaticWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
 
         while (true)
         {
-            await Task.Delay(_probeInterval, _timeProvider, cts.Token).ConfigureAwait(false);
+            await Task.Delay(_probeInterval, _timeProvider, cancellationToken).ConfigureAwait(false);
 
-            bool[] current = await ProbeAllAsync(_probe, cts.Token).ConfigureAwait(false);
+            bool[] current = await ProbeAllAsync(_probe, cancellationToken).ConfigureAwait(false);
             for (int i = 0; i < current.Length; i++)
             {
                 if (current[i] == present[i]) continue;
@@ -125,13 +115,6 @@ public sealed class StaticWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
         {
             return false;
         }
-    }
-
-    /// <inheritdoc />
-    public ValueTask DisposeAsync()
-    {
-        _disposeCts.Cancel();
-        return ValueTask.CompletedTask;
     }
 
     #endregion

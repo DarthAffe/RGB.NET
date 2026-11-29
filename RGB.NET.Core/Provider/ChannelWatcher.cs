@@ -15,13 +15,12 @@ namespace RGB.NET.Core.Provider;
 /// Changes pushed while nobody is watching are dropped, since every enumeration starts with a fresh enumeration of the devices.
 /// </remarks>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
-public sealed class ChannelWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
+public sealed class ChannelWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     where TDescriptor : DeviceDescriptor
 {
     #region Properties & Fields
 
     private readonly Func<CancellationToken, ValueTask<ImmutableArray<TDescriptor>>> _enumerate;
-    private readonly CancellationTokenSource _disposeCts = new();
 
     // null is a request for a fresh snapshot
     private Channel<DeviceEvent<TDescriptor>?>? _channel;
@@ -71,27 +70,18 @@ public sealed class ChannelWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
     private void Write(DeviceEvent<TDescriptor>? deviceEvent) => Volatile.Read(ref _channel)?.Writer.TryWrite(deviceEvent);
 
     /// <inheritdoc />
-    public IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchAsync(CancellationToken cancellationToken)
+    protected override async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        ObjectDisposedException.ThrowIf(_disposeCts.IsCancellationRequested, this);
-
-        return WatchCoreAsync(cancellationToken);
-    }
-
-    private async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _disposeCts.Token);
-
         // opened before the enumeration, so nothing pushed while it runs is lost
         Channel<DeviceEvent<TDescriptor>?> channel = Channel.CreateUnbounded<DeviceEvent<TDescriptor>?>(new UnboundedChannelOptions { SingleReader = true });
         Interlocked.Exchange(ref _channel, channel)?.Writer.TryComplete();
 
         try
         {
-            yield return new DeviceEvent<TDescriptor>.Snapshot(await _enumerate(cts.Token).ConfigureAwait(false));
+            yield return new DeviceEvent<TDescriptor>.Snapshot(await _enumerate(cancellationToken).ConfigureAwait(false));
 
-            await foreach (DeviceEvent<TDescriptor>? deviceEvent in channel.Reader.ReadAllAsync(cts.Token).ConfigureAwait(false))
-                yield return deviceEvent ?? new DeviceEvent<TDescriptor>.Snapshot(await _enumerate(cts.Token).ConfigureAwait(false));
+            await foreach (DeviceEvent<TDescriptor>? deviceEvent in channel.Reader.ReadAllAsync(cancellationToken).ConfigureAwait(false))
+                yield return deviceEvent ?? new DeviceEvent<TDescriptor>.Snapshot(await _enumerate(cancellationToken).ConfigureAwait(false));
         }
         finally
         {
@@ -100,9 +90,8 @@ public sealed class ChannelWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync()
+    protected override ValueTask OnDisposedAsync()
     {
-        _disposeCts.Cancel();
         Interlocked.Exchange(ref _channel, null)?.Writer.TryComplete();
         return ValueTask.CompletedTask;
     }

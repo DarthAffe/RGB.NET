@@ -11,7 +11,7 @@ namespace RGB.NET.Core.Provider;
 /// Represents a watcher that enumerates the devices in a fixed interval. It's meant for SDKs that don't report changes.
 /// </summary>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
-public sealed class PollingWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
+public sealed class PollingWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     where TDescriptor : DeviceDescriptor
 {
     #region Properties & Fields
@@ -19,7 +19,6 @@ public sealed class PollingWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
     private readonly Func<CancellationToken, ValueTask<ImmutableArray<TDescriptor>>> _enumerate;
     private readonly TimeSpan _interval;
     private readonly TimeProvider _timeProvider;
-    private readonly CancellationTokenSource _disposeCts = new();
 
     #endregion
 
@@ -46,29 +45,13 @@ public sealed class PollingWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
     #region Methods
 
     /// <inheritdoc />
-    public IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchAsync(CancellationToken cancellationToken)
+    protected override async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        ObjectDisposedException.ThrowIf(_disposeCts.IsCancellationRequested, this);
-
-        return WatchCoreAsync(cancellationToken);
-    }
-
-    private async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _disposeCts.Token);
-
         while (true)
         {
-            yield return new DeviceEvent<TDescriptor>.Snapshot(await _enumerate(cts.Token).ConfigureAwait(false));
-            await Task.Delay(_interval, _timeProvider, cts.Token).ConfigureAwait(false);
+            yield return new DeviceEvent<TDescriptor>.Snapshot(await _enumerate(cancellationToken).ConfigureAwait(false));
+            await Task.Delay(_interval, _timeProvider, cancellationToken).ConfigureAwait(false);
         }
-    }
-
-    /// <inheritdoc />
-    public ValueTask DisposeAsync()
-    {
-        _disposeCts.Cancel();
-        return ValueTask.CompletedTask;
     }
 
     #endregion

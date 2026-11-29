@@ -19,7 +19,7 @@ namespace RGB.NET.HID;
 /// </summary>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
 /// <typeparam name="TData">The type of the provider-specific data of the definitions.</typeparam>
-public sealed class HidDeviceWatcher<TDescriptor, TData> : IDeviceWatcher<TDescriptor>
+public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescriptor>
     where TDescriptor : DeviceDescriptor
 {
     #region Constants
@@ -36,7 +36,6 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : IDeviceWatcher<TDescr
     private readonly TimeSpan _debounce;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
-    private readonly CancellationTokenSource _disposeCts = new();
 
     #endregion
 
@@ -81,17 +80,8 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : IDeviceWatcher<TDescr
     #region Methods
 
     /// <inheritdoc />
-    public IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchAsync(CancellationToken cancellationToken)
+    protected override async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        ObjectDisposedException.ThrowIf(_disposeCts.IsCancellationRequested, this);
-
-        return WatchCoreAsync(cancellationToken);
-    }
-
-    private async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _disposeCts.Token);
-
         Channel<bool> changed = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
         EventHandler onChanged = (_, _) => changed.Writer.TryWrite(true);
 
@@ -103,10 +93,10 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : IDeviceWatcher<TDescr
 
             while (true)
             {
-                await changed.Reader.ReadAsync(cts.Token).ConfigureAwait(false);
+                await changed.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
 
                 // plugging in a device changes the list multiple times, so wait until it's quiet
-                do await Task.Delay(_debounce, _timeProvider, cts.Token).ConfigureAwait(false);
+                do await Task.Delay(_debounce, _timeProvider, cancellationToken).ConfigureAwait(false);
                 while (changed.Reader.TryRead(out _));
 
                 yield return CreateSnapshot();
@@ -144,13 +134,6 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : IDeviceWatcher<TDescr
         }
 
         return new DeviceEvent<TDescriptor>.Snapshot(present.DrainToImmutable());
-    }
-
-    /// <inheritdoc />
-    public ValueTask DisposeAsync()
-    {
-        _disposeCts.Cancel();
-        return ValueTask.CompletedTask;
     }
 
     #endregion

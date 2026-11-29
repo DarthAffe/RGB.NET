@@ -11,13 +11,12 @@ namespace RGB.NET.Core.Provider;
 /// Represents a watcher that enumerates the devices once per enumeration and doesn't report any changes after that.
 /// </summary>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
-public sealed class EnumerateOnceWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
+public sealed class EnumerateOnceWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     where TDescriptor : DeviceDescriptor
 {
     #region Properties & Fields
 
     private readonly Func<CancellationToken, ValueTask<ImmutableArray<TDescriptor>>> _enumerate;
-    private readonly CancellationTokenSource _disposeCts = new();
 
     #endregion
 
@@ -39,25 +38,9 @@ public sealed class EnumerateOnceWatcher<TDescriptor> : IDeviceWatcher<TDescript
     #region Methods
 
     /// <inheritdoc />
-    public IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchAsync(CancellationToken cancellationToken)
+    protected override async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        ObjectDisposedException.ThrowIf(_disposeCts.IsCancellationRequested, this);
-
-        return WatchCoreAsync(cancellationToken);
-    }
-
-    private async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
-    {
-        using CancellationTokenSource cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _disposeCts.Token);
-
-        yield return new DeviceEvent<TDescriptor>.Snapshot(await _enumerate(cts.Token).ConfigureAwait(false));
-    }
-
-    /// <inheritdoc />
-    public ValueTask DisposeAsync()
-    {
-        _disposeCts.Cancel();
-        return ValueTask.CompletedTask;
+        yield return new DeviceEvent<TDescriptor>.Snapshot(await _enumerate(cancellationToken).ConfigureAwait(false));
     }
 
     #endregion
