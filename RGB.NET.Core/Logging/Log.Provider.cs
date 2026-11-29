@@ -88,4 +88,7 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 2061, Level = LogLevel.Debug, Message = "Provider '{Provider}' freed the native library '{Path}'.")]
     public static partial void NativeLibraryFreed(this ILogger logger, string provider, string path);
+
+    [LoggerMessage(EventId = 2062, Level = LogLevel.Debug, Message = "Provider '{Provider}' keeps the native library '{Path}' loaded until the process exits.")]
+    public static partial void NativeLibraryKeptLoaded(this ILogger logger, string provider, string path);
 }

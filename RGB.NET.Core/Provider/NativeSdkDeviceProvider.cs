@@ -28,6 +28,12 @@ public abstract class NativeSdkDeviceProvider<TOptions, TDescriptor> : RGBDevice
     /// <exception cref="InvalidOperationException">The library isn't loaded.</exception>
     protected NativeLibraryHandle Library => _library ?? throw new InvalidOperationException($"The native library of provider '{Name}' isn't loaded.");
 
+    /// <summary>
+    /// Gets a value indicating whether the native library is freed after the provider stopped.
+    /// SDKs that keep threads running after their shutdown crash the process when they are freed, they keep it loaded until the process exits instead.
+    /// </summary>
+    protected virtual bool FreeLibraryOnStop => true;
+
     #endregion
 
     #region Constructors
@@ -62,8 +68,17 @@ public abstract class NativeSdkDeviceProvider<TOptions, TDescriptor> : RGBDevice
         if (library == null) return;
 
         _library = null;
-        library.Dispose();
-        Logger.NativeLibraryFreed(Name, library.Path);
+        if (FreeLibraryOnStop)
+        {
+            library.Dispose();
+            Logger.NativeLibraryFreed(Name, library.Path);
+        }
+        else
+        {
+            // the handle is closed without releasing it, so the module stays loaded
+            library.SetHandleAsInvalid();
+            Logger.NativeLibraryKeptLoaded(Name, library.Path);
+        }
     }
 
     #endregion

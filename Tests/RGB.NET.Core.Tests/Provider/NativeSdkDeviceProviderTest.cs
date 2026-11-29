@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -70,6 +71,21 @@ public class NativeSdkDeviceProviderTest
 
         Assert.IsTrue(provider.ConnectedLibrary.IsClosed);
     }
+    [TestMethod]
+    public async Task TheLibraryStaysLoadedIfItIsntFreedOnStop()
+    {
+        (string path, string export) = TestNativeLibrary.Get();
+        await using TestNativeProvider provider = new(Options(new FakeTimeProvider()), new NativeLibraryCandidates(path), export) { Present = [new("a")], FreesLibrary = false };
+        await provider.StartAsync();
+        nint handle = provider.ConnectedLibrary.DangerousGetHandle();
+
+        await provider.StopAsync();
+
+        Assert.IsTrue(provider.ConnectedLibrary.IsClosed);
+        Assert.ThrowsExactly<InvalidOperationException>(() => provider.CurrentLibrary);
+        Assert.IsTrue(NativeLibrary.TryGetExport(handle, export, out _));
+    }
+
 
     [TestMethod]
     public async Task TheLibraryStaysLoadedWhileTheSessionReconnects()
@@ -163,6 +179,7 @@ public class NativeSdkDeviceProviderTest
         public ConcurrentQueue<string> Calls { get; } = new();
         public ImmutableArray<TestDescriptor> Present { get; set; } = [];
         public NativeLibraryCandidates Candidates { get; set; } = candidates;
+        public bool FreesLibrary { get; init; } = true;
         public NativeLibraryHandle ConnectedLibrary { get; private set; }
         public nint ConnectedExport { get; private set; }
 
@@ -170,6 +187,8 @@ public class NativeSdkDeviceProviderTest
         public NativeLibraryHandle CurrentLibrary => Library;
 
         protected override NativeLibraryCandidates LibraryCandidates => Candidates;
+
+        protected override bool FreeLibraryOnStop => FreesLibrary;
 
         protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
         {

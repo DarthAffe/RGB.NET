@@ -1,0 +1,54 @@
+using System;
+using RGB.NET.Core;
+using RGB.NET.HID;
+
+namespace RGB.NET.Devices.Razer;
+
+/// <summary>
+/// Represents the options of the <see cref="RazerDeviceProvider"/>.
+/// </summary>
+public sealed class RazerDeviceProviderOptions : NativeSdkProviderOptions
+{
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets or sets the definitions of the devices the provider looks for.
+    /// Since the Razer SDK doesn't report its devices, only defined devices are found.
+    /// </summary>
+    /// <example>
+    /// <code>
+    /// options.DeviceDefinitions = RazerDeviceDefinitions.Default.With([new(RazerDeviceDefinitions.VENDOR_ID, 0x1234, RGBDeviceType.Mouse, "New Mouse", new(LedMappings.Mouse, RazerEndpointType.Mouse))]);
+    /// </code>
+    /// </example>
+    public HidDeviceDefinitions<RazerDeviceData> DeviceDefinitions { get; set; } = RazerDeviceDefinitions.Default;
+
+    /// <summary>
+    /// Gets or sets the endpoints that get a device even if no device using them is found, for example to drive the Chroma emulator.
+    /// </summary>
+    public RazerEndpointType LoadEmulatorDevices { get; set; } = RazerEndpointType.None;
+
+    #endregion
+
+    #region Methods
+
+    /// <inheritdoc />
+    protected override void Validate()
+    {
+        base.Validate();
+
+        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} can't be null.");
+
+        foreach (HidDeviceDefinition<RazerDeviceData> definition in DeviceDefinitions)
+        {
+            RazerDeviceData? data = definition.ProviderData;
+            if ((data == null) || (data.LedMapping == null)) throw new ArgumentException($"Invalid provider options: the device {definition.VendorId:X4}:{definition.ProductId:X4} has no {nameof(RazerDeviceData)} or led mapping.");
+            if (!IsSingleEndpoint(data.Endpoint)) throw new ArgumentException($"Invalid provider options: the device {definition.VendorId:X4}:{definition.ProductId:X4} needs exactly one endpoint, but has '{data.Endpoint}'.");
+        }
+    }
+
+    internal static bool IsSingleEndpoint(RazerEndpointType endpoint)
+        => endpoint is RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard or RazerEndpointType.Mouse or RazerEndpointType.Headset
+                    or RazerEndpointType.Mousepad or RazerEndpointType.Keypad or RazerEndpointType.ChromaLink;
+
+    #endregion
+}

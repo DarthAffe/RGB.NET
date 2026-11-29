@@ -4,10 +4,12 @@
   </Folder>
   <Folder Name="/Devices/">
     <Project Path="RGB.NET.Devices.Debug/RGB.NET.Devices.Debug.csproj" />
+    <Project Path="RGB.NET.Devices.Razer/RGB.NET.Devices.Razer.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/RGB.NET.Core.Tests/RGB.NET.Core.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Devices.Debug.Tests/RGB.NET.Devices.Debug.Tests.csproj" />
+    <Project Path="Tests/RGB.NET.Devices.Tests/RGB.NET.Devices.Tests.csproj" />
     <Project Path="Tests/RGB.NET.HID.Tests/RGB.NET.HID.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Integration.Tests/RGB.NET.Integration.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Layout.Tests/RGB.NET.Layout.Tests.csproj" />

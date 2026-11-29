@@ -6,7 +6,7 @@ using RGB.NET.Core;
 namespace RGB.NET.Devices.Razer;
 
 /// <summary>
-/// Represents a generic information for a <see cref="T:RGB.NET.Devices.Razer.RazerKeyboardRGBDevice" />.
+/// Represents a generic information for a <see cref="RazerKeyboardRGBDevice" />.
 /// </summary>
 public sealed class RazerKeyboardRGBDeviceInfo : RazerRGBDeviceInfo, IKeyboardDeviceInfo
 {
@@ -21,14 +21,13 @@ public sealed class RazerKeyboardRGBDeviceInfo : RazerRGBDeviceInfo, IKeyboardDe
 
     /// <inheritdoc />
     /// <summary>
-    /// Internal constructor of managed <see cref="T:RGB.NET.Devices.Razer.RazerKeyboardRGBDeviceInfo" />.
+    /// Internal constructor of managed <see cref="RazerKeyboardRGBDeviceInfo" />.
     /// </summary>
-    /// <param name="model">The model of the <see cref="IRGBDevice"/>.</param>
-    /// <param name="endpointType">The Razer SDK endpoint type the <see cref="IRGBDevice"/> is addressed through.</param>
-    internal RazerKeyboardRGBDeviceInfo(string model, RazerEndpointType endpointType)
-        : base(RGBDeviceType.Keyboard, endpointType, model)
-    {
-    }
+    /// <param name="descriptor">The description of the device.</param>
+    /// <param name="deviceName">The unique name of the device.</param>
+    internal RazerKeyboardRGBDeviceInfo(RazerDeviceDescriptor descriptor, string deviceName)
+        : base(descriptor, deviceName)
+    { }
 
     #endregion
 }

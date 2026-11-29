@@ -11,7 +11,7 @@ public static class LedMappings
     /// <summary>
     /// Gets the mapping for keyboards.
     /// </summary>
-    public static LedMapping<int> Keyboard { get; } = new()
+    public static LedMapping<int> Keyboard { get; } = new LedMapping<int>
     {
         #region Row 0
 
@@ -184,13 +184,13 @@ public static class LedMappings
         [LedId.LedStripe8] = (_Defines.KEYBOARD_MAX_COLUMN * 7) + 0,
 
         #endregion
-    };
+    }.Freeze();
 
 
     /// <summary>
     /// Gets the mapping for Blade keyboards.
     /// </summary>
-    public static LedMapping<int> Blade { get; } = new()
+    public static LedMapping<int> Blade { get; } = new LedMapping<int>
     {
         //Row 0 is empty
 
@@ -315,7 +315,7 @@ public static class LedMappings
         #endregion
 
         //Row 7 is also empty
-    };
+    }.Freeze();
 
     /// <summary>
     /// Gets the mapping for mice.
@@ -324,7 +324,7 @@ public static class LedMappings
     /// The order of the ids is a bit messed up since the officially documented locations are 1-21 and 22 is know to be used even if it's not documented.
     /// 23-63 is there to not run into issues in the future.
     /// </remarks>
-    public static LedMapping<int> Mouse { get; } = new()
+    public static LedMapping<int> Mouse { get; } = new LedMapping<int>
     {
         //row 0 empty
         [LedId.Mouse24] = (_Defines.MOUSE_MAX_COLUMN * 0) + 0,
@@ -406,26 +406,26 @@ public static class LedMappings
         [LedId.Mouse21] = (_Defines.MOUSE_MAX_COLUMN * 8) + 4,
         [LedId.Mouse22] = (_Defines.MOUSE_MAX_COLUMN * 8) + 5,
         [LedId.Mouse63] = (_Defines.MOUSE_MAX_COLUMN * 8) + 6,
-    };
+    }.Freeze();
 
     //TODO DarthAffe 27.04.2021: Are mappings for these possible?
     /// <summary>
     /// Gets the mapping for mousepads.
     /// </summary>
-    public static LedMapping<int> Mousepad { get; } = [];
+    public static LedMapping<int> Mousepad { get; } = LedMapping<int>.Empty;
 
     /// <summary>
     /// Gets the mapping for headsets.
     /// </summary>
-    public static LedMapping<int> Headset { get; } = [];
+    public static LedMapping<int> Headset { get; } = LedMapping<int>.Empty;
 
     /// <summary>
     /// Gets the mapping for keypads.
     /// </summary>
-    public static LedMapping<int> Keypad { get; } = [];
+    public static LedMapping<int> Keypad { get; } = LedMapping<int>.Empty;
 
     /// <summary>
     /// Gets the mapping for chroma link devices.
     /// </summary>
-    public static LedMapping<int> ChromaLink { get; } = [];
+    public static LedMapping<int> ChromaLink { get; } = LedMapping<int>.Empty;
 }

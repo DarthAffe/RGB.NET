@@ -4,7 +4,7 @@ namespace RGB.NET.Devices.Razer;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a generic information for a Razer-<see cref="T:RGB.NET.Core.IRGBDevice" />.
+/// Represents a generic information for a Razer-<see cref="IRGBDevice" />.
 /// </summary>
 public class RazerRGBDeviceInfo : IRGBDeviceInfo
 {
@@ -17,13 +17,10 @@ public class RazerRGBDeviceInfo : IRGBDeviceInfo
     public string DeviceName { get; }
 
     /// <inheritdoc />
-    public string Manufacturer => "Razer";
+    public string Manufacturer { get; }
 
     /// <inheritdoc />
     public string Model { get; }
-
-    /// <inheritdoc />
-    public object? LayoutMetadata { get; set; }
 
     /// <summary>
     /// Gets the Razer SDK endpoint type the <see cref="IRGBDevice"/> is addressed through.
@@ -37,16 +34,15 @@ public class RazerRGBDeviceInfo : IRGBDeviceInfo
     /// <summary>
     /// Internal constructor of managed <see cref="RazerRGBDeviceInfo"/>.
     /// </summary>
-    /// <param name="deviceType">The type of the <see cref="IRGBDevice"/>.</param>
-    /// <param name="endpointType">The Razer SDK endpoint type the <see cref="IRGBDevice"/> is addressed through.</param>
-    /// <param name="model">The model of the <see cref="IRGBDevice"/>.</param>
-    internal RazerRGBDeviceInfo(RGBDeviceType deviceType, RazerEndpointType endpointType, string model)
+    /// <param name="descriptor">The description of the device.</param>
+    /// <param name="deviceName">The unique name of the device.</param>
+    internal RazerRGBDeviceInfo(RazerDeviceDescriptor descriptor, string deviceName)
     {
-        this.DeviceType = deviceType;
-        this.EndpointType = endpointType;
-        this.Model = model;
-
-        DeviceName = DeviceHelper.CreateDeviceName(Manufacturer, Model);
+        this.DeviceType = descriptor.DeviceType;
+        this.DeviceName = deviceName;
+        this.Manufacturer = descriptor.Manufacturer;
+        this.Model = descriptor.Model;
+        this.EndpointType = descriptor.Endpoint;
     }
 
     #endregion

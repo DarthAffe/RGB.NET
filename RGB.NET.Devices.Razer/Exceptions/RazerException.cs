@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.Razer;
 /// <summary>
 /// Represents an exception thrown by the Razer-SDK.
 /// </summary>
-public sealed class RazerException : ApplicationException
+public sealed class RazerException : Exception
 {
     #region Properties & Fields
 
@@ -24,10 +24,11 @@ public sealed class RazerException : ApplicationException
 
     /// <inheritdoc />
     /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Razer.RazerException" /> class.
+    /// Initializes a new instance of the <see cref="RazerException" /> class.
     /// </summary>
     /// <param name="errorCode">The error code provided by the SDK.</param>
     public RazerException(RazerError errorCode)
+        : base($"The Razer SDK returned the error '{errorCode}'.")
     {
         this.ErrorCode = errorCode;
     }

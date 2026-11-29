@@ -1,4 +1,4 @@
-﻿// ReSharper disable MemberCanBePrivate.Global
+// ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
 
 using RGB.NET.Core;
@@ -14,30 +14,23 @@ public sealed class RazerHeadsetRGBDevice : RazerRGBDevice, IHeadset
 {
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Razer.RazerHeadsetRGBDevice" /> class.
-    /// </summary>
-    /// <param name="info">The specific information provided by CUE for the headset.</param>
-    /// <param name="updateTrigger">The update trigger used to update this device.</param>
-    internal RazerHeadsetRGBDevice(RazerRGBDeviceInfo info, IDeviceUpdateTrigger updateTrigger)
-        : base(info, new RazerHeadsetUpdateQueue(updateTrigger))
-    {
-        InitializeLayout();
-    }
+    internal RazerHeadsetRGBDevice(RazerDeviceDescriptor descriptor, string deviceName, RazerUpdateQueue queue)
+        : base(descriptor, new RazerRGBDeviceInfo(descriptor, deviceName), queue)
+    { }
 
     #endregion
 
     #region Methods
 
-    private void InitializeLayout()
+    /// <inheritdoc />
+    protected override void InitializeLeds(LedCollection.Builder leds)
     {
         for (int i = 0; i < _Defines.HEADSET_MAX_LEDS; i++)
-            AddLed(LedId.Headset1 + i, new Point(i * 10, 0), new Size(10, 10));
+            leds.Add(LedId.Headset1 + i, new Point(i * 10, 0), new Size(10, 10));
     }
 
     /// <inheritdoc />
-    protected override object? GetLedCustomData(LedId ledId) => (int)ledId - (int)LedId.Headset1;
+    protected override bool TryResolveKey(LedId id, out int key) => TryGetIndex(id, LedId.Headset1, _Defines.HEADSET_MAX_LEDS, out key);
 
     #endregion
 }

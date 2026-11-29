@@ -1,16 +1,24 @@
 ﻿using System;
+using System.Runtime.InteropServices;
 using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Razer.Native;
 
 namespace RGB.NET.Devices.Razer;
 
 /// <summary>
-/// Represents a basic update-queue performing updates for razer devices.
+/// Represents the update-queue writing a Razer SDK endpoint with custom effects.
 /// </summary>
-public abstract class RazerUpdateQueue : UpdateQueue
+/// <remarks>
+/// The colors of the effect live in one native buffer per queue, only the changed LEDs are written to it.
+/// </remarks>
+internal sealed unsafe class RazerUpdateQueue : UpdateQueue<int>
 {
     #region Properties & Fields
 
+    private readonly _RazerSDK _sdk;
+    private readonly RazerEndpointType _endpoint;
+    private readonly uint* _effect;
     private Guid? _lastEffect;
 
     #endregion
@@ -18,66 +26,99 @@ public abstract class RazerUpdateQueue : UpdateQueue
     #region Constructors
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="RazerUpdateQueue" /> class.
+    /// Initializes a new instance of the <see cref="RazerUpdateQueue"/> class.
     /// </summary>
-    /// <param name="updateTrigger">The update trigger used to update this queue.</param>
-    protected RazerUpdateQueue(IDeviceUpdateTrigger updateTrigger)
-        : base(updateTrigger)
-    { }
+    /// <param name="loop">The loop writing this queue.</param>
+    /// <param name="sdk">The SDK used to create the effects.</param>
+    /// <param name="endpoint">The endpoint written by this queue.</param>
+    internal RazerUpdateQueue(DeviceUpdateLoop loop, _RazerSDK sdk, RazerEndpointType endpoint)
+        : base(loop)
+    {
+        this._sdk = sdk;
+        this._endpoint = endpoint;
+
+        // diogotr7: the keyboard effect is followed by the "keys" of the Keyboard::v2 struct, they stay 0 but the SDK expects the size
+        int ledCount = GetLedCount(endpoint);
+        int length = endpoint is RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard ? ledCount * 2 : ledCount;
+        _effect = (uint*)NativeMemory.AllocZeroed((nuint)length, sizeof(uint));
+    }
 
     #endregion
 
     #region Methods
 
-    /// <inheritdoc />
-    protected override bool Update(ReadOnlySpan<(object key, Color color)> dataSet)
-    {
-        try
+    /// <summary>
+    /// Gets the number of LEDs the effect of the specified endpoint contains.
+    /// </summary>
+    /// <param name="endpoint">The endpoint.</param>
+    /// <returns>The number of LEDs.</returns>
+    internal static int GetLedCount(RazerEndpointType endpoint)
+        => endpoint switch
         {
-            nint effectParams = CreateEffectParams(dataSet);
-            Guid effectId = Guid.NewGuid();
-            CreateEffect(effectParams, ref effectId);
-
-            _RazerSDK.SetEffect(effectId);
-
-            if (_lastEffect.HasValue)
-                _RazerSDK.DeleteEffect(_lastEffect.Value);
-
-            _lastEffect = effectId;
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            RazerDeviceProvider.Instance.Throw(ex);
-        }
-
-        return false;
-    }
+            RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard => _Defines.KEYBOARD_MAX_LEDS,
+            RazerEndpointType.Mouse => _Defines.MOUSE_MAX_LEDS,
+            RazerEndpointType.Headset => _Defines.HEADSET_MAX_LEDS,
+            RazerEndpointType.Mousepad => _Defines.MOUSEPAD_MAX_LEDS,
+            RazerEndpointType.Keypad => _Defines.KEYPAD_MAX_LEDS,
+            RazerEndpointType.ChromaLink => _Defines.CHROMALINK_MAX_LEDS,
+            _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, "The Razer SDK doesn't support this endpoint.")
+        };
 
     /// <summary>
-    /// Creates the effect used to update this device.
+    /// Converts the specified color to the 0x00BBGGRR format of the SDK.
     /// </summary>
-    /// <param name="effectParams">The parameters of the effect.</param>
-    /// <param name="effectId">The id this effect is created with.</param>
-    protected abstract void CreateEffect(nint effectParams, ref Guid effectId);
+    /// <param name="color">The color to convert.</param>
+    /// <returns>The converted color.</returns>
+    internal static uint ToRazerColor(in Color color) => color.R8 | ((uint)color.G8 << 8) | ((uint)color.B8 << 16);
 
     /// <inheritdoc />
-    public override void Reset()
+    protected override UpdateResult Update(in UpdateBatch<int> batch)
     {
-        if (_lastEffect.HasValue)
+        foreach (LedUpdate<int> update in batch.Changed)
+            _effect[update.Key] = ToRazerColor(update.Color);
+
+        Guid effectId;
+        RazerError error = _sdk.CreateEffect(_endpoint, _effect, &effectId);
+        if (error != RazerError.Success) return GetResult(error);
+
+        error = _sdk.SetEffect(effectId);
+        if (error != RazerError.Success)
         {
-            _RazerSDK.DeleteEffect(_lastEffect.Value);
+            _sdk.DeleteEffect(effectId);
+            return GetResult(error);
+        }
+
+        if (_lastEffect is Guid lastEffect)
+            _sdk.DeleteEffect(lastEffect);
+
+        _lastEffect = effectId;
+        return UpdateResult.Ok;
+    }
+
+    private static UpdateResult GetResult(RazerError error)
+        => error switch
+        {
+            RazerError.ServiceNotActive or RazerError.NotValidState => UpdateResult.SessionLost,
+            _ => UpdateResult.Retry
+        };
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The effects of the old session are gone with it, so they aren't deleted.
+    /// </remarks>
+    protected override void OnRebind() => _lastEffect = null;
+
+    /// <inheritdoc />
+    protected override void OnDisposed()
+    {
+        if (_lastEffect is Guid lastEffect)
+        {
+            _sdk.DeleteEffect(lastEffect);
             _lastEffect = null;
         }
-    }
 
-    /// <summary>
-    /// Creates the device-specific effect parameters for the led-update.
-    /// </summary>
-    /// <param name="dataSet">The data to be updated.</param>
-    /// <returns>An <see cref="IntPtr"/> pointing to the effect parameter struct.</returns>
-    protected abstract nint CreateEffectParams(ReadOnlySpan<(object key, Color color)> dataSet);
+        NativeMemory.Free(_effect);
+    }
 
     #endregion
 }

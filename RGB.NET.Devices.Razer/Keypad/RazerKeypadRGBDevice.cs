@@ -1,4 +1,4 @@
-﻿// ReSharper disable MemberCanBePrivate.Global
+// ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
 
 using RGB.NET.Core;
@@ -14,31 +14,24 @@ public sealed class RazerKeypadRGBDevice : RazerRGBDevice, IKeypad
 {
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Razer.RazerKeypadRGBDevice" /> class.
-    /// </summary>
-    /// <param name="info">The specific information provided by CUE for the keypad.</param>
-    /// <param name="updateTrigger">The update trigger used to update this device.</param>
-    internal RazerKeypadRGBDevice(RazerRGBDeviceInfo info, IDeviceUpdateTrigger updateTrigger)
-        : base(info, new RazerKeypadUpdateQueue(updateTrigger))
-    {
-        InitializeLayout();
-    }
+    internal RazerKeypadRGBDevice(RazerDeviceDescriptor descriptor, string deviceName, RazerUpdateQueue queue)
+        : base(descriptor, new RazerRGBDeviceInfo(descriptor, deviceName), queue)
+    { }
 
     #endregion
 
     #region Methods
 
-    private void InitializeLayout()
+    /// <inheritdoc />
+    protected override void InitializeLeds(LedCollection.Builder leds)
     {
         for (int row = 0; row < _Defines.KEYPAD_MAX_ROW; row++)
             for (int column = 0; column < _Defines.KEYPAD_MAX_COLUMN; column++)
-                AddLed(LedId.Keypad1 + ((row * _Defines.KEYPAD_MAX_COLUMN) + column), new Point(column * 19, row * 19), new Size(19, 19));
+                leds.Add(LedId.Keypad1 + ((row * _Defines.KEYPAD_MAX_COLUMN) + column), new Point(column * 19, row * 19), new Size(19, 19));
     }
 
     /// <inheritdoc />
-    protected override object? GetLedCustomData(LedId ledId) => (int)ledId - (int)LedId.Keypad1;
+    protected override bool TryResolveKey(LedId id, out int key) => TryGetIndex(id, LedId.Keypad1, _Defines.KEYPAD_MAX_LEDS, out key);
 
     #endregion
 }

@@ -1,0 +1,75 @@
+using System.Linq;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core;
+using RGB.NET.Devices.Razer;
+using RGB.NET.Devices.Razer.Native;
+using RGB.NET.HID;
+
+namespace RGB.NET.Devices.Tests.Razer;
+
+[TestClass]
+public class RazerDeviceDefinitionsTest
+{
+    #region Tests
+
+    [TestMethod]
+    public void ContainsAllKnownDevices() => Assert.HasCount(236, RazerDeviceDefinitions.Default);
+
+    [TestMethod]
+    public void AllDevicesUseTheRazerVendorId()
+        => Assert.IsTrue(RazerDeviceDefinitions.Default.All(x => x.VendorId == RazerDeviceDefinitions.VENDOR_ID));
+
+    [TestMethod]
+    public void AllDevicesUseExactlyOneEndpoint()
+    {
+        foreach (HidDeviceDefinition<RazerDeviceData> definition in RazerDeviceDefinitions.Default)
+            Assert.IsTrue(RazerDeviceProviderOptions.IsSingleEndpoint(definition.ProviderData.Endpoint), $"{definition.Model} uses '{definition.ProviderData.Endpoint}'.");
+    }
+
+    [TestMethod]
+    public void KeyboardsAndMiceHaveAMapping()
+    {
+        foreach (HidDeviceDefinition<RazerDeviceData> definition in RazerDeviceDefinitions.Default)
+            if (definition.ProviderData.Endpoint is RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard or RazerEndpointType.Mouse)
+                Assert.IsNotEmpty(definition.ProviderData.LedMapping, $"{definition.Model} has no mapping.");
+    }
+
+    [TestMethod]
+    public void BladesUseTheBladeMapping()
+    {
+        Assert.IsTrue(RazerDeviceDefinitions.Default.TryGet(RazerDeviceDefinitions.VENDOR_ID, 0x029F, out HidDeviceDefinition<RazerDeviceData> blade));
+        Assert.AreSame(LedMappings.Blade, blade.ProviderData.LedMapping);
+    }
+
+    [TestMethod]
+    public void MappingsAreFrozen()
+    {
+        Assert.IsTrue(LedMappings.Keyboard.IsFrozen);
+        Assert.IsTrue(LedMappings.Blade.IsFrozen);
+        Assert.IsTrue(LedMappings.Mouse.IsFrozen);
+        Assert.IsTrue(LedMappings.Mousepad.IsFrozen);
+        Assert.IsTrue(LedMappings.Headset.IsFrozen);
+        Assert.IsTrue(LedMappings.Keypad.IsFrozen);
+        Assert.IsTrue(LedMappings.ChromaLink.IsFrozen);
+    }
+
+    [TestMethod]
+    [DataRow(nameof(LedMappings.Keyboard), _Defines.KEYBOARD_MAX_LEDS)]
+    [DataRow(nameof(LedMappings.Blade), _Defines.KEYBOARD_MAX_LEDS)]
+    [DataRow(nameof(LedMappings.Mouse), _Defines.MOUSE_MAX_LEDS)]
+    public void MappingsStayInsideTheMatrix(string name, int ledCount)
+    {
+        LedMapping<int> mapping = name switch
+        {
+            nameof(LedMappings.Keyboard) => LedMappings.Keyboard,
+            nameof(LedMappings.Blade) => LedMappings.Blade,
+            _ => LedMappings.Mouse
+        };
+
+        Assert.IsNotEmpty(mapping);
+        foreach ((LedId ledId, int index) in mapping)
+            Assert.IsTrue((index >= 0) && (index < ledCount), $"{ledId} is mapped to {index}.");
+    }
+
+    #endregion
+}

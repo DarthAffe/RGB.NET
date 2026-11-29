@@ -1,175 +1,89 @@
 ﻿#pragma warning disable IDE1006 // Naming Styles
-// ReSharper disable UnusedMethodReturnValue.Global
-// ReSharper disable UnusedMember.Global
+// ReSharper disable InconsistentNaming
 
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices;
-using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Razer.Native;
 
-// ReSharper disable once InconsistentNaming
-internal static class _RazerSDK
+/// <summary>
+/// Represents the functions of a loaded Razer Chroma SDK.
+/// </summary>
+internal sealed unsafe class _RazerSDK
 {
-    #region Libary Management
+    #region Properties & Fields
 
-    private static nint _handle = 0;
+    private readonly delegate* unmanaged[Cdecl]<RazerError> _init;
+    private readonly delegate* unmanaged[Cdecl]<RazerError> _unInit;
+    private readonly delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError> _createHeadsetEffect;
+    private readonly delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError> _createChromaLinkEffect;
+    private readonly delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError> _createKeyboardEffect;
+    private readonly delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError> _createKeypadEffect;
+    private readonly delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError> _createMouseEffect;
+    private readonly delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError> _createMousepadEffect;
+    private readonly delegate* unmanaged[Cdecl]<Guid, RazerError> _setEffect;
+    private readonly delegate* unmanaged[Cdecl]<Guid, RazerError> _deleteEffect;
 
     /// <summary>
-    /// Reloads the SDK.
+    /// Gets the library the functions are loaded from.
     /// </summary>
-    internal static void Reload()
+    internal NativeLibraryHandle Library { get; }
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="_RazerSDK"/> class.
+    /// </summary>
+    /// <param name="library">The loaded SDK.</param>
+    /// <exception cref="EntryPointNotFoundException">A function is missing in the library.</exception>
+    internal _RazerSDK(NativeLibraryHandle library)
     {
-        UnloadRazerSDK();
-        LoadRazerSDK();
-    }
+        this.Library = library;
 
-    private static void LoadRazerSDK()
-    {
-        if (_handle != 0) return;
-
-        List<string> possiblePathList = GetPossibleLibraryPaths().ToList();
-
-        string? dllPath = possiblePathList.FirstOrDefault(File.Exists);
-        if (dllPath == null) throw new RGBDeviceException($"Can't find the Razer-SDK at one of the expected locations:\r\n '{string.Join("\r\n", possiblePathList.Select(Path.GetFullPath))}'");
-
-        if (!NativeLibrary.TryLoad(dllPath, out _handle))
-#if NET6_0
-            throw new RGBDeviceException($"Razer LoadLibrary failed with error code {Marshal.GetLastPInvokeError()}");
-#else
-            throw new RGBDeviceException($"Razer LoadLibrary failed with error code {Marshal.GetLastSystemError()}");
-#endif
-
-        if (!NativeLibrary.TryGetExport(_handle, "Init", out _initPointer)) throw new RGBDeviceException("Failed to load Razer function 'Init'");
-        if (!NativeLibrary.TryGetExport(_handle, "UnInit", out _unInitPointer)) throw new RGBDeviceException("Failed to load Razer function 'UnInit'");
-        if (!NativeLibrary.TryGetExport(_handle, "QueryDevice", out _queryDevicePointer)) throw new RGBDeviceException("Failed to load Razer function 'QueryDevice'");
-        if (!NativeLibrary.TryGetExport(_handle, "CreateEffect", out _createEffectPointer)) throw new RGBDeviceException("Failed to load Razer function 'CreateEffect'");
-        if (!NativeLibrary.TryGetExport(_handle, "CreateHeadsetEffect", out _createHeadsetEffectPointer)) throw new RGBDeviceException("Failed to load Razer function 'CreateHeadsetEffect'");
-        if (!NativeLibrary.TryGetExport(_handle, "CreateChromaLinkEffect", out _createChromaLinkEffectPointer)) throw new RGBDeviceException("Failed to load Razer function 'CreateChromaLinkEffect'");
-        if (!NativeLibrary.TryGetExport(_handle, "CreateKeyboardEffect", out _createKeyboardEffectPointer)) throw new RGBDeviceException("Failed to load Razer function 'CreateKeyboardEffect'");
-        if (!NativeLibrary.TryGetExport(_handle, "CreateKeypadEffect", out _createKeypadEffectPointer)) throw new RGBDeviceException("Failed to load Razer function 'CreateKeypadEffect'");
-        if (!NativeLibrary.TryGetExport(_handle, "CreateMouseEffect", out _createMouseEffectPointer)) throw new RGBDeviceException("Failed to load Razer function 'CreateMouseEffect'");
-        if (!NativeLibrary.TryGetExport(_handle, "CreateMousepadEffect", out _createMousepadEffectPointer)) throw new RGBDeviceException("Failed to load Razer function 'CreateMousepadEffect'");
-        if (!NativeLibrary.TryGetExport(_handle, "SetEffect", out _setEffectPointer)) throw new RGBDeviceException("Failed to load Razer function 'SetEffect'");
-        if (!NativeLibrary.TryGetExport(_handle, "DeleteEffect", out _deleteEffectPointer)) throw new RGBDeviceException("Failed to load Razer function 'DeleteEffect'");
-    }
-
-    private static IEnumerable<string> GetPossibleLibraryPaths()
-    {
-        IEnumerable<string> possibleLibraryPaths;
-
-        if (OperatingSystem.IsWindows())
-            possibleLibraryPaths = Environment.Is64BitProcess ? RazerDeviceProvider.PossibleX64NativePaths : RazerDeviceProvider.PossibleX86NativePaths;
-        else
-            possibleLibraryPaths = [];
-
-        return possibleLibraryPaths.Select(Environment.ExpandEnvironmentVariables);
-    }
-
-    internal static void UnloadRazerSDK()
-    {
-        if (_handle == 0) return;
-
-        _initPointer = 0;
-        _unInitPointer = 0;
-        _queryDevicePointer = 0;
-        _createEffectPointer = 0;
-        _createHeadsetEffectPointer = 0;
-        _createChromaLinkEffectPointer = 0;
-        _createKeyboardEffectPointer = 0;
-        _createKeypadEffectPointer = 0;
-        _createMouseEffectPointer = 0;
-        _createMousepadEffectPointer = 0;
-        _setEffectPointer = 0;
-        _deleteEffectPointer = 0;
-
-        NativeLibrary.Free(_handle);
-        _handle = 0;
+        _init = (delegate* unmanaged[Cdecl]<RazerError>)library.GetExport("Init");
+        _unInit = (delegate* unmanaged[Cdecl]<RazerError>)library.GetExport("UnInit");
+        _createHeadsetEffect = (delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError>)library.GetExport("CreateHeadsetEffect");
+        _createChromaLinkEffect = (delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError>)library.GetExport("CreateChromaLinkEffect");
+        _createKeyboardEffect = (delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError>)library.GetExport("CreateKeyboardEffect");
+        _createKeypadEffect = (delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError>)library.GetExport("CreateKeypadEffect");
+        _createMouseEffect = (delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError>)library.GetExport("CreateMouseEffect");
+        _createMousepadEffect = (delegate* unmanaged[Cdecl]<int, void*, Guid*, RazerError>)library.GetExport("CreateMousepadEffect");
+        _setEffect = (delegate* unmanaged[Cdecl]<Guid, RazerError>)library.GetExport("SetEffect");
+        _deleteEffect = (delegate* unmanaged[Cdecl]<Guid, RazerError>)library.GetExport("DeleteEffect");
     }
 
     #endregion
 
-    #region SDK-METHODS
+    #region Methods
 
-    #region Pointers
+    internal RazerError Init() => _init();
 
-    private static nint _initPointer;
-    private static nint _unInitPointer;
-    private static nint _queryDevicePointer;
-    private static nint _createEffectPointer;
-    private static nint _createHeadsetEffectPointer;
-    private static nint _createChromaLinkEffectPointer;
-    private static nint _createKeyboardEffectPointer;
-    private static nint _createKeypadEffectPointer;
-    private static nint _createMouseEffectPointer;
-    private static nint _createMousepadEffectPointer;
-    private static nint _setEffectPointer;
-    private static nint _deleteEffectPointer;
-
-    #endregion
+    internal RazerError UnInit() => _unInit();
 
     /// <summary>
-    /// Razer-SDK: Initialize Chroma SDK.
+    /// Creates a custom effect for the specified endpoint.
     /// </summary>
-    internal static unsafe RazerError Init() => ((delegate* unmanaged[Cdecl]<RazerError>)ThrowIfZero(_initPointer))();
+    /// <param name="endpoint">The endpoint, <see cref="RazerEndpointType.LaptopKeyboard"/> is written as <see cref="RazerEndpointType.Keyboard"/>.</param>
+    /// <param name="effect">The effect struct of the endpoint.</param>
+    /// <param name="effectId">Receives the id of the created effect.</param>
+    /// <returns>The result of the call.</returns>
+    internal RazerError CreateEffect(RazerEndpointType endpoint, void* effect, Guid* effectId)
+        => endpoint switch
+        {
+            RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard => _createKeyboardEffect(_Defines.KEYBOARD_EFFECT_ID, effect, effectId),
+            RazerEndpointType.Mouse => _createMouseEffect(_Defines.MOUSE_EFFECT_ID, effect, effectId),
+            RazerEndpointType.Headset => _createHeadsetEffect(_Defines.HEADSET_EFFECT_ID, effect, effectId),
+            RazerEndpointType.Mousepad => _createMousepadEffect(_Defines.MOUSEPAD_EFFECT_ID, effect, effectId),
+            RazerEndpointType.Keypad => _createKeypadEffect(_Defines.KEYPAD_EFFECT_ID, effect, effectId),
+            RazerEndpointType.ChromaLink => _createChromaLinkEffect(_Defines.CHROMALINK_EFFECT_ID, effect, effectId),
+            _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, "The Razer SDK doesn't support this endpoint.")
+        };
 
-    /// <summary>
-    /// Razer-SDK: UnInitialize Chroma SDK.
-    /// </summary>
-    internal static unsafe RazerError UnInit()
-        => ((delegate* unmanaged[Cdecl]<RazerError>)ThrowIfZero(_unInitPointer))();
+    internal RazerError SetEffect(Guid effectId) => _setEffect(effectId);
 
-    /// <summary>
-    /// Razer-SDK: Query for device information. 
-    /// </summary>
-    internal static unsafe RazerError QueryDevice(Guid deviceId, out _DeviceInfo deviceInfo)
-    {
-        int structSize = Marshal.SizeOf(typeof(_DeviceInfo));
-        nint deviceInfoPtr = Marshal.AllocHGlobal(structSize);
-
-        RazerError error = ((delegate* unmanaged[Cdecl]<Guid, nint, RazerError>)ThrowIfZero(_queryDevicePointer))(deviceId, deviceInfoPtr);
-
-        deviceInfo = (_DeviceInfo)Marshal.PtrToStructure(deviceInfoPtr, typeof(_DeviceInfo))!;
-        Marshal.FreeHGlobal(deviceInfoPtr);
-
-        return error;
-    }
-
-    internal static unsafe RazerError CreateEffect(Guid deviceId, int effectType, nint param, ref Guid effectId)
-        => ((delegate* unmanaged[Cdecl]<Guid, int, nint, ref Guid, RazerError>)ThrowIfZero(_createEffectPointer))(deviceId, effectType, param, ref effectId);
-
-    internal static unsafe RazerError CreateHeadsetEffect(int effectType, nint param, ref Guid effectId)
-        => ((delegate* unmanaged[Cdecl]<int, nint, ref Guid, RazerError>)ThrowIfZero(_createHeadsetEffectPointer))(effectType, param, ref effectId);
-
-    internal static unsafe RazerError CreateChromaLinkEffect(int effectType, nint param, ref Guid effectId)
-        => ((delegate* unmanaged[Cdecl]<int, nint, ref Guid, RazerError>)ThrowIfZero(_createChromaLinkEffectPointer))(effectType, param, ref effectId);
-
-    internal static unsafe RazerError CreateKeyboardEffect(int effectType, nint param, ref Guid effectId)
-        => ((delegate* unmanaged[Cdecl]<int, nint, ref Guid, RazerError>)ThrowIfZero(_createKeyboardEffectPointer))(effectType, param, ref effectId);
-
-    internal static unsafe RazerError CreateKeypadEffect(int effectType, nint param, ref Guid effectId)
-        => ((delegate* unmanaged[Cdecl]<int, nint, ref Guid, RazerError>)ThrowIfZero(_createKeypadEffectPointer))(effectType, param, ref effectId);
-
-    internal static unsafe RazerError CreateMouseEffect(int effectType, nint param, ref Guid effectId)
-        => ((delegate* unmanaged[Cdecl]<int, nint, ref Guid, RazerError>)ThrowIfZero(_createMouseEffectPointer))(effectType, param, ref effectId);
-
-    internal static unsafe RazerError CreateMousepadEffect(int effectType, nint param, ref Guid effectId)
-        => ((delegate* unmanaged[Cdecl]<int, nint, ref Guid, RazerError>)ThrowIfZero(_createMousepadEffectPointer))(effectType, param, ref effectId);
-
-    internal static unsafe RazerError SetEffect(Guid effectId)
-        => ((delegate* unmanaged[Cdecl]<Guid, RazerError>)ThrowIfZero(_setEffectPointer))(effectId);
-
-    internal static unsafe RazerError DeleteEffect(Guid effectId)
-        => ((delegate* unmanaged[Cdecl]<Guid, RazerError>)ThrowIfZero(_deleteEffectPointer))(effectId);
-
-    private static nint ThrowIfZero(nint ptr)
-    {
-        if (ptr == 0) throw new RGBDeviceException("The Razer-SDK is not initialized.");
-        return ptr;
-    }
+    internal RazerError DeleteEffect(Guid effectId) => _deleteEffect(effectId);
 
     #endregion
 }
