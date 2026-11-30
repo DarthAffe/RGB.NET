@@ -5,7 +5,6 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -43,16 +42,16 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     public WS281XDeviceProvider(WS281XDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : this(options, loggerFactory, null, null)
+        : this(options, loggerFactory, null)
     { }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="WS281XDeviceProvider"/> class opening serial ports and sending HTTP requests through the specified functions.
+    /// Initializes a new instance of the <see cref="WS281XDeviceProvider"/> class opening serial ports through the specified function.
     /// </summary>
-    internal WS281XDeviceProvider(WS281XDeviceProviderOptions? options, ILoggerFactory? loggerFactory, SerialConnector? serialConnector, HttpMessageHandler? httpHandler)
+    internal WS281XDeviceProvider(WS281XDeviceProviderOptions? options, ILoggerFactory? loggerFactory, SerialConnector? serialConnector)
         : base("WS281X", options ?? new WS281XDeviceProviderOptions(), loggerFactory)
     {
-        WS281XControllerContext context = new(Name, Logger, Options.ConnectTimeout, Options.RequestTimeout, serialConnector ?? SerialPortConnection.Open, httpHandler);
+        WS281XControllerContext context = new(Name, Logger, Options.ConnectTimeout, Options.RequestTimeout, serialConnector ?? SerialPortConnection.Open);
         _controllers = [.. Options.DeviceDefinitions.Select((x, i) => x.CreateController(i, context))];
     }
 

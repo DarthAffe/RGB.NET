@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
-using System.Text;
 using System.Threading;
 using RGB.NET.Devices.WS281X;
 
@@ -351,49 +350,6 @@ internal sealed class TestArduino : TestSerialDevice
                     break;
             }
         }
-    }
-
-    #endregion
-}
-
-/// <summary>
-/// A controller running the 'RGB.NET_Bitwizard_compatible' sketch.
-/// </summary>
-internal sealed class TestBitwizard : TestSerialDevice
-{
-    #region Properties & Fields
-
-    private readonly StringBuilder _line = new();
-    private readonly List<string> _commands = [];
-
-    /// <summary>
-    /// Gets every command that wasn't empty.
-    /// </summary>
-    public string[] Commands => Read(() => _commands.ToArray());
-
-    #endregion
-
-    #region Methods
-
-    protected override void OnOpened() => _line.Clear();
-
-    protected override void Receive(byte value)
-    {
-        if (_line.Length == 0)
-            CheckPrompt();
-
-        if ((value != '\r') && (value != '\n'))
-        {
-            _line.Append((char)value);
-            return;
-        }
-
-        if (_line.Length > 0)
-            _commands.Add(_line.ToString());
-
-        _line.Clear();
-        Prompt();
-        Answer("\r\n"u8);
     }
 
     #endregion

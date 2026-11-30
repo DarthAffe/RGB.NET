@@ -24,12 +24,12 @@ public sealed class WS281XRGBDeviceInfo : IRGBDeviceInfo
     public string Model { get; }
 
     /// <summary>
-    /// Gets the serial port or host name of the controller.
+    /// Gets the serial port of the controller.
     /// </summary>
     public string Address { get; }
 
     /// <summary>
-    /// Gets the channel of the controller the stripe is attached to. For Bitwizard-controllers it's the pin.
+    /// Gets the channel of the controller the stripe is attached to.
     /// </summary>
     public int Channel { get; }
 

@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Immutable;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -85,7 +84,7 @@ internal abstract class WS281XController
 /// <summary>
 /// Represents a channel of a controller.
 /// </summary>
-/// <param name="Channel">The channel, for Bitwizard-controllers the pin.</param>
+/// <param name="Channel">The channel.</param>
 /// <param name="LedCount">The number of LEDs on the channel.</param>
 internal readonly record struct WS281XChannel(int Channel, int LedCount);
 
@@ -113,7 +112,5 @@ internal delegate ISerialConnection SerialConnector(string port, int baudRate, T
 /// <param name="ConnectTimeout">The time a serial controller may take to answer after its port was opened.</param>
 /// <param name="RequestTimeout">The time a controller may take to answer a request.</param>
 /// <param name="SerialConnector">The function opening serial ports.</param>
-/// <param name="HttpHandler">The handler sending HTTP requests, <c>null</c> for the default one.</param>
 // ReSharper disable once InconsistentNaming
-internal sealed record WS281XControllerContext(string Provider, ILogger Logger, TimeSpan ConnectTimeout, TimeSpan RequestTimeout,
-                                               SerialConnector SerialConnector, HttpMessageHandler? HttpHandler);
+internal sealed record WS281XControllerContext(string Provider, ILogger Logger, TimeSpan ConnectTimeout, TimeSpan RequestTimeout, SerialConnector SerialConnector);

@@ -8,7 +8,7 @@ namespace RGB.NET.Devices.WS281X;
 /// Represents the description of a LED-stripe on a channel of a WS281X-controller.
 /// </summary>
 /// <remarks>
-/// The hardware key is the address and the channel, for example "port:COM3:1" or "address:ledcontroller.local:2".
+/// The hardware key is the port and the channel, for example "port:COM3:1".
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public sealed record WS281XDeviceDescriptor : DeviceDescriptor
@@ -21,12 +21,12 @@ public sealed record WS281XDeviceDescriptor : DeviceDescriptor
     public WS281XDeviceDefinition Definition { get; }
 
     /// <summary>
-    /// Gets the serial port or host name of the controller.
+    /// Gets the serial port of the controller.
     /// </summary>
     public string Address { get; }
 
     /// <summary>
-    /// Gets the channel of the controller the stripe is attached to. For Bitwizard-controllers it's the pin.
+    /// Gets the channel of the controller the stripe is attached to.
     /// </summary>
     public int Channel { get; }
 

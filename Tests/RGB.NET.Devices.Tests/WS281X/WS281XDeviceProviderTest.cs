@@ -1,6 +1,5 @@
 using System;
 using System.Linq;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -8,8 +7,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Devices.WS281X;
 using RGB.NET.Devices.WS281X.Arduino;
-using RGB.NET.Devices.WS281X.Bitwizard;
-using RGB.NET.Devices.WS281X.NodeMCU;
 
 namespace RGB.NET.Devices.Tests.WS281X;
 
@@ -19,7 +16,6 @@ public class WS281XDeviceProviderTest
     #region Constants
 
     private const string PORT = "COM3";
-    private const string HOST = "127.0.0.1";
 
     private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
@@ -38,8 +34,8 @@ public class WS281XDeviceProviderTest
                SessionRetry = { Enabled = false }
            };
 
-    private static WS281XDeviceProvider Provider(WS281XDeviceProviderOptions options, TestSerialPorts ports, HttpMessageHandler handler = null)
-        => new(options, null, ports.Open, handler);
+    private static WS281XDeviceProvider Provider(WS281XDeviceProviderOptions options, TestSerialPorts ports)
+        => new(options, null, ports.Open);
 
     private static TestSerialPorts Ports(TestSerialDevice device, string port = PORT)
     {
@@ -97,19 +93,7 @@ public class WS281XDeviceProviderTest
 
         AssertInvalidDefinitions(new ArduinoWS281XDeviceDefinition(" "));
         AssertInvalidDefinitions(new ArduinoWS281XDeviceDefinition(PORT, 0));
-        AssertInvalidDefinitions(new ArduinoWS281XDeviceDefinition(PORT), new BitwizardWS281XDeviceDefinition(PORT, 115200, (0, 1)));
-
-        AssertInvalidDefinitions(new BitwizardWS281XDeviceDefinition(PORT, 115200, (-1, 1)));
-        AssertInvalidDefinitions(new BitwizardWS281XDeviceDefinition(PORT, 115200, (0, 1), (0, 2)));
-        AssertInvalidDefinitions(new BitwizardWS281XDeviceDefinition(PORT, 115200, (0, 0)));
-        AssertInvalidDefinitions(new BitwizardWS281XDeviceDefinition(PORT, 115200, (0, 385)));
-        AssertInvalidDefinitions(new BitwizardWS281XDeviceDefinition(PORT, 115200, (0, 1)) { MaxStripLength = 0 });
-
-        foreach (string address in new[] { "", " ", "http://node", "node/config", "node?x", "user@node", "node:port" })
-            AssertInvalidDefinitions(new NodeMCUWS281XDeviceDefinition(address));
-        AssertInvalidDefinitions(new NodeMCUWS281XDeviceDefinition(HOST) { Port = 0 });
-        AssertInvalidDefinitions(new NodeMCUWS281XDeviceDefinition(HOST, (NodeMCUUpdateMode)5));
-        AssertInvalidDefinitions(new NodeMCUWS281XDeviceDefinition("Node.local"), new NodeMCUWS281XDeviceDefinition("node.local"));
+        AssertInvalidDefinitions(new ArduinoWS281XDeviceDefinition(PORT), new ArduinoWS281XDeviceDefinition(PORT, 9600));
 
         // ports are only case-insensitive on Windows
         if (OperatingSystem.IsWindows())
@@ -118,8 +102,7 @@ public class WS281XDeviceProviderTest
         using WS281XDeviceProvider provider = new(new WS281XDeviceProviderOptions
                                                   {
                                                       DeviceDefinitions = [new ArduinoWS281XDeviceDefinition("COM3"),
-                                                                           new BitwizardWS281XDeviceDefinition("/dev/ttyUSB0", 115200, (0, 384), (1, 10)),
-                                                                           new NodeMCUWS281XDeviceDefinition("node.local:8080", NodeMCUUpdateMode.Http)]
+                                                                           new ArduinoWS281XDeviceDefinition("/dev/ttyUSB0", 9600)]
                                                   });
         Assert.AreEqual("WS281X", provider.Name);
         Assert.IsFalse(provider.SupportsControlHandoff);
@@ -289,104 +272,6 @@ public class WS281XDeviceProviderTest
 
         Assert.AreNotSame(device, provider.Devices.Single());
         Assert.AreEqual(device.Id, provider.Devices.Single().Id);
-    }
-
-    [TestMethod]
-    public async Task OnlyTheChangedLedsAreSentToABitwizardController()
-    {
-        TestBitwizard bitwizard = new();
-        FakeTimeProvider time = new();
-        BitwizardWS281XDeviceDefinition definition = new("COM4", 115200, (0, 2), (1, 3)) { MaxStripLength = 10 };
-        await using WS281XDeviceProvider provider = Provider(Options(time, definition), Ports(bitwizard, "COM4"));
-        await using RGBSurface surface = new();
-        await surface.AddProviderAsync(provider);
-
-        IRGBDevice[] devices = [.. provider.Devices.OrderBy(x => ((WS281XRGBDeviceInfo)x.DeviceInfo).Channel)];
-        CollectionAssert.AreEqual(new[] { "WS281X:port:COM4:0", "WS281X:port:COM4:1" }, devices.Select(x => x.Id.ToString()).ToArray());
-        CollectionAssert.AreEqual(new[] { 2, 3 }, devices.Select(x => x.Leds.Count).ToArray());
-        Assert.AreEqual("Bitwizard", devices[0].DeviceInfo.Manufacturer);
-
-        // the other stripe is sent black with the same frame
-        SetColors(surface, devices[1], Rgb(1, 0, 0));
-        await WaitUntilAsync(() => bitwizard.Commands.Length == 5, time, TimeSpan.Zero);
-        CollectionAssert.AreEquivalent(new[] { "pix 0 000000", "pix 1 000000", "pix 10 FF0000", "pix 11 FF0000", "pix 12 FF0000" }, bitwizard.Commands);
-
-        SetColors(surface, devices[1], Rgb(1, 0, 0), 1, Rgb(0, 0, 1));
-        await WaitUntilAsync(() => bitwizard.Commands.Length == 6, time, TimeSpan.Zero);
-        Assert.AreEqual("pix 11 0000FF", bitwizard.Commands[^1]);
-        Assert.AreEqual(0, bitwizard.ProtocolViolations);
-    }
-
-    [TestMethod]
-    public async Task TheChannelsOfANodeMCUAreSentThroughUdp()
-    {
-        using TestNodeMCU node = new() { LedCounts = [2, 0, 3] };
-        FakeTimeProvider time = new();
-        await using WS281XDeviceProvider provider = Provider(Options(time, new NodeMCUWS281XDeviceDefinition(HOST) { Port = node.Port }), new TestSerialPorts(), node);
-        await using RGBSurface surface = new();
-        await surface.AddProviderAsync(provider);
-
-        IRGBDevice[] devices = [.. provider.Devices.OrderBy(x => ((WS281XRGBDeviceInfo)x.DeviceInfo).Channel)];
-        CollectionAssert.AreEqual(new[] { "WS281X:address:127.0.0.1:1", "WS281X:address:127.0.0.1:3" }, devices.Select(x => x.Id.ToString()).ToArray());
-        CollectionAssert.AreEqual(new[] { 2, 3 }, devices.Select(x => x.Leds.Count).ToArray());
-        Assert.AreEqual("NodeMCU", devices[0].DeviceInfo.Manufacturer);
-        Assert.AreEqual("WS2812 WLAN", devices[0].DeviceInfo.Model);
-        Assert.AreEqual(1, node.ResetCount);
-        CollectionAssert.AreEqual(new[] { node.Port }, node.EnabledUdpPorts.ToArray());
-
-        // the first packet opens the flow, the ones after are told apart by their color
-        SetColors(surface, devices[1], Rgb(1, 0, 0));
-        await node.ReceiveAsync(_ => true);
-
-        SetColors(surface, devices[1], Rgb(0, 0, 1), 2, Rgb(0, 1, 0));
-        byte[] second = await node.ReceiveAsync(x => (x[1] == 3) && (x[2..5] is [0, 0, 255]));
-        CollectionAssert.AreEqual(new byte[] { 0, 0, 255, 0, 0, 255, 0, 255, 0 }, second[2..]);
-
-        SetColors(surface, devices[1], Rgb(0, 1, 0));
-        byte[] third = await node.ReceiveAsync(x => (x[1] == 3) && (x[2..5] is [0, 255, 0]));
-        Assert.AreEqual(second[0] + 1, third[0]);
-    }
-
-    [TestMethod]
-    public async Task TheColorsAreSentThroughHttp()
-    {
-        using TestNodeMCU node = new() { LedCounts = [2] };
-        FakeTimeProvider time = new();
-        await using WS281XDeviceProvider provider = Provider(Options(time, new NodeMCUWS281XDeviceDefinition(HOST, NodeMCUUpdateMode.Http)), new TestSerialPorts(), node);
-        await using RGBSurface surface = new();
-        await surface.AddProviderAsync(provider);
-
-        SetColors(surface, provider.Devices.Single(), Rgb(1, 0, 0), 1, Rgb(0, 1, 0));
-        await WaitUntilAsync(() => !node.HttpUpdates.IsEmpty, time, TimeSpan.Zero);
-
-        (byte[] packet, string contentType) = node.HttpUpdates.Single();
-        CollectionAssert.AreEqual(new byte[] { 1, 255, 0, 0, 0, 255, 0 }, packet[1..]);
-        Assert.AreEqual("text/plain", contentType);
-        Assert.IsEmpty(node.EnabledUdpPorts);
-    }
-
-    [TestMethod]
-    public async Task ANodeMCUThatComesBackIsSetUpAgain()
-    {
-        using TestNodeMCU node = new();
-        FakeTimeProvider time = new();
-        await using WS281XDeviceProvider provider = Provider(Options(time, new NodeMCUWS281XDeviceDefinition(HOST) { Port = node.Port }), new TestSerialPorts(), node);
-
-        IRGBDevice device = (await provider.StartAsync()).Devices.Single();
-
-        node.IsReachable = false;
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, time, POLL_INTERVAL);
-
-        node.IsReachable = true;
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected, time, POLL_INTERVAL);
-
-        // UDP is enabled again in case it restarted, the reset is only needed once
-        Assert.HasCount(2, node.EnabledUdpPorts);
-        Assert.AreEqual(1, node.ResetCount);
-
-        // the LEDs are switched off when the provider stops
-        await provider.StopAsync();
-        Assert.AreEqual(2, node.ResetCount);
     }
 
     #endregion

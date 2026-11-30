@@ -6,7 +6,7 @@ namespace RGB.NET.Devices.WS281X;
 /// Represents the configuration of a WS281X-controller.
 /// </summary>
 /// <remarks>
-/// The controllers run one of the sketches of this package, see the definitions in the Arduino, Bitwizard and NodeMCU namespaces.
+/// The controllers run one of the sketches of this package, see <see cref="Arduino.ArduinoWS281XDeviceDefinition"/>.
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public abstract class WS281XDeviceDefinition
@@ -24,7 +24,7 @@ public abstract class WS281XDeviceDefinition
     public string? Model { get; init; }
 
     /// <summary>
-    /// Gets the serial port or host name of the controller.
+    /// Gets the serial port of the controller.
     /// </summary>
     internal abstract string Address { get; }
 
