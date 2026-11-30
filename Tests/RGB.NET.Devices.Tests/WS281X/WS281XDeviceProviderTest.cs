@@ -184,34 +184,6 @@ public class WS281XDeviceProviderTest
     }
 
     [TestMethod]
-    public async Task AnUnpluggedArduinoIsConnectedAgain()
-    {
-        TestArduino arduino = new(2);
-        FakeTimeProvider time = new();
-        await using WS281XDeviceProvider provider = Provider(Options(time, new ArduinoWS281XDeviceDefinition(PORT)), Ports(arduino));
-        await using RGBSurface surface = new();
-        await surface.AddProviderAsync(provider);
-
-        IRGBDevice device = provider.Devices.Single();
-        SetColors(surface, device, Rgb(1, 0, 0));
-        await WaitUntilAsync(() => LastShowIs(arduino, [255, 0, 0, 255, 0, 0]), time, TimeSpan.Zero);
-
-        // the heartbeat notices it while the colors don't change
-        arduino.IsPluggedIn = false;
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, time, HEARTBEAT_INTERVAL);
-
-        arduino.IsPluggedIn = true;
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected, time, POLL_INTERVAL);
-        Assert.AreSame(device, provider.Devices.Single());
-        Assert.AreEqual(2, arduino.OpenCount);
-
-        // the restarted controller is black until it's sent the colors again
-        surface.Update();
-        await WaitUntilAsync(() => LastShowIs(arduino, [255, 0, 0, 255, 0, 0]), time, TimeSpan.Zero);
-        Assert.AreEqual(0, arduino.ProtocolViolations);
-    }
-
-    [TestMethod]
     public async Task AnArduinoThatStopsAnsweringIsConnectedAgain()
     {
         TestArduino arduino = new(2);
@@ -248,29 +220,6 @@ public class WS281XDeviceProviderTest
         await WaitUntilAsync(() => provider.Devices.Length == 1, time, POLL_INTERVAL);
 
         Assert.AreEqual(4, provider.Devices.Single().Leds.Count);
-    }
-
-    [TestMethod]
-    public async Task AStripeWithOtherLedsIsReplaced()
-    {
-        TestArduino arduino = new(2);
-        FakeTimeProvider time = new();
-        await using WS281XDeviceProvider provider = Provider(Options(time, new ArduinoWS281XDeviceDefinition(PORT)), Ports(arduino));
-        await using RGBSurface surface = new();
-        await surface.AddProviderAsync(provider);
-
-        IRGBDevice device = provider.Devices.Single();
-        SetColors(surface, device, Rgb(1, 0, 0));
-
-        // the sketch is changed while it's unplugged
-        arduino.IsPluggedIn = false;
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, time, HEARTBEAT_INTERVAL);
-        arduino.LedCounts = [5];
-        arduino.IsPluggedIn = true;
-        await WaitUntilAsync(() => provider.Devices.Single().Leds.Count == 5, time, POLL_INTERVAL);
-
-        Assert.AreNotSame(device, provider.Devices.Single());
-        Assert.AreEqual(device.Id, provider.Devices.Single().Id);
     }
 
     #endregion

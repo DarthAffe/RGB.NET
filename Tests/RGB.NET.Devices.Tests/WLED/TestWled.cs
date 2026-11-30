@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
 using System.Net.Sockets;
@@ -84,6 +85,19 @@ internal sealed class TestWled : IDisposable
     /// Gets a value indicating whether a packet was received that wasn't read yet.
     /// </summary>
     public bool HasPacket => _udp.Available > 0;
+
+    /// <summary>
+    /// Reads all received packets that weren't read yet, without waiting.
+    /// </summary>
+    public byte[][] ReceiveAvailable()
+    {
+        List<byte[]> packets = [];
+        IPEndPoint sender = null;
+        while (_udp.Available > 0)
+            packets.Add(_udp.Receive(ref sender));
+
+        return [.. packets];
+    }
 
     public void Dispose() => _udp.Dispose();
 

@@ -1,0 +1,112 @@
+using System;
+using System.Threading.Tasks;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core;
+
+namespace RGB.NET.Devices.Tests.Contract;
+
+/// <summary>
+/// A provider running against the fakes of its hardware or service, with one device. The <see cref="ProviderContractTest"/> drives it.
+/// </summary>
+internal abstract class ProviderFixture : IAsyncDisposable
+{
+    #region Constants
+
+    private static readonly TimeSpan WAIT_TIMEOUT = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// The color the contract sets on every LED.
+    /// </summary>
+    public static readonly Color COLOR = Color.FromRgb(255, 0, 0);
+
+    #endregion
+
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets the provider. It isn't started yet.
+    /// </summary>
+    public abstract IRGBDeviceProvider Provider { get; }
+
+    /// <summary>
+    /// Gets the surface the provider is added to.
+    /// </summary>
+    public RGBSurface Surface { get; } = new();
+
+    /// <summary>
+    /// Gets a value indicating whether the session of the provider can be lost, see <see cref="LoseSessionAsync"/>.
+    /// </summary>
+    public virtual bool CanLoseSession => false;
+
+    /// <summary>
+    /// Gets a value indicating whether the LEDs of the device can change, see <see cref="ChangeLedsAsync"/>.
+    /// </summary>
+    public virtual bool CanChangeLeds => false;
+
+    /// <summary>
+    /// Gets a value indicating whether the hardware or service is released, after the provider stopped.
+    /// </summary>
+    public abstract bool IsReleased { get; }
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Unplugs the device, or makes it unreachable.
+    /// </summary>
+    public abstract Task UnplugAsync();
+
+    /// <summary>
+    /// Plugs the device in again. The hardware lost its colors.
+    /// </summary>
+    public abstract Task PlugAsync();
+
+    /// <summary>
+    /// Ends the session of the provider, like a restarted service. The device is still there afterwards.
+    /// </summary>
+    public virtual Task LoseSessionAsync() => throw new NotSupportedException();
+
+    /// <summary>
+    /// Changes the number of LEDs of the device, the way it happens on the hardware.
+    /// </summary>
+    public virtual Task ChangeLedsAsync() => throw new NotSupportedException();
+
+    /// <summary>
+    /// Forgets what the hardware received so far.
+    /// </summary>
+    public abstract void ClearReceived();
+
+    /// <summary>
+    /// Checks if the hardware received <see cref="COLOR"/> for every LED of the device since <see cref="ClearReceived"/>.
+    /// </summary>
+    public abstract bool HasReceived(IRGBDevice device);
+
+    /// <summary>
+    /// Moves the fake time on while waiting, so polls and heartbeats happen. Fixtures using the real time don't.
+    /// </summary>
+    protected virtual void Step() { }
+
+    /// <summary>
+    /// Waits until the condition is met.
+    /// </summary>
+    public async Task WaitUntilAsync(Func<bool> condition, string description)
+    {
+        DateTime end = DateTime.UtcNow + WAIT_TIMEOUT;
+        while (!condition())
+        {
+            if (DateTime.UtcNow > end) throw new AssertFailedException($"Waiting until {description} timed out.");
+
+            Step();
+            await Task.Delay(10);
+        }
+    }
+
+    public virtual async ValueTask DisposeAsync()
+    {
+        await Surface.DisposeAsync();
+        await Provider.DisposeAsync();
+    }
+
+    #endregion
+}

@@ -335,37 +335,6 @@ public class NovationDeviceProviderTest
     }
 
     [TestMethod]
-    public async Task AnUnpluggedLaunchpadIsRebound()
-    {
-        TestMidiPorts ports = new();
-        TestMidiPort mk2 = ports.Add("Launchpad MK2", MK2_PATH);
-        FakeTimeProvider time = new();
-        await using NovationDeviceProvider provider = Provider(ports, time);
-        await using RGBSurface surface = new();
-        await surface.AddProviderAsync(provider);
-
-        IRGBDevice device = provider.Devices.Single();
-        SetColors(surface, device, RED);
-        await WaitUntilAsync(() => AllAre(mk2, device, 5), time, TimeSpan.Zero);
-
-        mk2.IsPluggedIn = false;
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, time, POLL_INTERVAL);
-
-        // another MIDI device moves the port to another index
-        ports.Add("Some Synth", index: 0);
-        mk2.ClearMessages();
-        mk2.IsPluggedIn = true;
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected, time, POLL_INTERVAL);
-
-        Assert.AreSame(device, provider.Devices.Single());
-        Assert.AreEqual(2, mk2.OpenCount);
-
-        // the launchpad is black after it's plugged in, so everything is sent again
-        surface.Update();
-        await WaitUntilAsync(() => AllAre(mk2, device, 5), time, TimeSpan.Zero);
-    }
-
-    [TestMethod]
     public async Task AWriteToAnUnpluggedLaunchpadDisconnectsIt()
     {
         TestMidiPorts ports = new();

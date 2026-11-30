@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -190,28 +189,6 @@ public class OpenRGBDeviceProviderTest
         await server.WaitForPacketAsync(x => (x.Command == TestOpenRGBServer.UPDATE_LEDS) && (x.DeviceIndex == 1) && (x.Data[6] == 255));
 
         Assert.AreSame(keyboard, provider.Devices.Single());
-    }
-
-    [TestMethod]
-    public async Task ADroppedConnectionIsConnectedAgain()
-    {
-        await using TestOpenRGBServer server = new() { Controllers = [Keyboard()] };
-        await using OpenRGBDeviceProvider provider = new(Options(), null, server.ConnectAsync);
-        ConcurrentQueue<ProviderState> states = new();
-        provider.StateChanged += (_, args) => states.Enqueue(args.NewState);
-        await using RGBSurface surface = new();
-        await surface.AddProviderAsync(provider);
-        IRGBDevice keyboard = provider.Devices.Single();
-
-        server.DropConnections();
-        await WaitUntilAsync(() => states.Contains(ProviderState.Lost) && (provider.State == ProviderState.Ready) && (keyboard.ConnectionState == DeviceConnectionState.Connected));
-
-        Assert.AreEqual(2, server.ConnectionCount);
-        Assert.AreSame(keyboard, provider.Devices.Single());
-
-        // a rebound device sends all its LEDs again
-        SetColor(surface, keyboard, Rgb(0, 0, 1));
-        await server.WaitForPacketAsync(x => (x.Command == TestOpenRGBServer.UPDATE_LEDS) && (x.Data[8] == 255));
     }
 
     [TestMethod]

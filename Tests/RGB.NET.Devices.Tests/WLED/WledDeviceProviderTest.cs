@@ -244,42 +244,6 @@ public class WledDeviceProviderTest
     }
 
     [TestMethod]
-    public async Task ADeviceThatStopsAnsweringIsRebound()
-    {
-        using TestWled wled = new();
-        using TestWledNetwork network = Network(wled);
-        FakeTimeProvider time = new();
-        await using WledDeviceProvider provider = new(Options(time, ADDRESS), null, network);
-
-        IRGBDevice device = (await provider.StartAsync()).Devices.Single();
-
-        wled.IsReachable = false;
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, time, POLL_INTERVAL);
-
-        wled.IsReachable = true;
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected, time, POLL_INTERVAL);
-
-        Assert.AreSame(device, provider.Devices.Single());
-    }
-
-    [TestMethod]
-    public async Task ADeviceWithOtherLedsIsReplaced()
-    {
-        using TestWled wled = new();
-        using TestWledNetwork network = Network(wled);
-        FakeTimeProvider time = new();
-        await using WledDeviceProvider provider = new(Options(time, ADDRESS), null, network);
-
-        IRGBDevice device = (await provider.StartAsync()).Devices.Single();
-
-        wled.LedCount = 5;
-        await WaitUntilAsync(() => provider.Devices.Single().Leds.Count == 5, time, POLL_INTERVAL);
-
-        Assert.AreNotSame(device, provider.Devices.Single());
-        Assert.AreEqual(device.Id, provider.Devices.Single().Id);
-    }
-
-    [TestMethod]
     public async Task ADeviceIsSentToItsNewPort()
     {
         using TestWled wled = new();

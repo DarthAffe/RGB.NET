@@ -68,6 +68,11 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
 
     public int ConnectionCount => Volatile.Read(ref _connectionCount);
 
+    /// <summary>
+    /// Gets the number of connections that aren't closed yet.
+    /// </summary>
+    public int OpenConnectionCount => GetConnections().Length;
+
     #endregion
 
     #region Methods

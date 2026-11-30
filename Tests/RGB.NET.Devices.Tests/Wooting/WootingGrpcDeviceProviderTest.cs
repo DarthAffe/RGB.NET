@@ -180,25 +180,6 @@ public class WootingGrpcDeviceProviderTest
     }
 
     [TestMethod]
-    public async Task AMissingDeviceIsDisconnected()
-    {
-        TestWootingService service = new();
-        service.SetDevices(TestWootingService.Device(1, "SERIAL1"));
-        await using WootingGrpcDeviceProvider provider = new(Options(), null, service.CreateInvoker);
-        await using RGBSurface surface = new();
-        await surface.AddProviderAsync(provider);
-        IRGBDevice keyboard = provider.Devices.Single();
-
-        // unplugged, so the next poll doesn't report it again
-        service.SetDevices();
-        service.Fail = (method, _) => method == "SetColors" ? StatusCode.NotFound : null;
-        SetColor(surface, keyboard, new Color(1, 1f, 0, 0));
-
-        await WaitUntilAsync(() => keyboard.ConnectionState == DeviceConnectionState.Disconnected);
-        Assert.AreEqual(ProviderState.Ready, provider.State);
-    }
-
-    [TestMethod]
     public async Task WithoutTheServiceTheProviderIsUnavailable()
     {
         TestWootingService service = new() { Fail = (_, _) => StatusCode.Unavailable };
@@ -225,19 +206,6 @@ public class WootingGrpcDeviceProviderTest
 
         await provider.ResumeControlAsync();
         Assert.AreEqual(2, Count(service, "Initialize", 1));
-    }
-
-    [TestMethod]
-    public async Task StoppingGivesTheControlBack()
-    {
-        TestWootingService service = new();
-        service.SetDevices(TestWootingService.Device(1, "SERIAL1"));
-        WootingGrpcDeviceProvider provider = new(Options(), null, service.CreateInvoker);
-        await provider.StartAsync();
-
-        await provider.DisposeAsync();
-
-        Assert.AreEqual(1, Count(service, "Close", 1));
     }
 
     [TestMethod]

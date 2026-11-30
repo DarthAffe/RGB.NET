@@ -311,23 +311,6 @@ public class DMXDeviceProviderTest
     }
 
     [TestMethod]
-    public async Task TheUniversesAreTerminatedWhenTheProviderStops()
-    {
-        using TestE131Receiver receiver = new();
-        await using DMXDeviceProvider provider = new(Options(new FakeTimeProvider(), Definition(receiver, 0)));
-        await using RGBSurface surface = new();
-        await surface.AddProviderAsync(provider);
-
-        SetColor(surface, provider.Devices.Single(), Rgb(1, 0, 0));
-        await receiver.ReceiveAsync();
-
-        await provider.StopAsync();
-
-        byte[] packet = await receiver.ReceiveAsync(TestE131Receiver.IsTerminated);
-        Assert.AreEqual(1, TestE131Receiver.Universe(packet));
-    }
-
-    [TestMethod]
     public async Task HostNamesAreResolvedUntilTheyAnswer()
     {
         using TestE131Receiver receiver = new();
@@ -348,15 +331,7 @@ public class DMXDeviceProviderTest
 
         SetColor(surface, device, Rgb(0, 1, 0));
         CollectionAssert.AreEqual(new byte[] { 0, 255, 0 }, Channels(await receiver.ReceiveAsync(), 0, 3));
-
-        // a receiver that doesn't resolve anymore is disconnected and comes back as the same device
-        Volatile.Write(ref isResolvable, false);
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, time, POLL_INTERVAL);
-
-        Volatile.Write(ref isResolvable, true);
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected, time, POLL_INTERVAL);
-        Assert.AreSame(device, provider.Devices.Single());
-        Assert.IsGreaterThan(2, Volatile.Read(ref resolves));
+        Assert.IsGreaterThan(1, Volatile.Read(ref resolves));
 
         ValueTask<IPAddress> Resolve(string hostname, CancellationToken cancellationToken)
         {
