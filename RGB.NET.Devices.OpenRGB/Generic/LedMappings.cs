@@ -1,11 +1,15 @@
-﻿using RGB.NET.Core;
+﻿using System.Collections.Frozen;
 using System.Collections.Generic;
+using RGB.NET.Core;
 
 namespace RGB.NET.Devices.OpenRGB;
 
+/// <summary>
+/// Contains the ids of the LEDs OpenRGB names, mostly keys.
+/// </summary>
 internal static class LedMappings
 {
-    public static readonly Dictionary<string, LedId> DEFAULT = new()
+    public static readonly FrozenDictionary<string, LedId> DEFAULT = new Dictionary<string, LedId>
     {
         ["Key: A"] = LedId.Keyboard_A,
         ["Key: B"] = LedId.Keyboard_B,
@@ -144,5 +148,5 @@ internal static class LedMappings
         ["Num Lock Indicator"] = LedId.Keyboard_IndicatorNumLock,
         ["Caps Lock Indicator"] = LedId.Keyboard_IndicatorCapsLock,
         ["Scroll Lock Indicator"] = LedId.Keyboard_IndicatorScrollLock,
-    };
+    }.ToFrozenDictionary();
 }

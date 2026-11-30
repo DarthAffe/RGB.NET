@@ -1,25 +1,18 @@
-﻿using OpenRGB.NET;
-using RGB.NET.Core;
-using System;
-using System.Linq;
-using Color = RGB.NET.Core.Color;
-using OpenRGBColor = OpenRGB.NET.Color;
-using OpenRGBDevice = OpenRGB.NET.Device;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.OpenRGB;
 
-/// <inheritdoc />
 /// <summary>
-/// Represents the update-queue performing updates for OpenRGB devices.
+/// Represents the update-queue writing the LEDs of an OpenRGB-device.
 /// </summary>
-public sealed class OpenRGBUpdateQueue : UpdateQueue
+/// <remarks>
+/// The colors are written into the controller, which sends all its LEDs once per update pass.
+/// </remarks>
+internal sealed class OpenRGBUpdateQueue : UpdateQueue<int>
 {
     #region Properties & Fields
 
-    private readonly int _deviceId;
-
-    private readonly OpenRgbClient _openRGB;
-    private readonly OpenRGBColor[] _colors;
+    private readonly OpenRGBBinding _binding;
 
     #endregion
 
@@ -28,19 +21,12 @@ public sealed class OpenRGBUpdateQueue : UpdateQueue
     /// <summary>
     /// Initializes a new instance of the <see cref="OpenRGBUpdateQueue"/> class.
     /// </summary>
-    /// <param name="updateTrigger">The update trigger used by this queue.</param>
-    /// <param name="deviceId">The index used to identify the device.</param>
-    /// <param name="client">The OpenRGB client used to send updates to the OpenRGB server.</param>
-    /// <param name="device">The OpenRGB Device containing device-specific information.</param>
-    public OpenRGBUpdateQueue(IDeviceUpdateTrigger updateTrigger, int deviceId, OpenRgbClient client, OpenRGBDevice device)
-        : base(updateTrigger)
+    /// <param name="loop">The loop writing this queue.</param>
+    /// <param name="binding">The controller and offset the device writes to.</param>
+    internal OpenRGBUpdateQueue(DeviceUpdateLoop loop, OpenRGBBinding binding)
+        : base(loop)
     {
-        this._deviceId = deviceId;
-        this._openRGB = client;
-
-        _colors = Enumerable.Range(0, device.Colors.Length)
-                            .Select(_ => new OpenRGBColor())
-                            .ToArray();
+        this._binding = binding;
     }
 
     #endregion
@@ -48,23 +34,13 @@ public sealed class OpenRGBUpdateQueue : UpdateQueue
     #region Methods
 
     /// <inheritdoc />
-    protected override bool Update(ReadOnlySpan<(object key, Color color)> dataSet)
+    protected override UpdateResult Update(in UpdateBatch<int> batch)
     {
-        try
-        {
-            foreach ((object key, Color color) in dataSet)
-                _colors[(int)key] = new OpenRGBColor(color.GetR(), color.GetG(), color.GetB());
+        OpenRGBBinding.Target target = _binding.Current;
+        foreach (LedUpdate<int> update in batch.Changed)
+            target.Controller.SetColor(target.LedOffset + update.Key, update.Color);
 
-            _openRGB.UpdateLeds(_deviceId, _colors);
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            OpenRGBDeviceProvider.Instance.Throw(ex);
-        }
-
-        return false;
+        return UpdateResult.Ok;
     }
 
     #endregion

@@ -1,0 +1,88 @@
+using System;
+using System.Threading;
+using RGB.NET.Core;
+
+namespace RGB.NET.Devices.OpenRGB;
+
+/// <summary>
+/// Represents the options of the <see cref="OpenRGBDeviceProvider"/>.
+/// </summary>
+/// <remarks>
+/// A provider connects to one OpenRGB server. Use a provider per server to load the devices of several.
+/// </remarks>
+public sealed class OpenRGBDeviceProviderOptions : RGBDeviceProviderOptions
+{
+    #region Constants
+
+    /// <summary>
+    /// The default port of the OpenRGB SDK server.
+    /// </summary>
+    public const int DEFAULT_PORT = 6742;
+
+    internal const string DEFAULT_NAME = "OpenRGB";
+
+    #endregion
+
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets or sets the name of the provider. It's the provider part of the ids of the devices.
+    /// </summary>
+    /// <remarks>
+    /// Give every provider its own name if several servers are used, so the devices of different servers can't get the same id.
+    /// </remarks>
+    public string Name { get; set; } = DEFAULT_NAME;
+
+    /// <summary>
+    /// Gets or sets the host name or IP address of the server.
+    /// </summary>
+    public string Host { get; set; } = "127.0.0.1";
+
+    /// <summary>
+    /// Gets or sets the port of the server.
+    /// </summary>
+    public int Port { get; set; } = DEFAULT_PORT;
+
+    /// <summary>
+    /// Gets or sets the name the provider is shown with in OpenRGB.
+    /// </summary>
+    public string ClientName { get; set; } = "RGB.NET";
+
+    /// <summary>
+    /// Gets or sets the time the server may take to accept the connection.
+    /// </summary>
+    public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Gets or sets the time the server may take to answer a request. A server that doesn't answer in time is treated as lost.
+    /// </summary>
+    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Gets or sets a value indicating whether devices without a 'Direct' mode are loaded as well. They might not show the colors set.
+    /// </summary>
+    public bool IncludeDevicesWithoutDirectMode { get; set; }
+
+    /// <summary>
+    /// Gets or sets the device types that are split into a device per zone. Devices with segments are always split.
+    /// </summary>
+    public RGBDeviceType PerZoneDeviceTypes { get; set; } = RGBDeviceType.LedStripe | RGBDeviceType.Mainboard | RGBDeviceType.Speaker;
+
+    #endregion
+
+    #region Methods
+
+    /// <inheritdoc />
+    protected override void Validate()
+    {
+        base.Validate();
+
+        if (string.IsNullOrWhiteSpace(Host)) throw new ArgumentException($"Invalid provider options: {nameof(Host)} can't be empty.");
+        if ((Port <= 0) || (Port > ushort.MaxValue)) throw new ArgumentException($"Invalid provider options: {nameof(Port)} needs to be between 1 and {ushort.MaxValue}.");
+        if (ClientName == null) throw new ArgumentException($"Invalid provider options: {nameof(ClientName)} can't be null.");
+        if ((ConnectTimeout <= TimeSpan.Zero) && (ConnectTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(ConnectTimeout)} needs to be positive or infinite.");
+        if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
+    }
+
+    #endregion
+}

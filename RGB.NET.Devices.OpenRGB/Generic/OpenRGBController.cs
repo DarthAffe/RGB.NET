@@ -1,0 +1,208 @@
+using System;
+using System.Collections.Immutable;
+using RGB.NET.Core;
+
+namespace RGB.NET.Devices.OpenRGB;
+
+/// <summary>
+/// Represents a controller of the connected OpenRGB server. It holds the colors of all its LEDs, which are sent once per update pass.
+/// </summary>
+/// <remarks>
+/// The colors are only written and sent on the thread of the update loop.
+/// The server addresses controllers by their index in its list, which changes with the list, so the index is updated with every enumeration.
+/// </remarks>
+internal sealed class OpenRGBController
+{
+    #region Constants
+
+    private const string DIRECT_MODE = "Direct";
+
+    #endregion
+
+    #region Properties & Fields
+
+    private readonly byte[] _packet;
+    private readonly int _directModeIndex;
+    private readonly ImmutableArray<byte> _directModeData;
+
+    private volatile int _index;
+    private volatile bool _isDirectModeActive;
+    private bool _isDirty;
+
+    /// <summary>
+    /// Gets the key the controller is known by on the server.
+    /// </summary>
+    public string Key { get; }
+
+    /// <summary>
+    /// Gets the number of LEDs.
+    /// </summary>
+    public int LedCount { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the controller has a mode to set every LED directly.
+    /// </summary>
+    public bool HasDirectMode => _directModeIndex >= 0;
+
+    /// <summary>
+    /// Gets or sets the index of the controller on the server, -1 while it's unknown.
+    /// </summary>
+    public int Index
+    {
+        get => _index;
+        set => _index = value;
+    }
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="OpenRGBController"/> class.
+    /// </summary>
+    /// <param name="key">The key the controller is known by on the server.</param>
+    /// <param name="index">The index of the controller on the server.</param>
+    /// <param name="data">The data of the controller.</param>
+    public OpenRGBController(string key, int index, OpenRGBControllerData data)
+    {
+        this.Key = key;
+        this._index = index;
+        this.LedCount = data.LedNames.Length;
+
+        _packet = OpenRGBProtocol.CreateUpdateLedsPacket(LedCount);
+
+        _directModeIndex = FindDirectMode(data);
+        if (_directModeIndex >= 0)
+            _directModeData = data.Modes[_directModeIndex].Data;
+
+        _isDirectModeActive = (_directModeIndex >= 0) && (data.ActiveMode == _directModeIndex);
+    }
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Gets the index of the mode setting every LED directly.
+    /// </summary>
+    /// <param name="data">The data of the controller.</param>
+    /// <returns>The index of the mode, -1 if there is none.</returns>
+    public static int FindDirectMode(OpenRGBControllerData data)
+    {
+        for (int i = 0; i < data.Modes.Length; i++)
+            if (data.Modes[i].Name == DIRECT_MODE)
+                return i;
+
+        return -1;
+    }
+
+    /// <summary>
+    /// Gets a value indicating whether the specified data describes the same LEDs and modes, so this controller can be kept.
+    /// </summary>
+    /// <param name="data">The data of the controller.</param>
+    /// <returns><c>true</c> if the LED count and the direct mode are the same; otherwise, <c>false</c>.</returns>
+    public bool Matches(OpenRGBControllerData data) => (data.LedNames.Length == LedCount) && (FindDirectMode(data) == _directModeIndex);
+
+    /// <summary>
+    /// Sets the color of a LED. It's sent with the next <see cref="Flush"/>.
+    /// </summary>
+    /// <param name="led">The index of the LED in the controller.</param>
+    /// <param name="color">The color.</param>
+    public void SetColor(int led, Color color)
+    {
+        if ((uint)led >= (uint)LedCount) return;
+
+        OpenRGBProtocol.SetLedColor(_packet, led, color);
+        _isDirty = true;
+    }
+
+    /// <summary>
+    /// Sends the colors if any changed. They stay pending while the index is unknown.
+    /// </summary>
+    /// <param name="client">The client connected to the server.</param>
+    public void Flush(OpenRGBClient client)
+    {
+        int index = _index;
+        if (!_isDirty || (index < 0)) return;
+
+        OpenRGBProtocol.SetDeviceIndex(_packet, (uint)index);
+        if (client.TrySendPacket(_packet))
+            _isDirty = false;
+    }
+
+    /// <summary>
+    /// Activates the direct mode once, so the server shows the colors that are sent.
+    /// </summary>
+    /// <param name="client">The client connected to the server.</param>
+    public void ActivateDirectMode(OpenRGBClient client)
+    {
+        int index = _index;
+        if (_isDirectModeActive || !HasDirectMode || (index < 0)) return;
+
+        client.Send((uint)index, OpenRGBCommand.UpdateMode, OpenRGBProtocol.CreateUpdateModeData(_directModeIndex, _directModeData.AsSpan()));
+        _isDirectModeActive = true;
+    }
+
+    #endregion
+}
+
+/// <summary>
+/// Represents where a device writes its colors to. It changes when the server reports another index or LED offset for the device.
+/// </summary>
+internal sealed class OpenRGBBinding
+{
+    #region Properties & Fields
+
+    private volatile Target _target;
+
+    /// <summary>
+    /// Gets the controller and the index of the first LED of the device in it.
+    /// </summary>
+    public Target Current => _target;
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="OpenRGBBinding"/> class.
+    /// </summary>
+    /// <param name="controller">The controller of the device.</param>
+    /// <param name="ledOffset">The index of the first LED of the device in the controller.</param>
+    public OpenRGBBinding(OpenRGBController controller, int ledOffset)
+    {
+        _target = new Target(controller, ledOffset);
+    }
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Points the binding to the specified controller and offset.
+    /// </summary>
+    /// <param name="controller">The controller of the device.</param>
+    /// <param name="ledOffset">The index of the first LED of the device in the controller.</param>
+    /// <returns><c>true</c> if the target changed; otherwise, <c>false</c>.</returns>
+    public bool Update(OpenRGBController controller, int ledOffset)
+    {
+        Target target = _target;
+        if ((target.Controller == controller) && (target.LedOffset == ledOffset)) return false;
+
+        _target = new Target(controller, ledOffset);
+        return true;
+    }
+
+    #endregion
+
+    #region Types
+
+    /// <summary>
+    /// Represents the controller of a device and the index of the first LED of the device in it.
+    /// </summary>
+    /// <param name="Controller">The controller.</param>
+    /// <param name="LedOffset">The index of the first LED of the device in the controller.</param>
+    public sealed record Target(OpenRGBController Controller, int LedOffset);
+
+    #endregion
+}
