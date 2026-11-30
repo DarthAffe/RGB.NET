@@ -10,7 +10,7 @@ namespace RGB.NET.Devices.DMX.E131;
 /// <summary>
 /// Represents a device controlled through E1.31.
 /// </summary>
-public sealed class E131RGBDevice : RGBDevice<E131RGBDeviceInfo, int>, IUnknownDevice
+public sealed class E131RGBDevice : RGBDevice<E131RGBDeviceInfo, int>
 {
     #region Properties & Fields
 

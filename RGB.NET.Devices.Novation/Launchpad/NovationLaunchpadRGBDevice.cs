@@ -6,7 +6,7 @@ namespace RGB.NET.Devices.Novation;
 /// <summary>
 /// Represents a Novation launchpad.
 /// </summary>
-public sealed class NovationLaunchpadRGBDevice : NovationRGBDevice<NovationLaunchpadRGBDeviceInfo>, ILedMatrix
+public sealed class NovationLaunchpadRGBDevice : NovationRGBDevice<NovationLaunchpadRGBDeviceInfo>
 {
     #region Constants
 

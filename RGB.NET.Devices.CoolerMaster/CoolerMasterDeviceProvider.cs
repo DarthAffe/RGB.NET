@@ -130,15 +130,7 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
 
         if (!TakeControl(sdk, descriptor.DeviceIndex, true)) throw new RGBDeviceException($"The Cooler Master SDK couldn't take the control over the LEDs of the {descriptor.Model}.");
 
-        string deviceName = GetDeviceName(descriptor);
-        CoolerMasterUpdateQueue queue = new(GetUpdateLoop(), this, sdk, descriptor.DeviceIndex);
-
-        return descriptor.DeviceType switch
-        {
-            RGBDeviceType.Keyboard => new CoolerMasterKeyboardRGBDevice(descriptor, deviceName, ledMapping, queue),
-            RGBDeviceType.Mouse => new CoolerMasterMouseRGBDevice(descriptor, deviceName, ledMapping, queue),
-            _ => throw new InvalidOperationException($"The Cooler Master device type '{descriptor.DeviceType}' isn't supported.")
-        };
+        return new CoolerMasterRGBDevice(descriptor, GetDeviceName(descriptor), ledMapping, new CoolerMasterUpdateQueue(GetUpdateLoop(), this, sdk, descriptor.DeviceIndex));
     }
 
     /// <inheritdoc />

@@ -10,7 +10,7 @@ namespace RGB.NET.Devices.SteelSeries;
 /// <summary>
 /// Represents a SteelSeries-device. (keyboard, mouse, headset, mousepad).
 /// </summary>
-public sealed class SteelSeriesRGBDevice : RGBDevice<SteelSeriesRGBDeviceInfo, SteelSeriesLedId>, ISteelSeriesRGBDevice, IUnknownDevice//TODO DarthAffe 18.04.2020: It's know which kind of device this is, but they would need to be separated
+public sealed class SteelSeriesRGBDevice : RGBDevice<SteelSeriesRGBDeviceInfo, SteelSeriesLedId>, ISteelSeriesRGBDevice
 {
     #region Properties & Fields
 

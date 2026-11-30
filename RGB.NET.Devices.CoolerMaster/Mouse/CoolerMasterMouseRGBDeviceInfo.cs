@@ -2,7 +2,7 @@
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a generic information for a <see cref="CoolerMasterMouseRGBDevice" />.
+/// Represents the device information of a CoolerMaster mouse.
 /// </summary>
 public sealed class CoolerMasterMouseRGBDeviceInfo : CoolerMasterRGBDeviceInfo
 {

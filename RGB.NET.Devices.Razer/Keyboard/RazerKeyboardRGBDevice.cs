@@ -10,11 +10,9 @@ namespace RGB.NET.Devices.Razer;
 /// <summary>
 /// Represents a razer keyboard.
 /// </summary>
-public sealed class RazerKeyboardRGBDevice : RazerRGBDevice, IKeyboard
+public sealed class RazerKeyboardRGBDevice : RazerRGBDevice
 {
     #region Properties & Fields
-
-    IKeyboardDeviceInfo IKeyboard.DeviceInfo => (IKeyboardDeviceInfo)DeviceInfo;
 
     private readonly LedMapping<int> _ledMapping;
 

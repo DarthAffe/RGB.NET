@@ -113,16 +113,7 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
     protected override RGBDevice CreateDevice(MsiDeviceDescriptor descriptor)
     {
         _MsiSDK sdk = _sdk ?? throw new InvalidOperationException("The Mystic Light SDK isn't connected.");
-        string deviceName = GetDeviceName(descriptor);
-        MsiUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor);
-
-        return descriptor.DeviceType switch
-        {
-            RGBDeviceType.Mainboard => new MsiMainboardRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.GraphicsCard => new MsiGraphicsCardRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.Mouse => new MsiMouseRGBDevice(descriptor, deviceName, queue),
-            _ => throw new InvalidOperationException($"The MSI device type '{descriptor.MsiDeviceType}' isn't supported.")
-        };
+        return new MsiRGBDevice(descriptor, GetDeviceName(descriptor), new MsiUpdateQueue(GetUpdateLoop(), sdk, descriptor));
     }
 
     /// <inheritdoc />

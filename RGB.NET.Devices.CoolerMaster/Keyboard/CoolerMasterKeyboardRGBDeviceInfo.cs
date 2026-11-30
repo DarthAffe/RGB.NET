@@ -3,7 +3,7 @@
 namespace RGB.NET.Devices.CoolerMaster;
 
 /// <summary>
-/// Represents a generic information for a <see cref="CoolerMasterKeyboardRGBDevice" />.
+/// Represents the device information of a CoolerMaster keyboard.
 /// </summary>
 public sealed class CoolerMasterKeyboardRGBDeviceInfo : CoolerMasterRGBDeviceInfo, IKeyboardDeviceInfo
 {
@@ -13,7 +13,7 @@ public sealed class CoolerMasterKeyboardRGBDeviceInfo : CoolerMasterRGBDeviceInf
     public KeyboardLayoutType Layout { get; }
 
     /// <summary>
-    /// Gets the <see cref="CoolerMasterPhysicalKeyboardLayout"/> of the <see cref="CoolerMasterKeyboardRGBDevice"/>.
+    /// Gets the <see cref="CoolerMasterPhysicalKeyboardLayout"/> of the keyboard.
     /// </summary>
     public CoolerMasterPhysicalKeyboardLayout PhysicalLayout { get; }
 

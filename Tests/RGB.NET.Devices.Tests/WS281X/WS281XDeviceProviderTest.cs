@@ -123,7 +123,6 @@ public class WS281XDeviceProviderTest
         CollectionAssert.AreEquivalent(new[] { "Arduino WS2812 USB", "Arduino WS2812 USB (2)" }, devices.Select(x => x.DeviceInfo.DeviceName).ToArray());
 
         WS281XRGBDeviceInfo info = (WS281XRGBDeviceInfo)devices[1].DeviceInfo;
-        Assert.IsInstanceOfType<ILedStripe>(devices[1]);
         Assert.AreEqual(RGBDeviceType.LedStripe, info.DeviceType);
         Assert.AreEqual("Arduino", info.Manufacturer);
         Assert.AreEqual("WS2812 USB", info.Model);

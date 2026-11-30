@@ -111,14 +111,16 @@ public class WootingGrpcDeviceProviderTest
         CollectionAssert.AreEquivalent(new[] { "serial:SERIAL1", "serial:SERIAL2" }, result.Devices.Select(x => x.Id.HardwareKey).ToArray());
 
         IRGBDevice keyboard = result.Devices.Single(x => x.Id.HardwareKey == "serial:SERIAL1");
-        Assert.IsInstanceOfType<WootingKeyboardRGBDevice>(keyboard);
+        Assert.IsInstanceOfType<WootingRGBDevice>(keyboard);
+        Assert.AreEqual(RGBDeviceType.Keyboard, keyboard.DeviceInfo.DeviceType);
         Assert.AreEqual("Wooting Two HE", keyboard.DeviceInfo.DeviceName);
         Assert.AreEqual("Wooting Two HE", keyboard.DeviceInfo.Model);
         Assert.AreEqual("SERIAL1", ((WootingRGBDeviceInfo)keyboard.DeviceInfo).SerialNumber);
-        Assert.AreEqual(KeyboardLayoutType.ISO, ((IKeyboard)keyboard).DeviceInfo.Layout);
+        Assert.AreEqual(KeyboardLayoutType.ISO, ((IKeyboardDeviceInfo)keyboard.DeviceInfo).Layout);
 
         IRGBDevice keypad = result.Devices.Single(x => x.Id.HardwareKey == "serial:SERIAL2");
-        Assert.IsInstanceOfType<WootingKeypadRGBDevice>(keypad);
+        Assert.IsInstanceOfType<WootingRGBDevice>(keypad);
+        Assert.AreEqual(RGBDeviceType.Keypad, keypad.DeviceInfo.DeviceType);
         Assert.AreEqual("Wooting UwU RGB", keypad.DeviceInfo.DeviceName);
 
         Assert.AreEqual(1, Count(service, "Initialize", 1));

@@ -111,9 +111,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
         string deviceName = GetDeviceName(descriptor with { Model = descriptor.GetShortModel() });
         WootingNativeUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor.DeviceIndex);
 
-        return descriptor.DeviceType == RGBDeviceType.Keypad
-                   ? new WootingKeypadRGBDevice(descriptor, deviceName, ledMapping, queue)
-                   : new WootingKeyboardRGBDevice(descriptor, deviceName, ledMapping, queue);
+        return new WootingRGBDevice(descriptor, deviceName, ledMapping, queue);
     }
 
     /// <inheritdoc />

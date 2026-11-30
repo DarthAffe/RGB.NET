@@ -285,23 +285,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
         _control.Acquire(descriptor.SdkDeviceId);
         CorsairUpdateQueue queue = new(loop, sdk, _control, descriptor);
 
-        return descriptor.DeviceType switch
-        {
-            RGBDeviceType.Keyboard => new CorsairKeyboardRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.Mouse => new CorsairMouseRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.Headset => new CorsairHeadsetRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.Mousepad => new CorsairMousepadRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.HeadsetStand => new CorsairHeadsetStandRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.DRAM => new CorsairMemoryRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.Mainboard => new CorsairMainboardRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.GraphicsCard => new CorsairGraphicsCardRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.LedStripe when descriptor is { CorsairDeviceType: CorsairDeviceType.Touchbar, ChannelDeviceType: null } => new CorsairTouchbarRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.LedStripe => new CorsairLedStripRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.Cooler => new CorsairCoolerRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.GameController => new CorsairGameControllerRGBDevice(descriptor, deviceName, queue),
-            RGBDeviceType.Fan => new CorsairFanRGBDevice(descriptor, deviceName, queue),
-            _ => new CorsairUnknownRGBDevice(descriptor, deviceName, queue)
-        };
+        return new CorsairRGBDevice(descriptor, deviceName, queue);
     }
 
     /// <inheritdoc />

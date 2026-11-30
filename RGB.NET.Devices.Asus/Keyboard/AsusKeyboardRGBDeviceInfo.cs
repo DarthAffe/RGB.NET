@@ -3,7 +3,7 @@
 namespace RGB.NET.Devices.Asus;
 
 /// <summary>
-/// Represents a generic information for a <see cref="AsusKeyboardRGBDevice" />.
+/// Represents the device information of an Asus keyboard.
 /// </summary>
 public sealed class AsusKeyboardRGBDeviceInfo : AsusRGBDeviceInfo, IKeyboardDeviceInfo
 {

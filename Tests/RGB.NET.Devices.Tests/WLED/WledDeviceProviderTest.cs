@@ -115,7 +115,6 @@ public class WledDeviceProviderTest
         Assert.AreEqual(ProviderState.Ready, result.State);
         IRGBDevice device = result.Devices.Single();
         Assert.AreEqual("WLED:mac:a1b2c3d4e5f6", device.Id.ToString());
-        Assert.IsInstanceOfType<ILedStripe>(device);
         Assert.AreEqual(RGBDeviceType.LedStripe, device.DeviceInfo.DeviceType);
         Assert.AreEqual("WLED Desk", device.DeviceInfo.DeviceName);
         Assert.AreEqual(ADDRESS, ((WledRGBDeviceInfo)device.DeviceInfo).Address);

@@ -7,9 +7,9 @@ namespace RGB.NET.Devices.Wooting;
 /// <inheritdoc cref="RGBDevice{WootingRGBDeviceInfo,Int32}" />
 /// <inheritdoc cref="IWootingRGBDevice" />
 /// <summary>
-/// Represents a generic Wooting-device. (keyboard, keypad).
+/// Represents a Wooting-device.
 /// </summary>
-public abstract class WootingRGBDevice : RGBDevice<WootingRGBDeviceInfo, int>, IWootingRGBDevice
+public sealed class WootingRGBDevice : RGBDevice<WootingRGBDeviceInfo, int>, IWootingRGBDevice
 {
     #region Constants
 
@@ -30,8 +30,8 @@ public abstract class WootingRGBDevice : RGBDevice<WootingRGBDeviceInfo, int>, I
 
     #region Constructors
 
-    private protected WootingRGBDevice(WootingDeviceDescriptor descriptor, WootingRGBDeviceInfo info, LedMapping<(int row, int column)> ledMapping, UpdateQueue<int> queue)
-        : base(descriptor.Id, info, queue)
+    internal WootingRGBDevice(WootingDeviceDescriptor descriptor, string deviceName, LedMapping<(int row, int column)> ledMapping, UpdateQueue<int> queue)
+        : base(descriptor.Id, CreateDeviceInfo(descriptor, deviceName), queue)
     {
         this._ledMapping = ledMapping;
     }
@@ -39,6 +39,9 @@ public abstract class WootingRGBDevice : RGBDevice<WootingRGBDeviceInfo, int>, I
     #endregion
 
     #region Methods
+
+    private static WootingRGBDeviceInfo CreateDeviceInfo(WootingDeviceDescriptor descriptor, string deviceName)
+        => descriptor.DeviceType == RGBDeviceType.Keypad ? new WootingKeypadRGBDeviceInfo(descriptor, deviceName) : new WootingKeyboardRGBDeviceInfo(descriptor, deviceName);
 
     /// <inheritdoc />
     /// <remarks>

@@ -3,7 +3,7 @@
 namespace RGB.NET.Devices.Wooting;
 
 /// <summary>
-/// Represents a generic information for a <see cref="WootingKeyboardRGBDevice" />.
+/// Represents the device information of a Wooting keyboard.
 /// </summary>
 public sealed class WootingKeyboardRGBDeviceInfo : WootingRGBDeviceInfo, IKeyboardDeviceInfo
 {
@@ -13,7 +13,7 @@ public sealed class WootingKeyboardRGBDeviceInfo : WootingRGBDeviceInfo, IKeyboa
     public KeyboardLayoutType Layout { get; }
 
     /// <summary>
-    /// Gets the <see cref="WootingLayoutType"/> of the <see cref="WootingKeyboardRGBDevice"/>.
+    /// Gets the <see cref="WootingLayoutType"/> of the keyboard.
     /// </summary>
     public WootingLayoutType PhysicalLayout { get; }
 

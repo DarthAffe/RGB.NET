@@ -6,7 +6,7 @@ using RGB.NET.Core;
 namespace RGB.NET.Devices.CorsairLegacy;
 
 /// <summary>
-/// Represents a generic information for a <see cref="CorsairKeyboardRGBDevice" />.
+/// Represents the device information of a Corsair keyboard.
 /// </summary>
 public sealed class CorsairKeyboardRGBDeviceInfo : CorsairRGBDeviceInfo, IKeyboardDeviceInfo
 {

@@ -2,7 +2,7 @@
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a generic information for a <see cref="CorsairMouseRGBDevice" />.
+/// Represents the device information of a Corsair mouse.
 /// </summary>
 public sealed class CorsairMouseRGBDeviceInfo : CorsairRGBDeviceInfo
 {

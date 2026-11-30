@@ -8,7 +8,7 @@ namespace RGB.NET.Devices.WS281X;
 /// Represents a LED-stripe on a channel of a WS281X-controller.
 /// </summary>
 // ReSharper disable once InconsistentNaming
-public sealed class WS281XRGBDevice : RGBDevice<WS281XRGBDeviceInfo, int>, ILedStripe
+public sealed class WS281XRGBDevice : RGBDevice<WS281XRGBDeviceInfo, int>
 {
     #region Properties & Fields
 

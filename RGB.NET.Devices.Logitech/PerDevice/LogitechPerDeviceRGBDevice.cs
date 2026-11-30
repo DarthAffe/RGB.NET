@@ -6,7 +6,7 @@ namespace RGB.NET.Devices.Logitech;
 /// <summary>
 /// Represents a logitech per-device-lightable device.
 /// </summary>
-public sealed class LogitechPerDeviceRGBDevice : LogitechRGBDevice, IUnknownDevice //TODO DarthAffe 18.04.2020: It's know which kind of device this is, but they would need to be separated
+public sealed class LogitechPerDeviceRGBDevice : LogitechRGBDevice
 {
     #region Properties & Fields
 

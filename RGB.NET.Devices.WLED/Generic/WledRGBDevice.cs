@@ -8,7 +8,7 @@ namespace RGB.NET.Devices.WLED;
 /// <summary>
 /// Represents a WLED-device.
 /// </summary>
-public sealed class WledRGBDevice : RGBDevice<WledRGBDeviceInfo, int>, IWledRGBDevice, ILedStripe
+public sealed class WledRGBDevice : RGBDevice<WledRGBDeviceInfo, int>, IWledRGBDevice
 {
     #region Properties & Fields
 

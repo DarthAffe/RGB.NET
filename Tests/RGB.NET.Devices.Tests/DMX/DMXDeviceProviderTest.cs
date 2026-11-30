@@ -163,7 +163,6 @@ public class DMXDeviceProviderTest
         Assert.AreEqual(ProviderState.Ready, result.State);
         IRGBDevice device = result.Devices.Single();
         Assert.AreEqual($"DMX:address:127.0.0.1:{receiver.Port}:2:7", device.Id.ToString());
-        Assert.IsInstanceOfType<IUnknownDevice>(device);
         Assert.AreEqual(RGBDeviceType.Speaker, device.DeviceInfo.DeviceType);
         Assert.AreEqual("Vendor Bar", device.DeviceInfo.DeviceName);
 

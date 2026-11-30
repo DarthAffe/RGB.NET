@@ -8,9 +8,9 @@ namespace RGB.NET.Devices.CorsairLegacy;
 /// <inheritdoc cref="RGBDevice{CorsairRGBDeviceInfo,CorsairLedId}" />
 /// <inheritdoc cref="ICorsairRGBDevice" />
 /// <summary>
-/// Represents a generic CUE-device. (keyboard, mouse, headset, mousepad).
+/// Represents a CUE-device.
 /// </summary>
-public abstract class CorsairRGBDevice : RGBDevice<CorsairRGBDeviceInfo, CorsairLedId>, ICorsairRGBDevice
+public sealed class CorsairRGBDevice : RGBDevice<CorsairRGBDeviceInfo, CorsairLedId>, ICorsairRGBDevice
 {
     #region Properties & Fields
 
@@ -21,8 +21,8 @@ public abstract class CorsairRGBDevice : RGBDevice<CorsairRGBDeviceInfo, Corsair
 
     #region Constructors
 
-    private protected CorsairRGBDevice(CorsairDeviceDescriptor descriptor, CorsairRGBDeviceInfo info, CorsairUpdateQueue queue)
-        : base(descriptor.Id, info, queue)
+    internal CorsairRGBDevice(CorsairDeviceDescriptor descriptor, string deviceName, CorsairUpdateQueue queue)
+        : base(descriptor.Id, CreateDeviceInfo(descriptor, deviceName), queue)
     {
         this._leds = descriptor.Leds;
         this._ledMapping = descriptor.LedMapping;
@@ -31,6 +31,15 @@ public abstract class CorsairRGBDevice : RGBDevice<CorsairRGBDeviceInfo, Corsair
     #endregion
 
     #region Methods
+
+    // DIY-devices and the devices connected to their channels have the type of the controller
+    private static CorsairRGBDeviceInfo CreateDeviceInfo(CorsairDeviceDescriptor descriptor, string deviceName)
+        => descriptor.CorsairDeviceType switch
+        {
+            CorsairDeviceType.Keyboard => new CorsairKeyboardRGBDeviceInfo(descriptor, deviceName),
+            CorsairDeviceType.Mouse => new CorsairMouseRGBDeviceInfo(descriptor, deviceName),
+            _ => new CorsairRGBDeviceInfo(descriptor, deviceName)
+        };
 
     /// <summary>
     /// Gets a value indicating whether the specified description has the same LEDs as this device, so the device can be rebound to it.

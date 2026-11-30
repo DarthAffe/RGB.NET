@@ -134,20 +134,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
         // the buffer of the SDK is flushed for all devices at once, so all queues share the loop
         CorsairUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor);
 
-        // DIY-devices and the devices connected to their channels have the type of the controller
-        return descriptor.CorsairDeviceType switch
-        {
-            CorsairDeviceType.Keyboard => new CorsairKeyboardRGBDevice(descriptor, deviceName, queue),
-            CorsairDeviceType.Mouse => new CorsairMouseRGBDevice(descriptor, deviceName, queue),
-            CorsairDeviceType.Headset => new CorsairHeadsetRGBDevice(descriptor, deviceName, queue),
-            CorsairDeviceType.Mousepad => new CorsairMousepadRGBDevice(descriptor, deviceName, queue),
-            CorsairDeviceType.HeadsetStand => new CorsairHeadsetStandRGBDevice(descriptor, deviceName, queue),
-            CorsairDeviceType.MemoryModule => new CorsairMemoryRGBDevice(descriptor, deviceName, queue),
-            CorsairDeviceType.Mainboard => new CorsairMainboardRGBDevice(descriptor, deviceName, queue),
-            CorsairDeviceType.GraphicsCard => new CorsairGraphicsCardRGBDevice(descriptor, deviceName, queue),
-            CorsairDeviceType.Touchbar => new CorsairTouchbarRGBDevice(descriptor, deviceName, queue),
-            _ => new CorsairCustomRGBDevice(descriptor, deviceName, queue)
-        };
+        return new CorsairRGBDevice(descriptor, deviceName, queue);
     }
 
     /// <inheritdoc />

@@ -10,7 +10,7 @@ namespace RGB.NET.Devices.Razer;
 /// <summary>
 /// Represents a razer mouse.
 /// </summary>
-public sealed class RazerMouseRGBDevice : RazerRGBDevice, IMouse
+public sealed class RazerMouseRGBDevice : RazerRGBDevice
 {
     #region Properties & Fields
 

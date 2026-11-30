@@ -8,9 +8,9 @@ namespace RGB.NET.Devices.CoolerMaster;
 /// <inheritdoc cref="RGBDevice{CoolerMasterRGBDeviceInfo,Int32}" />
 /// <inheritdoc cref="ICoolerMasterRGBDevice" />
 /// <summary>
-/// Represents a generic CoolerMaster-device. (keyboard, mouse).
+/// Represents a CoolerMaster-device.
 /// </summary>
-public abstract class CoolerMasterRGBDevice : RGBDevice<CoolerMasterRGBDeviceInfo, int>, ICoolerMasterRGBDevice
+public sealed class CoolerMasterRGBDevice : RGBDevice<CoolerMasterRGBDeviceInfo, int>, ICoolerMasterRGBDevice
 {
     #region Constants
 
@@ -26,8 +26,8 @@ public abstract class CoolerMasterRGBDevice : RGBDevice<CoolerMasterRGBDeviceInf
 
     #region Constructors
 
-    private protected CoolerMasterRGBDevice(CoolerMasterDeviceDescriptor descriptor, CoolerMasterRGBDeviceInfo info, LedMapping<(int row, int column)> ledMapping, CoolerMasterUpdateQueue queue)
-        : base(descriptor.Id, info, queue)
+    internal CoolerMasterRGBDevice(CoolerMasterDeviceDescriptor descriptor, string deviceName, LedMapping<(int row, int column)> ledMapping, CoolerMasterUpdateQueue queue)
+        : base(descriptor.Id, CreateDeviceInfo(descriptor, deviceName), queue)
     {
         this._ledMapping = ledMapping;
     }
@@ -35,6 +35,10 @@ public abstract class CoolerMasterRGBDevice : RGBDevice<CoolerMasterRGBDeviceInf
     #endregion
 
     #region Methods
+
+    // the SDK only knows keyboards and mice
+    private static CoolerMasterRGBDeviceInfo CreateDeviceInfo(CoolerMasterDeviceDescriptor descriptor, string deviceName)
+        => descriptor.DeviceType == RGBDeviceType.Keyboard ? new CoolerMasterKeyboardRGBDeviceInfo(descriptor, deviceName) : new CoolerMasterMouseRGBDeviceInfo(descriptor, deviceName);
 
     /// <inheritdoc />
     /// <remarks>

@@ -6,9 +6,9 @@ namespace RGB.NET.Devices.Msi;
 /// <inheritdoc cref="RGBDevice{MsiRGBDeviceInfo,Int32}" />
 /// <inheritdoc cref="IMsiRGBDevice" />
 /// <summary>
-/// Represents a generic MSI-device. (mainboard, graphics card, mouse).
+/// Represents an MSI-device.
 /// </summary>
-public abstract class MsiRGBDevice : RGBDevice<MsiRGBDeviceInfo, int>, IMsiRGBDevice
+public sealed class MsiRGBDevice : RGBDevice<MsiRGBDeviceInfo, int>, IMsiRGBDevice
 {
     #region Properties & Fields
 
@@ -18,7 +18,7 @@ public abstract class MsiRGBDevice : RGBDevice<MsiRGBDeviceInfo, int>, IMsiRGBDe
 
     #region Constructors
 
-    private protected MsiRGBDevice(MsiDeviceDescriptor descriptor, string deviceName, MsiUpdateQueue queue)
+    internal MsiRGBDevice(MsiDeviceDescriptor descriptor, string deviceName, MsiUpdateQueue queue)
         : base(descriptor.Id, new MsiRGBDeviceInfo(descriptor, deviceName), queue)
     {
         this._descriptor = descriptor;

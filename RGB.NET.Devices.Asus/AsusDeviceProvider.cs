@@ -101,24 +101,7 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
 
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(AsusDeviceDescriptor descriptor)
-    {
-        string deviceName = GetDeviceName(descriptor);
-        AsusUpdateQueue queue = new(GetUpdateLoop(), descriptor);
-
-        return descriptor.AsusDeviceType switch
-        {
-            AsusDeviceType.MB_RGB => new AsusMainboardRGBDevice(descriptor, deviceName, queue),
-            AsusDeviceType.VGA_RGB => new AsusGraphicsCardRGBDevice(descriptor, deviceName, queue),
-            AsusDeviceType.HEADSET_RGB => new AsusHeadsetRGBDevice(descriptor, deviceName, queue),
-            AsusDeviceType.DRAM_RGB => new AsusDramRGBDevice(descriptor, deviceName, queue),
-            AsusDeviceType.KEYBOARD_RGB => new AsusKeyboardRGBDevice(descriptor, deviceName, queue),
-            AsusDeviceType.KEYBOARD_5ZONE_RGB => new AsusKeyboardRGBDevice(descriptor, deviceName, queue),
-            AsusDeviceType.NB_KB_RGB => new AsusKeyboardRGBDevice(descriptor, deviceName, queue),
-            AsusDeviceType.NB_KB_4ZONE_RGB => new AsusKeyboardRGBDevice(descriptor, deviceName, queue),
-            AsusDeviceType.MOUSE_RGB => new AsusMouseRGBDevice(descriptor, deviceName, queue),
-            _ => new AsusUnspecifiedRGBDevice(descriptor, deviceName, queue)
-        };
-    }
+        => new AsusRGBDevice(descriptor, GetDeviceName(descriptor), new AsusUpdateQueue(GetUpdateLoop(), descriptor));
 
     /// <inheritdoc />
     /// <remarks>

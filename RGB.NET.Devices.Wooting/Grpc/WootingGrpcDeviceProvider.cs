@@ -150,9 +150,7 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
         string deviceName = GetDeviceName(descriptor with { Model = descriptor.GetShortModel() });
         WootingGrpcUpdateQueue queue = new(GetUpdateLoop(), this, descriptor.ServiceId);
 
-        return descriptor.DeviceType == RGBDeviceType.Keypad
-                   ? new WootingKeypadRGBDevice(descriptor, deviceName, ledMapping, queue)
-                   : new WootingKeyboardRGBDevice(descriptor, deviceName, ledMapping, queue);
+        return new WootingRGBDevice(descriptor, deviceName, ledMapping, queue);
     }
 
     /// <inheritdoc />

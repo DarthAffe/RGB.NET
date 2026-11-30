@@ -8,9 +8,9 @@ namespace RGB.NET.Devices.Asus;
 /// <inheritdoc cref="RGBDevice{AsusRGBDeviceInfo,AsusLedKey}" />
 /// <inheritdoc cref="IAsusRGBDevice" />
 /// <summary>
-/// Represents a generic Asus-device. (keyboard, mouse, headset, mainboard).
+/// Represents an Asus-device.
 /// </summary>
-public abstract class AsusRGBDevice : RGBDevice<AsusRGBDeviceInfo, AsusLedKey>, IAsusRGBDevice
+public sealed class AsusRGBDevice : RGBDevice<AsusRGBDeviceInfo, AsusLedKey>, IAsusRGBDevice
 {
     #region Properties & Fields
 
@@ -22,8 +22,8 @@ public abstract class AsusRGBDevice : RGBDevice<AsusRGBDeviceInfo, AsusLedKey>, 
 
     #region Constructors
 
-    private protected AsusRGBDevice(AsusDeviceDescriptor descriptor, AsusRGBDeviceInfo info, AsusUpdateQueue queue)
-        : base(descriptor.Id, info, queue)
+    internal AsusRGBDevice(AsusDeviceDescriptor descriptor, string deviceName, AsusUpdateQueue queue)
+        : base(descriptor.Id, CreateDeviceInfo(descriptor, deviceName), queue)
     {
         this._leds = descriptor.Leds;
         this._ledMapping = descriptor.LedMapping;
@@ -33,6 +33,9 @@ public abstract class AsusRGBDevice : RGBDevice<AsusRGBDeviceInfo, AsusLedKey>, 
     #endregion
 
     #region Methods
+
+    private static AsusRGBDeviceInfo CreateDeviceInfo(AsusDeviceDescriptor descriptor, string deviceName)
+        => descriptor.DeviceType == RGBDeviceType.Keyboard ? new AsusKeyboardRGBDeviceInfo(descriptor, deviceName) : new AsusRGBDeviceInfo(descriptor, deviceName);
 
     /// <summary>
     /// Lets this device write to the SDK-device of the specified description, if it's the same kind of device with the same LEDs.

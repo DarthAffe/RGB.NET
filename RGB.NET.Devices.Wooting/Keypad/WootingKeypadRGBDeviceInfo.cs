@@ -1,7 +1,7 @@
 namespace RGB.NET.Devices.Wooting;
 
 /// <summary>
-/// Represents a generic information for a <see cref="WootingKeypadRGBDevice" />.
+/// Represents the device information of a Wooting keypad.
 /// </summary>
 public sealed class WootingKeypadRGBDeviceInfo : WootingRGBDeviceInfo
 {
