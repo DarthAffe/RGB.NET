@@ -197,6 +197,73 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ASecondExclusiveProviderConnectsOnceTheFirstStopped()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider first = new(Options(time)) { Present = [new("a")], IsExclusive = true };
+        await using TestDeviceProvider second = new(Options(time)) { Present = [new("b")], IsExclusive = true };
+        Assert.AreEqual(ProviderState.Ready, (await first.StartAsync()).State);
+
+        ProviderStartResult result = await second.StartAsync();
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.AreEqual(ProviderProblemKind.ServiceUnavailable, result.Problems.Single().Kind);
+        Assert.IsInstanceOfType<RGBDeviceException>(result.Problems.Single().Exception);
+        Assert.AreEqual(0, second.ConnectCount);
+
+        await first.StopAsync();
+        await TestTime.AdvanceUntilAsync(time, STEP, () => second.Devices.Length == 1);
+        Assert.AreEqual(ProviderState.Ready, second.State);
+        Assert.AreEqual(1, second.ConnectCount);
+
+        await second.StopAsync();
+        Assert.AreEqual(ProviderState.Ready, (await first.StartAsync()).State);
+        Assert.AreEqual(2, first.ConnectCount);
+    }
+
+    [TestMethod]
+    public async Task AFailedConnectReleasesTheExclusiveSession()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider first = new(Options(time, options => options.SessionRetry.Enabled = false)) { IsExclusive = true };
+        await using TestDeviceProvider second = new(Options(time)) { Present = [new("b")], IsExclusive = true };
+        first.Connect = _ => throw new InvalidOperationException("Service not running.");
+
+        Assert.AreEqual(ProviderState.Unavailable, (await first.StartAsync()).State);
+
+        Assert.AreEqual(ProviderState.Ready, (await second.StartAsync()).State);
+    }
+
+    [TestMethod]
+    public async Task ALostExclusiveSessionCanBeTakenWhileItsProviderReconnects()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider first = new(Options(time)) { Present = [new("a")], IsExclusive = true };
+        await using TestDeviceProvider second = new(Options(time)) { Present = [new("b")], IsExclusive = true };
+        await first.StartAsync();
+
+        first.LoseSession();
+        await TestTime.WaitUntilAsync(() => first.State == ProviderState.Lost);
+        Assert.AreEqual(ProviderState.Ready, (await second.StartAsync()).State);
+
+        await TestTime.AdvanceUntilAsync(time, STEP, () => first.State == ProviderState.Unavailable);
+        Assert.AreEqual(1, first.ConnectCount);
+    }
+
+    [TestMethod]
+    public async Task ExclusiveSessionsArePerProviderType()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider first = new(Options(time)) { Present = [new("a")], IsExclusive = true };
+        await using ExclusiveProvider other = new(Options(time));
+        await using TestDeviceProvider shared = new(Options(time)) { Present = [new("b")] };
+
+        Assert.AreEqual(ProviderState.Ready, (await first.StartAsync()).State);
+        Assert.AreEqual(ProviderState.Ready, (await other.StartAsync()).State);
+        Assert.AreEqual(ProviderState.Ready, (await shared.StartAsync()).State);
+    }
+
+    [TestMethod]
     public async Task ProviderCanBeStartedAgainAfterAFailedSessionEnded()
     {
         await using TestDeviceProvider provider = new(Options(new FakeTimeProvider(), options => options.SessionRetry.Enabled = false)) { Present = [new("a")] };
@@ -583,6 +650,15 @@ public class RGBDeviceProviderTest
         protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
         protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
         protected override IDeviceWatcher<TestDescriptor> CreateWatcher() => throw new NotSupportedException();
+        protected override RGBDevice CreateDevice(TestDescriptor descriptor) => throw new NotSupportedException();
+    }
+
+    private sealed class ExclusiveProvider(RGBDeviceProviderOptions options) : RGBDeviceProvider<RGBDeviceProviderOptions, TestDescriptor>("Exclusive", options)
+    {
+        protected override bool IsExclusivePerProcess => true;
+        protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+        protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+        protected override IDeviceWatcher<TestDescriptor> CreateWatcher() => new ChannelWatcher<TestDescriptor>(_ => ValueTask.FromResult(ImmutableArray<TestDescriptor>.Empty));
         protected override RGBDevice CreateDevice(TestDescriptor descriptor) => throw new NotSupportedException();
     }
 

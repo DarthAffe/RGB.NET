@@ -59,6 +59,9 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
     /// </remarks>
     public override bool SupportsControlHandoff => true;
 
+    /// <inheritdoc />
+    protected override bool IsExclusivePerProcess => true;
+
     /// <summary>
     /// Gets the details of the last connected SDK-session, <c>null</c> if the provider never connected.
     /// </summary>
@@ -86,27 +89,17 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
     /// <inheritdoc />
     protected override async ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        CorsairDeviceProvider? owner = Interlocked.CompareExchange(ref _sessionOwner, this, null);
-        if ((owner != null) && (owner != this)) throw new RGBDeviceException("Another CorsairDeviceProvider is connected to iCUE. The SDK supports only one session per process.");
-
         // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
         _CUESDK? current = _sdk;
-        _CUESDK sdk;
-        try
-        {
-            sdk = (current != null) && (current.Library == Library) ? current : new _CUESDK(Library);
-        }
-        catch
-        {
-            Interlocked.CompareExchange(ref _sessionOwner, null, this);
-            throw;
-        }
+        _CUESDK sdk = (current != null) && (current.Library == Library) ? current : new _CUESDK(Library);
         _sdk = sdk;
 
         TaskCompletionSource connecting = new(TaskCreationOptions.RunContinuationsAsynchronously);
         _connecting = connecting;
         _isConnected = false;
 
+        // no other provider is connected while this one connects, so the callbacks can go to it
+        Volatile.Write(ref _sessionOwner, this);
         try
         {
             CorsairError error = Connect(sdk);

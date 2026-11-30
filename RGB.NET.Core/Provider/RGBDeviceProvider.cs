@@ -88,6 +88,13 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     protected virtual TimeSpan DefaultMinUpdateInterval => TimeSpan.Zero;
 
+    /// <summary>
+    /// Gets a value indicating whether the SDK allows only one session per process.
+    /// If it does, only one provider of this type is connected at a time. The connect of another one fails before <see cref="ConnectSessionAsync"/>
+    /// and is retried as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>, so it connects once the first one stopped.
+    /// </summary>
+    protected virtual bool IsExclusivePerProcess => false;
+
     #endregion
 
     #region Events
@@ -134,6 +141,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// <remarks>
     /// An exception means the session isn't available and the start is retried as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>. The provider has to clean up a failed connect itself,
     /// <see cref="DisconnectSessionAsync"/> is only called after a successful one.
+    /// If <see cref="IsExclusivePerProcess"/> is <c>true</c> no other provider of this type is connected while it runs.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the connect.</param>
     protected abstract ValueTask ConnectSessionAsync(CancellationToken cancellationToken);
@@ -408,6 +416,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         try
         {
+            // taken before the SDK is loaded, the other provider might be using it
+            if (IsExclusivePerProcess && !ExclusiveSessions.TryAcquire(this))
+                throw new RGBDeviceException($"Another {GetType().Name} is connected. Its SDK supports only one session per process.");
+
             OnConnecting();
             await ConnectSessionAsync(stopToken).ConfigureAwait(false);
             _isSessionConnected = true;
@@ -427,6 +439,11 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 Logger.SessionConnectFailedAgain(ex, Name, previousFailures + 1);
 
             return new ProviderProblem(null, kind, $"The provider '{Name}' couldn't connect its session: {ex.Message}", ex);
+        }
+        finally
+        {
+            if (!_isSessionConnected)
+                ExclusiveSessions.Release(this);
         }
     }
 
@@ -843,6 +860,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         {
             Logger.SessionDisconnectFailed(ex, Name);
         }
+
+        ExclusiveSessions.Release(this);
     }
 
     /// <inheritdoc />

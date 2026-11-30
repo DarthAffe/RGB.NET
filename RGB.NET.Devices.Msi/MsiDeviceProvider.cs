@@ -36,13 +36,13 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
 
     #region Properties & Fields
 
-    // the provider holding the connection of the process
-    private static MsiDeviceProvider? _sessionOwner;
-
     private volatile _MsiSDK? _sdk;
 
     /// <inheritdoc />
     protected override NativeLibraryCandidates LibraryCandidates => LIBRARY_CANDIDATES;
+
+    /// <inheritdoc />
+    protected override bool IsExclusivePerProcess => true;
 
     #endregion
 
@@ -64,27 +64,15 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        MsiDeviceProvider? owner = Interlocked.CompareExchange(ref _sessionOwner, this, null);
-        if ((owner != null) && (owner != this)) throw new RGBDeviceException("Another MsiDeviceProvider is connected to the Mystic Light SDK. The SDK supports only one connection per process.");
+        // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+        _MsiSDK? sdk = _sdk;
+        if (sdk?.Library != Library)
+            sdk = new _MsiSDK(Library);
 
-        try
-        {
-            // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
-            _MsiSDK? sdk = _sdk;
-            if (sdk?.Library != Library)
-                sdk = new _MsiSDK(Library);
+        int result = sdk.Initialize();
+        if (result != _MsiSDK.MLAPI_OK) throw sdk.CreateException(result, "Initializing the Mystic Light SDK failed.");
 
-            int result = sdk.Initialize();
-            if (result != _MsiSDK.MLAPI_OK) throw sdk.CreateException(result, "Initializing the Mystic Light SDK failed.");
-
-            _sdk = sdk;
-        }
-        catch
-        {
-            Interlocked.CompareExchange(ref _sessionOwner, null, this);
-            throw;
-        }
-
+        _sdk = sdk;
         return ValueTask.CompletedTask;
     }
 
@@ -92,11 +80,7 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
     /// <remarks>
     /// The SDK has no disconnect, the connection ends when the library is freed.
     /// </remarks>
-    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
-    {
-        Interlocked.CompareExchange(ref _sessionOwner, null, this);
-        return ValueTask.CompletedTask;
-    }
+    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <inheritdoc />
     protected override IDeviceWatcher<MsiDeviceDescriptor> CreateWatcher() => new EnumerateOnceWatcher<MsiDeviceDescriptor>(EnumerateAsync);

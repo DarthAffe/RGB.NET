@@ -32,6 +32,7 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
     public RGBDeviceProviderOptions CurrentOptions => Options;
 
     public bool SupportsHandoff { get; set; }
+    public bool IsExclusive { get; set; }
     public Func<ValueTask> OnRelease { get; set; }
     public Func<ValueTask> OnResume { get; set; }
 
@@ -47,6 +48,7 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
         return PassResult;
     }
     public override bool SupportsControlHandoff => SupportsHandoff;
+    protected override bool IsExclusivePerProcess => IsExclusive;
 
     protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
     {

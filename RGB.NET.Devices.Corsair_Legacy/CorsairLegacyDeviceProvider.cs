@@ -39,13 +39,13 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
 
     #region Properties & Fields
 
-    // the provider holding the connection of the process
-    private static CorsairLegacyDeviceProvider? _sessionOwner;
-
     private volatile _CUESDK? _sdk;
 
     /// <inheritdoc />
     protected override NativeLibraryCandidates LibraryCandidates => LIBRARY_CANDIDATES;
+
+    /// <inheritdoc />
+    protected override bool IsExclusivePerProcess => true;
 
     /// <summary>
     /// Gets the protocol details of the last successful handshake with CUE, <c>null</c> if the provider never connected.
@@ -72,39 +72,27 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        CorsairLegacyDeviceProvider? owner = Interlocked.CompareExchange(ref _sessionOwner, this, null);
-        if ((owner != null) && (owner != this)) throw new RGBDeviceException("Another CorsairLegacyDeviceProvider is connected to CUE. The SDK supports only one connection per process.");
+        // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+        _CUESDK? sdk = _sdk;
+        if (sdk?.Library != Library)
+            sdk = new _CUESDK(Library);
 
-        try
-        {
-            // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
-            _CUESDK? sdk = _sdk;
-            if (sdk?.Library != Library)
-                sdk = new _CUESDK(Library);
+        _CorsairProtocolDetails nativeDetails = sdk.PerformProtocolHandshake();
+        CorsairError error = sdk.GetLastError();
+        if (error != CorsairError.Success) throw new CUEException(error, "The protocol handshake with CUE failed.");
 
-            _CorsairProtocolDetails nativeDetails = sdk.PerformProtocolHandshake();
-            CorsairError error = sdk.GetLastError();
-            if (error != CorsairError.Success) throw new CUEException(error, "The protocol handshake with CUE failed.");
+        CorsairProtocolDetails details = new(nativeDetails);
+        if (details.BreakingChanges)
+            throw new RGBDeviceException("The SDK currently used isn't compatible with the installed version of CUE.\r\n"
+                                       + $"CUE-Version: {details.ServerVersion} (Protocol {details.ServerProtocolVersion})\r\n"
+                                       + $"SDK-Version: {details.SdkVersion} (Protocol {details.SdkProtocolVersion})");
 
-            CorsairProtocolDetails details = new(nativeDetails);
-            if (details.BreakingChanges)
-                throw new RGBDeviceException("The SDK currently used isn't compatible with the installed version of CUE.\r\n"
-                                           + $"CUE-Version: {details.ServerVersion} (Protocol {details.ServerProtocolVersion})\r\n"
-                                           + $"SDK-Version: {details.SdkVersion} (Protocol {details.SdkProtocolVersion})");
+        ProtocolDetails = details;
 
-            ProtocolDetails = details;
+        if (!sdk.SetLayerPriority(LAYER_PRIORITY))
+            Logger.LayerPriorityNotSet(Name, sdk.GetLastError());
 
-            if (!sdk.SetLayerPriority(LAYER_PRIORITY))
-                Logger.LayerPriorityNotSet(Name, sdk.GetLastError());
-
-            _sdk = sdk;
-        }
-        catch
-        {
-            Interlocked.CompareExchange(ref _sessionOwner, null, this);
-            throw;
-        }
-
+        _sdk = sdk;
         return ValueTask.CompletedTask;
     }
 
@@ -112,11 +100,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
     /// <remarks>
     /// The SDK has no disconnect, the connection ends when the library is freed.
     /// </remarks>
-    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
-    {
-        Interlocked.CompareExchange(ref _sessionOwner, null, this);
-        return ValueTask.CompletedTask;
-    }
+    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <inheritdoc />
     protected override IDeviceWatcher<CorsairDeviceDescriptor> CreateWatcher() => new EnumerateOnceWatcher<CorsairDeviceDescriptor>(EnumerateAsync);

@@ -25,14 +25,17 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
 {
     #region Properties & Fields
 
-    // the provider holding the control over the devices
-    private static AsusDeviceProvider? _sessionOwner;
-
     private volatile IAuraSdk2? _sdk;
     private IAuraSyncDeviceCollection? _devices; //HACK DarthAffe 05.04.2021: Due to some researches this might fix the access violation in the asus-sdk
 
     /// <inheritdoc />
     public override bool SupportsControlHandoff => true;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The control over the devices belongs to one provider.
+    /// </remarks>
+    protected override bool IsExclusivePerProcess => true;
 
     #endregion
 
@@ -54,23 +57,11 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        AsusDeviceProvider? owner = Interlocked.CompareExchange(ref _sessionOwner, this, null);
-        if ((owner != null) && (owner != this)) throw new RGBDeviceException("Another AsusDeviceProvider has the control over the Aura devices.");
+        // ReSharper disable once SuspiciousTypeConversion.Global
+        IAuraSdk2 sdk = (IAuraSdk2)new AuraSdk();
+        sdk.SwitchMode();
 
-        try
-        {
-            // ReSharper disable once SuspiciousTypeConversion.Global
-            IAuraSdk2 sdk = (IAuraSdk2)new AuraSdk();
-            sdk.SwitchMode();
-
-            _sdk = sdk;
-        }
-        catch
-        {
-            Interlocked.CompareExchange(ref _sessionOwner, null, this);
-            throw;
-        }
-
+        _sdk = sdk;
         return ValueTask.CompletedTask;
     }
 
@@ -84,7 +75,6 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
         try { sdk?.ReleaseControl(0); }
         catch { /* at least we tried */ }
 
-        Interlocked.CompareExchange(ref _sessionOwner, null, this);
         return ValueTask.CompletedTask;
     }
 

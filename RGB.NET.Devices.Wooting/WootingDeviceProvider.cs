@@ -36,9 +36,6 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
 
     #region Properties & Fields
 
-    // the provider holding the SDK of the process
-    private static WootingDeviceProvider? _sessionOwner;
-
     private volatile _WootingSDK? _sdk;
 
     /// <inheritdoc />
@@ -46,6 +43,9 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
 
     /// <inheritdoc />
     public override bool SupportsControlHandoff => true;
+
+    /// <inheritdoc />
+    protected override bool IsExclusivePerProcess => true;
 
     #endregion
 
@@ -67,25 +67,13 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        WootingDeviceProvider? owner = Interlocked.CompareExchange(ref _sessionOwner, this, null);
-        if ((owner != null) && (owner != this)) throw new RGBDeviceException("Another WootingDeviceProvider is using the Wooting SDK. The SDK supports only one user per process.");
+        // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+        _WootingSDK? sdk = _sdk;
+        if (sdk?.Library != Library)
+            sdk = new _WootingSDK(Library);
 
-        try
-        {
-            // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
-            _WootingSDK? sdk = _sdk;
-            if (sdk?.Library != Library)
-                sdk = new _WootingSDK(Library);
-
-            sdk.Connect();
-            _sdk = sdk;
-        }
-        catch
-        {
-            Interlocked.CompareExchange(ref _sessionOwner, null, this);
-            throw;
-        }
-
+        sdk.Connect();
+        _sdk = sdk;
         return ValueTask.CompletedTask;
     }
 
@@ -95,15 +83,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     /// </remarks>
     protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
     {
-        try
-        {
-            _sdk?.Close();
-        }
-        finally
-        {
-            Interlocked.CompareExchange(ref _sessionOwner, null, this);
-        }
-
+        _sdk?.Close();
         return ValueTask.CompletedTask;
     }
 

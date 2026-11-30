@@ -33,9 +33,6 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
 
     #region Properties & Fields
 
-    // the provider holding the SDK of the process
-    private static CoolerMasterDeviceProvider? _sessionOwner;
-
     private volatile _CoolerMasterSDK? _sdk;
 
     // the SDK switches the control per device index; a device replaced by a new one is disposed after the new one took the control, so the devices are counted
@@ -48,6 +45,9 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
 
     /// <inheritdoc />
     public override bool SupportsControlHandoff => true;
+
+    /// <inheritdoc />
+    protected override bool IsExclusivePerProcess => true;
 
     #endregion
 
@@ -69,26 +69,14 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        CoolerMasterDeviceProvider? owner = Interlocked.CompareExchange(ref _sessionOwner, this, null);
-        if ((owner != null) && (owner != this)) throw new RGBDeviceException("Another CoolerMasterDeviceProvider is using the Cooler Master SDK. The SDK supports only one user per process.");
+        // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+        _CoolerMasterSDK? sdk = _sdk;
+        if (sdk?.Library != Library)
+            sdk = new _CoolerMasterSDK(Library);
 
-        try
-        {
-            // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
-            _CoolerMasterSDK? sdk = _sdk;
-            if (sdk?.Library != Library)
-                sdk = new _CoolerMasterSDK(Library);
+        if (sdk.GetSdkVersion() <= 0) throw new RGBDeviceException("The Cooler Master SDK reported no version.");
 
-            if (sdk.GetSdkVersion() <= 0) throw new RGBDeviceException("The Cooler Master SDK reported no version.");
-
-            _sdk = sdk;
-        }
-        catch
-        {
-            Interlocked.CompareExchange(ref _sessionOwner, null, this);
-            throw;
-        }
-
+        _sdk = sdk;
         return ValueTask.CompletedTask;
     }
 
@@ -102,7 +90,6 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
         lock (_controlLock)
             _isControlReleased = false;
 
-        Interlocked.CompareExchange(ref _sessionOwner, null, this);
         return ValueTask.CompletedTask;
     }
 
