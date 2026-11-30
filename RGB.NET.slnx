@@ -5,6 +5,7 @@
   <Folder Name="/Devices/">
     <Project Path="RGB.NET.Devices.Corsair/RGB.NET.Devices.Corsair.csproj" />
     <Project Path="RGB.NET.Devices.Debug/RGB.NET.Devices.Debug.csproj" />
+    <Project Path="RGB.NET.Devices.DMX/RGB.NET.Devices.DMX.csproj" />
     <Project Path="RGB.NET.Devices.Logitech/RGB.NET.Devices.Logitech.csproj" />
     <Project Path="RGB.NET.Devices.OpenRGB/RGB.NET.Devices.OpenRGB.csproj" />
     <Project Path="RGB.NET.Devices.PicoPi/RGB.NET.Devices.PicoPi.csproj" />

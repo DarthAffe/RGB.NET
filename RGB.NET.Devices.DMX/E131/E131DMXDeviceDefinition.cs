@@ -1,97 +1,150 @@
-﻿// ReSharper disable AutoPropertyCanBeMadeGetOnly.Global
+﻿// ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
-// ReSharper disable MemberCanBePrivate.Global
 
 using System;
 using System.Collections.Generic;
-using System.Linq;
+using System.Collections.Immutable;
 using RGB.NET.Core;
 
 namespace RGB.NET.Devices.DMX.E131;
 
 /// <summary>
-/// Represents the data used to create a E1.31 DMX-device.
+/// Represents the configuration of a device controlled through E1.31 (sACN).
 /// </summary>
-public sealed class E131DMXDeviceDefinition : IDMXDeviceDefinition
+/// <remarks>
+/// Several devices can share a universe, as long as they don't share channels. A universe is sent as one packet with all its devices.
+/// </remarks>
+/// <param name="hostname">The host name or IP address of the receiver.</param>
+public sealed class E131DMXDeviceDefinition(string hostname)
 {
-    #region Properties & Fields
+    #region Constants
 
     /// <summary>
-    /// Gets or sets the hostname of the device.
+    /// The port E1.31-receivers listen on by default.
     /// </summary>
-    public string Hostname { get; set; }
+    public const int DEFAULT_PORT = 5568;
 
     /// <summary>
-    /// Gets or sets the port to device is listening to.
+    /// The highest universe.
     /// </summary>
-    public int Port { get; set; } = 5568;
+    public const int MAX_UNIVERSE = 63999;
 
-    /// <summary>
-    /// Gets or sets the <see cref="RGBDeviceType" /> of the device.
-    /// </summary>
-    public RGBDeviceType DeviceType { get; set; } = RGBDeviceType.Unknown;
-
-    /// <summary>
-    /// Gets or sets the manufacturer of the device.
-    /// </summary>
-    public string Manufacturer { get; set; } = "Unknown";
-
-    /// <summary>
-    /// Gets or sets the model name of the device.
-    /// </summary>
-    public string Model { get; set; } = "Generic DMX-Device";
-
-    /// <summary>
-    /// Gets or sets the CID of the device (null will generate a random CID)
-    /// </summary>
-    // ReSharper disable once InconsistentNaming
-    public byte[]? CID { get; set; }
-
-    /// <summary>
-    /// Gets or sets the universe the device belongs to.
-    /// </summary>
-    public short Universe { get; set; } = 1;
-
-    /// <summary>
-    /// Gets or sets the led-mappings used to create the device.
-    /// </summary>
-    public Dictionary<LedId, List<(int channel, Func<Color, byte> getValueFunc)>> Leds { get; } = [];
-
-    /// <summary>
-    /// The time in ms after which the device is updated even if no changes are made in the meantime to prevent the target from timing out or similar problems.
-    /// To disable heartbeats leave it at 0.
-    /// </summary>
-    public int HeartbeatTimer { get; set; } = 0;
+    private static readonly Func<Color, byte> RED = color => color.R8;
+    private static readonly Func<Color, byte> GREEN = color => color.G8;
+    private static readonly Func<Color, byte> BLUE = color => color.B8;
 
     #endregion
 
-    #region Constructors
+    #region Properties & Fields
+
+    private readonly List<E131Led> _leds = [];
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="E131DMXDeviceDefinition" /> class.
+    /// Gets the host name or IP address of the receiver.
     /// </summary>
-    /// <param name="hostname">The hostname of the device.</param>
-    public E131DMXDeviceDefinition(string hostname)
-    {
-        this.Hostname = hostname;
-    }
+    public string Hostname { get; } = hostname;
+
+    /// <summary>
+    /// Gets the port the receiver listens on.
+    /// </summary>
+    public int Port { get; init; } = DEFAULT_PORT;
+
+    /// <summary>
+    /// Gets the universe of the device, from 1 to <see cref="MAX_UNIVERSE"/>.
+    /// </summary>
+    public int Universe { get; init; } = 1;
+
+    /// <summary>
+    /// Gets the <see cref="RGBDeviceType" /> of the device.
+    /// </summary>
+    public RGBDeviceType DeviceType { get; init; } = RGBDeviceType.Unknown;
+
+    /// <summary>
+    /// Gets the manufacturer of the device.
+    /// </summary>
+    public string Manufacturer { get; init; } = "Unknown";
+
+    /// <summary>
+    /// Gets the model of the device.
+    /// </summary>
+    public string Model { get; init; } = "Generic DMX-Device";
+
+    /// <summary>
+    /// Gets the LEDs of the device in the order they were added.
+    /// </summary>
+    internal IReadOnlyList<E131Led> Leds => _leds;
 
     #endregion
 
     #region Methods
 
     /// <summary>
-    /// Adds a led-mapping to the device.
+    /// Adds a LED to the device. A LED that was already added is replaced.
     /// </summary>
-    /// <param name="id">The <see cref="LedId" /> used to identify the led.</param>
-    /// <param name="channels">The channels the led is using and a function mapping parts of the color to them.</param>
-    public void AddLed(LedId id, params (int channel, Func<Color, byte> getValueFunc)[] channels) => Leds[id] = channels.ToList();
+    /// <param name="id">The id of the LED.</param>
+    /// <param name="channels">The channels of the LED from 0 to 511, channel 0 being the first DMX channel, and the functions getting their value from the color of the LED.</param>
+    /// <exception cref="ArgumentException">No channel is specified, a channel is outside of the universe or a function is <c>null</c>.</exception>
+    public void AddLed(LedId id, params ReadOnlySpan<(int channel, Func<Color, byte> getValue)> channels)
+    {
+        if (channels.IsEmpty) throw new ArgumentException("A LED needs at least one channel.", nameof(channels));
 
-    #endregion
+        ImmutableArray<E131Channel>.Builder mappings = ImmutableArray.CreateBuilder<E131Channel>(channels.Length);
+        foreach ((int channel, Func<Color, byte> getValue) in channels)
+        {
+            if ((channel < 0) || (channel >= E131Packet.CHANNEL_COUNT)) throw new ArgumentOutOfRangeException(nameof(channels), channel, $"Channels need to be between 0 and {E131Packet.CHANNEL_COUNT - 1}.");
+            if (getValue == null) throw new ArgumentException("The function getting the value of a channel can't be null.", nameof(channels));
 
-    #region Factory
+            mappings.Add(new E131Channel(channel, getValue));
+        }
 
-    //TODO DarthAffe 18.02.2018: Add factory-methods.
+        E131Led led = new(id, mappings.MoveToImmutable());
+        int index = _leds.FindIndex(x => x.Id == id);
+        if (index >= 0)
+            _leds[index] = led;
+        else
+            _leds.Add(led);
+    }
+
+    /// <summary>
+    /// Adds a LED with a channel for red, green and blue to the device. A LED that was already added is replaced.
+    /// </summary>
+    /// <param name="id">The id of the LED.</param>
+    /// <param name="redChannel">The channel of red from 0 to 511, channel 0 being the first DMX channel.</param>
+    /// <param name="greenChannel">The channel of green from 0 to 511.</param>
+    /// <param name="blueChannel">The channel of blue from 0 to 511.</param>
+    /// <exception cref="ArgumentException">A channel is outside of the universe.</exception>
+    public void AddLed(LedId id, int redChannel, int greenChannel, int blueChannel)
+        => AddLed(id, (redChannel, RED), (greenChannel, GREEN), (blueChannel, BLUE));
+
+    /// <summary>
+    /// Checks the configuration.
+    /// </summary>
+    /// <exception cref="ArgumentException">The configuration is invalid.</exception>
+    internal void Validate()
+    {
+        if (string.IsNullOrWhiteSpace(Hostname) || (Uri.CheckHostName(Hostname) == UriHostNameType.Unknown)) throw Invalid($"'{Hostname}' isn't a host name or IP address.");
+        if ((Port <= 0) || (Port > ushort.MaxValue)) throw Invalid($"The port {Port} of '{Hostname}' is invalid.");
+        if ((Universe < 1) || (Universe > MAX_UNIVERSE)) throw Invalid($"The universe {Universe} of '{Hostname}' needs to be between 1 and {MAX_UNIVERSE}.");
+        if (Manufacturer == null) throw Invalid($"{nameof(Manufacturer)} can't be null.");
+        if (Model == null) throw Invalid($"{nameof(Model)} can't be null.");
+        if (_leds.Count == 0) throw Invalid($"The device '{Model}' at '{Hostname}' has no LEDs.");
+    }
+
+    private static ArgumentException Invalid(string message) => new($"Invalid provider options: {message}");
 
     #endregion
 }
+
+/// <summary>
+/// Represents a LED of a <see cref="E131DMXDeviceDefinition"/>.
+/// </summary>
+/// <param name="Id">The id of the LED.</param>
+/// <param name="Channels">The channels of the LED.</param>
+internal sealed record E131Led(LedId Id, ImmutableArray<E131Channel> Channels);
+
+/// <summary>
+/// Represents a channel of a LED.
+/// </summary>
+/// <param name="Channel">The channel from 0 to 511.</param>
+/// <param name="GetValue">The function getting the value of the channel from the color of the LED.</param>
+internal readonly record struct E131Channel(int Channel, Func<Color, byte> GetValue);

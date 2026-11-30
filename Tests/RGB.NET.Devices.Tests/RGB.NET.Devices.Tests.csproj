@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\RGB.NET.Devices.Corsair\RGB.NET.Devices.Corsair.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.DMX\RGB.NET.Devices.DMX.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Logitech\RGB.NET.Devices.Logitech.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.OpenRGB\RGB.NET.Devices.OpenRGB.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.PicoPi\RGB.NET.Devices.PicoPi.csproj" />

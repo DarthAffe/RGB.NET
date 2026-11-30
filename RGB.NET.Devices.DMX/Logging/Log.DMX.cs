@@ -1,0 +1,10 @@
+using System;
+using Microsoft.Extensions.Logging;
+
+namespace RGB.NET.Devices.DMX;
+
+internal static partial class Log
+{
+    [LoggerMessage(EventId = 10000, Level = LogLevel.Information, Message = "Provider '{Provider}' can't resolve the E1.31 receiver '{Hostname}'. It's checked again with every poll.")]
+    public static partial void ReceiverUnresolved(this ILogger logger, Exception exception, string provider, string hostname);
+}
