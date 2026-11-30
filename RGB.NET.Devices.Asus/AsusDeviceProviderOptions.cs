@@ -1,0 +1,50 @@
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+using RGB.NET.Core;
+
+namespace RGB.NET.Devices.Asus;
+
+/// <summary>
+/// Represents the options of the <see cref="AsusDeviceProvider"/>.
+/// </summary>
+public sealed class AsusDeviceProviderOptions : RGBDeviceProviderOptions
+{
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets or sets the extra LED mappings of keyboards. The first one whose regex matches the model of a keyboard adds its LEDs to it.
+    /// <para>Note: These LED mappings are based on the indices of the lights of the keyboard.</para>
+    /// </summary>
+    public List<AsusKeyboardExtraMapping> KeyboardExtraLedMappings { get; set; } =
+    [
+        new(new Regex("(ROG Zephyrus Duo 15).*?"), LedMappings.ROGZephyrusDuo15),
+        new(new Regex("(ROG Strix G513QM).*?"), LedMappings.ROGStrixG15)
+    ];
+
+    #endregion
+
+    #region Methods
+
+    /// <inheritdoc />
+    protected override RGBDeviceProviderOptions Clone()
+    {
+        AsusDeviceProviderOptions clone = (AsusDeviceProviderOptions)base.Clone();
+        clone.KeyboardExtraLedMappings = KeyboardExtraLedMappings == null ? null! : [.. KeyboardExtraLedMappings];
+        return clone;
+    }
+
+    /// <inheritdoc />
+    protected override void Validate()
+    {
+        base.Validate();
+
+        if (KeyboardExtraLedMappings == null) throw new ArgumentException($"Invalid provider options: {nameof(KeyboardExtraLedMappings)} can't be null.");
+
+        foreach (AsusKeyboardExtraMapping mapping in KeyboardExtraLedMappings)
+            if ((mapping?.Regex == null) || (mapping.LedMapping == null))
+                throw new ArgumentException($"Invalid provider options: {nameof(KeyboardExtraLedMappings)} can't contain null.");
+    }
+
+    #endregion
+}

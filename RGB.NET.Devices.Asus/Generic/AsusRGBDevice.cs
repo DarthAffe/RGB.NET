@@ -1,24 +1,67 @@
-﻿using RGB.NET.Core;
+﻿using System.Collections.Immutable;
+using System.Linq;
+using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Asus;
 
-/// <inheritdoc cref="AbstractRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="RGBDevice{AsusRGBDeviceInfo,AsusLedKey}" />
+/// <inheritdoc cref="IAsusRGBDevice" />
 /// <summary>
-/// Represents a generic Asus-device. (keyboard, mouse, headset, mousepad).
+/// Represents a generic Asus-device. (keyboard, mouse, headset, mainboard).
 /// </summary>
-public abstract class AsusRGBDevice<TDeviceInfo> : AbstractRGBDevice<TDeviceInfo>, IAsusRGBDevice
-    where TDeviceInfo : AsusRGBDeviceInfo
+public abstract class AsusRGBDevice : RGBDevice<AsusRGBDeviceInfo, AsusLedKey>, IAsusRGBDevice
 {
+    #region Properties & Fields
+
+    private readonly ImmutableArray<(LedId id, AsusLedKey key)> _leds;
+    private readonly LedMapping<AsusLedKey> _ledMapping;
+    private readonly Size _ledSize;
+
+    #endregion
+
     #region Constructors
 
+    private protected AsusRGBDevice(AsusDeviceDescriptor descriptor, AsusRGBDeviceInfo info, AsusUpdateQueue queue)
+        : base(descriptor.Id, info, queue)
+    {
+        this._leds = descriptor.Leds;
+        this._ledMapping = descriptor.LedMapping;
+        this._ledSize = descriptor.LedSize;
+    }
+
+    #endregion
+
+    #region Methods
+
     /// <summary>
-    /// Initializes a new instance of the <see cref="AsusRGBDevice{TDeviceInfo}"/> class.
+    /// Lets this device write to the SDK-device of the specified description, if it's the same kind of device with the same LEDs.
     /// </summary>
-    /// <param name="info">The generic information provided by Asus for the device.</param>
-    /// <param name="updateTrigger">The update trigger used to update this device.</param>
-    protected AsusRGBDevice(TDeviceInfo info, IDeviceUpdateTrigger updateTrigger)
-        : base(info, new AsusUpdateQueue(updateTrigger, info.Device))
-    { }
+    /// <param name="descriptor">The description of the device.</param>
+    /// <returns><c>true</c> if the device writes to the new SDK-device; otherwise, <c>false</c>.</returns>
+    internal bool TryRebind(AsusDeviceDescriptor descriptor)
+    {
+        if ((DeviceInfo.AsusDeviceType != descriptor.AsusDeviceType)
+         || (DeviceInfo.Model != descriptor.Model)
+         || !_leds.SequenceEqual(descriptor.Leds))
+            return false;
+
+        ((AsusUpdateQueue)Queue).Bind(descriptor);
+        return true;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The SDK reports no positions, so the LEDs are placed in a row.
+    /// </remarks>
+    protected override void InitializeLeds(LedCollection.Builder leds)
+    {
+        for (int i = 0; i < _leds.Length; i++)
+            leds.Add(_leds[i].id, new Point(i * _ledSize.Width, 0), _ledSize);
+    }
+
+    /// <inheritdoc />
+    protected override bool TryResolveKey(LedId id, out AsusLedKey key) => _ledMapping.TryGetValue(id, out key);
 
     #endregion
 }

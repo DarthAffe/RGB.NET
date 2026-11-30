@@ -2,39 +2,17 @@
 
 namespace RGB.NET.Devices.Asus;
 
-/// <inheritdoc cref="AsusRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="AsusRGBDevice" />
 /// <summary>
-/// Represents a Asus headset.
+/// Represents an Asus headset.
 /// </summary>
-public sealed class AsusHeadsetRGBDevice : AsusRGBDevice<AsusRGBDeviceInfo>, IHeadset
+public sealed class AsusHeadsetRGBDevice : AsusRGBDevice, IHeadset
 {
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Asus.AsusHeadsetRGBDevice" /> class.
-    /// </summary>
-    /// <param name="info">The specific information provided by Asus for the headset.</param>
-    /// <param name="updateTrigger">The update trigger used to update this device.</param>
-    internal AsusHeadsetRGBDevice(AsusRGBDeviceInfo info, IDeviceUpdateTrigger updateTrigger)
-        : base(info, updateTrigger)
-    {
-        InitializeLayout();
-    }
-
-    #endregion
-
-    #region Methods
-
-    private void InitializeLayout()
-    {
-        int ledCount = DeviceInfo.Device.Lights.Count;
-        for (int i = 0; i < ledCount; i++)
-            AddLed(LedId.Headset1 + i, new Point(i * 40, 0), new Size(40, 8));
-    }
-
-    /// <inheritdoc />
-    protected override object? GetLedCustomData(LedId ledId) => (int)ledId - (int)LedId.Headset1;
+    internal AsusHeadsetRGBDevice(AsusDeviceDescriptor descriptor, string deviceName, AsusUpdateQueue queue)
+        : base(descriptor, new AsusRGBDeviceInfo(descriptor, deviceName), queue)
+    { }
 
     #endregion
 }

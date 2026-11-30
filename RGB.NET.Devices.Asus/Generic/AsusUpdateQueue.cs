@@ -1,23 +1,33 @@
 ﻿using System;
+using System.Collections.Frozen;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using AuraServiceLib;
 using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Asus;
 
-/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue performing updates for asus devices.
 /// </summary>
-public sealed class AsusUpdateQueue : UpdateQueue
+/// <remarks>
+/// The lights of the device are resolved once and rebound to the ones of the new session after the Aura service was restarted.
+/// </remarks>
+internal sealed class AsusUpdateQueue : UpdateQueue<AsusLedKey>
 {
+    #region Constants
+
+    private const int RPC_E_DISCONNECTED = unchecked((int)0x80010108);
+    private const int RPC_S_SERVER_UNAVAILABLE = unchecked((int)0x800706BA);
+    private const int RPC_S_CALL_FAILED = unchecked((int)0x800706BE);
+    private const int CO_E_OBJNOTCONNECTED = unchecked((int)0x800401FD);
+
+    #endregion
+
     #region Properties & Fields
 
-    private readonly IAuraRgbLight[] _lights;
-
-    /// <summary>
-    /// The device to be updated.
-    /// </summary>
-    private readonly IAuraSyncDevice _device;
+    private volatile Target _target;
 
     #endregion
 
@@ -26,78 +36,102 @@ public sealed class AsusUpdateQueue : UpdateQueue
     /// <summary>
     /// Initializes a new instance of the <see cref="AsusUpdateQueue"/> class.
     /// </summary>
-    /// <param name="updateTrigger">The update trigger used by this queue.</param>
-    /// <param name="device">The SDK-aura-device this device represents.</param>
-    public AsusUpdateQueue(IDeviceUpdateTrigger updateTrigger, IAuraSyncDevice device)
-        : base(updateTrigger)
+    /// <param name="loop">The loop writing this queue.</param>
+    /// <param name="descriptor">The description of the device.</param>
+    internal AsusUpdateQueue(DeviceUpdateLoop loop, AsusDeviceDescriptor descriptor)
+        : base(loop)
     {
-        this._device = device;
-
-        this._lights = new IAuraRgbLight[device.Lights.Count];
-        for (int i = 0; i < device.Lights.Count; i++)
-            _lights[i] = device.Lights[i];
+        _target = Target.Create(descriptor);
     }
 
     #endregion
 
     #region Methods
 
+    /// <summary>
+    /// Writes to the SDK-device of the specified description from now on.
+    /// </summary>
+    /// <param name="descriptor">The description of the device.</param>
+    internal void Bind(AsusDeviceDescriptor descriptor) => _target = Target.Create(descriptor);
+
     /// <inheritdoc />
-    protected override bool Update(ReadOnlySpan<(object key, Color color)> dataSet)
+    protected override UpdateResult Update(in UpdateBatch<AsusLedKey> batch)
     {
+        if (batch.Changed.IsEmpty) return UpdateResult.Ok;
+
+        Target target = _target;
         try
         {
-            if ((_device.Type == (uint)AsusDeviceType.KEYBOARD_RGB) || (_device.Type == (uint)AsusDeviceType.NB_KB_RGB))
+            foreach (LedUpdate<AsusLedKey> update in batch.Changed)
             {
-                if (_device is not IAuraSyncKeyboard keyboard)
-                    return true;
+                if (!target.Lights.TryGetValue(update.Key, out IAuraRgbLight? light)) continue;
 
-                foreach ((object customData, Color value) in dataSet)
-                {
-                    (AsusLedType ledType, int id) = (AsusKeyboardLedCustomData)customData;
-                    if (ledType == AsusLedType.Key)
-                    {
-                        IAuraRgbLight light = keyboard.Key[(ushort)id];
-                        (_, byte r, byte g, byte b) = value.GetRGBBytes();
-                        light.Red = r;
-                        light.Green = g;
-                        light.Blue = b;
-                    }
-                    else
-                    {
-                        IAuraRgbLight light = _lights[id];
-                        (_, byte r, byte g, byte b) = value.GetRGBBytes();
-                        light.Red = r;
-                        light.Green = g;
-                        light.Blue = b;
-                    }
-                }
-            }
-            else
-            {
-                foreach ((object key, Color value) in dataSet)
-                {
-                    int index = (int)key;
-                    IAuraRgbLight light = _lights[index];
-
-                    (_, byte r, byte g, byte b) = value.GetRGBBytes();
-                    light.Red = r;
-                    light.Green = g;
-                    light.Blue = b;
-                }
+                light.Red = update.Color.R8;
+                light.Green = update.Color.G8;
+                light.Blue = update.Color.B8;
             }
 
-            _device.Apply();
-
-            return true;
+            target.Device.Apply();
+            return UpdateResult.Ok;
         }
-        catch (Exception ex)
+        catch (COMException ex)
         {
-            AsusDeviceProvider.Instance.Throw(ex);
+            return GetResult(ex.HResult);
+        }
+    }
+
+    /// <summary>
+    /// Gets the result of a failed write.
+    /// </summary>
+    /// <param name="hResult">The HRESULT of the failed call.</param>
+    /// <returns>The result.</returns>
+    internal static UpdateResult GetResult(int hResult)
+        => hResult switch
+        {
+            // the Aura service is gone or restarted, the SDK has to be created again
+            RPC_E_DISCONNECTED => UpdateResult.SessionLost,
+            RPC_S_SERVER_UNAVAILABLE => UpdateResult.SessionLost,
+            RPC_S_CALL_FAILED => UpdateResult.SessionLost,
+            CO_E_OBJNOTCONNECTED => UpdateResult.SessionLost,
+
+            _ => UpdateResult.Retry
+        };
+
+    #endregion
+
+    private sealed class Target(IAuraSyncDevice device, FrozenDictionary<AsusLedKey, IAuraRgbLight> lights)
+    {
+        #region Properties & Fields
+
+        public IAuraSyncDevice Device { get; } = device;
+        public FrozenDictionary<AsusLedKey, IAuraRgbLight> Lights { get; } = lights;
+
+        #endregion
+
+        #region Methods
+
+        public static Target Create(AsusDeviceDescriptor descriptor)
+        {
+            IAuraSyncDevice device = descriptor.Device ?? throw new InvalidOperationException("The descriptor isn't backed by a device of the ASUS SDK.");
+            IAuraRgbLightCollection lights = device.Lights;
+            IAuraSyncKeyboard? keyboard = null;
+
+            // resolving a light is a call into the SDK, so it's only done once instead of every update
+            Dictionary<AsusLedKey, IAuraRgbLight> resolved = new(descriptor.Leds.Length);
+            foreach ((_, AsusLedKey key) in descriptor.Leds)
+            {
+                if (key.Type == AsusLedType.Key)
+                {
+                    keyboard ??= (IAuraSyncKeyboard)device;
+                    resolved[key] = keyboard.Key[(ushort)key.Id];
+                }
+                else
+                    resolved[key] = lights[key.Id];
+            }
+
+            return new Target(device, resolved.ToFrozenDictionary());
         }
 
-        return false;
+        #endregion
     }
-    
-    #endregion
 }

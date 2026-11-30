@@ -156,7 +156,7 @@ public enum AsusLedId : ushort
 
     // Undocumented
     UNDOCUMENTED_1 = 0x59,
-    UNDOCUMENTED_2 = 0x56,
+    UNDOCUMENTED_2 = KEY_OEM_102,
     UNDOCUMENTED_3 = 0x101,
     UNDOCUMENTED_4 = 0x102,
     UNDOCUMENTED_5 = 0x103,

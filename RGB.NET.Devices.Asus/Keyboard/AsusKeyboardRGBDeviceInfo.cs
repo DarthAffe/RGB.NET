@@ -1,20 +1,13 @@
-﻿using System.Collections.Generic;
-using AuraServiceLib;
-using RGB.NET.Core;
+﻿using RGB.NET.Core;
 
 namespace RGB.NET.Devices.Asus;
 
 /// <summary>
-/// Represents a generic information for a <see cref="T:RGB.NET.Devices.Asus.AsusKeyboardRGBDevice" />.
+/// Represents a generic information for a <see cref="AsusKeyboardRGBDevice" />.
 /// </summary>
 public sealed class AsusKeyboardRGBDeviceInfo : AsusRGBDeviceInfo, IKeyboardDeviceInfo
 {
     #region Properties & Fields
-
-    /// <summary>
-    /// The ASUS SDK returns useless names for notebook keyboards, possibly for others as well.
-    /// </summary>
-    private static readonly List<string> GENERIC_DEVICE_NAMES = ["NotebookKeyboard"];
 
     /// <inheritdoc />
     public KeyboardLayoutType Layout => KeyboardLayoutType.Unknown;
@@ -25,18 +18,13 @@ public sealed class AsusKeyboardRGBDeviceInfo : AsusRGBDeviceInfo, IKeyboardDevi
 
     /// <inheritdoc />
     /// <summary>
-    /// Internal constructor of managed <see cref="T:RGB.NET.Devices.Asus.AsusKeyboardRGBDeviceInfo" />.
+    /// Internal constructor of managed <see cref="AsusKeyboardRGBDeviceInfo" />.
     /// </summary>
-    /// <param name="device">The <see cref="IAuraSyncDevice"/> backing this RGB.NET device.</param>
-    internal AsusKeyboardRGBDeviceInfo(IAuraSyncDevice device)
-        : base(RGBDeviceType.Keyboard, device, GetKeyboardModel(device.Name))
+    /// <param name="descriptor">The description of the keyboard.</param>
+    /// <param name="deviceName">The unique name of the keyboard.</param>
+    internal AsusKeyboardRGBDeviceInfo(AsusDeviceDescriptor descriptor, string deviceName)
+        : base(descriptor, deviceName)
     { }
-
-    #endregion
-
-    #region Methods
-
-    private static string GetKeyboardModel(string deviceName) => GENERIC_DEVICE_NAMES.Contains(deviceName) ? "Asus Keyboard" : deviceName;
 
     #endregion
 }

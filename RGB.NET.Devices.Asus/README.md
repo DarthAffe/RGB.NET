@@ -4,10 +4,14 @@
 This provider follows the default pattern and does not require additional setup.
 
 ```csharp
-surface.Load(AsusDeviceProvider.Instance);
+await surface.AddProviderAsync(new AsusDeviceProvider());
 ```
 
+The devices are read once when the provider starts and again if the Aura service is restarted, so devices plugged in later are found after a restart of the service or the provider.  
+Only one `AsusDeviceProvider` can be started at a time.
+
+Some notebooks have extra lights, like the ones under wide keys. They can be added to the keyboard through `AsusDeviceProviderOptions.KeyboardExtraLedMappings`.
+
 # Required SDK
-This providers requires the `Interop.AuraServiceLib.dll` to be present on the system. Normally this dll is installed with ASUS Aura and registered in the GAC.   
-There are some known issue with this dll missing and it's recommended to pack it with your application. You can get it from your Aura-Installation or get a copy from [https://redist.arge.be/Asus/Interop.AuraServiceLib.dll](https://redist.arge.be/Asus/Interop.AuraServiceLib.dll).   
-If packed it has to be located in a spot that your application is loading runtime dlls from.
+This provider requires the Aura SDK, which is installed with Armoury Crate (or the older Aura Sync).  
+The interop types of `Interop.AuraServiceLib.dll` are embedded into the provider, so the dll doesn't have to be distributed with your application.

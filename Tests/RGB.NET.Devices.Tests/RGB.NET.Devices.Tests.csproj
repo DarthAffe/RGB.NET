@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\RGB.NET.Devices.Asus\RGB.NET.Devices.Asus.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Corsair\RGB.NET.Devices.Corsair.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Corsair_Legacy\RGB.NET.Devices.Corsair_Legacy.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.DMX\RGB.NET.Devices.DMX.csproj" />

@@ -1,8 +1,12 @@
 ﻿// ReSharper disable InconsistentNaming
+#pragma warning disable 1591
 
 namespace RGB.NET.Devices.Asus;
 
-internal enum AsusDeviceType : uint
+/// <summary>
+/// Represents a type of device as known by the ASUS SDK.
+/// </summary>
+public enum AsusDeviceType : uint
 {
     ALL = 0,
     MB_RGB = 0x10000,

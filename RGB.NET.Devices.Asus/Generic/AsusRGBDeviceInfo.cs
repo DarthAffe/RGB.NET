@@ -1,11 +1,10 @@
-﻿using AuraServiceLib;
-using RGB.NET.Core;
+﻿using RGB.NET.Core;
 
 namespace RGB.NET.Devices.Asus;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a generic information for a Corsair-<see cref="T:RGB.NET.Core.IRGBDevice" />.
+/// Represents a generic information for an Asus-<see cref="IRGBDevice" />.
 /// </summary>
 public class AsusRGBDeviceInfo : IRGBDeviceInfo
 {
@@ -23,13 +22,10 @@ public class AsusRGBDeviceInfo : IRGBDeviceInfo
     /// <inheritdoc />
     public string Model { get; }
 
-    /// <inheritdoc />
-    public object? LayoutMetadata { get; set; }
-
     /// <summary>
-    /// Gets the SDK-aura-device this device represents.
+    /// Gets the type of the device as reported by the ASUS SDK.
     /// </summary>
-    public IAuraSyncDevice Device { get; }
+    public AsusDeviceType AsusDeviceType { get; }
 
     #endregion
 
@@ -38,18 +34,15 @@ public class AsusRGBDeviceInfo : IRGBDeviceInfo
     /// <summary>
     /// Internal constructor of managed <see cref="AsusRGBDeviceInfo"/>.
     /// </summary>
-    /// <param name="deviceType">The type of the <see cref="IRGBDevice"/>.</param>
-    /// <param name="device">The <see cref="IAuraSyncDevice"/> backing this RGB.NET device.</param>
-    /// <param name="manufacturer">The manufacturer-name of the <see cref="IRGBDevice"/>.</param>
-    /// <param name="model">The model-name of the <see cref="IRGBDevice"/>.</param>
-    internal AsusRGBDeviceInfo(RGBDeviceType deviceType, IAuraSyncDevice device, string? model = null, string manufacturer = "Asus")
+    /// <param name="descriptor">The description of the device.</param>
+    /// <param name="deviceName">The unique name of the device.</param>
+    internal AsusRGBDeviceInfo(AsusDeviceDescriptor descriptor, string deviceName)
     {
-        this.DeviceType = deviceType;
-        this.Device = device;
-        this.Model = model ?? device.Name;
-        this.Manufacturer = manufacturer;
-
-        DeviceName = DeviceHelper.CreateDeviceName(Manufacturer, Model);
+        this.DeviceType = descriptor.DeviceType;
+        this.DeviceName = deviceName;
+        this.Manufacturer = descriptor.Manufacturer;
+        this.Model = descriptor.Model;
+        this.AsusDeviceType = descriptor.AsusDeviceType;
     }
 
     #endregion

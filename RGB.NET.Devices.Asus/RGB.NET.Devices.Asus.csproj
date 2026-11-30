@@ -8,9 +8,16 @@
     <ProjectReference Include="..\RGB.NET.Core\RGB.NET.Core.csproj" />
   </ItemGroup>
 
+  <!-- the used interop types are compiled into the provider, so the interop dll isn't needed at runtime -->
   <ItemGroup>
     <Reference Include="Interop.AuraServiceLib">
       <HintPath>lib\Interop.AuraServiceLib.dll</HintPath>
+      <EmbedInteropTypes>true</EmbedInteropTypes>
+      <Private>false</Private>
     </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RGB.NET.Devices.Tests" />
   </ItemGroup>
 </Project>

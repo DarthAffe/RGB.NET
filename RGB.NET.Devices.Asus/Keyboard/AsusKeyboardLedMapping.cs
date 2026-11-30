@@ -7,6 +7,13 @@ namespace RGB.NET.Devices.Asus;
 /// </summary>
 public static class LedMappings
 {
+    static LedMappings()
+    {
+        KeyboardMapping.Freeze();
+        ROGZephyrusDuo15.Freeze();
+        ROGStrixG15.Freeze();
+    }
+
     /// <summary>
     /// A LED mapping containing ASUS keyboard LED IDs
     /// </summary>
@@ -172,7 +179,7 @@ public static class LedMappings
     /// ASUS notebooks have extra lights under wide keys like space and backspace, these do not appear as keys on the device.
     /// Instead they only appear in the Lights enumerable, this mapping maps LED IDs to the index of these lights.
     /// </para>
-    /// <para>You may add more of these by further populating <see cref="AsusKeyboardRGBDevice.ExtraLedMappings"/>.</para>
+    /// <para>You may add more of these to <see cref="AsusDeviceProviderOptions.KeyboardExtraLedMappings"/>.</para>
     /// </remarks>
     public static LedMapping<int> ROGZephyrusDuo15 { get; } = new()
     {
@@ -198,7 +205,7 @@ public static class LedMappings
     /// Instead they only appear in the Lights enumerable, this mapping maps the matching keys to the index of these lights.
     /// There are also some keys which do not use the default key scan code mappings for LEDs, and instead rely on lights.
     /// </para>
-    /// <para>You may add more of these by further populating <see cref="AsusKeyboardRGBDevice.ExtraLedMappings"/>.</para>
+    /// <para>You may add more of these to <see cref="AsusDeviceProviderOptions.KeyboardExtraLedMappings"/>.</para>
     /// </remarks>
     public static LedMapping<int> ROGStrixG15 { get; } = new()
     {
