@@ -7,7 +7,7 @@ This provider follows the default pattern and does not require additional setup.
 await surface.AddProviderAsync(new CoolerMasterDeviceProvider());
 ```
 
-Keyboards and mice are supported. The SDK has no device events, so plugged devices are polled.  
+Keyboards and mice are supported. The SDK has no device events, so the devices are enumerated when USB-devices are plugged in or out and every `DeviceWatchOptions.FallbackPollInterval`.  
 The SDK only supports one user per process, so only one `CoolerMasterDeviceProvider` can be started at a time.
 
 # Required SDK

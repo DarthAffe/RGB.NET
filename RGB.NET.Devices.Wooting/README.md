@@ -10,7 +10,7 @@ The `WootingDeviceProvider` uses the native Wooting RGB SDK.
 await surface.AddProviderAsync(new WootingDeviceProvider());
 ```
 
-Keyboards and the UwU RGB are supported. The SDK has no device events, so the devices are polled.  
+Keyboards and the UwU RGB are supported. The SDK has no device events, so the devices are enumerated when USB-devices are plugged in or out and every `DeviceWatchOptions.FallbackPollInterval`.  
 The SDK only looks for devices while none is connected. A device plugged in next to a connected one is found after the provider restarts, or after a write failed, which happens when a device is unplugged while it's written.  
 The SDK only supports one user per process, so only one `WootingDeviceProvider` can be started at a time.
 

@@ -8,6 +8,7 @@ await surface.AddProviderAsync(new CorsairDeviceProvider());
 ```
 
 iCUE needs to be running. The provider connects to it when started and connects again if iCUE is restarted.  
+Devices are found when iCUE reports them or USB-devices are plugged in or out, and every `DeviceWatchOptions.FallbackPollInterval` in case iCUE missed one.  
 Devices connected to a controller, like fans, pumps or LED strips, are loaded as separate devices.
 
 By default the control over the lighting is shared with iCUE. To take exclusive control, set `CorsairDeviceProviderOptions.ExclusiveAccess`:

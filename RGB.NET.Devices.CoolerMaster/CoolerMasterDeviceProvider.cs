@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.CoolerMaster.Native;
+using RGB.NET.HID;
 
 namespace RGB.NET.Devices.CoolerMaster;
 
@@ -19,7 +20,8 @@ namespace RGB.NET.Devices.CoolerMaster;
 /// Represents a device provider responsible for Cooler Master devices.
 /// </summary>
 /// <remarks>
-/// The SDK has no device events, so the devices are polled. It's loaded once per process, so only one provider can be started at a time.
+/// The SDK has no device events, so the devices are enumerated after the USB-devices of the system changed and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>.
+/// It's loaded once per process, so only one provider can be started at a time.
 /// </remarks>
 public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerMasterDeviceProviderOptions, CoolerMasterDeviceDescriptor>
 {
@@ -95,7 +97,7 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
 
     /// <inheritdoc />
     protected override IDeviceWatcher<CoolerMasterDeviceDescriptor> CreateWatcher()
-        => new PollingWatcher<CoolerMasterDeviceDescriptor>(EnumerateAsync, Options.Watch.PollInterval, Options.TimeProvider);
+        => new DeviceChangeWatcher<CoolerMasterDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
 
     private ValueTask<ImmutableArray<CoolerMasterDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {

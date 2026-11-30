@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\RGB.NET.Core\RGB.NET.Core.csproj" />
+    <ProjectReference Include="..\RGB.NET.HID\RGB.NET.HID.csproj" />
   </ItemGroup>
 
   <ItemGroup>

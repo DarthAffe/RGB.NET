@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Wooting.Native;
+using RGB.NET.HID;
 
 namespace RGB.NET.Devices.Wooting;
 
@@ -89,10 +90,11 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
 
     /// <inheritdoc />
     /// <remarks>
-    /// The SDK has no device events. As long as devices are connected, polling it doesn't touch them.
+    /// The SDK has no device events, so the devices are enumerated after the USB-devices of the system changed and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>.
+    /// As long as devices are connected, enumerating them doesn't touch them.
     /// </remarks>
     protected override IDeviceWatcher<WootingNativeDeviceDescriptor> CreateWatcher()
-        => new PollingWatcher<WootingNativeDeviceDescriptor>(EnumerateAsync, Options.Watch.PollInterval, Options.TimeProvider);
+        => new DeviceChangeWatcher<WootingNativeDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
 
     private ValueTask<ImmutableArray<WootingNativeDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {

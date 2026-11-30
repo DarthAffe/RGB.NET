@@ -13,6 +13,7 @@ using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Corsair.Native;
+using RGB.NET.HID;
 
 namespace RGB.NET.Devices.Corsair;
 
@@ -47,8 +48,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
     private volatile _CUESDK? _sdk;
     private volatile TaskCompletionSource? _connecting;
     private volatile bool _isConnected;
-    private volatile ChannelWatcher<CorsairDeviceDescriptor>? _watcher;
-    private ITimer? _pollTimer;
+    private volatile DeviceChangeWatcher<CorsairDeviceDescriptor>? _watcher;
 
     /// <inheritdoc />
     protected override NativeLibraryCandidates LibraryCandidates => LIBRARY_CANDIDATES;
@@ -152,7 +152,6 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
         // the SDK reports the closed session as well, it's no loss
         _isConnected = false;
 
-        Interlocked.Exchange(ref _pollTimer, null)?.Dispose();
         _watcher = null;
         _control.Disconnect();
 
@@ -205,17 +204,14 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The devices are enumerated after the device events of iCUE and the USB-devices of the system changed.
+    /// The events aren't verified on every iCUE version, so they are enumerated every <see cref="DeviceWatchOptions.FallbackPollInterval"/> as well.
+    /// </remarks>
     protected override IDeviceWatcher<CorsairDeviceDescriptor> CreateWatcher()
     {
-        ChannelWatcher<CorsairDeviceDescriptor> watcher = new(EnumerateAsync);
+        DeviceChangeWatcher<CorsairDeviceDescriptor> watcher = new(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
         _watcher = watcher;
-
-        // the device events aren't verified on every iCUE version, polling finds what they miss
-        ITimer? pollTimer = Options.Watch.Enabled
-                                ? Options.TimeProvider.CreateTimer(static state => ((ChannelWatcher<CorsairDeviceDescriptor>)state!).RequestSnapshot(), watcher, Options.Watch.PollInterval, Options.Watch.PollInterval)
-                                : null;
-        Interlocked.Exchange(ref _pollTimer, pollTimer)?.Dispose();
-
         return watcher;
     }
 
