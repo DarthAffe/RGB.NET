@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Threading;
@@ -21,6 +22,7 @@ namespace RGB.NET.HID;
 /// <remarks>
 /// With a <see cref="HidDeviceDetection{TData}"/> devices of known vendors that aren't defined are detected as well.
 /// Defined devices are reported first, so they win if a detected device gets the same id.
+/// A device is described once while it stays connected, it's described again after it was plugged out or when the watcher is watched again.
 /// Virtual HID-devices created by software, like the Dynamic Lighting devices vendor tools create through the Windows Virtual HID Framework, are never reported.
 /// </remarks>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
@@ -59,6 +61,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     /// <param name="describe">
     /// The function describing a connected device matching a definition. It can return no descriptor to skip the device, or more than one for devices with multiple channels.
     /// A device is usually connected with more than one HID-interface, descriptors with an id that's already reported are ignored.
+    /// It's called once per HID-interface while it stays connected, its descriptors are reused for the following snapshots.
     /// If it throws the device is skipped until the device list changes again.
     /// </param>
     /// <param name="debounce">The time the device list has to stay unchanged before a new snapshot is reported. If <c>null</c> 500ms are used.</param>
@@ -98,11 +101,14 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         Channel<bool> changed = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
         EventHandler onChanged = (_, _) => changed.Writer.TryWrite(true);
 
+        // describing usually opens the device, so it's done once per enumeration and a fresh one describes everything again
+        DescribedDevices described = new();
+
         // subscribed before the enumeration, so nothing changing while it runs is lost
         _deviceList.Changed += onChanged;
         try
         {
-            yield return CreateSnapshot();
+            yield return CreateSnapshot(described);
 
             while (true)
             {
@@ -112,7 +118,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
                 do await Task.Delay(_debounce, _timeProvider, cancellationToken).ConfigureAwait(false);
                 while (changed.Reader.TryRead(out _));
 
-                yield return CreateSnapshot();
+                yield return CreateSnapshot(described);
             }
         }
         finally
@@ -121,7 +127,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         }
     }
 
-    private DeviceEvent<TDescriptor>.Snapshot CreateSnapshot()
+    private DeviceEvent<TDescriptor>.Snapshot CreateSnapshot(DescribedDevices described)
     {
         ImmutableArray<TDescriptor>.Builder present = ImmutableArray.CreateBuilder<TDescriptor>();
         HashSet<DeviceId> ids = [];
@@ -132,7 +138,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
             if (IsVirtual(device)) continue;
 
             if (_definitions.TryGet(device.VendorID, device.ProductID, out HidDeviceDefinition<TData>? definition))
-                Describe(device, definition, present, ids);
+                Describe(device, definition, described, present, ids);
             else if ((_detection != null) && _detection.VendorIds.Contains(device.VendorID))
             {
                 unknown ??= [];
@@ -148,22 +154,29 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
             foreach (List<HidDevice> interfaces in unknown.Values)
                 if (GetDetectedDefinition(interfaces) is { } definition)
                     foreach (HidDevice device in interfaces)
-                        Describe(device, definition, present, ids);
+                        Describe(device, definition, described, present, ids);
+
+        described.RemoveMissing();
 
         return new DeviceEvent<TDescriptor>.Snapshot(present.DrainToImmutable());
     }
 
-    private void Describe(HidDevice device, HidDeviceDefinition<TData> definition, ImmutableArray<TDescriptor>.Builder present, HashSet<DeviceId> ids)
+    private void Describe(HidDevice device, HidDeviceDefinition<TData> definition, DescribedDevices described, ImmutableArray<TDescriptor>.Builder present, HashSet<DeviceId> ids)
     {
-        TDescriptor[] descriptors;
-        try
+        if (!described.TryGet(device.DevicePath, out TDescriptor[]? descriptors))
         {
-            descriptors = [.. _describe(device, definition)];
-        }
-        catch (Exception ex)
-        {
-            _logger.HidDeviceDescribeFailed(ex, definition.Model, device.DevicePath);
-            return;
+            try
+            {
+                descriptors = [.. _describe(device, definition)];
+            }
+            catch (Exception ex)
+            {
+                _logger.HidDeviceDescribeFailed(ex, definition.Model, device.DevicePath);
+                return;
+            }
+
+            // failures aren't kept, so the device is tried again on the next change
+            described.Add(device.DevicePath, descriptors);
         }
 
         foreach (TDescriptor descriptor in descriptors)
@@ -265,4 +278,41 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     }
 
     #endregion
+
+    /// <summary>
+    /// Holds the descriptors of the HID-interfaces described in one enumeration, by their device path.
+    /// </summary>
+    private sealed class DescribedDevices
+    {
+        #region Properties & Fields
+
+        private readonly Dictionary<string, TDescriptor[]> _descriptors = [];
+        private readonly HashSet<string> _seen = [];
+
+        #endregion
+
+        #region Methods
+
+        internal bool TryGet(string devicePath, [NotNullWhen(true)] out TDescriptor[]? descriptors)
+        {
+            _seen.Add(devicePath);
+            return _descriptors.TryGetValue(devicePath, out descriptors);
+        }
+
+        internal void Add(string devicePath, TDescriptor[] descriptors) => _descriptors[devicePath] = descriptors;
+
+        /// <summary>
+        /// Removes the interfaces that weren't part of the snapshot, so they are described again once they are back.
+        /// </summary>
+        internal void RemoveMissing()
+        {
+            foreach (string devicePath in _descriptors.Keys)
+                if (!_seen.Contains(devicePath))
+                    _descriptors.Remove(devicePath);
+
+            _seen.Clear();
+        }
+
+        #endregion
+    }
 }

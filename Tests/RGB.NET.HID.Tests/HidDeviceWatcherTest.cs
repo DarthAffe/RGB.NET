@@ -57,6 +57,27 @@ public class HidDeviceWatcherTest
 
     private async Task WaitForTimersAsync(int count) => await TestTime.WaitUntilAsync(() => _time.Timers >= count);
 
+    // the watcher describes on its own thread, the counts are read after the snapshot it's part of
+    private static Func<HidDevice, HidDeviceDefinition<int>, IEnumerable<TestDescriptor>> CountDescribes(Dictionary<string, int> describes)
+        => (device, definition) =>
+        {
+            describes[device.DevicePath] = describes.GetValueOrDefault(device.DevicePath) + 1;
+            return DescribeByPath(device, definition);
+        };
+
+    /// <summary>
+    /// Raises a change of the device list and lets the debounce pass.
+    /// </summary>
+    /// <param name="reader">The reader, the watcher only waits for the change once it's asked for the next event.</param>
+    /// <param name="timers">The number of debounce timers started including this one.</param>
+    private async Task ChangeAsync(WatchReader reader, int timers)
+    {
+        Assert.IsTrue(reader.IsPending);
+        _deviceList.RaiseChanged();
+        await WaitForTimersAsync(timers);
+        _time.Advance(DEBOUNCE);
+    }
+
     #endregion
 
     #region Tests
@@ -181,6 +202,83 @@ public class HidDeviceWatcherTest
         Assert.AreEqual(5000, eventId);
         Assert.AreEqual(LogLevel.Warning, level);
         Assert.IsInstanceOfType<InvalidOperationException>(exception);
+    }
+
+    [TestMethod]
+    public async Task ConnectedDevicesAreDescribedOnce()
+    {
+        Dictionary<string, int> describes = [];
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, MOUSE, "b"));
+        await using WatchReader reader = new(CreateWatcher(CountDescribes(describes)));
+        CollectionAssert.AreEqual(new[] { "a", "b" }, await reader.NextSnapshotAsync());
+
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, MOUSE, "b"), new TestHidDevice(VENDOR, MOUSE, "c"));
+        await ChangeAsync(reader, 1);
+        CollectionAssert.AreEqual(new[] { "a", "b", "c" }, await reader.NextSnapshotAsync());
+
+        await ChangeAsync(reader, 2);
+        CollectionAssert.AreEqual(new[] { "a", "b", "c" }, await reader.NextSnapshotAsync());
+
+        Assert.AreEqual(1, describes["a"]);
+        Assert.AreEqual(1, describes["b"]);
+        Assert.AreEqual(1, describes["c"]);
+    }
+
+    [TestMethod]
+    public async Task DevicesPluggedInAgainAreDescribedAgain()
+    {
+        Dictionary<string, int> describes = [];
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, MOUSE, "b"));
+        await using WatchReader reader = new(CreateWatcher(CountDescribes(describes)));
+        await reader.NextSnapshotAsync();
+
+        _deviceList.Set(new TestHidDevice(VENDOR, MOUSE, "b"));
+        await ChangeAsync(reader, 1);
+        CollectionAssert.AreEqual(new[] { "b" }, await reader.NextSnapshotAsync());
+
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, MOUSE, "b"));
+        await ChangeAsync(reader, 2);
+        CollectionAssert.AreEqual(new[] { "a", "b" }, await reader.NextSnapshotAsync());
+
+        Assert.AreEqual(2, describes["a"]);
+        Assert.AreEqual(1, describes["b"]);
+    }
+
+    [TestMethod]
+    public async Task FailedDescribesAreTriedAgainOnTheNextChange()
+    {
+        int describes = 0;
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"));
+        await using WatchReader reader = new(CreateWatcher((device, definition) => ++describes == 1 ? throw new InvalidOperationException("Device is busy.") : DescribeByPath(device, definition)));
+        CollectionAssert.AreEqual(Array.Empty<string>(), await reader.NextSnapshotAsync());
+
+        await ChangeAsync(reader, 1);
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+
+        await ChangeAsync(reader, 2);
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+
+        Assert.AreEqual(2, describes);
+    }
+
+    [TestMethod]
+    public async Task WatchingAgainDescribesEveryDeviceAgain()
+    {
+        Dictionary<string, int> describes = [];
+        HidDeviceWatcher<TestDescriptor, int> watcher = CreateWatcher(CountDescribes(describes));
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"));
+
+        using (CancellationTokenSource cts = new())
+        {
+            IAsyncEnumerator<DeviceEvent<TestDescriptor>> enumerator = watcher.WatchAsync(cts.Token).GetAsyncEnumerator();
+            Assert.IsTrue(await enumerator.MoveNextAsync());
+            await enumerator.DisposeAsync();
+        }
+
+        await using WatchReader reader = new(watcher);
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+
+        Assert.AreEqual(2, describes["a"]);
     }
 
     [TestMethod]

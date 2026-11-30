@@ -24,6 +24,7 @@ namespace RGB.NET.Devices.Logitech;
 /// <remarks>
 /// The devices are found through their HID-definitions, see <see cref="LogitechDeviceProviderOptions.DeviceDefinitions"/>.
 /// Wireless devices are found by asking their Lightspeed receiver, see <see cref="LogitechDeviceProviderOptions.WirelessDeviceDefinitions"/>.
+/// The receiver is asked once while it's plugged in, a wireless device that's switched on later is found after the receiver is plugged in again or the provider is restarted.
 /// The SDK drives every device of a kind at once, so only the first per-key device, the first single-color device and the first zone device of each type is loaded.
 /// </remarks>
 public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDeviceProviderOptions, LogitechDeviceDescriptor>

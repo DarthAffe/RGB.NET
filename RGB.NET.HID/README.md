@@ -17,6 +17,7 @@ public static readonly HidDeviceDefinitions<MyDeviceData> DEFINITIONS = new(
 
 ## Watching Devices
 The watcher reports every connected device matching a definition and reports again whenever devices are plugged in or out.
+A device is described once while it stays connected, so describing it can open it without other devices plugged in or out causing it again.
 ```csharp
 public sealed record MyDeviceDescriptor(DeviceId Id, string DevicePath, HidDeviceDefinition<MyDeviceData> Definition)
     : DeviceDescriptor(Id, Definition.DeviceType, "My Vendor", Definition.Model);
