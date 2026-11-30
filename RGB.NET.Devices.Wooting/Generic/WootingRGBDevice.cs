@@ -1,46 +1,63 @@
-﻿using System.Collections.Generic;
+﻿using System.Linq;
 using RGB.NET.Core;
-using RGB.NET.Devices.Wooting.Enum;
+using RGB.NET.Core.Provider;
 
-namespace RGB.NET.Devices.Wooting.Generic;
+namespace RGB.NET.Devices.Wooting;
 
-public abstract class WootingRGBDevice<TDeviceInfo> : AbstractRGBDevice<TDeviceInfo>, IWootingRGBDevice
-    where TDeviceInfo : WootingRGBDeviceInfo
+/// <inheritdoc cref="RGBDevice{WootingRGBDeviceInfo,Int32}" />
+/// <inheritdoc cref="IWootingRGBDevice" />
+/// <summary>
+/// Represents a generic Wooting-device. (keyboard, keypad).
+/// </summary>
+public abstract class WootingRGBDevice : RGBDevice<WootingRGBDeviceInfo, int>, IWootingRGBDevice
 {
+    #region Constants
+
+    private const float LED_SIZE = 19;
+
+    #endregion
+
     #region Properties & Fields
 
-    private readonly Dictionary<LedId, (int row, int column)> _mapping;
+    private readonly LedMapping<(int row, int column)> _ledMapping;
+
+    /// <summary>
+    /// Gets the queue writing this device.
+    /// </summary>
+    internal UpdateQueue<int> DeviceQueue => Queue;
 
     #endregion
 
     #region Constructors
 
-    internal WootingRGBDevice(WootingDeviceType deviceType, TDeviceInfo info, IUpdateQueue updateQueue)
-        : base(info, updateQueue)
+    private protected WootingRGBDevice(WootingDeviceDescriptor descriptor, WootingRGBDeviceInfo info, LedMapping<(int row, int column)> ledMapping, UpdateQueue<int> queue)
+        : base(descriptor.Id, info, queue)
     {
-        _mapping = WootingLedMappings.Mapping[deviceType];
-        InitializeLayout();
+        this._ledMapping = ledMapping;
     }
 
     #endregion
 
     #region Methods
 
-    private void InitializeLayout()
+    /// <inheritdoc />
+    /// <remarks>
+    /// Wooting reports no positions, so the LEDs are placed in the grid of the color matrix, row by row.
+    /// </remarks>
+    protected override void InitializeLeds(LedCollection.Builder leds)
     {
-        foreach (KeyValuePair<LedId, (int row, int column)> led in _mapping)
-            AddLed(led.Key, new Point(led.Value.column * 19, led.Value.row * 19), new Size(19, 19));
+        foreach ((LedId ledId, (int row, int column)) in _ledMapping.OrderBy(x => x.mapping))
+            leds.Add(ledId, new Point(column * LED_SIZE, row * LED_SIZE), new Size(LED_SIZE));
     }
 
     /// <inheritdoc />
-    protected override object GetLedCustomData(LedId ledId) => _mapping[ledId];
-    
-    /// <inheritdoc />
-    public override void Dispose()
+    /// <remarks>
+    /// The key is the index of the LED in the color matrix.
+    /// </remarks>
+    protected override bool TryResolveKey(LedId id, out int key)
     {
-        UpdateQueue.Dispose();
-
-        base.Dispose();
+        key = _ledMapping.TryGetValue(id, out (int row, int column) position) ? WootingLedMappings.GetIndex(position.row, position.column) : -1;
+        return key >= 0;
     }
 
     #endregion

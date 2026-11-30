@@ -1,12 +1,9 @@
 ﻿using RGB.NET.Core;
-using RGB.NET.Devices.Wooting.Enum;
-using RGB.NET.Devices.Wooting.Generic;
-using RGB.NET.Devices.Wooting.Native;
 
-namespace RGB.NET.Devices.Wooting.Keyboard;
+namespace RGB.NET.Devices.Wooting;
 
 /// <summary>
-/// Represents a generic information for a <see cref="T:RGB.NET.Devices.Wooting.Keyboard.WootingKeyboardRGBDevice" />.
+/// Represents a generic information for a <see cref="WootingKeyboardRGBDevice" />.
 /// </summary>
 public sealed class WootingKeyboardRGBDeviceInfo : WootingRGBDeviceInfo, IKeyboardDeviceInfo
 {
@@ -15,22 +12,41 @@ public sealed class WootingKeyboardRGBDeviceInfo : WootingRGBDeviceInfo, IKeyboa
     /// <inheritdoc />
     public KeyboardLayoutType Layout { get; }
 
+    /// <summary>
+    /// Gets the <see cref="WootingLayoutType"/> of the <see cref="WootingKeyboardRGBDevice"/>.
+    /// </summary>
+    public WootingLayoutType PhysicalLayout { get; }
+
     #endregion
 
     #region Constructors
 
-    /// <inheritdoc />
     /// <summary>
-    /// Internal constructor of managed <see cref="T:RGB.NET.Devices.Wooting.WootingKeyboardRGBDeviceInfo" />.
+    /// Internal constructor of managed <see cref="WootingKeyboardRGBDeviceInfo" />.
     /// </summary>
-    /// <param name="layout">The layout of the keyboard.</param>
-    /// <param name="model">The model of the keyboard.</param>
-    /// <param name="name">The name of the keyboard.</param>
-    internal WootingKeyboardRGBDeviceInfo(KeyboardLayoutType layout, string model, string name)
-        : base(RGBDeviceType.Keyboard, model, name)
+    /// <param name="descriptor">The description of the keyboard.</param>
+    /// <param name="deviceName">The unique name of the keyboard.</param>
+    internal WootingKeyboardRGBDeviceInfo(WootingDeviceDescriptor descriptor, string deviceName)
+        : base(descriptor, deviceName)
     {
-        Layout = layout;
+        this.PhysicalLayout = descriptor.PhysicalLayout;
+        this.Layout = GetLayoutType(PhysicalLayout);
     }
+
+    #endregion
+
+    #region Methods
+
+    internal static KeyboardLayoutType GetLayoutType(WootingLayoutType layout)
+        => layout switch
+        {
+            WootingLayoutType.ANSI => KeyboardLayoutType.ANSI,
+            WootingLayoutType.ISO => KeyboardLayoutType.ISO,
+            WootingLayoutType.JIS => KeyboardLayoutType.JIS,
+            WootingLayoutType.ANSI_SPLIT_SPACEBAR => KeyboardLayoutType.ANSI,
+            WootingLayoutType.ISO_SPLIT_SPACEBAR => KeyboardLayoutType.ISO,
+            _ => KeyboardLayoutType.Unknown
+        };
 
     #endregion
 }

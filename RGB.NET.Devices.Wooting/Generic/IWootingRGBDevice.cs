@@ -1,6 +1,6 @@
 ﻿using RGB.NET.Core;
 
-namespace RGB.NET.Devices.Wooting.Generic;
+namespace RGB.NET.Devices.Wooting;
 
 /// <summary>
 /// Represents a Wooting RGB-device.

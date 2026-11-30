@@ -1,41 +1,54 @@
-﻿using System;
-using System.Collections.Generic;
+﻿// ReSharper disable MemberCanBePrivate.Global
+// ReSharper disable UnusedMember.Global
+
+using System;
+using System.Collections.Immutable;
 using System.Threading;
+using System.Threading.Tasks;
+using Grpc.Core;
 using Grpc.Net.Client;
+using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
-using RGB.NET.Devices.Wooting.Enum;
-using RGB.NET.Devices.Wooting.Keyboard;
-using RGB.NET.Devices.Wooting.Keypad;
+using RGB.NET.Core.Provider;
 using WootingRgbSdk;
 
-namespace RGB.NET.Devices.Wooting.Grpc;
+namespace RGB.NET.Devices.Wooting;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for Wooting devices.
+/// Represents a device provider responsible for Wooting devices, using the Wooting RGB gRPC-service.
 /// </summary>
-public sealed class WootingGrpcDeviceProvider : AbstractRGBDeviceProvider
+/// <remarks>
+/// The service has no device events, so the devices are polled. A service that can't be reached ends the session, which is connected again.
+/// </remarks>
+public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDeviceProviderOptions, WootingGrpcDeviceDescriptor>
 {
     #region Properties & Fields
 
-    // ReSharper disable once InconsistentNaming
-    private static readonly Lock _lock = new();
+    private readonly Func<CallInvoker>? _createCallInvoker;
 
+    private readonly Lock _lock = new();
     private GrpcChannel? _channel;
-    private RgbSdkService.RgbSdkServiceClient? _client;
+    private volatile RgbSdkService.RgbSdkServiceClient? _client;
+    private volatile int _session;
 
-    private static WootingGrpcDeviceProvider? _instance;
+    // the service takes the control per device, so it's taken and given back per device
+    private readonly Lock _controlLock = new();
+    private bool _isControlReleased;
+
+    /// <inheritdoc />
+    public override bool SupportsControlHandoff => true;
+
     /// <summary>
-    /// Gets the singleton <see cref="WootingGrpcDeviceProvider"/> instance.
+    /// Gets the number of the current session. The ids of the devices are only valid in the session they were reported in.
     /// </summary>
-    public static WootingGrpcDeviceProvider Instance
-    {
-        get
-        {
-            lock (_lock)
-                return _instance ?? new WootingGrpcDeviceProvider();
-        }
-    }
+    internal int Session => _session;
+
+    /// <summary>
+    /// Gets the client of the current session.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The provider isn't connected.</exception>
+    internal RgbSdkService.RgbSdkServiceClient Client => _client ?? throw new InvalidOperationException("The provider isn't connected to the Wooting RGB service.");
 
     #endregion
 
@@ -44,15 +57,19 @@ public sealed class WootingGrpcDeviceProvider : AbstractRGBDeviceProvider
     /// <summary>
     /// Initializes a new instance of the <see cref="WootingGrpcDeviceProvider"/> class.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown if this constructor is called even if there is already an instance of this class.</exception>
-    public WootingGrpcDeviceProvider()
+    /// <param name="options">The options of the provider.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    public WootingGrpcDeviceProvider(WootingGrpcDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
+        : this(options, loggerFactory, null)
+    { }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="WootingGrpcDeviceProvider"/> class sending its calls through the specified invokers, one per session.
+    /// </summary>
+    internal WootingGrpcDeviceProvider(WootingGrpcDeviceProviderOptions? options, ILoggerFactory? loggerFactory, Func<CallInvoker>? createCallInvoker)
+        : base("WootingGrpc", options ?? new WootingGrpcDeviceProviderOptions(), loggerFactory)
     {
-        lock (_lock)
-        {
-            if (_instance != null)
-                throw new InvalidOperationException($"There can be only one instance of type {nameof(WootingGrpcDeviceProvider)}");
-            _instance = this;
-        }
+        this._createCallInvoker = createCallInvoker;
     }
 
     #endregion
@@ -60,78 +77,161 @@ public sealed class WootingGrpcDeviceProvider : AbstractRGBDeviceProvider
     #region Methods
 
     /// <inheritdoc />
-    protected override void InitializeSDK()
+    protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        _channel = GrpcChannel.ForAddress("http://127.0.0.1:50051");
-        _client = new RgbSdkService.RgbSdkServiceClient(_channel);
-    }
-
-    /// <inheritdoc /> 
-    protected override IEnumerable<IRGBDevice> LoadDevices()
-    {
-        ArgumentNullException.ThrowIfNull(_client, nameof(_client));
-        
-        foreach (RgbGetConnectedDevicesResponse.Types.RgbDevice? device in _client.GetConnectedDevices(new()).Devices)
+        GrpcChannel? channel = null;
+        CallInvoker callInvoker;
+        if (_createCallInvoker != null)
+            callInvoker = _createCallInvoker();
+        else
         {
-            if (device.DeviceType == RgbDeviceType.None)
-                continue; // Skip devices that are not supported
-
-            _client.Initialize(new RgbInitializeRequest { Id = device.Id });
-
-            WootingGrpcUpdateQueue updateQueue = new(GetUpdateTrigger(device.SerialNumber.GetHashCode()), device, _client);
-
-            WootingDeviceType deviceType = device.DeviceType switch
-            {
-                RgbDeviceType.Tkl => WootingDeviceType.KeyboardTKL,
-                RgbDeviceType.FullSize => WootingDeviceType.Keyboard,
-                RgbDeviceType.SixtyPercent => WootingDeviceType.KeyboardSixtyPercent,
-                RgbDeviceType.ThreeKey => WootingDeviceType.Keypad3Keys,
-                RgbDeviceType.EighyPercent => WootingDeviceType.KeyboardEightyPercent,
-                _ or RgbDeviceType.None => throw new ArgumentOutOfRangeException()
-            };
-            KeyboardLayoutType layoutType = device.LayoutType switch
-            {
-                RgbDeviceLayout.Ansi => KeyboardLayoutType.ANSI,
-                RgbDeviceLayout.Iso => KeyboardLayoutType.ISO,
-                RgbDeviceLayout.Jis => KeyboardLayoutType.JIS,
-                RgbDeviceLayout.AnsiSplitSpacebar => KeyboardLayoutType.ANSI,
-                RgbDeviceLayout.IsoSplitSpacebar => KeyboardLayoutType.ISO,
-                RgbDeviceLayout.Unknown => KeyboardLayoutType.Unknown,
-                _ => throw new ArgumentOutOfRangeException()
-            };
-
-            //NOTE: this model name ends up kind of ugly, since `ModelName` is like `Wooting 60HE`. We cannot remove the `Wooting` prefix,
-            //since that makes loadouts fail to load. The deviceName part, however, is fine to strip.
-            string model = device.ModelName;
-            string name =
-                DeviceHelper.CreateDeviceName("Wooting", $"{device.ModelName.Replace("Wooting", "").Trim()} ({device.SerialNumber})");
-
-            yield return deviceType switch
-            {
-                WootingDeviceType.Keypad3Keys => new WootingKeypadRGBDevice(deviceType, new(model, name), updateQueue),
-                _ => new WootingKeyboardRGBDevice(deviceType, new(layoutType, model, name), updateQueue)
-            };
+            channel = GrpcChannel.ForAddress(Options.Address);
+            callInvoker = channel.CreateCallInvoker();
         }
+
+        GrpcChannel? old;
+        lock (_lock)
+        {
+            old = _channel;
+            _channel = channel;
+            _client = new RgbSdkService.RgbSdkServiceClient(callInvoker);
+            _session++;
+        }
+
+        old?.Dispose();
+        return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override void Dispose(bool disposing)
+    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
     {
+        GrpcChannel? channel;
         lock (_lock)
         {
-            base.Dispose(disposing);
-
-            try
-            {
-                _client = null;
-                _channel?.Dispose();
-            }
-            catch
-            { /* at least we tried */
-            }
-
-            _instance = null;
+            channel = _channel;
+            _channel = null;
+            _client = null;
         }
+
+        // a released control is released again after the next connect
+        lock (_controlLock)
+            _isControlReleased = false;
+
+        channel?.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    /// Creates the options of a call, with the deadline set by <see cref="WootingGrpcDeviceProviderOptions.RequestTimeout"/>.
+    /// </summary>
+    /// <param name="cancellationToken">The token to cancel the call.</param>
+    /// <returns>The options.</returns>
+    internal CallOptions CreateCallOptions(CancellationToken cancellationToken = default)
+        => new(deadline: Options.RequestTimeout == Timeout.InfiniteTimeSpan ? null : DateTime.UtcNow + Options.RequestTimeout, cancellationToken: cancellationToken);
+
+    /// <inheritdoc />
+    protected override IDeviceWatcher<WootingGrpcDeviceDescriptor> CreateWatcher()
+        => new PollingWatcher<WootingGrpcDeviceDescriptor>(EnumerateAsync, Options.Watch.PollInterval, Options.TimeProvider);
+
+    private async ValueTask<ImmutableArray<WootingGrpcDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
+    {
+        RgbGetConnectedDevicesResponse response = await Client.GetConnectedDevicesAsync(new RgbGetConnectedDevicesRequest(), CreateCallOptions(cancellationToken)).ResponseAsync.ConfigureAwait(false);
+        return WootingGrpcDeviceDescriptor.Describe(Name, response.Devices);
+    }
+
+    /// <inheritdoc />
+    protected override RGBDevice CreateDevice(WootingGrpcDeviceDescriptor descriptor)
+    {
+        LedMapping<(int row, int column)> ledMapping = descriptor.LedMapping
+                                                    ?? throw new RGBDeviceException($"The Wooting device type {descriptor.WootingDeviceType} of the {descriptor.Model} isn't supported.");
+
+        TakeControl(descriptor.ServiceId);
+
+        string deviceName = GetDeviceName(descriptor with { Model = descriptor.GetShortModel() });
+        WootingGrpcUpdateQueue queue = new(GetUpdateLoop(), this, descriptor.ServiceId);
+
+        return descriptor.DeviceType == RGBDeviceType.Keypad
+                   ? new WootingKeypadRGBDevice(descriptor, deviceName, ledMapping, queue)
+                   : new WootingKeyboardRGBDevice(descriptor, deviceName, ledMapping, queue);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The service might report another id for a returning device, so it's taken over again with the reported one.
+    /// </remarks>
+    protected override bool TryRebind(RGBDevice device, WootingGrpcDeviceDescriptor descriptor)
+    {
+        if (device is not WootingRGBDevice { DeviceQueue: WootingGrpcUpdateQueue queue }) return false;
+
+        TakeControl(descriptor.ServiceId);
+        queue.Bind(descriptor.ServiceId);
+        return true;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The service restores the colors of the devices until the control is resumed.
+    /// </remarks>
+    protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
+    {
+        lock (_controlLock)
+        {
+            _isControlReleased = true;
+
+            foreach (IRGBDevice device in Devices)
+                if (device is WootingRGBDevice { DeviceQueue: WootingGrpcUpdateQueue { IsBound: true } queue })
+                    Close(queue.ServiceId);
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    protected override ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken)
+    {
+        lock (_controlLock)
+        {
+            foreach (IRGBDevice device in Devices)
+                if (device is WootingRGBDevice { DeviceQueue: WootingGrpcUpdateQueue { IsBound: true } queue })
+                    Client.Initialize(new RgbInitializeRequest { Id = queue.ServiceId }, CreateCallOptions(cancellationToken));
+
+            _isControlReleased = false;
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>
+    /// Takes the control over the specified device, unless the control is released.
+    /// </summary>
+    /// <param name="serviceId">The id the service uses for the device.</param>
+    private void TakeControl(ulong serviceId)
+    {
+        lock (_controlLock)
+            if (!_isControlReleased)
+                Client.Initialize(new RgbInitializeRequest { Id = serviceId }, CreateCallOptions());
+    }
+
+    /// <summary>
+    /// Gives the control over the specified device back to the service, unless it's already released. Called by the queue of the device when it's disposed.
+    /// </summary>
+    /// <param name="serviceId">The id the service uses for the device.</param>
+    internal void ReturnControl(ulong serviceId)
+    {
+        lock (_controlLock)
+            if (!_isControlReleased)
+                Close(serviceId);
+    }
+
+    private void Close(ulong serviceId)
+    {
+        try
+        {
+            _client?.Close(new RgbCloseRequest { Id = serviceId }, CreateCallOptions());
+        }
+        // a device or service that's gone has nothing to restore
+        catch (RpcException) { }
+        catch (InvalidOperationException) { }
     }
 
     #endregion

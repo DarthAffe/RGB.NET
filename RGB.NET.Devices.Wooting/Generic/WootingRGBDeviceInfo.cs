@@ -1,8 +1,12 @@
 ﻿using RGB.NET.Core;
 
-namespace RGB.NET.Devices.Wooting.Generic;
+namespace RGB.NET.Devices.Wooting;
 
-public abstract class WootingRGBDeviceInfo : IRGBDeviceInfo
+/// <inheritdoc />
+/// <summary>
+/// Represents a generic information for a Wooting-<see cref="IRGBDevice" />.
+/// </summary>
+public class WootingRGBDeviceInfo : IRGBDeviceInfo
 {
     #region Properties & Fields
 
@@ -13,23 +17,38 @@ public abstract class WootingRGBDeviceInfo : IRGBDeviceInfo
     public string DeviceName { get; }
 
     /// <inheritdoc />
-    public string Manufacturer => "Wooting";
+    public string Manufacturer { get; }
 
     /// <inheritdoc />
     public string Model { get; }
 
-    /// <inheritdoc />
-    public object? LayoutMetadata { get; set; }
+    /// <summary>
+    /// Gets the type of the device as reported by Wooting.
+    /// </summary>
+    public WootingDeviceType WootingDeviceType { get; }
+
+    /// <summary>
+    /// Gets the serial number of the device, <c>null</c> if it isn't known. Only the gRPC-service reports it.
+    /// </summary>
+    public string? SerialNumber { get; }
 
     #endregion
 
     #region Constructors
 
-    protected WootingRGBDeviceInfo(RGBDeviceType deviceType, string model, string name)
+    /// <summary>
+    /// Internal constructor of managed <see cref="WootingRGBDeviceInfo"/>.
+    /// </summary>
+    /// <param name="descriptor">The description of the device.</param>
+    /// <param name="deviceName">The unique name of the device.</param>
+    internal WootingRGBDeviceInfo(WootingDeviceDescriptor descriptor, string deviceName)
     {
-        this.DeviceType = deviceType;
-        this.Model = model;
-        this.DeviceName = name;
+        this.DeviceType = descriptor.DeviceType;
+        this.DeviceName = deviceName;
+        this.Manufacturer = descriptor.Manufacturer;
+        this.Model = descriptor.Model;
+        this.WootingDeviceType = descriptor.WootingDeviceType;
+        this.SerialNumber = (descriptor as WootingGrpcDeviceDescriptor)?.SerialNumber;
     }
 
     #endregion

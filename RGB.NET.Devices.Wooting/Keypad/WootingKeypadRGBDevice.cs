@@ -1,27 +1,18 @@
-﻿using System.Collections.Generic;
-using RGB.NET.Core;
-using RGB.NET.Devices.Wooting.Enum;
-using RGB.NET.Devices.Wooting.Generic;
+﻿using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
-namespace RGB.NET.Devices.Wooting.Keypad;
+namespace RGB.NET.Devices.Wooting;
 
-/// <inheritdoc cref="WootingRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="WootingRGBDevice" />
 /// <summary>
-/// Represents a Wooting keyboard.
+/// Represents a Wooting keypad.
 /// </summary>
-public sealed class WootingKeypadRGBDevice : WootingRGBDevice<WootingKeypadRGBDeviceInfo>, IKeypad
+public sealed class WootingKeypadRGBDevice : WootingRGBDevice, IKeypad
 {
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Wooting.Keyboard.WootingKeypadRGBDevice" /> class.
-    /// </summary>
-    /// <param name="deviceType">The type of the Wooting device.</param>
-    /// <param name="info">The specific information provided by Wooting for the keyboard</param>
-    /// <param name="updateQueue">The update queue used to update this device.</param>
-    internal WootingKeypadRGBDevice(WootingDeviceType deviceType, WootingKeypadRGBDeviceInfo info, IUpdateQueue updateQueue)
-        : base(deviceType, info, updateQueue)
+    internal WootingKeypadRGBDevice(WootingDeviceDescriptor descriptor, string deviceName, LedMapping<(int row, int column)> ledMapping, UpdateQueue<int> queue)
+        : base(descriptor, new WootingKeypadRGBDeviceInfo(descriptor, deviceName), ledMapping, queue)
     { }
 
     #endregion

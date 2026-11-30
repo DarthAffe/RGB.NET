@@ -1,17 +1,27 @@
-using System;
 using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Wooting.Native;
 
-/// <inheritdoc />
 /// <summary>
-/// Represents the update-queue performing updates for cooler master devices.
+/// Represents the update-queue performing updates for Wooting devices through the native SDK.
 /// </summary>
-public sealed class WootingNativeUpdateQueue : UpdateQueue
+/// <remarks>
+/// The changed LEDs are written into the color buffer of the queue and the whole buffer is sent in one call.
+/// </remarks>
+internal sealed class WootingNativeUpdateQueue : UpdateQueue<int>
 {
     #region Properties & Fields
 
-    private readonly byte _deviceid;
+    private readonly _WootingSDK _sdk;
+    private readonly byte[] _colors = new byte[_WootingSDK.COLOR_BUFFER_SIZE];
+
+    private volatile Binding _binding;
+
+    /// <summary>
+    /// Gets the index of the device in the SDK.
+    /// </summary>
+    internal byte DeviceIndex => _binding.DeviceIndex;
 
     #endregion
 
@@ -20,53 +30,59 @@ public sealed class WootingNativeUpdateQueue : UpdateQueue
     /// <summary>
     /// Initializes a new instance of the <see cref="WootingNativeUpdateQueue"/> class.
     /// </summary>
-    /// <param name="updateTrigger">The update trigger used by this queue.</param>
-    public WootingNativeUpdateQueue(IDeviceUpdateTrigger updateTrigger, byte deviceId)
-        : base(updateTrigger)
+    /// <param name="loop">The loop writing this queue.</param>
+    /// <param name="sdk">The SDK used to write the LEDs.</param>
+    /// <param name="deviceIndex">The index of the device in the current session of the SDK.</param>
+    internal WootingNativeUpdateQueue(DeviceUpdateLoop loop, _WootingSDK sdk, byte deviceIndex)
+        : base(loop)
     {
-        this._deviceid = deviceId;
+        this._sdk = sdk;
+        this._binding = new Binding(deviceIndex, sdk.Session);
     }
 
     #endregion
 
     #region Methods
 
-    /// <inheritdoc />
-    protected override bool Update(ReadOnlySpan<(object key, Color color)> dataSet)
+    /// <summary>
+    /// Lets the queue write the device with the specified index of the current session.
+    /// </summary>
+    /// <param name="deviceIndex">The index of the device.</param>
+    internal void Bind(byte deviceIndex) => _binding = new Binding(deviceIndex, _sdk.Session);
+
+    /// <summary>
+    /// Restores the colors the device had before it was written, if its index is from the current session.
+    /// </summary>
+    internal void Reset()
     {
-        try
-        {
-            lock (_WootingSDK.SdkLock)
-            {
-                _WootingSDK.SelectDevice(_deviceid);
-
-                foreach ((object key, Color color) in dataSet)
-                {
-                    (int row, int column) = ((int, int))key;
-                    _WootingSDK.ArraySetSingle((byte)row, (byte)column, color.GetR(), color.GetG(), color.GetB());
-                }
-
-                _WootingSDK.ArrayUpdateKeyboard();
-            }
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            WootingDeviceProvider.Instance.Throw(ex);
-        }
-
-        return false;
+        Binding binding = _binding;
+        _sdk.Reset(binding.DeviceIndex, binding.Session);
     }
 
     /// <inheritdoc />
-    public override void Dispose()
+    protected override UpdateResult Update(in UpdateBatch<int> batch)
     {
-        _WootingSDK.SelectDevice(_deviceid);
-        _WootingSDK.Reset();
-        
-        base.Dispose();
+        foreach (LedUpdate<int> update in batch.Changed)
+        {
+            int offset = update.Key * 3;
+            Color color = update.Color;
+            _colors[offset] = color.R8;
+            _colors[offset + 1] = color.G8;
+            _colors[offset + 2] = color.B8;
+        }
+
+        // a failed write closes every device in the SDK, so all of them have to be found again
+        return _sdk.Write(DeviceIndex, _colors) ? UpdateResult.Ok : UpdateResult.SessionLost;
     }
+
+    /// <inheritdoc />
+    protected override void OnDisposed() => Reset();
+
+    #endregion
+
+    #region Types
+
+    private sealed record Binding(byte DeviceIndex, int Session);
 
     #endregion
 }

@@ -1,21 +1,27 @@
 // ReSharper disable InconsistentNaming
 
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using RGB.NET.Core;
-using RGB.NET.Devices.Wooting.Enum;
 
-namespace RGB.NET.Devices.Wooting.Generic;
+namespace RGB.NET.Devices.Wooting;
 
 /// <summary>
 /// Contains all the hardware-id mappings for Wooting devices.
 /// </summary>
 internal static class WootingLedMappings
 {
-    
-    public const int ROWS = 6;
-    public const int COLUMNS = 21;
-    
-    #region Properties & Fields
+    #region Constants
+
+    /// <summary>
+    /// The number of rows in the color matrix of the SDK.
+    /// </summary>
+    internal const int ROWS = 6;
+
+    /// <summary>
+    /// The number of columns in the color matrix of the SDK.
+    /// </summary>
+    internal const int COLUMNS = 21;
 
     private static readonly Dictionary<LedId, (int row, int column)> TKL = new()
     {
@@ -115,7 +121,7 @@ internal static class WootingLedMappings
         { LedId.Keyboard_ArrowRight, (5, 16) }
     };
     
-    private static readonly Dictionary<LedId, (int row, int column)> EightyPercent = new()
+    private static readonly Dictionary<LedId, (int row, int column)> EIGHTY_PERCENT = new()
     {
         { LedId.Keyboard_Escape, (0, 0) },
         { LedId.Keyboard_F1, (0, 1) },
@@ -218,7 +224,7 @@ internal static class WootingLedMappings
         { LedId.Keyboard_ArrowRight, (5, 16) }
     };
 
-    private static readonly Dictionary<LedId, (int row, int column)> Fullsize = new()
+    private static readonly Dictionary<LedId, (int row, int column)> FULLSIZE = new()
     {
         { LedId.Keyboard_Escape, (0, 0) },
         { LedId.Keyboard_F1, (0, 2) },
@@ -337,7 +343,7 @@ internal static class WootingLedMappings
         { LedId.Keyboard_NumPeriodAndDelete, (5, 19) }
     };
 
-    private static readonly Dictionary<LedId, (int row, int column)> SixtyPercent = new()
+    private static readonly Dictionary<LedId, (int row, int column)> SIXTY_PERCENT = new()
     {
         { LedId.Keyboard_Escape, (1, 0) },
         { LedId.Keyboard_1, (1, 1) },
@@ -412,7 +418,7 @@ internal static class WootingLedMappings
         { LedId.Keyboard_Function, (5, 13) }
     };
 
-    private static readonly Dictionary<LedId, (int row, int column)> ThreeKeyKeypad = new()
+    private static readonly Dictionary<LedId, (int row, int column)> THREE_KEY_KEYPAD = new()
     {
         //left (from top to bottom)
         [LedId.LedStripe1] = (1, 0),
@@ -442,17 +448,43 @@ internal static class WootingLedMappings
         [LedId.Keypad3] = (2, 5),
     };
 
-    /// <summary>
-    /// Contains all the hardware-id mappings for Wooting devices.
-    /// </summary>
-    public static readonly Dictionary<WootingDeviceType, Dictionary<LedId, (int row, int column)>> Mapping = new()
+    private static readonly FrozenDictionary<WootingDeviceType, LedMapping<(int row, int column)>> MAPPINGS = new (WootingDeviceType deviceType, Dictionary<LedId, (int row, int column)> table)[]
     {
-        [WootingDeviceType.Keyboard] = Fullsize,
-        [WootingDeviceType.KeyboardTKL] = TKL,
-        [WootingDeviceType.KeyboardSixtyPercent] = SixtyPercent,
-        [WootingDeviceType.Keypad3Keys] = ThreeKeyKeypad,
-        [WootingDeviceType.KeyboardEightyPercent] = EightyPercent
-    };
+        (WootingDeviceType.Keyboard, FULLSIZE),
+        (WootingDeviceType.KeyboardTKL, TKL),
+        (WootingDeviceType.KeyboardSixtyPercent, SIXTY_PERCENT),
+        (WootingDeviceType.Keypad3Keys, THREE_KEY_KEYPAD),
+        (WootingDeviceType.KeyboardEightyPercent, EIGHTY_PERCENT)
+    }.ToFrozenDictionary(x => x.deviceType, x => Freeze(x.table));
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Gets the positions of the LEDs of the specified type of device in the color matrix.
+    /// </summary>
+    /// <param name="deviceType">The type of the device.</param>
+    /// <returns>The frozen mapping, <c>null</c> if the type isn't supported.</returns>
+    internal static LedMapping<(int row, int column)>? Get(WootingDeviceType deviceType) => MAPPINGS.GetValueOrDefault(deviceType);
+
+    /// <summary>
+    /// Gets the index of the key at the specified position.
+    /// </summary>
+    /// <param name="row">The row of the key.</param>
+    /// <param name="column">The column of the key.</param>
+    /// <returns>The index, -1 if the position is outside the matrix.</returns>
+    internal static int GetIndex(int row, int column)
+        => (row is >= 0 and < ROWS) && (column is >= 0 and < COLUMNS) ? (row * COLUMNS) + column : -1;
+
+    private static LedMapping<(int row, int column)> Freeze(Dictionary<LedId, (int row, int column)> table)
+    {
+        LedMapping<(int row, int column)> mapping = [];
+        foreach ((LedId ledId, (int row, int column) position) in table)
+            mapping.Add(ledId, position);
+
+        return mapping.Freeze();
+    }
 
     #endregion
 }

@@ -1,0 +1,166 @@
+// ReSharper disable MemberCanBePrivate.Global
+// ReSharper disable UnusedMember.Global
+
+using System;
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using RGB.NET.Core;
+using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Wooting.Native;
+
+namespace RGB.NET.Devices.Wooting;
+
+/// <inheritdoc />
+/// <summary>
+/// Represents a device provider responsible for Wooting devices, using the native Wooting RGB SDK.
+/// </summary>
+/// <remarks>
+/// The SDK only looks for devices while none is connected, so a device plugged in next to a connected one is found after the next session loss or restart.
+/// A failed write closes all devices in the SDK, so the session is connected again and the devices are rebound.
+/// The SDK is loaded once per process, so only one provider can be started at a time.
+/// </remarks>
+public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDeviceProviderOptions, WootingNativeDeviceDescriptor>
+{
+    #region Constants
+
+    private static readonly NativeLibraryCandidates LIBRARY_CANDIDATES = new NativeLibraryCandidates()
+                                                                         .With(OSPlatform.Windows, Architecture.X64, "x64/wooting-rgb-sdk64.dll")
+                                                                         .With(OSPlatform.Windows, Architecture.X86, "x86/wooting-rgb-sdk.dll")
+                                                                         .With(OSPlatform.Linux, "x64/libwooting-rgb-sdk.so")
+                                                                         .With(OSPlatform.OSX, "x64/libwooting-rgb-sdk.dylib");
+
+    #endregion
+
+    #region Properties & Fields
+
+    // the provider holding the SDK of the process
+    private static WootingDeviceProvider? _sessionOwner;
+
+    private volatile _WootingSDK? _sdk;
+
+    /// <inheritdoc />
+    protected override NativeLibraryCandidates LibraryCandidates => LIBRARY_CANDIDATES;
+
+    /// <inheritdoc />
+    public override bool SupportsControlHandoff => true;
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="WootingDeviceProvider"/> class.
+    /// </summary>
+    /// <param name="options">The options of the provider.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    public WootingDeviceProvider(WootingDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
+        : base("Wooting", options ?? new WootingDeviceProviderOptions(), loggerFactory)
+    { }
+
+    #endregion
+
+    #region Methods
+
+    /// <inheritdoc />
+    protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
+    {
+        WootingDeviceProvider? owner = Interlocked.CompareExchange(ref _sessionOwner, this, null);
+        if ((owner != null) && (owner != this)) throw new RGBDeviceException("Another WootingDeviceProvider is using the Wooting SDK. The SDK supports only one user per process.");
+
+        try
+        {
+            // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+            _WootingSDK? sdk = _sdk;
+            if (sdk?.Library != Library)
+                sdk = new _WootingSDK(Library);
+
+            sdk.Connect();
+            _sdk = sdk;
+        }
+        catch
+        {
+            Interlocked.CompareExchange(ref _sessionOwner, null, this);
+            throw;
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The SDK restores the colors of all devices and closes them, so it looks for them again in the next session.
+    /// </remarks>
+    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            _sdk?.Close();
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _sessionOwner, null, this);
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The SDK has no device events. As long as devices are connected, polling it doesn't touch them.
+    /// </remarks>
+    protected override IDeviceWatcher<WootingNativeDeviceDescriptor> CreateWatcher()
+        => new PollingWatcher<WootingNativeDeviceDescriptor>(EnumerateAsync, Options.Watch.PollInterval, Options.TimeProvider);
+
+    private ValueTask<ImmutableArray<WootingNativeDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
+    {
+        _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting SDK isn't loaded.");
+        return ValueTask.FromResult(WootingNativeDeviceDescriptor.Describe(Name, sdk.GetDevices()));
+    }
+
+    /// <inheritdoc />
+    protected override RGBDevice CreateDevice(WootingNativeDeviceDescriptor descriptor)
+    {
+        _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting SDK isn't loaded.");
+
+        LedMapping<(int row, int column)> ledMapping = descriptor.LedMapping
+                                                    ?? throw new RGBDeviceException($"The Wooting device type {descriptor.WootingDeviceType} of the {descriptor.Model} isn't supported.");
+
+        string deviceName = GetDeviceName(descriptor with { Model = descriptor.GetShortModel() });
+        WootingNativeUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor.DeviceIndex);
+
+        return descriptor.DeviceType == RGBDeviceType.Keypad
+                   ? new WootingKeypadRGBDevice(descriptor, deviceName, ledMapping, queue)
+                   : new WootingKeyboardRGBDevice(descriptor, deviceName, ledMapping, queue);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The SDK gives the devices new indexes in every session, the device only has to use its new one.
+    /// </remarks>
+    protected override bool TryRebind(RGBDevice device, WootingNativeDeviceDescriptor descriptor)
+    {
+        if (device is not WootingRGBDevice { DeviceQueue: WootingNativeUpdateQueue queue }) return false;
+
+        queue.Bind(descriptor.DeviceIndex);
+        return true;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The devices show the colors they had before they were written, until the control is resumed.
+    /// Devices that aren't rebound in the current session yet aren't written, so they are skipped.
+    /// </remarks>
+    protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
+    {
+        foreach (IRGBDevice device in Devices)
+            if (device is WootingRGBDevice { DeviceQueue: WootingNativeUpdateQueue queue })
+                queue.Reset();
+
+        return ValueTask.CompletedTask;
+    }
+
+    #endregion
+}

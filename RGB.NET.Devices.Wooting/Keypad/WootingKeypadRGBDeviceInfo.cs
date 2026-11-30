@@ -1,15 +1,20 @@
-using RGB.NET.Core;
-using RGB.NET.Devices.Wooting.Generic;
-using RGB.NET.Devices.Wooting.Native;
-
-namespace RGB.NET.Devices.Wooting.Keypad;
+namespace RGB.NET.Devices.Wooting;
 
 /// <summary>
-/// Represents a generic information for a <see cref="T:RGB.NET.Devices.Wooting.Keypad.WootingKeypadRGBDevice" />.
+/// Represents a generic information for a <see cref="WootingKeypadRGBDevice" />.
 /// </summary>
 public sealed class WootingKeypadRGBDeviceInfo : WootingRGBDeviceInfo
 {
-    internal WootingKeypadRGBDeviceInfo(string model, string name)
-        : base(RGBDeviceType.Keypad, model, name)
+    #region Constructors
+
+    /// <summary>
+    /// Internal constructor of managed <see cref="WootingKeypadRGBDeviceInfo" />.
+    /// </summary>
+    /// <param name="descriptor">The description of the keypad.</param>
+    /// <param name="deviceName">The unique name of the keypad.</param>
+    internal WootingKeypadRGBDeviceInfo(WootingDeviceDescriptor descriptor, string deviceName)
+        : base(descriptor, deviceName)
     { }
+
+    #endregion
 }

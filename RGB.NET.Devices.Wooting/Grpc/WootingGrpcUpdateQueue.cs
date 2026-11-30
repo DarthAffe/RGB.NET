@@ -1,23 +1,43 @@
 ﻿using System;
-using System.Runtime.InteropServices;
 using Google.Protobuf;
+using Grpc.Core;
 using RGB.NET.Core;
-using RGB.NET.Devices.Wooting.Generic;
+using RGB.NET.Core.Provider;
 using WootingRgbSdk;
 
-namespace RGB.NET.Devices.Wooting.Grpc;
+namespace RGB.NET.Devices.Wooting;
 
-/// <inheritdoc />
 /// <summary>
-/// Represents the update-queue performing updates for cooler master devices.
+/// Represents the update-queue performing updates for Wooting devices through the Wooting RGB gRPC-service.
 /// </summary>
-public sealed class WootingGrpcUpdateQueue : UpdateQueue
+/// <remarks>
+/// The service only takes the whole color matrix, so the changed LEDs are written into the matrix of the queue and the matrix is sent.
+/// </remarks>
+internal sealed class WootingGrpcUpdateQueue : UpdateQueue<int>
 {
+    #region Constants
+
+    // RGBA, the alpha isn't used by the devices
+    private const int BYTES_PER_LED = 4;
+
+    #endregion
+
     #region Properties & Fields
 
-    private readonly RgbSdkService.RgbSdkServiceClient _client;
-    private readonly RgbGetConnectedDevicesResponse.Types.RgbDevice _wootDevice;
-    private readonly WootingColor[] _colors;
+    private readonly WootingGrpcDeviceProvider _provider;
+    private readonly byte[] _colors = new byte[WootingLedMappings.ROWS * WootingLedMappings.COLUMNS * BYTES_PER_LED];
+
+    private volatile Binding _binding;
+
+    /// <summary>
+    /// Gets the id the service uses for the device.
+    /// </summary>
+    internal ulong ServiceId => _binding.ServiceId;
+
+    /// <summary>
+    /// Gets a value indicating whether the device is bound in the current session of the provider.
+    /// </summary>
+    internal bool IsBound => _binding.Session == _provider.Session;
 
     #endregion
 
@@ -26,71 +46,74 @@ public sealed class WootingGrpcUpdateQueue : UpdateQueue
     /// <summary>
     /// Initializes a new instance of the <see cref="WootingGrpcUpdateQueue"/> class.
     /// </summary>
-    /// <param name="updateTrigger">The update trigger used by this queue.</param>
-    public WootingGrpcUpdateQueue(IDeviceUpdateTrigger updateTrigger, RgbGetConnectedDevicesResponse.Types.RgbDevice wootDevice,
-                                  RgbSdkService.RgbSdkServiceClient client)
-        : base(updateTrigger)
+    /// <param name="loop">The loop writing this queue.</param>
+    /// <param name="provider">The provider holding the connection to the service.</param>
+    /// <param name="serviceId">The id the service uses for the device in the current session.</param>
+    internal WootingGrpcUpdateQueue(DeviceUpdateLoop loop, WootingGrpcDeviceProvider provider, ulong serviceId)
+        : base(loop)
     {
-        this._client = client;
-        this._wootDevice = wootDevice;
-        this._colors = new WootingColor[WootingLedMappings.COLUMNS * WootingLedMappings.ROWS];
+        this._provider = provider;
+        this._binding = new Binding(serviceId, provider.Session);
     }
 
     #endregion
 
     #region Methods
 
+    /// <summary>
+    /// Lets the queue write the device with the specified id of the current session.
+    /// </summary>
+    /// <param name="serviceId">The id the service uses for the device.</param>
+    internal void Bind(ulong serviceId) => _binding = new Binding(serviceId, _provider.Session);
+
     /// <inheritdoc />
-    protected override bool Update(ReadOnlySpan<(object key, Color color)> dataSet)
+    protected override UpdateResult Update(in UpdateBatch<int> batch)
     {
+        foreach (LedUpdate<int> update in batch.Changed)
+        {
+            int offset = update.Key * BYTES_PER_LED;
+            Color color = update.Color;
+            _colors[offset] = color.R8;
+            _colors[offset + 1] = color.G8;
+            _colors[offset + 2] = color.B8;
+        }
+
         try
         {
-            foreach ((object key, Color color) in dataSet)
-            {
-                (int row, int column) = ((int, int))key;
-                int index = (WootingLedMappings.COLUMNS * row) + column;
-
-                _colors[index] = new WootingColor(color.GetR(), color.GetG(), color.GetB());
-            }
-
-            _client.SetColors(new RgbSetColorsRequest
-                              {
-                                  Id = _wootDevice.Id,
-                                  Colors = ByteString.CopyFrom(MemoryMarshal.AsBytes(_colors.AsSpan()))
-                              });
-            return true;
+            _provider.Client.SetColors(new RgbSetColorsRequest { Id = ServiceId, Colors = ByteString.CopyFrom(_colors) }, _provider.CreateCallOptions());
+            return UpdateResult.Ok;
         }
-        catch (Exception ex)
+        catch (RpcException ex)
         {
-            WootingGrpcDeviceProvider.Instance.Throw(ex);
+            return ex.StatusCode switch
+            {
+                StatusCode.Unavailable => UpdateResult.SessionLost,
+                StatusCode.NotFound => UpdateResult.DeviceGone,
+                _ => UpdateResult.Retry
+            };
         }
-
-        return false;
+        catch (InvalidOperationException)
+        {
+            // the provider isn't connected anymore
+            return UpdateResult.SessionLost;
+        }
     }
 
     /// <inheritdoc />
-    public override void Dispose()
+    /// <remarks>
+    /// The service restores the colors of the device. Devices of an earlier session might have another id now, so they are left alone.
+    /// </remarks>
+    protected override void OnDisposed()
     {
-        _client.Close(new RgbCloseRequest { Id = _wootDevice.Id });
-        base.Dispose();
+        if (IsBound)
+            _provider.ReturnControl(ServiceId);
     }
 
     #endregion
-}
 
-[StructLayout(LayoutKind.Sequential, Pack = 1)]
-internal readonly struct WootingColor
-{
-    public readonly byte r;
-    public readonly byte g;
-    public readonly byte b;
-    public readonly byte a;
+    #region Types
 
-    public WootingColor(byte r, byte g, byte b)
-    {
-        this.r = r;
-        this.g = g;
-        this.b = b;
-        this.a = 0; // Alpha is not used in Wooting devices
-    }
+    private sealed record Binding(ulong ServiceId, int Session);
+
+    #endregion
 }

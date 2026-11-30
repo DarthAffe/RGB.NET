@@ -1,0 +1,61 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using RGB.NET.Core;
+using RGB.NET.Devices.Wooting.Native;
+
+namespace RGB.NET.Devices.Wooting;
+
+/// <summary>
+/// Represents the description of a Wooting-device found by the native SDK.
+/// </summary>
+/// <remarks>
+/// The SDK reports no serial numbers, so devices are told apart by their model and their order, like "model:Wooting Two HE/0".
+/// </remarks>
+public sealed record WootingNativeDeviceDescriptor : WootingDeviceDescriptor
+{
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets the index the SDK uses for the device. It can change in every session.
+    /// </summary>
+    public byte DeviceIndex { get; }
+
+    #endregion
+
+    #region Constructors
+
+    private WootingNativeDeviceDescriptor(string provider, string hardwareKey, WootingSdkDevice device)
+        : base(new DeviceId(provider, hardwareKey), device.Model, device.DeviceType, device.Layout)
+    {
+        this.DeviceIndex = device.Index;
+    }
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Describes the specified devices.
+    /// </summary>
+    /// <param name="provider">The name of the provider.</param>
+    /// <param name="devices">The devices as reported by the SDK, in the order of their index.</param>
+    /// <returns>The descriptions.</returns>
+    internal static ImmutableArray<WootingNativeDeviceDescriptor> Describe(string provider, IEnumerable<WootingSdkDevice> devices)
+    {
+        ImmutableArray<WootingNativeDeviceDescriptor>.Builder descriptors = ImmutableArray.CreateBuilder<WootingNativeDeviceDescriptor>();
+
+        Dictionary<string, int> ordinals = new(StringComparer.Ordinal);
+        foreach (WootingSdkDevice device in devices)
+        {
+            int ordinal = ordinals.GetValueOrDefault(device.Model);
+            ordinals[device.Model] = ordinal + 1;
+
+            descriptors.Add(new WootingNativeDeviceDescriptor(provider, $"model:{device.Model}/{ordinal}", device));
+        }
+
+        return descriptors.DrainToImmutable();
+    }
+
+    #endregion
+}

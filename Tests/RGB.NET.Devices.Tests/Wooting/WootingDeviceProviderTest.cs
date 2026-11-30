@@ -1,0 +1,197 @@
+using System;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core;
+using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Wooting;
+using RGB.NET.Devices.Wooting.Native;
+
+namespace RGB.NET.Devices.Tests.Wooting;
+
+[TestClass]
+public class WootingDeviceProviderTest
+{
+    #region Helper
+
+    private static WootingSdkDevice Device(byte index, string model = "Wooting Two HE", WootingDeviceType type = WootingDeviceType.Keyboard, WootingLayoutType layout = WootingLayoutType.ISO)
+        => new(index, model, type, layout);
+
+    private static unsafe WootingSdkDevice FromNative(byte connected, byte ledIndexMax, string model = "Wooting 60HE")
+    {
+        byte[] modelBytes = model == null ? null : [.. System.Text.Encoding.UTF8.GetBytes(model), 0];
+        fixed (byte* modelPtr = modelBytes)
+        {
+            _WootingDeviceInfo info = new()
+                                      {
+                                          connected = connected,
+                                          model = modelPtr,
+                                          ledIndexMax = ledIndexMax,
+                                          deviceType = WootingDeviceType.KeyboardSixtyPercent,
+                                          layout = WootingLayoutType.ANSI
+                                      };
+
+            return WootingSdkDevice.From(3, &info);
+        }
+    }
+
+    #endregion
+
+    #region Tests
+
+    [TestMethod]
+    public void EveryDeviceTypeHasAFrozenMapping()
+    {
+        foreach (WootingDeviceType deviceType in Enum.GetValues<WootingDeviceType>())
+        {
+            LedMapping<(int row, int column)> mapping = WootingLedMappings.Get(deviceType);
+
+            Assert.IsNotNull(mapping, $"{deviceType} has no mapping.");
+            Assert.IsTrue(mapping.IsFrozen);
+            Assert.IsGreaterThan(0, mapping.Count);
+
+            foreach ((LedId ledId, (int row, int column)) in mapping)
+                Assert.IsGreaterThanOrEqualTo(0, WootingLedMappings.GetIndex(row, column), $"{ledId} of {deviceType} is at ({row}, {column}).");
+        }
+    }
+
+    [TestMethod]
+    [DataRow(0, 0, 0)]
+    [DataRow(0, 20, 20)]
+    [DataRow(1, 0, 21)]
+    [DataRow(5, 20, 125)]
+    [DataRow(6, 0, -1)]
+    [DataRow(0, 21, -1)]
+    [DataRow(-1, 0, -1)]
+    [DataRow(0, -1, -1)]
+    public void TheKeyIsTheIndexInTheColorMatrix(int row, int column, int expected)
+        => Assert.AreEqual(expected, WootingLedMappings.GetIndex(row, column));
+
+    [TestMethod]
+    public unsafe void TheDeviceInfoHasTheLayoutOfTheSdk()
+    {
+        _WootingDeviceInfo info = default;
+        byte* start = (byte*)&info;
+        int pointerSize = sizeof(nint);
+
+        // bools are one byte, enums four, like WOOTING_USB_META in C
+        Assert.AreEqual(pointerSize, (int)((byte*)&info.model - start));
+        Assert.AreEqual(pointerSize * 2, (int)(&info.maxRows - start));
+        Assert.AreEqual((pointerSize * 2) + 2, (int)(&info.ledIndexMax - start));
+        Assert.AreEqual((pointerSize * 2) + 4, (int)((byte*)&info.deviceType - start));
+        Assert.AreEqual((pointerSize * 2) + 8, (int)(&info.v2Interface - start));
+        Assert.AreEqual((pointerSize * 2) + 12, (int)((byte*)&info.layout - start));
+        Assert.AreEqual((pointerSize * 2) + 16, (int)(&info.usesSmallPackets - start));
+        Assert.AreEqual((pointerSize * 2) + 17, (int)(&info.usesMultiReport - start));
+        Assert.AreEqual(pointerSize == 8 ? 40 : 28, Unsafe.SizeOf<_WootingDeviceInfo>());
+    }
+
+    [TestMethod]
+    public void TheNativeDeviceInfoIsRead()
+    {
+        WootingSdkDevice device = FromNative(1, 80);
+
+        Assert.AreEqual(new WootingSdkDevice(3, "Wooting 60HE", WootingDeviceType.KeyboardSixtyPercent, WootingLayoutType.ANSI), device);
+    }
+
+    [TestMethod]
+    public void DevicesWithoutRgbAreSkipped()
+    {
+        Assert.IsNull(FromNative(1, 0));
+        Assert.IsNull(FromNative(0, 80));
+        unsafe
+        {
+            Assert.IsNull(WootingSdkDevice.From(0, null));
+        }
+
+        Assert.AreEqual(string.Empty, FromNative(1, 80, null)!.Model);
+    }
+
+    [TestMethod]
+    public void TheModelAndTheOrderAreTheKey()
+    {
+        WootingNativeDeviceDescriptor[] descriptors = [.. WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0), Device(1, "Wooting 60HE", WootingDeviceType.KeyboardSixtyPercent), Device(2)])];
+
+        CollectionAssert.AreEqual(new[] { "model:Wooting Two HE/0", "model:Wooting 60HE/0", "model:Wooting Two HE/1" }, descriptors.Select(x => x.Id.HardwareKey).ToArray());
+        CollectionAssert.AreEqual(new byte[] { 0, 1, 2 }, descriptors.Select(x => x.DeviceIndex).ToArray());
+        Assert.IsTrue(descriptors.All(x => x.Id.Provider == "Wooting"));
+
+        WootingNativeDeviceDescriptor descriptor = descriptors[0];
+        Assert.AreEqual((RGBDeviceType.Keyboard, "Wooting", "Wooting Two HE"), (descriptor.DeviceType, descriptor.Manufacturer, descriptor.Model));
+        Assert.AreEqual((WootingDeviceType.Keyboard, WootingLayoutType.ISO), (descriptor.WootingDeviceType, descriptor.PhysicalLayout));
+    }
+
+    [TestMethod]
+    public void TheSignatureFollowsTheDeviceType()
+    {
+        WootingNativeDeviceDescriptor[] descriptors = [.. WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0), Device(1, layout: WootingLayoutType.ANSI), Device(2, type: WootingDeviceType.KeyboardTKL)])];
+
+        Assert.IsNotNull(descriptors[0].LedSignature);
+        Assert.AreEqual(descriptors[0].LedSignature, descriptors[1].LedSignature);
+        Assert.AreNotEqual(descriptors[0].LedSignature, descriptors[2].LedSignature);
+        Assert.AreSame(descriptors[0].LedMapping, descriptors[1].LedMapping);
+    }
+
+    [TestMethod]
+    public void TheKeypadIsAKeypad()
+    {
+        WootingNativeDeviceDescriptor descriptor = WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0, "Wooting UwU RGB", WootingDeviceType.Keypad3Keys)]).Single();
+
+        Assert.AreEqual(RGBDeviceType.Keypad, descriptor.DeviceType);
+        Assert.AreEqual(17, descriptor.LedMapping!.Count);
+    }
+
+    [TestMethod]
+    public void UnknownDeviceTypesHaveNoMapping()
+    {
+        WootingNativeDeviceDescriptor descriptor = WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0, "Wooting Future", (WootingDeviceType)42)]).Single();
+
+        // they are still found, so creating them reports that they aren't supported
+        Assert.AreEqual(RGBDeviceType.Keyboard, descriptor.DeviceType);
+        Assert.IsNull(descriptor.LedMapping);
+        Assert.IsNull(descriptor.LedSignature);
+    }
+
+    [TestMethod]
+    [DataRow("Wooting Two HE", "Two HE")]
+    [DataRow("Wooting 60HE", "60HE")]
+    [DataRow("Wooting", "Wooting")]
+    [DataRow("Two HE", "Two HE")]
+    public void TheNameDoesNotRepeatTheManufacturer(string model, string expected)
+        => Assert.AreEqual(expected, WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0, model)]).Single().GetShortModel());
+
+    [TestMethod]
+    [DataRow(WootingLayoutType.ANSI, KeyboardLayoutType.ANSI)]
+    [DataRow(WootingLayoutType.ISO, KeyboardLayoutType.ISO)]
+    [DataRow(WootingLayoutType.JIS, KeyboardLayoutType.JIS)]
+    [DataRow(WootingLayoutType.ANSI_SPLIT_SPACEBAR, KeyboardLayoutType.ANSI)]
+    [DataRow(WootingLayoutType.ISO_SPLIT_SPACEBAR, KeyboardLayoutType.ISO)]
+    [DataRow(WootingLayoutType.Unknown, KeyboardLayoutType.Unknown)]
+    [DataRow((WootingLayoutType)42, KeyboardLayoutType.Unknown)]
+    public void KeyboardLayoutsAreMapped(WootingLayoutType layout, KeyboardLayoutType expected)
+        => Assert.AreEqual(expected, WootingKeyboardRGBDeviceInfo.GetLayoutType(layout));
+
+    [TestMethod]
+    public void TheDeviceInfoDescribesTheDevice()
+    {
+        WootingNativeDeviceDescriptor descriptor = WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0, layout: WootingLayoutType.ISO_SPLIT_SPACEBAR)]).Single();
+        WootingKeyboardRGBDeviceInfo info = new(descriptor, "Wooting Two HE");
+
+        Assert.AreEqual((RGBDeviceType.Keyboard, "Wooting Two HE", "Wooting", "Wooting Two HE", WootingDeviceType.Keyboard),
+                        (info.DeviceType, info.DeviceName, info.Manufacturer, info.Model, info.WootingDeviceType));
+        Assert.AreEqual((WootingLayoutType.ISO_SPLIT_SPACEBAR, KeyboardLayoutType.ISO), (info.PhysicalLayout, info.Layout));
+        Assert.IsNull(info.SerialNumber);
+    }
+
+    [TestMethod]
+    public void TheProviderStartsStopped()
+    {
+        using WootingDeviceProvider provider = new();
+
+        Assert.AreEqual("Wooting", provider.Name);
+        Assert.AreEqual(ProviderState.Stopped, provider.State);
+        Assert.IsTrue(provider.SupportsControlHandoff);
+    }
+
+    #endregion
+}

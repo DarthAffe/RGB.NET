@@ -1,29 +1,67 @@
 ﻿#pragma warning disable IDE1006 // Naming Styles
-// ReSharper disable InconsistentNaming
 
 using System.Runtime.InteropServices;
-using RGB.NET.Devices.Wooting.Enum;
 
 namespace RGB.NET.Devices.Wooting.Native;
 
+// ReSharper disable once InconsistentNaming
+/// <summary>
+/// Wooting-SDK: contains information about the selected device (WOOTING_USB_META)
+/// </summary>
 [StructLayout(LayoutKind.Sequential)]
-internal struct _WootingDeviceInfo
+internal unsafe struct _WootingDeviceInfo
 {
-    internal bool Connected { get; private set; }
+    #region Properties & Fields
 
-    internal string Model { get; private set; }
+    /// <summary>
+    /// Wooting-SDK: 1 if the device is connected
+    /// </summary>
+    internal byte connected;
 
-    internal byte MaxRows { get; private set; }
+    /// <summary>
+    /// Wooting-SDK: null-terminated model (like "Wooting Two HE")
+    /// </summary>
+    internal byte* model;
 
-    internal byte MaxColumns { get; private set; }
+    /// <summary>
+    /// Wooting-SDK: number of rows of the color matrix used by the device
+    /// </summary>
+    internal byte maxRows;
 
-    internal byte MaxLedIndex { get; private set; }
+    /// <summary>
+    /// Wooting-SDK: number of columns of the color matrix used by the device
+    /// </summary>
+    internal byte maxColumns;
 
-    internal WootingDeviceType DeviceType { get; private set; }
+    /// <summary>
+    /// Wooting-SDK: highest LED index, 0 for devices without RGB
+    /// </summary>
+    internal byte ledIndexMax;
 
-    internal bool V2Interface { get; private set; }
+    /// <summary>
+    /// Wooting-SDK: type of the device
+    /// </summary>
+    internal WootingDeviceType deviceType;
 
-    internal WootingLayoutType LayoutType { get; private set; }
-    
-    internal bool UsesSmallPackets { get; private set; }
+    /// <summary>
+    /// Wooting-SDK: 1 if the device uses the v2 interface
+    /// </summary>
+    internal byte v2Interface;
+
+    /// <summary>
+    /// Wooting-SDK: physical layout of the device
+    /// </summary>
+    internal WootingLayoutType layout;
+
+    /// <summary>
+    /// Wooting-SDK: 1 if the device uses small packets
+    /// </summary>
+    internal byte usesSmallPackets;
+
+    /// <summary>
+    /// Wooting-SDK: 1 if the device uses multiple reports per update (newer SDKs only, it's padding in older ones)
+    /// </summary>
+    internal byte usesMultiReport;
+
+    #endregion
 }

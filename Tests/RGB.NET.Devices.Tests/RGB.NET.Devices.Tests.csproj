@@ -32,6 +32,7 @@
     <ProjectReference Include="..\..\RGB.NET.Devices.Razer\RGB.NET.Devices.Razer.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.SteelSeries\RGB.NET.Devices.SteelSeries.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.WLED\RGB.NET.Devices.WLED.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.Wooting\RGB.NET.Devices.Wooting.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.WS281X\RGB.NET.Devices.WS281X.csproj" />
   </ItemGroup>
 
