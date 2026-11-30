@@ -89,6 +89,7 @@ public class RGBDeviceProviderOptions
         if (MinUpdateInterval < TimeSpan.Zero) throw Invalid($"{nameof(MinUpdateInterval)} can't be negative.");
 
         if (Watch.PollInterval <= TimeSpan.Zero) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.PollInterval)} needs to be positive.");
+        if ((Watch.FallbackPollInterval <= TimeSpan.Zero) && (Watch.FallbackPollInterval != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.FallbackPollInterval)} needs to be positive or infinite.");
         if (Watch.Debounce < TimeSpan.Zero) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.Debounce)} can't be negative.");
         if ((Watch.RemoveAfter < TimeSpan.Zero) && (Watch.RemoveAfter != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.RemoveAfter)} can't be negative unless it's infinite.");
         if (Watch.FailuresUntilDisconnected < 1) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.FailuresUntilDisconnected)} needs to be at least 1.");

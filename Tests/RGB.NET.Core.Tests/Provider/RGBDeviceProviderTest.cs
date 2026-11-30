@@ -571,6 +571,8 @@ public class RGBDeviceProviderTest
         Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(new RGBDeviceProviderOptions { StartTimeout = TimeSpan.Zero }));
         Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(new RGBDeviceProviderOptions { Watch = null }));
         Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(new RGBDeviceProviderOptions { Watch = { FailuresUntilDisconnected = 0 } }));
+        Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(new RGBDeviceProviderOptions { Watch = { FallbackPollInterval = TimeSpan.Zero } }));
+        _ = new TestDeviceProvider(new RGBDeviceProviderOptions { Watch = { FallbackPollInterval = Timeout.InfiniteTimeSpan } });
         Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(new RGBDeviceProviderOptions { SessionRetry = { Multiplier = 0.5 } }));
         Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(new RGBDeviceProviderOptions { SessionRetry = { MaxDelay = TimeSpan.FromMilliseconds(10) } }));
     }

@@ -22,6 +22,7 @@ public class RGBDeviceProviderOptionsTest
 
         Assert.IsTrue(options.Watch.Enabled);
         Assert.AreEqual(TimeSpan.FromSeconds(2), options.Watch.PollInterval);
+        Assert.AreEqual(TimeSpan.FromSeconds(30), options.Watch.FallbackPollInterval);
         Assert.AreEqual(TimeSpan.FromMilliseconds(250), options.Watch.Debounce);
         Assert.AreEqual(Timeout.InfiniteTimeSpan, options.Watch.RemoveAfter);
         Assert.AreEqual(3, options.Watch.FailuresUntilDisconnected);

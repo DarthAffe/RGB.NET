@@ -28,6 +28,14 @@ protected override IDeviceWatcher<MyDeviceDescriptor> CreateWatcher()
                                                               logger: Logger);
 ```
 
+## Watching Device Changes
+Providers whose SDK or service finds the devices itself can let the system tell them when to look again, instead of polling.
+The watcher enumerates after the USB, HID or serial devices of the system changed, when a snapshot is requested, for example from a device event of the SDK, and every `DeviceWatchOptions.FallbackPollInterval` in case something was missed.
+```csharp
+protected override IDeviceWatcher<MyDeviceDescriptor> CreateWatcher()
+    => new DeviceChangeWatcher<MyDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
+```
+
 ## Detecting Unknown Devices
 Devices of known vendors that aren't defined can be detected as well. Defined devices always use their definition.
 A device is first detected by the HID LampArray (Windows Dynamic Lighting) it describes itself with, then by a rule of the provider, for example the range of its product id.
