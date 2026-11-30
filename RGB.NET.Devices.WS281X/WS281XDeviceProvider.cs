@@ -154,7 +154,7 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
         => (device is WS281XRGBDevice ws281XDevice) && (ws281XDevice.Controller == descriptor.Controller);
 
     /// <inheritdoc />
-    protected override void OnUpdatePassCompleted(int group) => _controllers[group].OnUpdatePassCompleted();
+    protected override UpdateResult OnUpdatePassCompleted(int group) => _controllers[group].OnUpdatePassCompleted();
 
     #endregion
 }

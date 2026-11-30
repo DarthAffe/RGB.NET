@@ -71,7 +71,8 @@ internal abstract class WS281XController
     /// <summary>
     /// Called on the update loop after a pass that wrote at least one channel.
     /// </summary>
-    internal virtual void OnUpdatePassCompleted() { }
+    /// <returns>The result for the channels written in the pass.</returns>
+    internal virtual UpdateResult OnUpdatePassCompleted() => UpdateResult.Ok;
 
     /// <summary>
     /// Closes the connection. It's called when the provider stops, after its devices are disposed.

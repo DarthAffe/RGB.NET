@@ -173,10 +173,24 @@ internal sealed class PicoPiConnection
     /// <summary>
     /// Sends the bulk-updates of all channels at once.
     /// </summary>
-    internal void Flush()
+    /// <returns>The result of the write.</returns>
+    internal UpdateResult Flush()
     {
         lock (_lock)
-            _sdk?.FlushBulk();
+        {
+            // a released connection has nothing left to send
+            if (_sdk == null) return UpdateResult.Ok;
+
+            try
+            {
+                _sdk.FlushBulk();
+                return UpdateResult.Ok;
+            }
+            catch (Exception ex) when (ex is IOException or TimeoutException)
+            {
+                return UpdateResult.Retry;
+            }
+        }
     }
 
     #endregion

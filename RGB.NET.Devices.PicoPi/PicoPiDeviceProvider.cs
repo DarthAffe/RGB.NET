@@ -116,13 +116,13 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
     /// <remarks>
     /// The channels using bulk are sent with one transfer per pass.
     /// </remarks>
-    protected override void OnUpdatePassCompleted(int group)
+    protected override UpdateResult OnUpdatePassCompleted(int group)
     {
         PicoPiBoard? board;
         lock (_boardsLock)
             board = (group > 0) && (group <= _boardsByGroup.Count) ? _boardsByGroup[group - 1] : null;
 
-        board?.Flush();
+        return board?.Flush() ?? UpdateResult.Ok;
     }
 
     #endregion

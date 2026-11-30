@@ -107,10 +107,13 @@ public sealed class DeviceUpdateLoop
     internal event Action<UpdateQueue, UpdateResult, int>? WriteFailed;
 
     /// <summary>
-    /// Gets or sets the action called on the loop thread after a pass over all queues in which at least one write succeeded.
-    /// Exceptions are logged, and the loop continues.
+    /// Gets or sets the function called on the loop thread after a pass over all queues in which at least one write succeeded.
     /// </summary>
-    internal Action? PassCompleted { get; set; }
+    /// <remarks>
+    /// Its result counts for every queue written in the pass. Anything but <see cref="UpdateResult.Ok"/> sends them again after the retry delay
+    /// and counts as a failed write of each of them. Exceptions count as <see cref="UpdateResult.Retry"/>, they are logged and the loop continues.
+    /// </remarks>
+    internal Func<UpdateResult>? PassCompleted { get; set; }
 
     #endregion
 
@@ -188,7 +191,10 @@ public sealed class DeviceUpdateLoop
             if (entry.Queue != queue) continue;
 
             lock (entry.Gate)
+            {
                 entry.ConsecutiveFailures = 0;
+                entry.IsWriteFailing = false;
+            }
         }
     }
 
@@ -283,8 +289,8 @@ public sealed class DeviceUpdateLoop
         }
 
         // what was written in a pass interrupted by a stop still needs to be completed
-        if (hasWritten)
-            CompletePass();
+        // completing it can change the failures and with them the deadlines, they are taken again right away
+        if (hasWritten && CompletePass() && !_isStopRequested) return TimeSpan.Zero;
 
         if (_isStopRequested || !nextDue.HasValue) return null;
 
@@ -308,26 +314,77 @@ public sealed class DeviceUpdateLoop
         }
     }
 
-    private void CompletePass()
+    /// <summary>
+    /// Completes the pass and settles the writes of the queues written in it.
+    /// </summary>
+    /// <returns><c>true</c> if the failures of a queue changed; otherwise, <c>false</c>.</returns>
+    private bool CompletePass()
     {
-        Action? passCompleted = PassCompleted;
-        if (passCompleted == null) return;
-
+        UpdateResult result;
+        Exception? exception = null;
         try
         {
-            passCompleted();
+            result = PassCompleted?.Invoke() ?? UpdateResult.Ok;
+        }
+        catch (Exception ex)
+        {
+            result = UpdateResult.Retry;
+            exception = ex;
+        }
 
+        if (result == UpdateResult.Ok)
+        {
             if (_passCompletedFailures > 0)
                 _logger.UpdatePassRecovered(Name, _passCompletedFailures);
 
             _passCompletedFailures = 0;
         }
-        catch (Exception ex)
+        // only the first failure in a row is logged, the rest is counted
+        else if (++_passCompletedFailures == 1)
         {
-            // only the first failure in a row is logged, the rest is counted
-            if (++_passCompletedFailures == 1)
-                _logger.UpdatePassThrew(ex, Name);
+            if (exception != null)
+                _logger.UpdatePassThrew(exception, Name);
+            else
+                _logger.UpdatePassFailed(Name, result);
         }
+
+        bool hasChanged = false;
+        foreach (Entry entry in _entries)
+        {
+            lock (entry.Gate)
+            {
+                if (!entry.IsWrittenInPass) continue;
+
+                entry.IsWrittenInPass = false;
+                if (!entry.IsRemoved)
+                    hasChanged |= Settle(entry, result);
+            }
+        }
+
+        return hasChanged;
+    }
+
+    // a write only reached the device once its pass is completed, SDKs that buffer the colors send them there
+    private bool Settle(Entry entry, UpdateResult result)
+    {
+        if (result == UpdateResult.Ok)
+        {
+            if (entry.ConsecutiveFailures == 0) return false;
+
+            // failures of the pass were logged by it
+            if (entry.IsWriteFailing)
+                _logger.QueueUpdateRecovered(Name, entry.Queue.Name, entry.ConsecutiveFailures);
+
+            entry.ConsecutiveFailures = 0;
+            entry.IsWriteFailing = false;
+            return true;
+        }
+
+        // the colors written in the pass are lost, so all of them are sent again
+        entry.Queue.RequestFlush();
+        entry.ConsecutiveFailures++;
+        WriteFailed?.Invoke(entry.Queue, result, entry.ConsecutiveFailures);
+        return true;
     }
 
     private (long? due, bool isHeartbeat) GetNextWrite(Entry entry, long now)
@@ -371,12 +428,10 @@ public sealed class DeviceUpdateLoop
             exception = ex;
         }
 
+        // it counts as recovered once the pass is completed
         if (result == UpdateResult.Ok)
         {
-            if (entry.ConsecutiveFailures > 0)
-                _logger.QueueUpdateRecovered(Name, queue.Name, entry.ConsecutiveFailures);
-
-            entry.ConsecutiveFailures = 0;
+            entry.IsWrittenInPass = true;
             return true;
         }
 
@@ -384,7 +439,8 @@ public sealed class DeviceUpdateLoop
         WriteFailed?.Invoke(queue, result, entry.ConsecutiveFailures);
 
         // only the first failure in a row is logged, the rest is counted
-        if (entry.ConsecutiveFailures > 1) return false;
+        if (entry.IsWriteFailing) return false;
+        entry.IsWriteFailing = true;
 
         if (exception != null)
             _logger.QueueUpdateThrew(exception, Name, queue.Name);
@@ -438,6 +494,8 @@ public sealed class DeviceUpdateLoop
         public bool HasWritten { get; set; }
         public long LastWrite { get; set; }
         public int ConsecutiveFailures { get; set; }
+        public bool IsWriteFailing { get; set; }
+        public bool IsWrittenInPass { get; set; }
 
         #endregion
     }

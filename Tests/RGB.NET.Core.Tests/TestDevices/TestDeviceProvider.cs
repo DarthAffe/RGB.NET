@@ -37,10 +37,15 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
 
     // not part of Calls, it runs on the loop thread whenever a write succeeded
     public Action<int> PassCompleted { get; set; }
+    public UpdateResult PassResult { get; set; } = UpdateResult.Ok;
 
     protected override TimeSpan DefaultMinUpdateInterval => DefaultInterval;
 
-    protected override void OnUpdatePassCompleted(int group) => PassCompleted?.Invoke(group);
+    protected override UpdateResult OnUpdatePassCompleted(int group)
+    {
+        PassCompleted?.Invoke(group);
+        return PassResult;
+    }
     public override bool SupportsControlHandoff => SupportsHandoff;
 
     protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)

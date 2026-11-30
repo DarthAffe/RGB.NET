@@ -31,4 +31,7 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 3014, Level = LogLevel.Information, Message = "Completing an update pass on update loop '{Loop}' recovered after {Failures} failed attempts.")]
     public static partial void UpdatePassRecovered(this ILogger logger, string loop, int failures);
+
+    [LoggerMessage(EventId = 3015, Level = LogLevel.Warning, Message = "Completing an update pass on update loop '{Loop}' failed with {Result}. Further failures are counted until it recovers.")]
+    public static partial void UpdatePassFailed(this ILogger logger, string loop, Provider.UpdateResult result);
 }

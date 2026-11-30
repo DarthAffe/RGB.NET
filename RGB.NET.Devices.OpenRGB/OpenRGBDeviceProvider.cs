@@ -276,14 +276,16 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
     }
 
     /// <inheritdoc />
-    protected override void OnUpdatePassCompleted(int group)
+    protected override UpdateResult OnUpdatePassCompleted(int group)
     {
         OpenRGBClient? client = _client;
-        if (client == null) return;
+        if (client == null) return UpdateResult.Ok;
 
         // a failed write closes the connection, which reports the session as lost
         foreach (OpenRGBController controller in _controllers)
             controller.Flush(client);
+
+        return UpdateResult.Ok;
     }
 
     #endregion

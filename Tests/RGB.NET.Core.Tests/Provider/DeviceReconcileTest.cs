@@ -298,6 +298,45 @@ public class DeviceReconcileTest
     }
 
     [TestMethod]
+    public async Task RepeatedlyFailedUpdatePassesDisconnect()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a");
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        ConcurrentQueue<DeviceConnectionChangedEventArgs> states = Record(device);
+
+        // the queue writes into the buffer of the SDK, but its flush fails
+        provider.Present = [];
+        provider.PassResult = UpdateResult.Retry;
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        device.Commit(false);
+
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => !states.IsEmpty);
+        await TestTime.WaitUntilAsync(() => provider.EnumerateCount == 2);
+
+        // every failed flush sends the queue again
+        Assert.IsTrue(device.TestQueue.Batches.Count >= provider.CurrentOptions.Watch.FailuresUntilDisconnected);
+        Assert.AreEqual(ConnectionChangeReason.WriteFailures, states.Single().Reason);
+    }
+
+    [TestMethod]
+    public async Task DeviceGoneFromAnUpdatePassDisconnectsAtOnce()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a");
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        ConcurrentQueue<DeviceConnectionChangedEventArgs> states = Record(device);
+
+        provider.PassResult = UpdateResult.DeviceGone;
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        device.Commit(false);
+        await TestTime.WaitUntilAsync(() => !states.IsEmpty);
+
+        Assert.HasCount(1, device.TestQueue.Batches);
+        Assert.AreEqual(ConnectionChangeReason.Departed, states.Single().Reason);
+    }
+
+    [TestMethod]
     public async Task DeviceGoneDisconnectsAtOnce()
     {
         FakeTimeProvider time = new();

@@ -1,4 +1,5 @@
 using System.Threading;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.PicoPi;
 
@@ -56,7 +57,8 @@ internal sealed class PicoPiBoard(int group)
     /// <summary>
     /// Sends the bulk-updates of the last opened connection using bulk.
     /// </summary>
-    internal void Flush() => _bulkConnection?.Flush();
+    /// <returns>The result of the write.</returns>
+    internal UpdateResult Flush() => _bulkConnection?.Flush() ?? UpdateResult.Ok;
 
     #endregion
 }

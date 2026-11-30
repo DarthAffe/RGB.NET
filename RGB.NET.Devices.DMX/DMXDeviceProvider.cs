@@ -166,7 +166,11 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
     protected override bool TryRebind(RGBDevice device, E131DeviceDescriptor descriptor) => device is E131RGBDevice;
 
     /// <inheritdoc />
-    protected override void OnUpdatePassCompleted(int group) => _universes[group].Send();
+    protected override UpdateResult OnUpdatePassCompleted(int group)
+    {
+        _universes[group].Send();
+        return UpdateResult.Ok;
+    }
 
     /// <inheritdoc />
     protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)

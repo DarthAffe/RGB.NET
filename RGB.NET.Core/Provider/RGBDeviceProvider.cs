@@ -254,10 +254,14 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     /// <remarks>
     /// SDKs that buffer the colors of all devices and need an explicit flush call it here, once per pass instead of once per device.
-    /// The loop waits for it before its next pass, so it shouldn't block. Exceptions are logged and don't stop the loop.
+    /// The loop waits for it before its next pass, so it shouldn't block.
+    /// The result counts for every queue written in the pass: anything but <see cref="UpdateResult.Ok"/> sends their LEDs again after the retry delay
+    /// and counts as a failed write, so <see cref="UpdateResult.SessionLost"/> and <see cref="UpdateResult.DeviceGone"/> work as they do for a queue.
+    /// Exceptions count as <see cref="UpdateResult.Retry"/> and don't stop the loop.
     /// </remarks>
     /// <param name="group">The group of the loop, as passed to <see cref="GetUpdateLoop"/>.</param>
-    protected virtual void OnUpdatePassCompleted(int group) { }
+    /// <returns>The result of the flush.</returns>
+    protected virtual UpdateResult OnUpdatePassCompleted(int group) => UpdateResult.Ok;
 
     /// <summary>
     /// Called right before every <see cref="ConnectSessionAsync"/>. An exception counts as a failed connect.

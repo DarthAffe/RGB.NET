@@ -87,13 +87,13 @@ internal sealed class ArduinoController : SerialController
     }
 
     /// <inheritdoc />
-    internal override void OnUpdatePassCompleted()
+    internal override UpdateResult OnUpdatePassCompleted()
     {
-        if (!_isShowPending) return;
+        if (!_isShowPending) return UpdateResult.Ok;
 
         // the controller shows all channels at once, so it's done once per pass
         _isShowPending = false;
-        Send(SHOW, SHOW.Length);
+        return Send(SHOW, SHOW.Length);
     }
 
     #endregion

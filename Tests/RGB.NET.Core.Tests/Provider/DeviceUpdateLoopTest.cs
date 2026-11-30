@@ -369,7 +369,11 @@ public class DeviceUpdateLoopTest
     {
         DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
         int passes = 0;
-        loop.PassCompleted = () => passes++;
+        loop.PassCompleted = () =>
+        {
+            passes++;
+            return UpdateResult.Ok;
+        };
         LoopProbe probe = new(loop);
         LoopQueue first = new(loop);
         LoopQueue second = new(loop);
@@ -395,7 +399,11 @@ public class DeviceUpdateLoopTest
         FakeTimeProvider time = new();
         DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time));
         int passes = 0;
-        loop.PassCompleted = () => passes++;
+        loop.PassCompleted = () =>
+        {
+            passes++;
+            return UpdateResult.Ok;
+        };
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
         queue.Results.Enqueue(UpdateResult.Retry);
@@ -412,29 +420,119 @@ public class DeviceUpdateLoopTest
     }
 
     [TestMethod]
-    public void PassCompletedFailuresAreLoggedOnceAndTheLoopContinues()
+    public void PassCompletedExceptionsAreLoggedOnceAndTheLoopContinues()
     {
+        FakeTimeProvider time = new();
         TestLogger logger = new();
-        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider(), logger));
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time, logger));
         int calls = 0;
-        loop.PassCompleted = () =>
-        {
-            if (++calls <= 2) throw new InvalidOperationException();
-        };
+        loop.PassCompleted = () => ++calls <= 2 ? throw new InvalidOperationException() : UpdateResult.Ok;
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
 
-        for (int i = 0; i < 3; i++)
+        // an exception counts as a retry, the queue is sent again
+        queue.CommitAndSignal();
+        for (int i = 0; i < 2; i++)
         {
-            queue.CommitAndSignal();
             queue.NextWrite();
-            Assert.IsNull(probe.NextWait());
+            Assert.AreEqual(loop.RetryDelay, probe.NextWait());
+            time.Advance(loop.RetryDelay);
         }
+
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
 
         Assert.AreEqual(3, calls);
         Assert.IsInstanceOfType<InvalidOperationException>(logger.Entries.Single(x => x.EventId == 3013).Exception);
         Assert.AreEqual(1, logger.Count(3014));
         Assert.IsTrue(loop.IsRunning);
+    }
+
+    [TestMethod]
+    public void AFailedPassSendsItsQueuesAgainAfterTheRetryDelay()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time, logger));
+        ConcurrentQueue<(UpdateResult, int)> failures = new();
+        loop.WriteFailed += (_, result, count) => failures.Enqueue((result, count));
+        ConcurrentQueue<UpdateResult> results = new([UpdateResult.Retry]);
+        loop.PassCompleted = () => results.TryDequeue(out UpdateResult result) ? result : UpdateResult.Ok;
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        Assert.AreEqual(loop.RetryDelay, probe.NextWait());
+        CollectionAssert.AreEqual(new[] { (UpdateResult.Retry, 1) }, failures.ToArray());
+
+        time.Advance(loop.RetryDelay);
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+
+        // the pass logs it, the queue itself never failed
+        Assert.AreEqual(1, logger.Count(3015));
+        Assert.AreEqual(1, logger.Count(3014));
+        Assert.AreEqual(0, logger.Count(3010));
+        Assert.AreEqual(0, logger.Count(3012));
+    }
+
+    [TestMethod]
+    public void FailedPassesCountTowardsTheFailuresOfTheQueues()
+    {
+        FakeTimeProvider time = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time));
+        ConcurrentQueue<int> failures = new();
+        loop.WriteFailed += (_, _, count) => failures.Enqueue(count);
+        ConcurrentQueue<UpdateResult> results = new([UpdateResult.Retry, UpdateResult.Retry, UpdateResult.Retry, UpdateResult.Ok, UpdateResult.Retry]);
+        loop.PassCompleted = () => results.TryDequeue(out UpdateResult result) ? result : UpdateResult.Ok;
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+
+        // the writes succeed, but they only count once their pass completed
+        queue.CommitAndSignal();
+        for (int i = 0; i < 3; i++)
+        {
+            queue.NextWrite();
+            Assert.AreEqual(loop.RetryDelay, probe.NextWait());
+            time.Advance(loop.RetryDelay);
+        }
+
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        probe.NextWait();
+
+        CollectionAssert.AreEqual(new[] { 1, 2, 3, 1 }, failures.ToArray());
+    }
+
+    [TestMethod]
+    public void ThePassResultCountsForEveryQueueWrittenInIt()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        ConcurrentQueue<(UpdateQueue, UpdateResult)> failures = new();
+        loop.WriteFailed += (queue, result, _) => failures.Enqueue((queue, result));
+        int calls = 0;
+        loop.PassCompleted = () => ++calls == 1 ? UpdateResult.SessionLost : UpdateResult.Ok;
+        LoopProbe probe = new(loop);
+        LoopQueue written = new(loop);
+        LoopQueue failed = new(loop);
+        LoopQueue untouched = new(loop);
+        failed.Results.Enqueue(UpdateResult.Retry);
+
+        written.CommitOnly();
+        failed.CommitOnly();
+        written.Signal();
+
+        written.NextWrite();
+        failed.NextWrite();
+        probe.NextWait();
+
+        // the failed queue only counts its own failure
+        CollectionAssert.AreEquivalent(new (UpdateQueue, UpdateResult)[] { (failed, UpdateResult.Retry), (written, UpdateResult.SessionLost) }, failures.ToArray());
+        Assert.IsEmpty(untouched.Writes);
     }
 
     [TestMethod]

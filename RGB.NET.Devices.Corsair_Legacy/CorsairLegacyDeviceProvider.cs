@@ -177,14 +177,12 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
         && corsairDevice.HasSameLeds(descriptor);
 
     /// <inheritdoc />
-    protected override void OnUpdatePassCompleted(int group)
+    protected override UpdateResult OnUpdatePassCompleted(int group)
     {
         _CUESDK? sdk = _sdk;
-        if ((sdk == null) || sdk.SetLedsColorsFlushBuffer()) return;
+        if ((sdk == null) || sdk.SetLedsColorsFlushBuffer()) return UpdateResult.Ok;
 
-        CorsairError error = sdk.GetLastError();
-        if (CorsairUpdateQueue.GetResult(error) == UpdateResult.SessionLost)
-            ReportSessionLost(new CUEException(error, "Writing the LEDs to CUE failed."));
+        return CorsairUpdateQueue.GetResult(sdk.GetLastError());
     }
 
     #endregion
