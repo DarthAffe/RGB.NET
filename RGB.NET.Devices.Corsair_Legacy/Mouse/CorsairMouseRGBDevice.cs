@@ -5,22 +5,16 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Devices.CorsairLegacy;
 
-/// <inheritdoc cref="CorsairRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="CorsairRGBDevice" />
 /// <summary>
 /// Represents a corsair mouse.
 /// </summary>
-public class CorsairMouseRGBDevice : CorsairRGBDevice<CorsairMouseRGBDeviceInfo>, IMouse
+public sealed class CorsairMouseRGBDevice : CorsairRGBDevice, IMouse
 {
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.CorsairLegacy.CorsairMouseRGBDevice" /> class.
-    /// </summary>
-    /// <param name="info">The specific information provided by CUE for the mouse</param>
-    /// <param name="updateQueue">The queue used to update this device.</param>
-    internal CorsairMouseRGBDevice(CorsairMouseRGBDeviceInfo info, CorsairDeviceUpdateQueue updateQueue)
-        : base(info, LedMappings.Mouse, updateQueue)
+    internal CorsairMouseRGBDevice(CorsairDeviceDescriptor descriptor, string deviceName, CorsairUpdateQueue queue)
+        : base(descriptor, new CorsairMouseRGBDeviceInfo(descriptor, deviceName), queue)
     { }
 
     #endregion

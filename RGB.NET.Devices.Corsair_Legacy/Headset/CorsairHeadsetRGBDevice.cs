@@ -5,22 +5,16 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Devices.CorsairLegacy;
 
-/// <inheritdoc cref="CorsairRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="CorsairRGBDevice" />
 /// <summary>
 /// Represents a corsair headset.
 /// </summary>
-public class CorsairHeadsetRGBDevice : CorsairRGBDevice<CorsairHeadsetRGBDeviceInfo>, IHeadset
+public sealed class CorsairHeadsetRGBDevice : CorsairRGBDevice, IHeadset
 {
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.CorsairLegacy.CorsairHeadsetRGBDevice" /> class.
-    /// </summary>
-    /// <param name="info">The specific information provided by CUE for the headset</param>
-    /// <param name="updateQueue">The queue used to update this device.</param>
-    internal CorsairHeadsetRGBDevice(CorsairHeadsetRGBDeviceInfo info, CorsairDeviceUpdateQueue updateQueue)
-        : base(info, LedMappings.Headset, updateQueue)
+    internal CorsairHeadsetRGBDevice(CorsairDeviceDescriptor descriptor, string deviceName, CorsairUpdateQueue queue)
+        : base(descriptor, new CorsairRGBDeviceInfo(descriptor, deviceName), queue)
     { }
 
     #endregion

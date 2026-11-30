@@ -1,25 +1,27 @@
-﻿using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
-using RGB.NET.Core;
-using RGB.NET.Devices.CorsairLegacy.Native;
+﻿using RGB.NET.Core;
 
 namespace RGB.NET.Devices.CorsairLegacy;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a generic information for a Corsair-<see cref="T:RGB.NET.Core.IRGBDevice" />.
+/// Represents a generic information for a Corsair-<see cref="IRGBDevice" />.
 /// </summary>
 public class CorsairRGBDeviceInfo : IRGBDeviceInfo
 {
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the corsair specific device type.
+    /// Gets the corsair specific device type. Devices connected to a channel have the type of their controller.
     /// </summary>
     public CorsairDeviceType CorsairDeviceType { get; }
 
     /// <summary>
-    /// Gets the index of the <see cref="CorsairRGBDevice{TDeviceInfo}"/>.
+    /// Gets the type of the device connected to a channel, <c>null</c> if it's not connected to one.
+    /// </summary>
+    public CorsairChannelDeviceType? ChannelDeviceType { get; }
+
+    /// <summary>
+    /// Gets the index the CUE SDK uses for the device. Devices connected to a channel share it with their controller.
     /// </summary>
     public int CorsairDeviceIndex { get; }
 
@@ -30,24 +32,25 @@ public class CorsairRGBDeviceInfo : IRGBDeviceInfo
     public string DeviceName { get; }
 
     /// <inheritdoc />
-    public string Manufacturer => "Corsair";
+    public string Manufacturer { get; }
 
     /// <inheritdoc />
     public string Model { get; }
 
     /// <summary>
-    /// Returns the unique ID provided by the Corsair-SDK.
-    /// Returns string.Empty for Custom devices.
+    /// Gets the unique ID provided by the CUE SDK. Devices connected to a channel share it with their controller.
     /// </summary>
     public string DeviceId { get; }
 
-    /// <inheritdoc />
-    public object? LayoutMetadata { get; set; }
+    /// <summary>
+    /// Gets the amount of LEDs this device contains.
+    /// </summary>
+    public int LedCount { get; }
 
     /// <summary>
-    /// Gets a flag that describes device capabilities. (<see cref="CorsairDeviceCaps" />)
+    /// Gets the index of the first LED of this device in the LEDs of the CUE device.
     /// </summary>
-    public CorsairDeviceCaps CapsMask { get; }
+    public int LedOffset { get; }
 
     #endregion
 
@@ -56,38 +59,20 @@ public class CorsairRGBDeviceInfo : IRGBDeviceInfo
     /// <summary>
     /// Internal constructor of managed <see cref="CorsairRGBDeviceInfo"/>.
     /// </summary>
-    /// <param name="deviceIndex">The index of the <see cref="CorsairRGBDevice{TDeviceInfo}"/>.</param>
-    /// <param name="deviceType">The type of the <see cref="IRGBDevice"/>.</param>
-    /// <param name="nativeInfo">The native <see cref="_CorsairDeviceInfo" />-struct</param>
-    internal CorsairRGBDeviceInfo(int deviceIndex, RGBDeviceType deviceType, _CorsairDeviceInfo nativeInfo)
+    /// <param name="descriptor">The description of the device.</param>
+    /// <param name="deviceName">The unique name of the device.</param>
+    internal CorsairRGBDeviceInfo(CorsairDeviceDescriptor descriptor, string deviceName)
     {
-        this.CorsairDeviceIndex = deviceIndex;
-        this.DeviceType = deviceType;
-        this.CorsairDeviceType = nativeInfo.type;
-        this.Model = nativeInfo.model == 0 ? string.Empty : Regex.Replace(Marshal.PtrToStringAnsi(nativeInfo.model) ?? string.Empty, " ?DEMO", string.Empty, RegexOptions.IgnoreCase);
-        this.DeviceId = nativeInfo.deviceId ?? string.Empty;
-        this.CapsMask = (CorsairDeviceCaps)nativeInfo.capsMask;
-
-        DeviceName = DeviceHelper.CreateDeviceName(Manufacturer, Model);
-    }
-
-    /// <summary>
-    /// Internal constructor of managed <see cref="CorsairRGBDeviceInfo"/>.
-    /// </summary>
-    /// <param name="deviceIndex">The index of the <see cref="CorsairRGBDevice{TDeviceInfo}"/>.</param>
-    /// <param name="deviceType">The type of the <see cref="IRGBDevice"/>.</param>
-    /// <param name="nativeInfo">The native <see cref="_CorsairDeviceInfo" />-struct</param>
-    /// <param name="modelName">The name of the device-model (overwrites the one provided with the device info).</param>
-    internal CorsairRGBDeviceInfo(int deviceIndex, RGBDeviceType deviceType, _CorsairDeviceInfo nativeInfo, string modelName)
-    {
-        this.CorsairDeviceIndex = deviceIndex;
-        this.DeviceType = deviceType;
-        this.CorsairDeviceType = nativeInfo.type;
-        this.Model = modelName;
-        this.DeviceId = nativeInfo.deviceId ?? string.Empty;
-        this.CapsMask = (CorsairDeviceCaps)nativeInfo.capsMask;
-
-        DeviceName = DeviceHelper.CreateDeviceName(Manufacturer, Model);
+        this.CorsairDeviceType = descriptor.CorsairDeviceType;
+        this.ChannelDeviceType = descriptor.ChannelDeviceType;
+        this.CorsairDeviceIndex = descriptor.CorsairDeviceIndex;
+        this.DeviceType = descriptor.DeviceType;
+        this.DeviceName = deviceName;
+        this.Manufacturer = descriptor.Manufacturer;
+        this.Model = descriptor.Model;
+        this.DeviceId = descriptor.SdkDeviceId;
+        this.LedCount = descriptor.LedMapping.Count;
+        this.LedOffset = descriptor.LedOffset;
     }
 
     #endregion

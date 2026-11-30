@@ -1,13 +1,10 @@
-﻿using RGB.NET.Core;
-using RGB.NET.Devices.CorsairLegacy.Native;
-
-namespace RGB.NET.Devices.CorsairLegacy;
+﻿namespace RGB.NET.Devices.CorsairLegacy;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a generic information for a <see cref="T:RGB.NET.Devices.CorsairLegacy.CorsairMouseRGBDevice" />.
+/// Represents a generic information for a <see cref="CorsairMouseRGBDevice" />.
 /// </summary>
-public class CorsairMouseRGBDeviceInfo : CorsairRGBDeviceInfo
+public sealed class CorsairMouseRGBDeviceInfo : CorsairRGBDeviceInfo
 {
     #region Properties & Fields
 
@@ -22,14 +19,14 @@ public class CorsairMouseRGBDeviceInfo : CorsairRGBDeviceInfo
 
     /// <inheritdoc />
     /// <summary>
-    /// Internal constructor of managed <see cref="T:RGB.NET.Devices.CorsairLegacy.CorsairMouseRGBDeviceInfo" />.
+    /// Internal constructor of managed <see cref="CorsairMouseRGBDeviceInfo" />.
     /// </summary>
-    /// <param name="deviceIndex">The index of the <see cref="T:RGB.NET.Devices.CorsairLegacy.CorsairMouseRGBDevice" />.</param>
-    /// <param name="nativeInfo">The native <see cref="T:RGB.NET.Devices.CorsairLegacy.Native._CorsairDeviceInfo" />-struct</param>
-    internal CorsairMouseRGBDeviceInfo(int deviceIndex, _CorsairDeviceInfo nativeInfo)
-        : base(deviceIndex, RGBDeviceType.Mouse, nativeInfo)
+    /// <param name="descriptor">The description of the mouse.</param>
+    /// <param name="deviceName">The unique name of the mouse.</param>
+    internal CorsairMouseRGBDeviceInfo(CorsairDeviceDescriptor descriptor, string deviceName)
+        : base(descriptor, deviceName)
     {
-        this.PhysicalLayout = (CorsairPhysicalMouseLayout)nativeInfo.physicalLayout;
+        this.PhysicalLayout = (CorsairPhysicalMouseLayout)descriptor.PhysicalLayout;
     }
 
     #endregion

@@ -5,28 +5,22 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Devices.CorsairLegacy;
 
-/// <inheritdoc cref="CorsairRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="CorsairRGBDevice" />
 /// <summary>
 /// Represents a corsair keyboard.
 /// </summary>
-public class CorsairKeyboardRGBDevice : CorsairRGBDevice<CorsairKeyboardRGBDeviceInfo>, IKeyboard
+public sealed class CorsairKeyboardRGBDevice : CorsairRGBDevice, IKeyboard
 {
     #region Properties & Fields
 
-    IKeyboardDeviceInfo IKeyboard.DeviceInfo => DeviceInfo;
+    IKeyboardDeviceInfo IKeyboard.DeviceInfo => (IKeyboardDeviceInfo)DeviceInfo;
 
     #endregion
 
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.CorsairLegacy.CorsairKeyboardRGBDevice" /> class.
-    /// </summary>
-    /// <param name="info">The specific information provided by CUE for the keyboard.</param>
-    /// <param name="updateQueue">The queue used to update this device.</param>
-    internal CorsairKeyboardRGBDevice(CorsairKeyboardRGBDeviceInfo info, CorsairDeviceUpdateQueue updateQueue)
-        : base(info, LedMappings.Keyboard, updateQueue)
+    internal CorsairKeyboardRGBDevice(CorsairDeviceDescriptor descriptor, string deviceName, CorsairUpdateQueue queue)
+        : base(descriptor, new CorsairKeyboardRGBDeviceInfo(descriptor, deviceName), queue)
     { }
 
     #endregion

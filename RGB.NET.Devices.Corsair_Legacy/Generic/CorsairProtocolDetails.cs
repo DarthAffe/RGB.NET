@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.CorsairLegacy;
 /// <summary>
 /// Managed wrapper for CorsairProtocolDetails.
 /// </summary>
-public class CorsairProtocolDetails
+public sealed class CorsairProtocolDetails
 {
     #region Properties & Fields
 
@@ -51,10 +51,10 @@ public class CorsairProtocolDetails
     /// Internal constructor of managed CorsairProtocolDetails.
     /// </summary>
     /// <param name="nativeDetails">The native CorsairProtocolDetails-struct</param>
-    internal CorsairProtocolDetails(_CorsairProtocolDetails nativeDetails)
+    internal unsafe CorsairProtocolDetails(in _CorsairProtocolDetails nativeDetails)
     {
-        this.SdkVersion = nativeDetails.sdkVersion == 0 ? null : Marshal.PtrToStringAnsi(nativeDetails.sdkVersion);
-        this.ServerVersion = nativeDetails.serverVersion == 0 ? null : Marshal.PtrToStringAnsi(nativeDetails.serverVersion);
+        this.SdkVersion = nativeDetails.sdkVersion == null ? null : Marshal.PtrToStringAnsi((nint)nativeDetails.sdkVersion);
+        this.ServerVersion = nativeDetails.serverVersion == null ? null : Marshal.PtrToStringAnsi((nint)nativeDetails.serverVersion);
         this.SdkProtocolVersion = nativeDetails.sdkProtocolVersion;
         this.ServerProtocolVersion = nativeDetails.serverProtocolVersion;
         this.BreakingChanges = nativeDetails.breakingChanges != 0;

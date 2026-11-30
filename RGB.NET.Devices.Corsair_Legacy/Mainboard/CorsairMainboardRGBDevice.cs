@@ -5,22 +5,16 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Devices.CorsairLegacy;
 
-/// <inheritdoc cref="CorsairRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="CorsairRGBDevice" />
 /// <summary>
-/// Represents a corsair memory.
+/// Represents a corsair mainboard.
 /// </summary>
-public class CorsairMainboardRGBDevice : CorsairRGBDevice<CorsairMainboardRGBDeviceInfo>, IMainboard
+public sealed class CorsairMainboardRGBDevice : CorsairRGBDevice, IMainboard
 {
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.CorsairLegacy.CorsairMainboardRGBDevice" /> class.
-    /// </summary>
-    /// <param name="info">The specific information provided by CUE for the memory.</param>
-    /// <param name="updateQueue">The queue used to update this device.</param>
-    internal CorsairMainboardRGBDevice(CorsairMainboardRGBDeviceInfo info, CorsairDeviceUpdateQueue updateQueue)
-        : base(info, LedMappings.Mainboard, updateQueue)
+    internal CorsairMainboardRGBDevice(CorsairDeviceDescriptor descriptor, string deviceName, CorsairUpdateQueue queue)
+        : base(descriptor, new CorsairRGBDeviceInfo(descriptor, deviceName), queue)
     { }
 
     #endregion

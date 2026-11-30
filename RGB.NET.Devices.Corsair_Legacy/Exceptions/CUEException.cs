@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.CorsairLegacy;
 /// <summary>
 /// Represents an exception thrown by the CUE.
 /// </summary>
-public class CUEException : ApplicationException
+public sealed class CUEException : Exception
 {
     #region Properties & Fields
 
@@ -24,10 +24,20 @@ public class CUEException : ApplicationException
 
     /// <inheritdoc />
     /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.CorsairLegacy.CUEException" /> class.
+    /// Initializes a new instance of the <see cref="CUEException" /> class.
     /// </summary>
-    /// <param name="error">The <see cref="T:RGB.NET.Devices.CorsairLegacy.CorsairError" /> provided by CUE, which leads to this exception.</param>
+    /// <param name="error">The <see cref="CorsairError" /> provided by CUE, which leads to this exception.</param>
     public CUEException(CorsairError error)
+        : this(error, $"The CUE SDK returned the error '{error}'.")
+    { }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CUEException" /> class.
+    /// </summary>
+    /// <param name="error">The <see cref="CorsairError" /> provided by CUE, which leads to this exception.</param>
+    /// <param name="message">The message which describes what failed.</param>
+    public CUEException(CorsairError error, string message)
+        : base($"{message} (Error: {error})")
     {
         this.Error = error;
     }

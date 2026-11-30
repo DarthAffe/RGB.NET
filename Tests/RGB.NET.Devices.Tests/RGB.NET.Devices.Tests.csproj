@@ -5,6 +5,9 @@
 
     <IsPackable>false</IsPackable>
 
+    <!-- the native structures of the SDKs are built in the tests -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
     <!-- the mapping tables are plain data, so they are tested on every platform -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
@@ -18,6 +21,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\RGB.NET.Devices.Corsair\RGB.NET.Devices.Corsair.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.Corsair_Legacy\RGB.NET.Devices.Corsair_Legacy.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.DMX\RGB.NET.Devices.DMX.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Logitech\RGB.NET.Devices.Logitech.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.OpenRGB\RGB.NET.Devices.OpenRGB.csproj" />
