@@ -1,0 +1,166 @@
+using System;
+using System.Collections.Immutable;
+using System.Linq;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core;
+using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Msi;
+using RGB.NET.Devices.Msi.Exceptions;
+using RGB.NET.Devices.Msi.Native;
+
+namespace RGB.NET.Devices.Tests.Msi;
+
+[TestClass]
+public class MsiDeviceProviderTest
+{
+    #region Helper
+
+    private static MsiDeviceDescriptor[] Describe(params MsiSdkDevice[] devices) => [.. MsiDeviceDescriptor.Describe("Msi", devices)];
+
+    private static unsafe ImmutableArray<string> Read(_SafeArray array) => _SafeArray.ReadStrings(&array);
+
+    private static unsafe string[] ReadStrings(ushort features, params string[] strings)
+    {
+        nint[] items = [.. strings.Select(x => x == null ? 0 : Marshal.StringToBSTR(x))];
+        try
+        {
+            fixed (nint* data = items)
+                return [.. Read(new _SafeArray { cDims = 1, fFeatures = features, cbElements = (uint)sizeof(nint), pvData = data, rgsabound = new _SafeArrayBound { cElements = (uint)items.Length } })];
+        }
+        finally
+        {
+            foreach (nint item in items.Where(x => x != 0))
+                Marshal.FreeBSTR(item);
+        }
+    }
+
+    #endregion
+
+    #region Tests
+
+    [TestMethod]
+    public void TheSdkTypeIsTheKey()
+    {
+        MsiDeviceDescriptor descriptor = Describe(new MsiSdkDevice("MSI_MB", 4)).Single();
+
+        Assert.AreEqual(new DeviceId("Msi", "type:MSI_MB"), descriptor.Id);
+        Assert.AreEqual("MSI_MB", descriptor.MsiDeviceType);
+        Assert.AreEqual(4, descriptor.LedCount);
+        Assert.AreEqual("MSI", descriptor.Manufacturer);
+    }
+
+    [TestMethod]
+    [DataRow("MSI_MB", RGBDeviceType.Mainboard, "Motherboard", LedId.Mainboard1)]
+    [DataRow("MSI_VGA", RGBDeviceType.GraphicsCard, "GraphicsCard", LedId.GraphicsCard1)]
+    [DataRow("MSI_MOUSE", RGBDeviceType.Mouse, "Mouse", LedId.Mouse1)]
+    public void DeviceTypesAreMapped(string msiDeviceType, RGBDeviceType expectedType, string expectedModel, LedId expectedFirstLed)
+    {
+        MsiDeviceDescriptor descriptor = Describe(new MsiSdkDevice(msiDeviceType, 2)).Single();
+
+        Assert.AreEqual((expectedType, expectedModel, expectedFirstLed), (descriptor.DeviceType, descriptor.Model, descriptor.FirstLed));
+    }
+
+    [TestMethod]
+    public void UnknownEmptyAndRepeatedDevicesAreSkipped()
+    {
+        MsiDeviceDescriptor[] descriptors = Describe(new MsiSdkDevice("MSI_KEYBOARD", 100), new MsiSdkDevice("MSI_VGA", 0), new MsiSdkDevice("MSI_MOUSE", -1),
+                                                     new MsiSdkDevice("MSI_MB", 3), new MsiSdkDevice("MSI_MB", 5), new MsiSdkDevice("msi_mb", 2));
+
+        Assert.AreEqual(("MSI_MB", 3), (descriptors.Single().MsiDeviceType, descriptors.Single().LedCount));
+    }
+
+    [TestMethod]
+    public void TheSdkIndexIsTheOffsetToTheFirstLed()
+    {
+        MsiDeviceDescriptor descriptor = Describe(new MsiSdkDevice("MSI_MB", 4)).Single();
+
+        Assert.IsTrue(descriptor.TryGetIndex(LedId.Mainboard1, out int first));
+        Assert.AreEqual(0, first);
+        Assert.IsTrue(descriptor.TryGetIndex(LedId.Mainboard4, out int last));
+        Assert.AreEqual(3, last);
+
+        Assert.IsFalse(descriptor.TryGetIndex(LedId.Mainboard5, out _));
+        Assert.IsFalse(descriptor.TryGetIndex(LedId.Mouse1, out _));
+        Assert.IsFalse(descriptor.TryGetIndex(LedId.Invalid, out _));
+    }
+
+    [TestMethod]
+    public void AnotherLedCountHasAnotherSignature()
+    {
+        MsiDeviceDescriptor mainboard4 = Describe(new MsiSdkDevice("MSI_MB", 4)).Single();
+        MsiDeviceDescriptor mainboard4Again = Describe(new MsiSdkDevice("MSI_MB", 4)).Single();
+        MsiDeviceDescriptor mainboard5 = Describe(new MsiSdkDevice("MSI_MB", 5)).Single();
+
+        Assert.IsNotNull(mainboard4.LedSignature);
+        Assert.AreEqual(4, mainboard4.LedSignature.Value.Count);
+        Assert.AreEqual(mainboard4.LedSignature, mainboard4Again.LedSignature);
+        Assert.AreNotEqual(mainboard4.LedSignature, mainboard5.LedSignature);
+    }
+
+    [TestMethod]
+    public void TheDeviceInfoDescribesTheDevice()
+    {
+        MsiRGBDeviceInfo info = new(Describe(new MsiSdkDevice("MSI_VGA", 2)).Single(), "MSI GraphicsCard");
+
+        Assert.AreEqual((RGBDeviceType.GraphicsCard, "MSI_VGA", "MSI GraphicsCard", "MSI", "GraphicsCard", 2),
+                        (info.DeviceType, info.MsiDeviceType, info.DeviceName, info.Manufacturer, info.Model, info.LedCount));
+    }
+
+    [TestMethod]
+    public void TheLedCountsAreParsed()
+    {
+        MsiSdkDevice[] devices = [.. MsiSdkDevice.From(["MSI_MB", "MSI_VGA", "MSI_MOUSE"], ["12", "two"])];
+
+        CollectionAssert.AreEqual(new[] { new MsiSdkDevice("MSI_MB", 12), new MsiSdkDevice("MSI_VGA", 0) }, devices);
+    }
+
+    [TestMethod]
+    public void TheStringsOfAnArrayAreRead()
+        => CollectionAssert.AreEqual(new[] { "MSI_MB", "", "MSI_VGA" }, ReadStrings(_SafeArray.FADF_BSTR | 0x0080, "MSI_MB", null, "MSI_VGA"));
+
+    [TestMethod]
+    public unsafe void OnlyArraysOfStringsAreRead()
+    {
+        Assert.IsEmpty(_SafeArray.ReadStrings(null));
+        Assert.ThrowsExactly<InvalidOperationException>(() => ReadStrings(0, "1"));
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => Read(new _SafeArray { cDims = 2, fFeatures = _SafeArray.FADF_BSTR }));
+    }
+
+    [TestMethod]
+    public void TheSafeArrayHasTheLayoutOfOle()
+        => Assert.AreEqual(Environment.Is64BitProcess ? 32 : 24, Unsafe.SizeOf<_SafeArray>());
+
+    [TestMethod]
+    [DataRow(_MsiSDK.MLAPI_OK, UpdateResult.Ok)]
+    [DataRow(_MsiSDK.MLAPI_NOT_INITIALIZED, UpdateResult.SessionLost)]
+    [DataRow(_MsiSDK.MLAPI_ERROR, UpdateResult.Retry)]
+    [DataRow(_MsiSDK.MLAPI_TIMEOUT, UpdateResult.Retry)]
+    [DataRow(_MsiSDK.MLAPI_DEVICE_NOT_FOUND, UpdateResult.Retry)]
+    [DataRow(_MsiSDK.MLAPI_INVALID_ARGUMENT, UpdateResult.Retry)]
+    public void WriteErrorsAreMapped(int errorCode, UpdateResult expected)
+        => Assert.AreEqual(expected, MsiUpdateQueue.GetResult(errorCode));
+
+    [TestMethod]
+    public void TheExceptionContainsTheDescription()
+    {
+        MysticLightException exception = new(-4, "Not initialized", "Writing failed.");
+
+        Assert.AreEqual((-4, "Not initialized"), (exception.ErrorCode, exception.Description));
+        Assert.AreEqual("Writing failed. (MSI error code -4: Not initialized)", exception.Message);
+    }
+
+    [TestMethod]
+    public void TheProviderStartsStopped()
+    {
+        using MsiDeviceProvider provider = new();
+
+        Assert.AreEqual("Msi", provider.Name);
+        Assert.AreEqual(ProviderState.Stopped, provider.State);
+        Assert.IsFalse(provider.SupportsControlHandoff);
+    }
+
+    #endregion
+}

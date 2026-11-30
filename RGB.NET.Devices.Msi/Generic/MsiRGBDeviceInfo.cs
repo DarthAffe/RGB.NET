@@ -4,7 +4,7 @@ namespace RGB.NET.Devices.Msi;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a generic information for a MSI-<see cref="T:RGB.NET.Core.IRGBDevice" />.
+/// Represents a generic information for a MSI-<see cref="IRGBDevice" />.
 /// </summary>
 public class MsiRGBDeviceInfo : IRGBDeviceInfo
 {
@@ -27,8 +27,10 @@ public class MsiRGBDeviceInfo : IRGBDeviceInfo
     /// <inheritdoc />
     public string Model { get; }
 
-    /// <inheritdoc />
-    public object? LayoutMetadata { get; set; }
+    /// <summary>
+    /// Gets the amount of LEDs this device contains.
+    /// </summary>
+    public int LedCount { get; }
 
     #endregion
 
@@ -37,18 +39,16 @@ public class MsiRGBDeviceInfo : IRGBDeviceInfo
     /// <summary>
     /// Internal constructor of managed <see cref="MsiRGBDeviceInfo"/>.
     /// </summary>
-    /// <param name="deviceType">The type of the <see cref="IRGBDevice"/>.</param>
-    /// <param name="msiDeviceType">The internal type of the <see cref="IRGBDevice"/>.</param>
-    /// <param name="manufacturer">The manufacturer-name of the <see cref="IRGBDevice"/>.</param>
-    /// <param name="model">The model-name of the <see cref="IRGBDevice"/>.</param>
-    internal MsiRGBDeviceInfo(RGBDeviceType deviceType, string msiDeviceType, string manufacturer = "MSI", string model = "Generic Msi-Device")
+    /// <param name="descriptor">The description of the device.</param>
+    /// <param name="deviceName">The unique name of the device.</param>
+    internal MsiRGBDeviceInfo(MsiDeviceDescriptor descriptor, string deviceName)
     {
-        this.DeviceType = deviceType;
-        this.MsiDeviceType = msiDeviceType;
-        this.Manufacturer = manufacturer;
-        this.Model = model;
-
-        DeviceName = DeviceHelper.CreateDeviceName(Manufacturer, Model);
+        this.DeviceType = descriptor.DeviceType;
+        this.MsiDeviceType = descriptor.MsiDeviceType;
+        this.DeviceName = deviceName;
+        this.Manufacturer = descriptor.Manufacturer;
+        this.Model = descriptor.Model;
+        this.LedCount = descriptor.LedCount;
     }
 
     #endregion

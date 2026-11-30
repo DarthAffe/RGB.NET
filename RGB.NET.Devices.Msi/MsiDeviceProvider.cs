@@ -2,10 +2,13 @@
 // ReSharper disable UnusedMember.Global
 
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
-using RGB.NET.Devices.Msi.Exceptions;
+using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Msi.Native;
 
 namespace RGB.NET.Devices.Msi;
@@ -14,37 +17,32 @@ namespace RGB.NET.Devices.Msi;
 /// <summary>
 /// Represents a device provider responsible for MSI devices.
 /// </summary>
-public class MsiDeviceProvider : AbstractRGBDeviceProvider
+/// <remarks>
+/// The Mystic Light SDK has one connection per process, so only one provider can be started at a time.
+/// The devices are read once per connection, devices plugged in later are found after the provider is started again.
+/// </remarks>
+public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProviderOptions, MsiDeviceDescriptor>
 {
+    #region Constants
+
+    //Hex3l: This is a string defined by the output of _MsiSDK.GetLedStyle, "Steady" should be always present
+    private const string LED_STYLE = "Steady";
+
+    private static readonly NativeLibraryCandidates LIBRARY_CANDIDATES = new NativeLibraryCandidates()
+                                                                         .With(OSPlatform.Windows, Architecture.X64, "x64/MysticLight_SDK.dll")
+                                                                         .With(OSPlatform.Windows, Architecture.X86, "x86/MysticLight_SDK.dll");
+
+    #endregion
+
     #region Properties & Fields
 
-    // ReSharper disable once InconsistentNaming
-    private static readonly Lock _lock = new();
+    // the provider holding the connection of the process
+    private static MsiDeviceProvider? _sessionOwner;
 
-    private static MsiDeviceProvider? _instance;
-    /// <summary>
-    /// Gets the singleton <see cref="MsiDeviceProvider"/> instance.
-    /// </summary>
-    public static MsiDeviceProvider Instance
-    {
-        get
-        {
-            lock (_lock)
-                return _instance ?? new MsiDeviceProvider();
-        }
-    }
+    private volatile _MsiSDK? _sdk;
 
-    /// <summary>
-    /// Gets a modifiable list of paths used to find the native SDK-dlls for x86 applications.
-    /// The first match will be used.
-    /// </summary>
-    public static List<string> PossibleX86NativePaths { get; } = ["x86/MysticLight_SDK.dll"];
-
-    /// <summary>
-    /// Gets a modifiable list of paths used to find the native SDK-dlls for x64 applications.
-    /// The first match will be used.
-    /// </summary>
-    public static List<string> PossibleX64NativePaths { get; } = ["x64/MysticLight_SDK.dll"];
+    /// <inheritdoc />
+    protected override NativeLibraryCandidates LibraryCandidates => LIBRARY_CANDIDATES;
 
     #endregion
 
@@ -53,77 +51,101 @@ public class MsiDeviceProvider : AbstractRGBDeviceProvider
     /// <summary>
     /// Initializes a new instance of the <see cref="MsiDeviceProvider"/> class.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown if this constructor is called even if there is already an instance of this class.</exception>
-    public MsiDeviceProvider()
-    {
-        lock (_lock)
-        {
-            if (_instance != null) throw new InvalidOperationException($"There can be only one instance of type {nameof(MsiDeviceProvider)}");
-            _instance = this;
-        }
-    }
+    /// <param name="options">The options of the provider.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    public MsiDeviceProvider(MsiDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
+        : base("Msi", options ?? new MsiDeviceProviderOptions(), loggerFactory)
+    { }
 
     #endregion
 
     #region Methods
 
     /// <inheritdoc />
-    protected override void InitializeSDK()
+    protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        _MsiSDK.Reload();
+        MsiDeviceProvider? owner = Interlocked.CompareExchange(ref _sessionOwner, this, null);
+        if ((owner != null) && (owner != this)) throw new RGBDeviceException("Another MsiDeviceProvider is connected to the Mystic Light SDK. The SDK supports only one connection per process.");
 
-        int errorCode;
-        if ((errorCode = _MsiSDK.Initialize()) != 0)
-            ThrowMsiError(errorCode, true);
+        try
+        {
+            // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+            _MsiSDK? sdk = _sdk;
+            if (sdk?.Library != Library)
+                sdk = new _MsiSDK(Library);
+
+            int result = sdk.Initialize();
+            if (result != _MsiSDK.MLAPI_OK) throw sdk.CreateException(result, "Initializing the Mystic Light SDK failed.");
+
+            _sdk = sdk;
+        }
+        catch
+        {
+            Interlocked.CompareExchange(ref _sessionOwner, null, this);
+            throw;
+        }
+
+        return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override IEnumerable<IRGBDevice> LoadDevices()
+    /// <remarks>
+    /// The SDK has no disconnect, the connection ends when the library is freed.
+    /// </remarks>
+    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
     {
-        int errorCode;
-        if ((errorCode = _MsiSDK.GetDeviceInfo(out string[] deviceTypes, out int[] ledCounts)) != 0)
-            ThrowMsiError(errorCode, true);
-
-        for (int i = 0; i < deviceTypes.Length; i++)
-        {
-            string deviceType = deviceTypes[i];
-            int ledCount = ledCounts[i];
-
-            if (deviceType.Equals("MSI_MB"))
-            {
-                //Hex3l: MSI_MB provide access to the motherboard "leds" where a led must be intended as a led header (JRGB, JRAINBOW etc..) (Tested on MSI X570 Unify)
-                yield return new MsiMainboardRGBDevice(new MsiRGBDeviceInfo(RGBDeviceType.Mainboard, deviceType, "MSI", "Motherboard"), ledCount, GetUpdateTrigger());
-            }
-            else if (deviceType.Equals("MSI_VGA"))
-            {
-                //Hex3l: Every led under MSI_VGA should be a different graphics card. Handling all the cards together seems a good way to avoid overlapping of leds
-                //Hex3l: The led name is the name of the card (e.g. NVIDIA GeForce RTX 2080 Ti) we could provide it in device info.
-                yield return new MsiGraphicsCardRGBDevice(new MsiRGBDeviceInfo(RGBDeviceType.GraphicsCard, deviceType, "MSI", "GraphicsCard"), ledCount, GetUpdateTrigger());
-            }
-            else if (deviceType.Equals("MSI_MOUSE"))
-            {
-                //Hex3l: Every led under MSI_MOUSE should be a different mouse. Handling all the mouses together seems a good way to avoid overlapping of leds
-                //Hex3l: The led name is the name of the mouse (e.g. msi CLUTCH GM11) we could provide it in device info.
-                yield return new MsiMouseRGBDevice(new MsiRGBDeviceInfo(RGBDeviceType.Mouse, deviceType, "MSI", "Mouse"), ledCount, GetUpdateTrigger());
-            }
-        }
+        Interlocked.CompareExchange(ref _sessionOwner, null, this);
+        return ValueTask.CompletedTask;
     }
-
-    private void ThrowMsiError(int errorCode, bool isCritical = false) => Throw(new MysticLightException(errorCode, _MsiSDK.GetErrorMessage(errorCode)), isCritical);
 
     /// <inheritdoc />
-    protected override void Dispose(bool disposing)
+    protected override IDeviceWatcher<MsiDeviceDescriptor> CreateWatcher() => new EnumerateOnceWatcher<MsiDeviceDescriptor>(EnumerateAsync);
+
+    /// <remarks>
+    /// The LEDs only show the colors in the steady style, so every LED is switched to it once per connection.
+    /// </remarks>
+    private ValueTask<ImmutableArray<MsiDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        lock (_lock)
-        {
-            base.Dispose(disposing);
+        _MsiSDK sdk = _sdk ?? throw new InvalidOperationException("The Mystic Light SDK isn't connected.");
 
-            try { _MsiSDK.UnloadMsiSDK(); }
-            catch { /* at least we tried */ }
+        int result = sdk.GetDeviceInfo(out ImmutableArray<MsiSdkDevice> devices);
+        if (result != _MsiSDK.MLAPI_OK) throw sdk.CreateException(result, "Reading the MSI devices failed.");
 
-            _instance = null;
-        }
+        ImmutableArray<MsiDeviceDescriptor> descriptors = [.. MsiDeviceDescriptor.Describe(Name, devices)];
+        foreach (MsiDeviceDescriptor descriptor in descriptors)
+            for (int i = 0; i < descriptor.LedCount; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                result = sdk.SetLedStyle(descriptor.MsiDeviceType, i, LED_STYLE);
+                if (result != _MsiSDK.MLAPI_OK)
+                    Logger.LedStyleNotSet(Name, LED_STYLE, descriptor.MsiDeviceType, i, result, sdk.GetErrorMessage(result));
+            }
+
+        return ValueTask.FromResult(descriptors);
     }
+
+    /// <inheritdoc />
+    protected override RGBDevice CreateDevice(MsiDeviceDescriptor descriptor)
+    {
+        _MsiSDK sdk = _sdk ?? throw new InvalidOperationException("The Mystic Light SDK isn't connected.");
+        string deviceName = GetDeviceName(descriptor);
+        MsiUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor);
+
+        return descriptor.DeviceType switch
+        {
+            RGBDeviceType.Mainboard => new MsiMainboardRGBDevice(descriptor, deviceName, queue),
+            RGBDeviceType.GraphicsCard => new MsiGraphicsCardRGBDevice(descriptor, deviceName, queue),
+            RGBDeviceType.Mouse => new MsiMouseRGBDevice(descriptor, deviceName, queue),
+            _ => throw new InvalidOperationException($"The MSI device type '{descriptor.MsiDeviceType}' isn't supported.")
+        };
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The device is only rebound if it's the same SDK type with the same number of LEDs, otherwise it gets a new device so its device-info fits.
+    /// </remarks>
+    protected override bool TryRebind(RGBDevice device, MsiDeviceDescriptor descriptor) => (device is MsiRGBDevice msiDevice) && msiDevice.HasSameLeds(descriptor);
 
     #endregion
 }

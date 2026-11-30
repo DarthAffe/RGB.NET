@@ -4,8 +4,12 @@
 This provider follows the default pattern and does not require additional setup.
 
 ```csharp
-surface.Load(MsiDeviceProvider.Instance);
+await surface.AddProviderAsync(new MsiDeviceProvider());
 ```
+
+Mainboards, graphics cards and mice are supported. A LED of a mainboard is one of its LED headers, a LED of the graphics card device is one graphics card.  
+The devices are read once when the provider starts, so devices plugged in later are found after the provider is started again.  
+The Mystic Light SDK only supports one connection per process, so only one `MsiDeviceProvider` can be started at a time.
 
 # Required SDK
 This providers requires native SDK-dlls.   
@@ -16,9 +20,7 @@ Since the SDK-dlls are native it's important to use the correct architecture you
 ### x64
 `MysticLight_SDK_x64.dll` from the SDK-zip needs to be distributed as `<application-directory>\x64\MysticLight_SDK.dll`
 
-You can use other, custom paths by adding them to `MsiDeviceProvider.PossibleX64NativePaths`.
-
 ### x86
 `MysticLight_SDK.dll` from the SDK-zip needs to be distributed as `<application-directory>\x86\MysticLight_SDK.dll`
 
-You can use other, custom paths by adding them to `MsiDeviceProvider.PossibleX86NativePaths`.
+You can use other, custom paths by adding them to `MsiDeviceProviderOptions.LibrarySearchPaths`.

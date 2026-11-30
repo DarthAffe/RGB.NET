@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.Msi.Exceptions;
 /// <summary>
 /// Represents an exception thrown by the MysticLight-SDK.
 /// </summary>
-public sealed class MysticLightException : ApplicationException
+public sealed class MysticLightException : Exception
 {
     #region Properties & Fields
 
@@ -29,12 +29,22 @@ public sealed class MysticLightException : ApplicationException
 
     /// <inheritdoc />
     /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Msi.MysticLightException" /> class.
+    /// Initializes a new instance of the <see cref="MysticLightException" /> class.
     /// </summary>
     /// <param name="errorCode">The raw error code provided by the SDK.</param>
     /// <param name="description">The text-description of the error.</param>
     public MysticLightException(int errorCode, string description)
-        : base($"MSI error code {errorCode} ({description})")
+        : this(errorCode, description, "The MSI SDK returned an error.")
+    { }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MysticLightException" /> class.
+    /// </summary>
+    /// <param name="errorCode">The raw error code provided by the SDK.</param>
+    /// <param name="description">The text-description of the error.</param>
+    /// <param name="message">The message which describes what failed.</param>
+    public MysticLightException(int errorCode, string description, string message)
+        : base($"{message} (MSI error code {errorCode}: {description})")
     {
         this.ErrorCode = errorCode;
         this.Description = description;
