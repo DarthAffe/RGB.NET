@@ -1,12 +1,14 @@
 ﻿// ReSharper disable InconsistentNaming
 
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using RGB.NET.Core;
+using RGB.NET.Devices.CoolerMaster.Helper;
 
 namespace RGB.NET.Devices.CoolerMaster;
 
 /// <summary>
-/// Contains all the hardware-id mappings for CoolerMaster devices.
+/// Contains the positions of the keys of CoolerMaster keyboards in the color matrix of the SDK.
 /// </summary>
 internal static class CoolerMasterKeyboardLedMappings
 {
@@ -3091,7 +3093,7 @@ internal static class CoolerMasterKeyboardLedMappings
                                                                                     { LedId.Keyboard_CommaAndLessThan, (4, 9) },
                                                                                     { LedId.Keyboard_PeriodAndBiggerThan, (4, 10) },
                                                                                     { LedId.Keyboard_SlashAndQuestionMark, (4, 11) },
-                                                                                    { LedId.Keyboard_RightShift, (4, 2) },
+                                                                                    { LedId.Keyboard_RightShift, (4, 12) },
                                                                                     { LedId.Keyboard_ArrowUp, (4, 13) },
                                                                                     { LedId.Keyboard_Delete, (4, 14) },
 
@@ -3207,7 +3209,7 @@ internal static class CoolerMasterKeyboardLedMappings
                                                                                     { LedId.Keyboard_CommaAndLessThan, (4, 9) },
                                                                                     { LedId.Keyboard_PeriodAndBiggerThan, (4, 10) },
                                                                                     { LedId.Keyboard_SlashAndQuestionMark, (4, 11) },
-                                                                                    { LedId.Keyboard_RightShift, (4, 2) },
+                                                                                    { LedId.Keyboard_RightShift, (4, 12) },
                                                                                     { LedId.Keyboard_ArrowUp, (4, 13) },
                                                                                     { LedId.Keyboard_Delete, (4, 14) },
 
@@ -3623,132 +3625,79 @@ internal static class CoolerMasterKeyboardLedMappings
 
     #endregion
 
+    // the keyboards sharing a table share its mapping
+    private static readonly FrozenDictionary<(CoolerMasterDevicesIndexes, CoolerMasterPhysicalKeyboardLayout), LedMapping<(int row, int column)>> MAPPINGS =
+        LedMappingHelper.Create<(CoolerMasterDevicesIndexes, CoolerMasterPhysicalKeyboardLayout)>(
+        [
+            ((CoolerMasterDevicesIndexes.MasterKeys_L, CoolerMasterPhysicalKeyboardLayout.US), MasterKeysL_US),
+            ((CoolerMasterDevicesIndexes.MasterKeys_L, CoolerMasterPhysicalKeyboardLayout.EU), MasterKeysL_EU),
+
+            ((CoolerMasterDevicesIndexes.MasterKeys_M, CoolerMasterPhysicalKeyboardLayout.US), MasterKeysM_US),
+            ((CoolerMasterDevicesIndexes.MasterKeys_M, CoolerMasterPhysicalKeyboardLayout.EU), MasterKeysM_EU),
+
+            ((CoolerMasterDevicesIndexes.MasterKeys_S, CoolerMasterPhysicalKeyboardLayout.US), MasterKeysS_US),
+            ((CoolerMasterDevicesIndexes.MasterKeys_S, CoolerMasterPhysicalKeyboardLayout.EU), MasterKeysS_EU),
+
+            ((CoolerMasterDevicesIndexes.MasterKeys_L_White, CoolerMasterPhysicalKeyboardLayout.US), MasterKeysL_US),
+            ((CoolerMasterDevicesIndexes.MasterKeys_L_White, CoolerMasterPhysicalKeyboardLayout.EU), MasterKeysL_EU),
+
+            ((CoolerMasterDevicesIndexes.MasterKeys_M_White, CoolerMasterPhysicalKeyboardLayout.US), MasterKeysM_US),
+            ((CoolerMasterDevicesIndexes.MasterKeys_M_White, CoolerMasterPhysicalKeyboardLayout.EU), MasterKeysM_EU),
+
+            ((CoolerMasterDevicesIndexes.MasterKeys_S_White, CoolerMasterPhysicalKeyboardLayout.US), MasterKeysS_US),
+            ((CoolerMasterDevicesIndexes.MasterKeys_S_White, CoolerMasterPhysicalKeyboardLayout.EU), MasterKeysS_EU),
+
+            ((CoolerMasterDevicesIndexes.MasterKeys_MK750, CoolerMasterPhysicalKeyboardLayout.US), MasterKeysMK750_US),
+            ((CoolerMasterDevicesIndexes.MasterKeys_MK750, CoolerMasterPhysicalKeyboardLayout.EU), MasterKeysMK750_EU),
+            ((CoolerMasterDevicesIndexes.MasterKeys_MK750, CoolerMasterPhysicalKeyboardLayout.JP), MasterKeysMK750_JP),
+
+            ((CoolerMasterDevicesIndexes.CK372, CoolerMasterPhysicalKeyboardLayout.US), CKxxx_US),
+            ((CoolerMasterDevicesIndexes.CK372, CoolerMasterPhysicalKeyboardLayout.EU), CKxxx_EU),
+            ((CoolerMasterDevicesIndexes.CK372, CoolerMasterPhysicalKeyboardLayout.JP), CKxxx_JP),
+
+            ((CoolerMasterDevicesIndexes.CK550, CoolerMasterPhysicalKeyboardLayout.US), CKxxx_US),
+            ((CoolerMasterDevicesIndexes.CK550, CoolerMasterPhysicalKeyboardLayout.EU), CKxxx_EU),
+            ((CoolerMasterDevicesIndexes.CK550, CoolerMasterPhysicalKeyboardLayout.JP), CKxxx_JP),
+
+            ((CoolerMasterDevicesIndexes.CK551, CoolerMasterPhysicalKeyboardLayout.US), CKxxx_US),
+            ((CoolerMasterDevicesIndexes.CK551, CoolerMasterPhysicalKeyboardLayout.EU), CKxxx_EU),
+            ((CoolerMasterDevicesIndexes.CK551, CoolerMasterPhysicalKeyboardLayout.JP), CKxxx_JP),
+
+            ((CoolerMasterDevicesIndexes.CK530, CoolerMasterPhysicalKeyboardLayout.US), CK530_US),
+            ((CoolerMasterDevicesIndexes.CK530, CoolerMasterPhysicalKeyboardLayout.EU), CK530_EU),
+            ((CoolerMasterDevicesIndexes.CK530, CoolerMasterPhysicalKeyboardLayout.JP), CK530_JP),
+
+            ((CoolerMasterDevicesIndexes.MK850, CoolerMasterPhysicalKeyboardLayout.US), MasterKeysMK850_US),
+            ((CoolerMasterDevicesIndexes.MK850, CoolerMasterPhysicalKeyboardLayout.EU), MasterKeysMK850_EU),
+
+            ((CoolerMasterDevicesIndexes.SK630, CoolerMasterPhysicalKeyboardLayout.US), SK630_US),
+            ((CoolerMasterDevicesIndexes.SK630, CoolerMasterPhysicalKeyboardLayout.EU), SK630_EU),
+            ((CoolerMasterDevicesIndexes.SK630, CoolerMasterPhysicalKeyboardLayout.JP), SK630_JP),
+
+            ((CoolerMasterDevicesIndexes.SK650, CoolerMasterPhysicalKeyboardLayout.US), SK650_US),
+            ((CoolerMasterDevicesIndexes.SK650, CoolerMasterPhysicalKeyboardLayout.EU), SK650_EU),
+            ((CoolerMasterDevicesIndexes.SK650, CoolerMasterPhysicalKeyboardLayout.JP), SK650_JP),
+
+            ((CoolerMasterDevicesIndexes.SK621, CoolerMasterPhysicalKeyboardLayout.US), SK621_US),
+            ((CoolerMasterDevicesIndexes.SK621, CoolerMasterPhysicalKeyboardLayout.EU), SK621_EU),
+
+            ((CoolerMasterDevicesIndexes.MK730, CoolerMasterPhysicalKeyboardLayout.US), MK730_US),
+            ((CoolerMasterDevicesIndexes.MK730, CoolerMasterPhysicalKeyboardLayout.EU), MK730_EU),
+            ((CoolerMasterDevicesIndexes.MK730, CoolerMasterPhysicalKeyboardLayout.JP), MK730_JP)
+        ]);
+
+    #endregion
+
+    #region Methods
+
     /// <summary>
-    /// Contains all the hardware-id mappings for CoolerMaster devices.
+    /// Gets the mapping of the specified keyboard.
     /// </summary>
-    public static readonly Dictionary<CoolerMasterDevicesIndexes, Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>> Mapping =
-        new()
-        {
-            { CoolerMasterDevicesIndexes.MasterKeys_L, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                       {
-                                                           { CoolerMasterPhysicalKeyboardLayout.US, MasterKeysL_US },
-                                                           { CoolerMasterPhysicalKeyboardLayout.EU, MasterKeysL_EU }
-                                                       }
-            },
-
-            { CoolerMasterDevicesIndexes.MasterKeys_M, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                       {
-                                                           { CoolerMasterPhysicalKeyboardLayout.US, MasterKeysM_US },
-                                                           { CoolerMasterPhysicalKeyboardLayout.EU, MasterKeysM_EU }
-                                                       }
-            },
-
-            { CoolerMasterDevicesIndexes.MasterKeys_S, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                       {
-                                                           { CoolerMasterPhysicalKeyboardLayout.US, MasterKeysS_US },
-                                                           { CoolerMasterPhysicalKeyboardLayout.EU, MasterKeysS_EU }
-                                                       }
-            },
-
-            { CoolerMasterDevicesIndexes.MasterKeys_L_White, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                             {
-                                                                 { CoolerMasterPhysicalKeyboardLayout.US, MasterKeysL_US },
-                                                                 { CoolerMasterPhysicalKeyboardLayout.EU, MasterKeysL_EU }
-                                                             }
-            },
-
-            { CoolerMasterDevicesIndexes.MasterKeys_M_White, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                             {
-                                                                 { CoolerMasterPhysicalKeyboardLayout.US, MasterKeysM_US },
-                                                                 { CoolerMasterPhysicalKeyboardLayout.EU, MasterKeysM_EU }
-                                                             }
-            },
-
-            { CoolerMasterDevicesIndexes.MasterKeys_S_White, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                             {
-                                                                 { CoolerMasterPhysicalKeyboardLayout.US, MasterKeysS_US },
-                                                                 { CoolerMasterPhysicalKeyboardLayout.EU, MasterKeysS_EU }
-                                                             }
-            },
-
-            { CoolerMasterDevicesIndexes.MasterKeys_MK750, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                           {
-                                                               { CoolerMasterPhysicalKeyboardLayout.US, MasterKeysMK750_US },
-                                                               { CoolerMasterPhysicalKeyboardLayout.EU, MasterKeysMK750_EU },
-                                                               { CoolerMasterPhysicalKeyboardLayout.JP, MasterKeysMK750_JP }
-                                                           }
-            },
-
-            { CoolerMasterDevicesIndexes.CK372, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                {
-                                                    { CoolerMasterPhysicalKeyboardLayout.US, CKxxx_US },
-                                                    { CoolerMasterPhysicalKeyboardLayout.EU, CKxxx_EU },
-                                                    { CoolerMasterPhysicalKeyboardLayout.JP, CKxxx_JP }
-                                                }
-            },
-
-            { CoolerMasterDevicesIndexes.CK550, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                {
-                                                    { CoolerMasterPhysicalKeyboardLayout.US, CKxxx_US },
-                                                    { CoolerMasterPhysicalKeyboardLayout.EU, CKxxx_EU },
-                                                    { CoolerMasterPhysicalKeyboardLayout.JP, CKxxx_JP }
-                                                }
-            },
-
-            { CoolerMasterDevicesIndexes.CK551, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                {
-                                                    { CoolerMasterPhysicalKeyboardLayout.US, CKxxx_US },
-                                                    { CoolerMasterPhysicalKeyboardLayout.EU, CKxxx_EU },
-                                                    { CoolerMasterPhysicalKeyboardLayout.JP, CKxxx_JP }
-                                                }
-            },
-
-            { CoolerMasterDevicesIndexes.CK530, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                {
-                                                    { CoolerMasterPhysicalKeyboardLayout.US, CK530_US },
-                                                    { CoolerMasterPhysicalKeyboardLayout.EU, CK530_EU },
-                                                    { CoolerMasterPhysicalKeyboardLayout.JP, CK530_JP }
-                                                }
-            },
-
-            { CoolerMasterDevicesIndexes.MK850, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                {
-                                                    { CoolerMasterPhysicalKeyboardLayout.US, MasterKeysMK850_US },
-                                                    { CoolerMasterPhysicalKeyboardLayout.EU, MasterKeysMK850_EU }
-                                                }
-            },
-
-            { CoolerMasterDevicesIndexes.SK630, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                {
-                                                    { CoolerMasterPhysicalKeyboardLayout.US, SK630_US },
-                                                    { CoolerMasterPhysicalKeyboardLayout.EU, SK630_EU },
-                                                    { CoolerMasterPhysicalKeyboardLayout.JP, SK630_JP }
-                                                }
-            },
-
-            { CoolerMasterDevicesIndexes.SK650, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                {
-                                                    { CoolerMasterPhysicalKeyboardLayout.US, SK650_US },
-                                                    { CoolerMasterPhysicalKeyboardLayout.EU, SK650_EU },
-                                                    { CoolerMasterPhysicalKeyboardLayout.JP, SK650_JP }
-                                                }
-            },
-
-            { CoolerMasterDevicesIndexes.SK621, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                {
-                                                    { CoolerMasterPhysicalKeyboardLayout.US, SK621_US },
-                                                    { CoolerMasterPhysicalKeyboardLayout.EU, SK621_EU }
-                                                }
-            },
-
-            { CoolerMasterDevicesIndexes.MK730, new Dictionary<CoolerMasterPhysicalKeyboardLayout, Dictionary<LedId, (int row, int column)>>
-                                                {
-                                                    { CoolerMasterPhysicalKeyboardLayout.US, MK730_US},
-                                                    { CoolerMasterPhysicalKeyboardLayout.EU, MK730_EU },
-                                                    { CoolerMasterPhysicalKeyboardLayout.JP, MK730_JP }
-                                                }
-            },
-        };
+    /// <param name="deviceIndex">The index of the keyboard.</param>
+    /// <param name="layout">The physical layout of the keyboard.</param>
+    /// <returns>The frozen mapping, <c>null</c> if there is none for the keyboard in this layout.</returns>
+    internal static LedMapping<(int row, int column)>? Get(CoolerMasterDevicesIndexes deviceIndex, CoolerMasterPhysicalKeyboardLayout layout)
+        => MAPPINGS.GetValueOrDefault((deviceIndex, layout));
 
     #endregion
 }

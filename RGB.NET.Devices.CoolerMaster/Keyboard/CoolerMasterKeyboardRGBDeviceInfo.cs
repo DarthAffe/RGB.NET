@@ -3,7 +3,7 @@
 namespace RGB.NET.Devices.CoolerMaster;
 
 /// <summary>
-/// Represents a generic information for a <see cref="T:RGB.NET.Devices.CoolerMaster.CoolerMasterKeyboardRGBDevice" />.
+/// Represents a generic information for a <see cref="CoolerMasterKeyboardRGBDevice" />.
 /// </summary>
 public sealed class CoolerMasterKeyboardRGBDeviceInfo : CoolerMasterRGBDeviceInfo, IKeyboardDeviceInfo
 {
@@ -21,25 +21,30 @@ public sealed class CoolerMasterKeyboardRGBDeviceInfo : CoolerMasterRGBDeviceInf
 
     #region Constructors
 
-    /// <inheritdoc />
     /// <summary>
-    /// Internal constructor of managed <see cref="T:RGB.NET.Devices.CoolerMaster.CoolerMasterKeyboardRGBDeviceInfo" />.
+    /// Internal constructor of managed <see cref="CoolerMasterKeyboardRGBDeviceInfo" />.
     /// </summary>
-    /// <param name="deviceIndex">The index of the <see cref="T:RGB.NET.Devices.CoolerMaster.CoolerMasterKeyboardRGBDevice" />.</param>
-    /// <param name="physicalKeyboardLayout">The <see cref="T:RGB.NET.Devices.CoolerMaster.CoolerMasterPhysicalKeyboardLayout" /> of the <see cref="T:RGB.NET.Devices.CoolerMaster.CoolerMasterKeyboardRGBDevice" />.</param>
-    internal CoolerMasterKeyboardRGBDeviceInfo(CoolerMasterDevicesIndexes deviceIndex, CoolerMasterPhysicalKeyboardLayout physicalKeyboardLayout)
-        : base(RGBDeviceType.Keyboard, deviceIndex)
+    /// <param name="descriptor">The description of the keyboard.</param>
+    /// <param name="deviceName">The unique name of the keyboard.</param>
+    internal CoolerMasterKeyboardRGBDeviceInfo(CoolerMasterDeviceDescriptor descriptor, string deviceName)
+        : base(descriptor, deviceName)
     {
-        this.PhysicalLayout = physicalKeyboardLayout;
-        this.Layout = physicalKeyboardLayout switch
+        this.PhysicalLayout = descriptor.PhysicalLayout;
+        this.Layout = GetLayoutType(PhysicalLayout);
+    }
+
+    #endregion
+
+    #region Methods
+
+    internal static KeyboardLayoutType GetLayoutType(CoolerMasterPhysicalKeyboardLayout layout)
+        => layout switch
         {
-            CoolerMasterPhysicalKeyboardLayout.UNINIT => KeyboardLayoutType.Unknown,
             CoolerMasterPhysicalKeyboardLayout.US => KeyboardLayoutType.ANSI,
             CoolerMasterPhysicalKeyboardLayout.EU => KeyboardLayoutType.ISO,
             CoolerMasterPhysicalKeyboardLayout.JP => KeyboardLayoutType.JIS,
             _ => KeyboardLayoutType.Unknown
         };
-    }
 
     #endregion
 }

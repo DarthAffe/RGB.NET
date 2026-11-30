@@ -4,8 +4,11 @@
 This provider follows the default pattern and does not require additional setup.
 
 ```csharp
-surface.Load(CoolerMasterDeviceProvider.Instance);
+await surface.AddProviderAsync(new CoolerMasterDeviceProvider());
 ```
+
+Keyboards and mice are supported. The SDK has no device events, so plugged devices are polled.  
+The SDK only supports one user per process, so only one `CoolerMasterDeviceProvider` can be started at a time.
 
 # Required SDK
 This providers requires native SDK-dlls.   
@@ -16,9 +19,7 @@ Since the SDK-dlls are native it's important to use the correct architecture you
 ### x64
 `Src\SDK\x64\SDKDLL.dll` from the SDK-zip needs to be distributed as `<application-directory>\x64\CMSDK.dll`
 
-You can use other, custom paths by adding them to `CoolerMasterDeviceProvider.PossibleX64NativePaths`.
-
 ### x86
 `Src\SDK\x86\SDKDLL.dll` from the SDK-zip needs to be distributed as `<application-directory>\x86\CMSDK.dll`
 
-You can use other, custom paths by adding them to `CoolerMasterDeviceProvider.PossibleX86NativePaths`.
+You can use other, custom paths by adding them to `CoolerMasterDeviceProviderOptions.LibrarySearchPaths`.

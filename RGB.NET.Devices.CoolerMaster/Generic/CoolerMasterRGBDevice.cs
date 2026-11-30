@@ -1,40 +1,59 @@
-﻿using System;
+﻿using System.Linq;
 using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 using RGB.NET.Devices.CoolerMaster.Native;
 
 namespace RGB.NET.Devices.CoolerMaster;
 
-/// <inheritdoc cref="AbstractRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="RGBDevice{CoolerMasterRGBDeviceInfo,Int32}" />
+/// <inheritdoc cref="ICoolerMasterRGBDevice" />
 /// <summary>
-/// Represents a generic CoolerMaster-device. (keyboard, mouse, headset, mousepad).
+/// Represents a generic CoolerMaster-device. (keyboard, mouse).
 /// </summary>
-public abstract class CoolerMasterRGBDevice<TDeviceInfo> : AbstractRGBDevice<TDeviceInfo>, ICoolerMasterRGBDevice
-    where TDeviceInfo : CoolerMasterRGBDeviceInfo
+public abstract class CoolerMasterRGBDevice : RGBDevice<CoolerMasterRGBDeviceInfo, int>, ICoolerMasterRGBDevice
 {
+    #region Constants
+
+    private const float LED_SIZE = 19;
+
+    #endregion
+
+    #region Properties & Fields
+
+    private readonly LedMapping<(int row, int column)> _ledMapping;
+
+    #endregion
+
     #region Constructors
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CoolerMasterRGBDevice{TDeviceInfo}"/> class.
-    /// </summary>
-    /// <param name="info">The generic information provided by CoolerMaster for the device.</param>
-    /// <param name="updateTrigger">The update trigger used to update this device.</param>
-    protected CoolerMasterRGBDevice(TDeviceInfo info, IDeviceUpdateTrigger updateTrigger)
-        : base(info, new CoolerMasterUpdateQueue(updateTrigger, info.DeviceIndex))
-    { }
+    private protected CoolerMasterRGBDevice(CoolerMasterDeviceDescriptor descriptor, CoolerMasterRGBDeviceInfo info, LedMapping<(int row, int column)> ledMapping, CoolerMasterUpdateQueue queue)
+        : base(descriptor.Id, info, queue)
+    {
+        this._ledMapping = ledMapping;
+    }
 
     #endregion
 
     #region Methods
 
-    /// <inheritdoc cref="IDisposable.Dispose" />
-    /// <inheritdoc cref="AbstractRGBDevice{TDeviceInfo}.Dispose" />
-    public override void Dispose()
+    /// <inheritdoc />
+    /// <remarks>
+    /// The SDK reports no positions, so the LEDs are placed in the grid of the color matrix, row by row.
+    /// </remarks>
+    protected override void InitializeLeds(LedCollection.Builder leds)
     {
-        _CoolerMasterSDK.EnableLedControl(false, DeviceInfo.DeviceIndex);
+        foreach ((LedId ledId, (int row, int column)) in _ledMapping.OrderBy(x => x.mapping))
+            leds.Add(ledId, new Point(column * LED_SIZE, row * LED_SIZE), new Size(LED_SIZE));
+    }
 
-        base.Dispose();
-
-        GC.SuppressFinalize(this);
+    /// <inheritdoc />
+    /// <remarks>
+    /// The key is the index of the LED in the color matrix.
+    /// </remarks>
+    protected override bool TryResolveKey(LedId id, out int key)
+    {
+        key = _ledMapping.TryGetValue(id, out (int row, int column) position) ? _CoolerMasterColorMatrix.GetIndex(position.row, position.column) : -1;
+        return key >= 0;
     }
 
     #endregion

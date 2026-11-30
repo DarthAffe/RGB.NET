@@ -1,11 +1,10 @@
 ﻿using RGB.NET.Core;
-using RGB.NET.Devices.CoolerMaster.Helper;
 
 namespace RGB.NET.Devices.CoolerMaster;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a generic information for a Corsair-<see cref="T:RGB.NET.Core.IRGBDevice" />.
+/// Represents a generic information for a CoolerMaster-<see cref="IRGBDevice" />.
 /// </summary>
 public class CoolerMasterRGBDeviceInfo : IRGBDeviceInfo
 {
@@ -18,16 +17,13 @@ public class CoolerMasterRGBDeviceInfo : IRGBDeviceInfo
     public string DeviceName { get; }
 
     /// <inheritdoc />
-    public string Manufacturer => "Cooler Master";
+    public string Manufacturer { get; }
 
     /// <inheritdoc />
     public string Model { get; }
 
-    /// <inheritdoc />
-    public object? LayoutMetadata { get; set; }
-
     /// <summary>
-    /// Gets the <see cref="CoolerMasterDevicesIndexes"/> of the <see cref="CoolerMasterRGBDevice{TDeviceInfo}"/>.
+    /// Gets the <see cref="CoolerMasterDevicesIndexes"/> of the <see cref="CoolerMasterRGBDevice"/>.
     /// </summary>
     public CoolerMasterDevicesIndexes DeviceIndex { get; }
 
@@ -38,15 +34,15 @@ public class CoolerMasterRGBDeviceInfo : IRGBDeviceInfo
     /// <summary>
     /// Internal constructor of managed <see cref="CoolerMasterRGBDeviceInfo"/>.
     /// </summary>
-    /// <param name="deviceType">The type of the <see cref="IRGBDevice"/>.</param>
-    /// <param name="deviceIndex">The <see cref="CoolerMasterDevicesIndexes"/> of the <see cref="IRGBDevice"/>.</param>
-    internal CoolerMasterRGBDeviceInfo(RGBDeviceType deviceType, CoolerMasterDevicesIndexes deviceIndex)
+    /// <param name="descriptor">The description of the device.</param>
+    /// <param name="deviceName">The unique name of the device.</param>
+    internal CoolerMasterRGBDeviceInfo(CoolerMasterDeviceDescriptor descriptor, string deviceName)
     {
-        this.DeviceType = deviceType;
-        this.DeviceIndex = deviceIndex;
-
-        Model = deviceIndex.GetDescription();
-        DeviceName = DeviceHelper.CreateDeviceName(Manufacturer, Model);
+        this.DeviceType = descriptor.DeviceType;
+        this.DeviceName = deviceName;
+        this.Manufacturer = descriptor.Manufacturer;
+        this.Model = descriptor.Model;
+        this.DeviceIndex = descriptor.DeviceIndex;
     }
 
     #endregion
