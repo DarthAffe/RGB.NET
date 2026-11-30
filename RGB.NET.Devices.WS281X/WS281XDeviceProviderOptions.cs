@@ -1,0 +1,72 @@
+using System;
+using System.Collections.Generic;
+using RGB.NET.Core;
+
+namespace RGB.NET.Devices.WS281X;
+
+/// <summary>
+/// Represents the options of the <see cref="WS281XDeviceProvider"/>.
+/// </summary>
+// ReSharper disable once InconsistentNaming
+public sealed class WS281XDeviceProviderOptions : RGBDeviceProviderOptions
+{
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets or sets the controllers the provider loads. They aren't discovered, every controller needs a definition.
+    /// </summary>
+    /// <remarks>
+    /// The controllers are checked every <see cref="DeviceWatchOptions.PollInterval"/>, so controllers that are plugged in or switched on later are found.
+    /// </remarks>
+    public List<WS281XDeviceDefinition> DeviceDefinitions { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the time a serial controller may take to answer after its port was opened.
+    /// Most Arduinos restart when the port is opened, so it includes the time they need to boot.
+    /// </summary>
+    public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Gets or sets the time a controller may take to answer a request. A controller that doesn't answer in time counts as gone.
+    /// </summary>
+    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
+
+    #endregion
+
+    #region Methods
+
+    /// <inheritdoc />
+    protected override RGBDeviceProviderOptions Clone()
+    {
+        WS281XDeviceProviderOptions clone = (WS281XDeviceProviderOptions)base.Clone();
+        clone.DeviceDefinitions = DeviceDefinitions == null ? null! : [.. DeviceDefinitions];
+        return clone;
+    }
+
+    /// <inheritdoc />
+    protected override void Validate()
+    {
+        base.Validate();
+
+        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} can't be null.");
+        ValidateTimeout(ConnectTimeout, nameof(ConnectTimeout));
+        ValidateTimeout(RequestTimeout, nameof(RequestTimeout));
+
+        HashSet<string> connections = new(StringComparer.Ordinal);
+        foreach (WS281XDeviceDefinition definition in DeviceDefinitions)
+        {
+            if (definition == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} can't contain null.");
+
+            definition.Validate();
+            if (!connections.Add(definition.ConnectionKey)) throw new ArgumentException($"Invalid provider options: '{definition.Address}' is used by more than one definition.");
+        }
+    }
+
+    // the serial port takes its timeouts in milliseconds and a controller that never answers would block its update loop
+    private static void ValidateTimeout(TimeSpan timeout, string name)
+    {
+        if ((timeout <= TimeSpan.Zero) || (timeout.TotalMilliseconds > int.MaxValue)) throw new ArgumentException($"Invalid provider options: {name} needs to be positive and finite.");
+    }
+
+    #endregion
+}

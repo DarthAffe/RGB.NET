@@ -1,0 +1,70 @@
+using System;
+
+namespace RGB.NET.Devices.WS281X;
+
+/// <summary>
+/// Represents the configuration of a WS281X-controller.
+/// </summary>
+/// <remarks>
+/// The controllers run one of the sketches of this package, see the definitions in the Arduino, Bitwizard and NodeMCU namespaces.
+/// </remarks>
+// ReSharper disable once InconsistentNaming
+public abstract class WS281XDeviceDefinition
+{
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets the manufacturer the devices are shown with. If <c>null</c> the default of the controller is used.
+    /// </summary>
+    public string? Manufacturer { get; init; }
+
+    /// <summary>
+    /// Gets the model the devices are shown with. If <c>null</c> the default of the controller is used.
+    /// </summary>
+    public string? Model { get; init; }
+
+    /// <summary>
+    /// Gets the serial port or host name of the controller.
+    /// </summary>
+    internal abstract string Address { get; }
+
+    /// <summary>
+    /// Gets the normalized address the hardware keys of the devices start with, for example "port:COM3".
+    /// Two definitions with the same key would use the same controller.
+    /// </summary>
+    internal abstract string ConnectionKey { get; }
+
+    internal abstract string DefaultManufacturer { get; }
+    internal abstract string DefaultModel { get; }
+
+    #endregion
+
+    #region Constructors
+
+    private protected WS281XDeviceDefinition() { }
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Checks the configuration.
+    /// </summary>
+    /// <exception cref="ArgumentException">The configuration is invalid.</exception>
+    internal abstract void Validate();
+
+    /// <summary>
+    /// Creates the controller a provider uses to talk to the configured hardware.
+    /// </summary>
+    /// <param name="index">The index of the definition, it's also the group of the update loop of the controller.</param>
+    /// <param name="context">The settings and services of the provider.</param>
+    /// <returns>The controller.</returns>
+    internal abstract WS281XController CreateController(int index, WS281XControllerContext context);
+
+    /// <summary>
+    /// Gets the normalized key of the specified serial port. Ports are case-insensitive on Windows only.
+    /// </summary>
+    private protected static string GetSerialConnectionKey(string port) => $"port:{(OperatingSystem.IsWindows() ? port.ToUpperInvariant() : port)}";
+
+    #endregion
+}

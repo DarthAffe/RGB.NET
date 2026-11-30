@@ -1,8 +1,9 @@
 ﻿// ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
-// ReSharper disable AutoPropertyCanBeMadeGetOnly.Global
 
+using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using RGB.NET.Core;
 
 namespace RGB.NET.Devices.WS281X.Bitwizard;
@@ -10,42 +11,53 @@ namespace RGB.NET.Devices.WS281X.Bitwizard;
 // ReSharper disable once InconsistentNaming
 /// <inheritdoc />
 /// <summary>
-/// Represents a definition of an bitwizard WS2812 devices.
+/// Represents the configuration of a Bitwizard WS2812 USB controller, or an Arduino running the 'RGB.NET_Bitwizard_compatible' sketch.
 /// </summary>
-public sealed class BitwizardWS281XDeviceDefinition : IWS281XDeviceDefinition
+/// <remarks>
+/// The controller can't report its stripes, every stripe is configured in <see cref="Strips"/> and loaded as a device.
+/// </remarks>
+public sealed class BitwizardWS281XDeviceDefinition : WS281XDeviceDefinition
 {
+    #region Constants
+
+    private const int MAX_LEDS = (LedId.LedStripe2048 - LedId.LedStripe1) + 1;
+
+    #endregion
+
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the serial-connection used for the device.
+    /// Gets the name of the serial port to connect to.
     /// </summary>
-    public ISerialConnection SerialConnection { get; }
+    public string Port { get; }
 
     /// <summary>
-    /// Gets the name of the serial-port to connect to.
+    /// Gets the baud rate of the controller.
     /// </summary>
-    public string Port => SerialConnection.Port;
+    public int BaudRate { get; }
 
     /// <summary>
-    /// Gets the baud-rate used by the serial-connection.
+    /// Gets the LED-stripes attached to the controller.
     /// </summary>
-    public int BaudRate => SerialConnection.BaudRate;
+    public IReadOnlyList<(int Pin, int StripLength)> Strips { get; }
 
     /// <summary>
-    /// Gets or sets the name used by this device.
+    /// Gets the number of LEDs controlled by one pin.
+    /// This only needs to be changed if the firmware of the controller is changed.
     /// </summary>
-    public string? Name { get; set; }
+    public int MaxStripLength { get; init; } = 384;
 
-    /// <summary>
-    /// Gets a list of LED-strips configured on this device.
-    /// </summary>
-    public List<(int pin, int stripLength)> Strips { get; } = [];
+    /// <inheritdoc />
+    internal override string Address => Port;
 
-    /// <summary>
-    /// Gets or sets the amount of leds controlled by one pin.
-    /// This only needs to be changed if the firmware on the controller is updated.
-    /// </summary>
-    public int MaxStripLength { get; set; } = 384;
+    /// <inheritdoc />
+    internal override string ConnectionKey => GetSerialConnectionKey(Port);
+
+    /// <inheritdoc />
+    internal override string DefaultManufacturer => "Bitwizard";
+
+    /// <inheritdoc />
+    internal override string DefaultModel => "WS2812 USB";
 
     #endregion
 
@@ -54,26 +66,14 @@ public sealed class BitwizardWS281XDeviceDefinition : IWS281XDeviceDefinition
     /// <summary>
     /// Initializes a new instance of the <see cref="BitwizardWS281XDeviceDefinition"/> class.
     /// </summary>
-    /// <param name="serialConnection">The serial connection used for the device.</param>
-    /// <param name="strips">A list of LED-strips connected to this device.</param>
-    public BitwizardWS281XDeviceDefinition(ISerialConnection serialConnection, params (int pin, int stripLength)[] strips)
-    {
-        this.SerialConnection = serialConnection;
-
-        Strips.AddRange(strips);
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="BitwizardWS281XDeviceDefinition"/> class.
-    /// </summary>
-    /// <param name="port">The name of the serial-port to connect to.</param>
-    /// <param name="baudRate">The baud-rate of the serial-connection.</param>
-    /// <param name="strips">A list of LED-strips connected to this device.</param>
+    /// <param name="port">The name of the serial port to connect to, for example "COM3" or "/dev/ttyUSB0".</param>
+    /// <param name="baudRate">The baud rate of the controller.</param>
+    /// <param name="strips">The LED-stripes attached to the controller.</param>
     public BitwizardWS281XDeviceDefinition(string port, int baudRate = 115200, params (int pin, int stripLength)[] strips)
     {
-        SerialConnection = new SerialPortConnection(port, baudRate);
-
-        Strips.AddRange(strips);
+        this.Port = port;
+        this.BaudRate = baudRate;
+        this.Strips = strips == null ? [] : ImmutableArray.Create(strips);
     }
 
     #endregion
@@ -81,16 +81,24 @@ public sealed class BitwizardWS281XDeviceDefinition : IWS281XDeviceDefinition
     #region Methods
 
     /// <inheritdoc />
-    public IEnumerable<IRGBDevice> CreateDevices(IDeviceUpdateTrigger updateTrigger)
+    internal override void Validate()
     {
+        if (string.IsNullOrWhiteSpace(Port)) throw new ArgumentException("Invalid provider options: the port of a Bitwizard definition can't be empty.");
+        if (BaudRate <= 0) throw new ArgumentException($"Invalid provider options: the baud rate of the Bitwizard controller at '{Port}' needs to be positive.");
+        if (MaxStripLength <= 0) throw new ArgumentException($"Invalid provider options: the {nameof(MaxStripLength)} of the Bitwizard controller at '{Port}' needs to be positive.");
+
+        HashSet<int> pins = [];
         foreach ((int pin, int stripLength) in Strips)
         {
-            BitwizardWS2812USBUpdateQueue queue = new(updateTrigger, SerialConnection);
-            string name = Name ?? $"Bitwizard WS2812 USB ({Port}) Pin {pin}";
-            int ledOffset = pin * MaxStripLength;
-            yield return new BitwizardWS2812USBDevice(new BitwizardWS2812USBDeviceInfo(name), queue, ledOffset, stripLength);
+            if (pin < 0) throw new ArgumentException($"Invalid provider options: the pin {pin} of the Bitwizard controller at '{Port}' can't be negative.");
+            if (!pins.Add(pin)) throw new ArgumentException($"Invalid provider options: the pin {pin} of the Bitwizard controller at '{Port}' is configured more than once.");
+            if ((stripLength <= 0) || (stripLength > MaxStripLength) || (stripLength > MAX_LEDS))
+                throw new ArgumentException($"Invalid provider options: the stripe on pin {pin} of the Bitwizard controller at '{Port}' needs between 1 and {Math.Min(MaxStripLength, MAX_LEDS)} LEDs.");
         }
     }
+
+    /// <inheritdoc />
+    internal override WS281XController CreateController(int index, WS281XControllerContext context) => new BitwizardController(this, index, context);
 
     #endregion
 }

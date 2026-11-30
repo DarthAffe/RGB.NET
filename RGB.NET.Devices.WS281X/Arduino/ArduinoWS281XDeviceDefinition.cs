@@ -1,82 +1,59 @@
 ﻿// ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
-// ReSharper disable AutoPropertyCanBeMadeGetOnly.Global
 
-using System.Collections.Generic;
-using RGB.NET.Core;
+using System;
 
 namespace RGB.NET.Devices.WS281X.Arduino;
 
 // ReSharper disable once InconsistentNaming
 /// <inheritdoc />
 /// <summary>
-/// Represents a definition of an arduino WS2812 devices.
+/// Represents the configuration of an Arduino running the 'RGB.NET_Arduino' sketch.
 /// </summary>
-public sealed class ArduinoWS281XDeviceDefinition : IWS281XDeviceDefinition
+/// <remarks>
+/// Every channel with at least one LED is loaded as a device. The channels and their LEDs are read from the controller.
+/// </remarks>
+/// <param name="port">The name of the serial port to connect to, for example "COM3" or "/dev/ttyUSB0".</param>
+/// <param name="baudRate">The baud rate set in the sketch.</param>
+public sealed class ArduinoWS281XDeviceDefinition(string port, int baudRate = 115200) : WS281XDeviceDefinition
 {
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the serial-connection used for the device.
+    /// Gets the name of the serial port to connect to.
     /// </summary>
-    public ISerialConnection SerialConnection { get; }
+    public string Port { get; } = port;
 
     /// <summary>
-    /// Gets the name of the serial-port to connect to.
+    /// Gets the baud rate set in the sketch.
     /// </summary>
-    public string Port => SerialConnection.Port;
+    public int BaudRate { get; } = baudRate;
 
-    /// <summary>
-    /// Gets the baud-rate used by the serial-connection.
-    /// </summary>
-    public int BaudRate => SerialConnection.BaudRate;
+    /// <inheritdoc />
+    internal override string Address => Port;
 
-    /// <summary>
-    /// Gets or sets the name used by this device.
-    /// This allows to use {0} as a placeholder for a incrementing number if multiple devices are created.
-    /// </summary>
-    public string? Name { get; set; }
+    /// <inheritdoc />
+    internal override string ConnectionKey => GetSerialConnectionKey(Port);
 
-    #endregion
+    /// <inheritdoc />
+    internal override string DefaultManufacturer => "Arduino";
 
-    #region Constructors
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ArduinoWS281XDeviceDefinition"/> class.
-    /// </summary>
-    /// <param name="serialConnection">The serial connection used for the device.</param>
-    public ArduinoWS281XDeviceDefinition(ISerialConnection serialConnection)
-    {
-        this.SerialConnection = serialConnection;
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="ArduinoWS281XDeviceDefinition"/> class.
-    /// </summary>
-    /// <param name="port">The name of the serial-port to connect to.</param>
-    /// <param name="baudRate">The baud-rate of the serial-connection.</param>
-    public ArduinoWS281XDeviceDefinition(string port, int baudRate = 115200)
-    {
-        SerialConnection = new SerialPortConnection(port, baudRate);
-    }
+    /// <inheritdoc />
+    internal override string DefaultModel => "WS2812 USB";
 
     #endregion
 
     #region Methods
 
     /// <inheritdoc />
-    public IEnumerable<IRGBDevice> CreateDevices(IDeviceUpdateTrigger updateTrigger)
+    internal override void Validate()
     {
-        //TODO DarthAffe 04.03.2021: one queue per device
-        ArduinoWS2812USBUpdateQueue queue = new(updateTrigger, SerialConnection);
-        IEnumerable<(int channel, int ledCount)> channels = queue.GetChannels();
-        int counter = 0;
-        foreach ((int channel, int ledCount) in channels)
-        {
-            string name = string.Format(Name ?? $"Arduino WS2812 USB ({Port}) [{{0}}]", ++counter);
-            yield return new ArduinoWS2812USBDevice(new ArduinoWS2812USBDeviceInfo(name), queue, channel, ledCount);
-        }
+        if (string.IsNullOrWhiteSpace(Port)) throw new ArgumentException("Invalid provider options: the port of an Arduino definition can't be empty.");
+        if (BaudRate <= 0) throw new ArgumentException($"Invalid provider options: the baud rate of the Arduino at '{Port}' needs to be positive.");
     }
+
+    /// <inheritdoc />
+    internal override WS281XController CreateController(int index, WS281XControllerContext context) => new ArduinoController(this, index, context);
 
     #endregion
 }

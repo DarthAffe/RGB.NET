@@ -1,79 +1,84 @@
 ﻿// ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
-// ReSharper disable AutoPropertyCanBeMadeGetOnly.Global
 
 using System;
-using System.Collections.Generic;
-using RGB.NET.Core;
 
 namespace RGB.NET.Devices.WS281X.NodeMCU;
 
 // ReSharper disable once InconsistentNaming
 /// <inheritdoc />
 /// <summary>
-/// Represents a definition of an NodeMCU WS2812 devices.
+/// Represents the configuration of a NodeMCU (ESP8266) running the 'RGB.NET_NodeMCU' sketch.
 /// </summary>
-public sealed class NodeMCUWS281XDeviceDefinition : IWS281XDeviceDefinition
+/// <remarks>
+/// Every channel with at least one LED is loaded as a device. The channels and their LEDs are read from the controller.
+/// </remarks>
+/// <param name="hostname">The host name or IP address of the controller, optionally with the port of its web server, for example "ledcontroller.local" or "192.168.0.42".</param>
+/// <param name="updateMode">The way the colors are sent to the controller.</param>
+public sealed class NodeMCUWS281XDeviceDefinition(string hostname, NodeMCUUpdateMode updateMode = NodeMCUUpdateMode.Udp) : WS281XDeviceDefinition
 {
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the hostname to connect to.
+    /// Gets the host name or IP address of the controller, optionally with the port of its web server.
     /// </summary>
-    public string Hostname { get; }
+    public string Hostname { get; } = hostname;
 
     /// <summary>
-    /// Gets or sets the port of the UDP connection.
+    /// Gets the way the colors are sent to the controller.
     /// </summary>
-    public int Port { get; set; } = 1872;
+    public NodeMCUUpdateMode UpdateMode { get; } = updateMode;
 
     /// <summary>
-    /// Gets or sets the update-mode of the device.
+    /// Gets the port the controller receives the colors on if <see cref="UpdateMode"/> is <see cref="NodeMCUUpdateMode.Udp"/>.
     /// </summary>
-    public NodeMCUUpdateMode UpdateMode { get; set; }
+    public int Port { get; init; } = 1872;
 
-    /// <summary>
-    /// Gets or sets the name used by this device.
-    /// This allows to use {0} as a placeholder for a incrementing number if multiple devices are created.
-    /// </summary>
-    public string? Name { get; set; }
+    /// <inheritdoc />
+    internal override string Address => Hostname;
 
-    #endregion
+    /// <inheritdoc />
+    internal override string ConnectionKey => $"address:{Hostname.ToLowerInvariant()}";
 
-    #region Constructors
+    /// <inheritdoc />
+    internal override string DefaultManufacturer => "NodeMCU";
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="NodeMCUWS281XDeviceDefinition"/> class.
-    /// </summary>
-    /// <param name="hostname">The hostname to connect to.</param>
-    /// <param name="updateMode">The update mode of the device.</param>
-    public NodeMCUWS281XDeviceDefinition(string hostname, NodeMCUUpdateMode updateMode = NodeMCUUpdateMode.Udp)
-    {
-        this.Hostname = hostname;
-        this.UpdateMode = updateMode;
-    }
+    /// <inheritdoc />
+    internal override string DefaultModel => "WS2812 WLAN";
 
     #endregion
 
     #region Methods
 
     /// <inheritdoc />
-    public IEnumerable<IRGBDevice> CreateDevices(IDeviceUpdateTrigger updateTrigger)
+    internal override void Validate()
     {
-        NodeMCUWS2812USBUpdateQueue queue = UpdateMode switch
-        {
-            NodeMCUUpdateMode.Http => new NodeMCUWS2812USBUpdateQueue(updateTrigger, Hostname),
-            NodeMCUUpdateMode.Udp => new NodeMCUWS2812USBUpdateQueue(updateTrigger, Hostname, Port),
-            _ => throw new ArgumentOutOfRangeException()
-        };
+        if (!TryGetBaseAddress(Hostname, out _)) throw new ArgumentException($"Invalid provider options: '{Hostname}' isn't a host name or IP address with an optional port.");
+        if (!Enum.IsDefined(UpdateMode)) throw new ArgumentException($"Invalid provider options: the update mode of the NodeMCU at '{Hostname}' is invalid.");
+        if ((Port <= 0) || (Port > ushort.MaxValue)) throw new ArgumentException($"Invalid provider options: the port of the NodeMCU at '{Hostname}' needs to be between 1 and {ushort.MaxValue}.");
+    }
 
-        IEnumerable<(int channel, int ledCount)> channels = queue.GetChannels();
-        int counter = 0;
-        foreach ((int channel, int ledCount) in channels)
-        {
-            string name = string.Format(Name ?? $"NodeMCU WS2812 WIFI ({Hostname}) [{{0}}]", ++counter);
-            yield return new NodeMCUWS2812USBDevice(new NodeMCUWS2812USBDeviceInfo(name), queue, channel, ledCount);
-        }
+    /// <inheritdoc />
+    internal override WS281XController CreateController(int index, WS281XControllerContext context)
+    {
+        TryGetBaseAddress(Hostname, out Uri baseAddress);
+        return new NodeMCUController(this, index, context, baseAddress);
+    }
+
+    /// <summary>
+    /// Gets the base address of the web server of the controller at the specified address.
+    /// </summary>
+    /// <param name="address">The host name or IP address of the controller, optionally with the port of its web server.</param>
+    /// <param name="baseAddress">The base address.</param>
+    /// <returns><c>true</c> if the address is a valid host with an optional port; otherwise, <c>false</c>.</returns>
+    internal static bool TryGetBaseAddress(string? address, out Uri baseAddress)
+    {
+        baseAddress = null!;
+        if (string.IsNullOrWhiteSpace(address) || address.Contains('/') || address.Contains('?') || address.Contains('#') || address.Contains('@')) return false;
+        if (!Uri.TryCreate($"http://{address}/", UriKind.Absolute, out Uri? uri)) return false;
+
+        baseAddress = uri;
+        return true;
     }
 
     #endregion

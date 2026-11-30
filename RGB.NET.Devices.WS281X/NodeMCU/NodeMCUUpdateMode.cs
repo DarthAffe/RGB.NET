@@ -1,7 +1,7 @@
 ﻿namespace RGB.NET.Devices.WS281X.NodeMCU;
 
 /// <summary>
-/// Contaisn a list of possible update-modes for NodeMCU-devices.
+/// Contains a list of possible update-modes for NodeMCU-devices.
 /// </summary>
 // ReSharper disable once InconsistentNaming
 public enum NodeMCUUpdateMode

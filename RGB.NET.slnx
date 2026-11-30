@@ -11,6 +11,7 @@
     <Project Path="RGB.NET.Devices.Razer/RGB.NET.Devices.Razer.csproj" />
     <Project Path="RGB.NET.Devices.SteelSeries/RGB.NET.Devices.SteelSeries.csproj" />
     <Project Path="RGB.NET.Devices.WLED/RGB.NET.Devices.WLED.csproj" />
+    <Project Path="RGB.NET.Devices.WS281X/RGB.NET.Devices.WS281X.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/RGB.NET.Core.Tests/RGB.NET.Core.Tests.csproj" />

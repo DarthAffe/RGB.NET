@@ -1,70 +1,81 @@
-﻿using System.IO.Ports;
+﻿using System;
+using System.IO;
+using System.IO.Ports;
 
 namespace RGB.NET.Devices.WS281X;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a serial-connection using the default microsoft serial-port implementation.
+/// Represents a serial connection using a <see cref="SerialPort"/>.
 /// </summary>
-public sealed class SerialPortConnection : ISerialConnection
+internal sealed class SerialPortConnection : ISerialConnection
 {
     #region Properties & Fields
 
-    /// <summary>
-    /// The <see cref="System.IO.Ports.SerialPort"/> used for the connection.
-    /// </summary>
-    public SerialPort SerialPort { get; }
+    private readonly SerialPort _serialPort;
 
     /// <inheritdoc />
-    public string Port => SerialPort.PortName;
-
-    /// <inheritdoc />
-    public int BaudRate => SerialPort.BaudRate;
-
-    /// <inheritdoc />
-    public bool IsOpen => SerialPort.IsOpen;
+    public TimeSpan ReadTimeout
+    {
+        get => TimeSpan.FromMilliseconds(_serialPort.ReadTimeout);
+        set => _serialPort.ReadTimeout = (int)value.TotalMilliseconds;
+    }
 
     #endregion
 
     #region Constructors
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="SerialPortConnection"/> class.
-    /// </summary>
-    /// <param name="port">The name of the serial-port to connect to.</param>
-    /// <param name="baudRate">The baud-rate used by the serial-connection.</param>
-    public SerialPortConnection(string port, int baudRate)
+    private SerialPortConnection(SerialPort serialPort)
     {
-        SerialPort = new SerialPort(port, baudRate);
+        this._serialPort = serialPort;
     }
 
     #endregion
 
     #region Methods
 
-    /// <inheritdoc />
-    public void Open() => SerialPort.Open();
-
-    /// <inheritdoc />
-    public void DiscardInBuffer() => SerialPort.DiscardInBuffer();
-
-    /// <inheritdoc />
-    public byte ReadByte() => (byte)SerialPort.ReadByte();
-
-    /// <inheritdoc />
-    public void ReadTo(char target) => SerialPort.ReadTo(target.ToString());
-
-    /// <inheritdoc />
-    public void Write(byte[] buffer, int offset, int length) => SerialPort.Write(buffer, offset, length);
-
-    /// <inheritdoc />
-    public void WriteLine(string line) => SerialPort.WriteLine(line);
-
-    /// <inheritdoc />
-    public void Dispose()
+    /// <summary>
+    /// Opens the specified serial port.
+    /// </summary>
+    /// <param name="port">The name of the port.</param>
+    /// <param name="baudRate">The baud rate.</param>
+    /// <param name="timeout">The read and write timeout.</param>
+    /// <returns>The open connection.</returns>
+    internal static ISerialConnection Open(string port, int baudRate, TimeSpan timeout)
     {
-        SerialPort.Dispose();
+        SerialPort serialPort = new(port, baudRate)
+                                {
+                                    ReadTimeout = (int)timeout.TotalMilliseconds,
+                                    WriteTimeout = (int)timeout.TotalMilliseconds
+                                };
+
+        try
+        {
+            serialPort.Open();
+            return new SerialPortConnection(serialPort);
+        }
+        catch
+        {
+            serialPort.Dispose();
+            throw;
+        }
     }
+
+    /// <inheritdoc />
+    public void DiscardInBuffer() => _serialPort.DiscardInBuffer();
+
+    /// <inheritdoc />
+    public byte ReadByte()
+    {
+        int value = _serialPort.ReadByte();
+        return value >= 0 ? (byte)value : throw new EndOfStreamException("The serial port was closed.");
+    }
+
+    /// <inheritdoc />
+    public void Write(byte[] buffer, int offset, int count) => _serialPort.Write(buffer, offset, count);
+
+    /// <inheritdoc />
+    public void Dispose() => _serialPort.Dispose();
 
     #endregion
 }
