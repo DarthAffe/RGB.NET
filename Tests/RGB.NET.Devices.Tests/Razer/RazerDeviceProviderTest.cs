@@ -9,6 +9,7 @@ using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Razer;
 using RGB.NET.Devices.Razer.Native;
+using RGB.NET.HID;
 
 namespace RGB.NET.Devices.Tests.Razer;
 
@@ -63,6 +64,24 @@ public class RazerDeviceProviderTest
         ImmutableArray<RazerDeviceDescriptor> present = await GetFirstSnapshotAsync(watcher);
 
         CollectionAssert.AreEqual(new[] { keyboard, emulatorMouse }, present.ToArray());
+    }
+
+    [TestMethod]
+    public async Task DefinedAndDetectedDevicesAreFoundInTheDeviceList()
+    {
+        TestHidDeviceList devices = new();
+        devices.Add(new TestHidDevice(RazerDeviceDefinitions.VENDOR_ID, 0x010D));
+        devices.Add(new TestHidDevice(RazerDeviceDefinitions.VENDOR_ID, 0x00FF));
+        devices.Add(new TestHidDevice(0x1234, 0x00FF));
+        using RazerDeviceProvider provider = new(new RazerDeviceProviderOptions { Detection = HidDetectionModes.ProductId }, null, devices);
+
+        await using IDeviceWatcher<RazerDeviceDescriptor> watcher = provider.CreateDeviceWatcher();
+        ImmutableArray<RazerDeviceDescriptor> present = await GetFirstSnapshotAsync(watcher);
+
+        Assert.HasCount(2, present);
+        Assert.AreEqual("BlackWidow Ultimate 2012", present[0].Model);
+        Assert.AreEqual(RazerEndpointType.Keyboard, present[0].Endpoint);
+        Assert.AreEqual(RazerEndpointType.Mouse, present[1].Endpoint);
     }
 
     [TestMethod]

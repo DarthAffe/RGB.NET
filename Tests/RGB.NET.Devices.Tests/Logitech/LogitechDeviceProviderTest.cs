@@ -1,8 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Logitech;
 using RGB.NET.Devices.Logitech.Native;
 using RGB.NET.HID;
@@ -26,9 +31,73 @@ public class LogitechDeviceProviderTest
     private static LogitechDeviceProviderOptions WithDevice(LogitechDeviceData data)
         => new() { DeviceDefinitions = LogitechDeviceDefinitions.Default.With([new(LogitechDeviceDefinitions.VENDOR_ID, 0xFFFF, RGBDeviceType.Unknown, "Broken", data)]) };
 
+    // the watcher waits until the device list is quiet, so the fake time is moved on while waiting
+    private static async Task<string[]> NextSnapshotAsync(IAsyncEnumerator<DeviceEvent<LogitechDeviceDescriptor>> watch, FakeTimeProvider time)
+    {
+        Task<bool> next = watch.MoveNextAsync().AsTask();
+        DateTime end = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        while (!next.IsCompleted)
+        {
+            if (DateTime.UtcNow > end) throw new AssertFailedException("The watcher didn't report a snapshot in time.");
+
+            time.Advance(TimeSpan.FromMilliseconds(500));
+            await Task.Delay(10);
+        }
+
+        Assert.IsTrue(await next);
+        return [.. Assert.IsInstanceOfType<DeviceEvent<LogitechDeviceDescriptor>.Snapshot>(watch.Current).Present.Select(x => x.Model).Order()];
+    }
+
     #endregion
 
     #region Tests
+
+    [TestMethod]
+    public async Task TheWirelessDevicesOfAReceiverAreReported()
+    {
+        TestHidDeviceList devices = new();
+        devices.Add(new TestHidDevice(LogitechDeviceDefinitions.VENDOR_ID, 0xC336));
+        devices.Add(new TestLightspeedReceiver(0xC539, 0x4079));
+        FakeTimeProvider time = new();
+        using LogitechDeviceProvider provider = new(new LogitechDeviceProviderOptions { TimeProvider = time }, null, devices);
+
+        await using HidDeviceWatcher<LogitechDeviceDescriptor, LogitechDeviceData> watcher = provider.CreateHidWatcher();
+        await using IAsyncEnumerator<DeviceEvent<LogitechDeviceDescriptor>> watch = watcher.WatchAsync(CancellationToken.None).GetAsyncEnumerator();
+
+        CollectionAssert.AreEqual(new[] { "G Pro Wireless", "G213" }, await NextSnapshotAsync(watch, time));
+    }
+
+    [TestMethod]
+    public async Task TheReceiverIsOnlyAskedAgainAfterItWasPluggedIn()
+    {
+        TestHidDeviceList devices = new();
+        TestLightspeedReceiver receiver = new(0xC539, 0x4079);
+        devices.Add(receiver);
+        FakeTimeProvider time = new();
+        using LogitechDeviceProvider provider = new(new LogitechDeviceProviderOptions { TimeProvider = time }, null, devices);
+
+        await using HidDeviceWatcher<LogitechDeviceDescriptor, LogitechDeviceData> watcher = provider.CreateHidWatcher();
+        await using IAsyncEnumerator<DeviceEvent<LogitechDeviceDescriptor>> watch = watcher.WatchAsync(CancellationToken.None).GetAsyncEnumerator();
+        CollectionAssert.AreEqual(new[] { "G Pro Wireless" }, await NextSnapshotAsync(watch, time));
+
+        // another device was plugged in, the receiver isn't bothered
+        Task<string[]> next = NextSnapshotAsync(watch, time);
+        devices.RaiseChanged();
+        CollectionAssert.AreEqual(new[] { "G Pro Wireless" }, await next);
+        Assert.AreEqual(1, receiver.OpenCount);
+
+        next = NextSnapshotAsync(watch, time);
+        devices.Remove(receiver);
+        Assert.IsEmpty(await next);
+
+        // a device switched on while the receiver was unplugged is found once it's back
+        receiver.WirelessProductIds = [0x4079, 0x405F];
+        next = NextSnapshotAsync(watch, time);
+        devices.Add(receiver);
+        CollectionAssert.AreEqual(new[] { "G Pro Wireless", "POWERPLAY" }, await next);
+        Assert.AreEqual(2, receiver.OpenCount);
+        Assert.AreEqual(0, receiver.OpenStreams);
+    }
 
     [TestMethod]
     public void DevicesOfAKindShareTheirId()

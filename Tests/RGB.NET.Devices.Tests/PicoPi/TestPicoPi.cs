@@ -76,6 +76,102 @@ internal sealed class TestPicoPiStream(byte[] id, int version, params (int ledCo
 }
 
 /// <summary>
+/// A Pico running the PicoPi firmware, answering on its HID-interface and recording the colors it shows.
+/// </summary>
+internal sealed class TestPico : ScriptedHidDevice
+{
+    #region Constants
+
+    private const int REPORT_LENGTH = 65;
+    private const int HID_HEADER_LENGTH = 4;
+
+    #endregion
+
+    #region Properties & Fields
+
+    private readonly byte[] _id;
+    private readonly List<(int Channel, byte[] Colors)> _shows = [];
+    private byte[][] _leds;
+
+    /// <summary>
+    /// Gets or sets the LED count and pin of every channel, as configured in the firmware.
+    /// </summary>
+    public (int ledCount, int pin)[] Channels
+    {
+        get => Read(() => field);
+        set => Read(() => field = value);
+    }
+
+    /// <summary>
+    /// Gets the colors of a channel every time they were shown.
+    /// </summary>
+    public (int Channel, byte[] Colors)[] Shows => Read(() => _shows.ToArray());
+
+    #endregion
+
+    #region Constructors
+
+    public TestPico(string path, byte[] id, params (int ledCount, int pin)[] channels)
+        : base(PicoPiDeviceDefinitions.VENDOR_ID, PicoPiDeviceDefinitions.HID_BULK_CONTROLLER_PID, path, REPORT_LENGTH)
+    {
+        this._id = id;
+        this.Channels = channels;
+        this._leds = [];
+    }
+
+    #endregion
+
+    #region Methods
+
+    protected override void Receive(byte[] report, Queue<byte[]> answers)
+    {
+        (int ledCount, int pin)[] channels = Channels;
+        if (_leds.Length != channels.Length)
+            _leds = Array.ConvertAll(channels, x => new byte[x.ledCount * 3]);
+
+        int channel = report[1] >> 4;
+        int command = report[1] & 0x0F;
+
+        // requests are two bytes, everything else is an update
+        if (report.Length == 2)
+        {
+            answers.Enqueue(command switch
+            {
+                0x0E => [0x00, .. _id],
+                0x0F => [0x00, 3],
+                0x01 => [0x00, (byte)channels.Length],
+                0x0A => [0x00, (byte)channels[channel - 1].ledCount],
+                0x0B => [0x00, (byte)channels[channel - 1].pin],
+                _ => throw new InvalidOperationException($"Unknown request 0x{report[1]:X2}.")
+            });
+            return;
+        }
+
+        if ((command != 0x01) || (channel < 1) || (channel > _leds.Length)) return;
+
+        byte[] leds = _leds[channel - 1];
+        int offset = report[3] * PicoPiSDK.HID_OFFSET_MULTIPLIER;
+        int length = Math.Min(PicoPiSDK.HID_OFFSET_MULTIPLIER, leds.Length - offset);
+        if (length > 0)
+            report.AsSpan(HID_HEADER_LENGTH, length).CopyTo(leds.AsSpan(offset));
+
+        if (report[2] == 1)
+            _shows.Add((channel, (byte[])leds.Clone()));
+    }
+
+    /// <summary>
+    /// Plugs the Pico in again. It starts with black LEDs.
+    /// </summary>
+    public void Restart()
+    {
+        Read(() => _leds = []);
+        IsPluggedIn = true;
+    }
+
+    #endregion
+}
+
+/// <summary>
 /// A bulk-endpoint recording everything written to it.
 /// </summary>
 internal sealed class TestPicoPiBulkEndpoint : IPicoPiBulkEndpoint

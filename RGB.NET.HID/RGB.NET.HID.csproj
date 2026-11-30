@@ -17,5 +17,11 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="RGB.NET.HID.Tests" />
+    <InternalsVisibleTo Include="RGB.NET.Devices.Tests" />
+    <!-- the providers take the device list, so tests can replace it -->
+    <InternalsVisibleTo Include="RGB.NET.Devices.Logitech" />
+    <InternalsVisibleTo Include="RGB.NET.Devices.PicoPi" />
+    <InternalsVisibleTo Include="RGB.NET.Devices.Razer" />
+    <InternalsVisibleTo Include="RGB.NET.Devices.SteelSeries" />
   </ItemGroup>
 </Project>

@@ -25,6 +25,7 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
 {
     #region Properties & Fields
 
+    private readonly IHidDeviceList _deviceList;
     private readonly Lock _boardsLock = new();
     private readonly Dictionary<string, PicoPiBoard> _boards = [];
     private readonly List<PicoPiBoard> _boardsByGroup = [];
@@ -39,8 +40,17 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     public PicoPiDeviceProvider(PicoPiDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : base("PicoPi", options ?? new PicoPiDeviceProviderOptions(), loggerFactory)
+        : this(options, loggerFactory, LocalHidDeviceList.Instance)
     { }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="PicoPiDeviceProvider"/> class finding its devices in the specified device list.
+    /// </summary>
+    internal PicoPiDeviceProvider(PicoPiDeviceProviderOptions? options, ILoggerFactory? loggerFactory, IHidDeviceList deviceList)
+        : base("PicoPi", options ?? new PicoPiDeviceProviderOptions(), loggerFactory)
+    {
+        this._deviceList = deviceList;
+    }
 
     #endregion
 
@@ -57,7 +67,7 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
 
     /// <inheritdoc />
     protected override IDeviceWatcher<PicoPiDeviceDescriptor> CreateWatcher()
-        => new HidDeviceWatcher<PicoPiDeviceDescriptor, PicoPiDeviceData>(Options.DeviceDefinitions, Describe, timeProvider: Options.TimeProvider, logger: Logger);
+        => new HidDeviceWatcher<PicoPiDeviceDescriptor, PicoPiDeviceData>(_deviceList, Options.DeviceDefinitions, Describe, timeProvider: Options.TimeProvider, logger: Logger);
 
     private IEnumerable<PicoPiDeviceDescriptor> Describe(HidDevice device, HidDeviceDefinition<PicoPiDeviceData> definition)
     {
