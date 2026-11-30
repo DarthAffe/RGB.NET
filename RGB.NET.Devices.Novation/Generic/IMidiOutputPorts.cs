@@ -1,0 +1,31 @@
+using System.Collections.Immutable;
+
+namespace RGB.NET.Devices.Novation;
+
+/// <summary>
+/// Represents the MIDI output ports of the system.
+/// </summary>
+internal interface IMidiOutputPorts
+{
+    /// <summary>
+    /// Gets the names of the output ports. The index of a name is the index of the port.
+    /// </summary>
+    /// <returns>The names of the ports.</returns>
+    ImmutableArray<string> GetNames();
+
+    /// <summary>
+    /// Gets the path of the device interface the specified port belongs to. Ports of the same device can share it.
+    /// </summary>
+    /// <param name="index">The index of the port.</param>
+    /// <returns>The path, <c>null</c> if the driver doesn't report it.</returns>
+    string? GetInterfacePath(int index);
+
+    /// <summary>
+    /// Opens the specified port.
+    /// </summary>
+    /// <param name="index">The index of the port.</param>
+    /// <param name="name">The name the port has to have, so a port that moved to another index isn't opened.</param>
+    /// <returns>The opened port.</returns>
+    /// <exception cref="RGB.NET.Core.RGBDeviceException">The port isn't there anymore or can't be opened, for example because another application uses it.</exception>
+    IMidiOutput Open(int index, string name);
+}

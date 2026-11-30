@@ -1,23 +1,25 @@
 ﻿using System;
 using RGB.NET.Core;
-using Sanford.Multimedia.Midi;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Novation;
 
 /// <summary>
 /// Represents the update-queue performing updates for a limited-color novation device.
 /// </summary>
-public sealed class LimitedColorUpdateQueue : MidiUpdateQueue
+internal sealed class LimitedColorUpdateQueue : MidiUpdateQueue
 {
     #region Constructors
 
     /// <summary>
     /// Initializes a new instance of the <see cref="LimitedColorUpdateQueue"/> class.
     /// </summary>
-    /// <param name="updateTrigger">The update trigger used by this queue.</param>
-    /// <param name="deviceId">The device-id of the device this queue is performing updates for.</param>
-    public LimitedColorUpdateQueue(IDeviceUpdateTrigger updateTrigger, int deviceId)
-        : base(updateTrigger, deviceId)
+    /// <param name="loop">The loop writing this queue.</param>
+    /// <param name="ports">The MIDI ports the port of the device is opened from.</param>
+    /// <param name="deviceId">The id of the device this queue is performing updates for.</param>
+    /// <param name="disposed">Called once the queue is disposed.</param>
+    internal LimitedColorUpdateQueue(DeviceUpdateLoop loop, IMidiOutputPorts ports, DeviceId deviceId, Action<MidiUpdateQueue> disposed)
+        : base(loop, ports, deviceId, disposed)
     { }
 
     #endregion
@@ -25,36 +27,28 @@ public sealed class LimitedColorUpdateQueue : MidiUpdateQueue
     #region Methods
 
     /// <inheritdoc />
-    protected override ShortMessage CreateMessage(object key, Color color)
-    {
-        (byte mode, byte id) = ((byte, byte))key;
-        return new ShortMessage(mode, id, Convert.ToByte(ConvertColor(color)));
-    }
+    /// <remarks>
+    /// The conversion uses only a limited amount of colors (3 red, 3 yellow, 3 green).
+    /// </remarks>
+    protected override byte GetVelocity(Color color) => ConvertColor(color);
 
     /// <summary>
-    /// Convert a <see cref="Color"/> to its novation-representation depending on the <see cref="NovationColorCapabilities"/> of the <see cref="NovationRGBDevice{TDeviceInfo}"/>.
-    /// The conversion uses only a limited amount of colors (3 red, 3 yellow, 3 green).
+    /// Convert a <see cref="Color"/> to its novation-representation.
     /// </summary>
     /// <param name="color">The <see cref="Color"/> to convert.</param>
     /// <returns>The novation-representation of the <see cref="Color"/>.</returns>
-    private static int ConvertColor(Color color)
+    internal static byte ConvertColor(Color color)
     {
-        (double hue, double _, double value) = color.GetHSV();
+        // the HSV value rounded up to 0..3
+        int brightness = ((Math.Max(color.R8, Math.Max(color.G8, color.B8)) * 3) + 254) / 255;
 
-        return hue switch
+        return color.Hue switch
         {
-            >= 330 or < 30 => (int)Math.Ceiling(value * 3), // red with brightness 1, 2 or 3
-            >= 30 and < 90 => (int)Math.Ceiling(value * 3) * 17, // yellow with brightness 17, 34 or 51
-            >= 90 and < 150 => (int)Math.Ceiling(value * 3) * 16, // green with brightness 16, 32 or 48
+            >= 330 or < 30 => (byte)brightness, // red with brightness 1, 2 or 3
+            >= 30 and < 90 => (byte)(brightness * 17), // yellow with brightness 17, 34 or 51
+            >= 90 and < 150 => (byte)(brightness * 16), // green with brightness 16, 32 or 48
             _ => 0
         };
-    }
-
-    /// <inheritdoc />
-    public override void Reset()
-    {
-        base.Reset();
-        SendMessage(new ShortMessage(Convert.ToByte(0xB0), Convert.ToByte(0), Convert.ToByte(0)));
     }
 
     #endregion

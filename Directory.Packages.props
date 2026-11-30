@@ -11,7 +11,6 @@
     <PackageVersion Include="HPPH" Version="2.0.0" />
     <PackageVersion Include="LibUsbDotNet" Version="3.0.224" />
     <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
-    <PackageVersion Include="Sanford.Multimedia.Midi.Standard" Version="6.6.0" />
     <PackageVersion Include="System.IO.Ports" Version="10.0.15" />
   </ItemGroup>
 

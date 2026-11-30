@@ -1,53 +1,29 @@
-﻿using System;
-using RGB.NET.Core;
+﻿using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Novation;
 
-/// <inheritdoc cref="AbstractRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="RGBDevice{TDeviceInfo,NovationLedKey}" />
 /// <summary>
 /// Represents a generic Novation-device. (launchpad).
 /// </summary>
-public abstract class NovationRGBDevice<TDeviceInfo> : AbstractRGBDevice<TDeviceInfo>, INovationRGBDevice
+public abstract class NovationRGBDevice<TDeviceInfo> : RGBDevice<TDeviceInfo, NovationLedKey>, INovationRGBDevice
     where TDeviceInfo : NovationRGBDeviceInfo
 {
-    #region Constructors
+    #region Properties & Fields
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="NovationRGBDevice{TDeviceInfo}"/> class.
+    /// Gets the queue writing this device.
     /// </summary>
-    /// <param name="info">The generic information provided by Novation for the device.</param>
-    /// <param name="updateTrigger">The update trigger used to update this device.</param>
-    protected NovationRGBDevice(TDeviceInfo info, IDeviceUpdateTrigger updateTrigger)
-        : base(info, GetUpdateQueue(updateTrigger, info))
-    { }
+    internal MidiUpdateQueue DeviceQueue => (MidiUpdateQueue)Queue;
 
     #endregion
 
-    #region Methods
+    #region Constructors
 
-    private static UpdateQueue GetUpdateQueue(IDeviceUpdateTrigger updateTrigger, TDeviceInfo info) =>
-        info.ColorCapabilities switch
-        {
-            NovationColorCapabilities.LimitedRG => new LimitedColorUpdateQueue(updateTrigger, info.DeviceId),
-            NovationColorCapabilities.RGB => new RGBColorUpdateQueue(updateTrigger, info.DeviceId),
-            _ => throw new ArgumentOutOfRangeException()
-        };
-
-    /// <summary>
-    /// Resets the <see cref="NovationRGBDevice{TDeviceInfo}"/> back to default.
-    /// </summary>
-    public virtual void Reset() => UpdateQueue.Reset();
-
-    /// <inheritdoc cref="IDisposable.Dispose" />
-    /// <inheritdoc cref="AbstractRGBDevice{TDeviceInfo}.Dispose" />
-    public override void Dispose()
-    {
-        Reset();
-
-        base.Dispose();
-
-        GC.SuppressFinalize(this);
-    }
+    private protected NovationRGBDevice(NovationDeviceDescriptor descriptor, TDeviceInfo info, MidiUpdateQueue queue)
+        : base(descriptor.Id, info, queue)
+    { }
 
     #endregion
 }
