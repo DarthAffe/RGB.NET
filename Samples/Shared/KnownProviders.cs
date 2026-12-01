@@ -14,10 +14,10 @@ using RGB.NET.Devices.Razer;
 using RGB.NET.Devices.SteelSeries;
 using RGB.NET.Devices.Wooting;
 
-namespace RGB.NET.Samples.Console;
+namespace RGB.NET.Samples;
 
 /// <summary>
-/// Contains the providers the sample can load. Only providers that work without configuration are listed.
+/// Contains the providers the samples can load. Only providers that work without configuration are listed.
 /// </summary>
 internal static class KnownProviders
 {

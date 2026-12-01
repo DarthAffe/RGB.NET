@@ -1,0 +1,21 @@
+<Project>
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)KnownProviders.cs" Link="KnownProviders.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.Asus\RGB.NET.Devices.Asus.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.CoolerMaster\RGB.NET.Devices.CoolerMaster.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.Corsair\RGB.NET.Devices.Corsair.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.Logitech\RGB.NET.Devices.Logitech.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.Msi\RGB.NET.Devices.Msi.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.Novation\RGB.NET.Devices.Novation.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.OpenRGB\RGB.NET.Devices.OpenRGB.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.PicoPi\RGB.NET.Devices.PicoPi.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.Razer\RGB.NET.Devices.Razer.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.SteelSeries\RGB.NET.Devices.SteelSeries.csproj" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.Wooting\RGB.NET.Devices.Wooting.csproj" />
+  </ItemGroup>
+
+</Project>

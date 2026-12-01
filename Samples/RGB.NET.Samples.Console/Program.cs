@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using RGB.NET.Core;
 using RGB.NET.Rendering;
-using RGB.NET.Samples.Console;
+using RGB.NET.Samples;
 
 // Lights every device red and lists the devices until Ctrl+C is pressed.
 // Usage: RGB.NET.Samples.Console [provider ...] - without arguments all available providers are loaded.
