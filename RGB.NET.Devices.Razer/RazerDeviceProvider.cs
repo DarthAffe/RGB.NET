@@ -35,7 +35,6 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
 
     #region Properties & Fields
 
-    private readonly IHidDeviceList _deviceList;
     private volatile _RazerSDK? _sdk;
 
     /// <inheritdoc />
@@ -55,17 +54,8 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     public RazerDeviceProvider(RazerDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : this(options, loggerFactory, LocalHidDeviceList.Instance)
-    { }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="RazerDeviceProvider"/> class finding its devices in the specified device list.
-    /// </summary>
-    internal RazerDeviceProvider(RazerDeviceProviderOptions? options, ILoggerFactory? loggerFactory, IHidDeviceList deviceList)
         : base("Razer", options ?? new RazerDeviceProviderOptions(), loggerFactory)
-    {
-        this._deviceList = deviceList;
-    }
+    { }
 
     #endregion
 
@@ -115,7 +105,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
                                                                };
 
         // every device of an endpoint gets the same id, the watcher only reports the first of them
-        HidDeviceWatcher<RazerDeviceDescriptor, RazerDeviceData> hidWatcher = new(_deviceList, Options.DeviceDefinitions,
+        HidDeviceWatcher<RazerDeviceDescriptor, RazerDeviceData> hidWatcher = new(Options.DeviceDefinitions,
                                                                                     (_, definition) => [new RazerDeviceDescriptor(Name, definition.DeviceType, definition.Model, definition.ProviderData)],
                                                                                     timeProvider: Options.TimeProvider, logger: Logger, detection: detection);
 

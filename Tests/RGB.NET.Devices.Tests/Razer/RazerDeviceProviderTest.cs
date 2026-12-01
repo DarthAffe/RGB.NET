@@ -69,11 +69,11 @@ public class RazerDeviceProviderTest
     [TestMethod]
     public async Task DefinedAndDetectedDevicesAreFoundInTheDeviceList()
     {
-        TestHidDeviceList devices = new();
+        using TestHidDeviceList devices = new();
         devices.Add(new TestHidDevice(RazerDeviceDefinitions.VENDOR_ID, 0x010D));
         devices.Add(new TestHidDevice(RazerDeviceDefinitions.VENDOR_ID, 0x00FF));
         devices.Add(new TestHidDevice(0x1234, 0x00FF));
-        using RazerDeviceProvider provider = new(new RazerDeviceProviderOptions { Detection = HidDetectionModes.ProductId }, null, devices);
+        using RazerDeviceProvider provider = new(new RazerDeviceProviderOptions { Detection = HidDetectionModes.ProductId });
 
         await using IDeviceWatcher<RazerDeviceDescriptor> watcher = provider.CreateDeviceWatcher();
         ImmutableArray<RazerDeviceDescriptor> present = await GetFirstSnapshotAsync(watcher);

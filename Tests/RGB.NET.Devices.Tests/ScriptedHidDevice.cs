@@ -8,14 +8,24 @@ using RGB.NET.HID;
 namespace RGB.NET.Devices.Tests;
 
 /// <summary>
-/// The HID-devices the providers find, instead of the ones of this machine.
+/// The HID-devices the providers find instead of the ones of this machine, from its creation until it's disposed.
 /// </summary>
-internal sealed class TestHidDeviceList : IHidDeviceList
+internal sealed class TestHidDeviceList : IHidDeviceList, IDisposable
 {
     #region Properties & Fields
 
     private readonly Lock _lock = new();
     private readonly List<HidDevice> _devices = [];
+    private readonly IDisposable _scope;
+
+    #endregion
+
+    #region Constructors
+
+    public TestHidDeviceList()
+    {
+        _scope = HidDeviceLists.Replace(this);
+    }
 
     #endregion
 
@@ -59,6 +69,11 @@ internal sealed class TestHidDeviceList : IHidDeviceList
     /// Tells the watchers that something else was plugged in or out.
     /// </summary>
     public void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
+
+    /// <summary>
+    /// Gives the providers the devices of this machine again.
+    /// </summary>
+    public void Dispose() => _scope.Dispose();
 
     #endregion
 }

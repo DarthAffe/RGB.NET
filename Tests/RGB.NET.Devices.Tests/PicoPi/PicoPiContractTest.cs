@@ -45,7 +45,7 @@ internal sealed class PicoPiFixture : ProviderFixture
                                                  TimeProvider = _time,
                                                  Watch = { Debounce = TimeSpan.Zero },
                                                  SessionRetry = { Enabled = false }
-                                             }, null, _devices);
+                                             });
     }
 
     #endregion
@@ -84,6 +84,12 @@ internal sealed class PicoPiFixture : ProviderFixture
 
     public override bool HasReceived(IRGBDevice device)
         => _pico.Shows.Skip(_seenShows).Any(x => (x.Channel == 1) && (x.Colors.Length == (device.Leds.Count * 3)) && x.Colors.Chunk(3).All(c => c is [255, 0, 0]));
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        _devices.Dispose();
+    }
 
     #endregion
 }

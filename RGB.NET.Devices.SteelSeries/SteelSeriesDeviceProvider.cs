@@ -33,7 +33,6 @@ public sealed class SteelSeriesDeviceProvider : RGBDeviceProvider<SteelSeriesDev
     #region Properties & Fields
 
     private readonly SteelSeriesSDK _sdk;
-    private readonly IHidDeviceList _deviceList;
 
     #endregion
 
@@ -45,17 +44,16 @@ public sealed class SteelSeriesDeviceProvider : RGBDeviceProvider<SteelSeriesDev
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     public SteelSeriesDeviceProvider(SteelSeriesDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : this(options, loggerFactory, null, LocalHidDeviceList.Instance)
+        : this(options, loggerFactory, null)
     { }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="SteelSeriesDeviceProvider"/> class sending its requests through the specified handler and finding its devices in the specified device list.
+    /// Initializes a new instance of the <see cref="SteelSeriesDeviceProvider"/> class sending its requests through the specified handler.
     /// </summary>
-    internal SteelSeriesDeviceProvider(SteelSeriesDeviceProviderOptions? options, ILoggerFactory? loggerFactory, HttpMessageHandler? handler, IHidDeviceList? deviceList = null)
+    internal SteelSeriesDeviceProvider(SteelSeriesDeviceProviderOptions? options, ILoggerFactory? loggerFactory, HttpMessageHandler? handler)
         : base("SteelSeries", options ?? new SteelSeriesDeviceProviderOptions(), loggerFactory)
     {
         _sdk = new SteelSeriesSDK(Options.RequestTimeout, handler);
-        _deviceList = deviceList ?? LocalHidDeviceList.Instance;
     }
 
     #endregion
@@ -72,7 +70,7 @@ public sealed class SteelSeriesDeviceProvider : RGBDeviceProvider<SteelSeriesDev
     /// <inheritdoc />
     protected override IDeviceWatcher<SteelSeriesDeviceDescriptor> CreateWatcher()
         // every device of a device type gets the same id, the watcher only reports the first of them
-        => new HidDeviceWatcher<SteelSeriesDeviceDescriptor, SteelSeriesDeviceData>(_deviceList, Options.DeviceDefinitions, (_, definition) => [new SteelSeriesDeviceDescriptor(Name, definition)],
+        => new HidDeviceWatcher<SteelSeriesDeviceDescriptor, SteelSeriesDeviceData>(Options.DeviceDefinitions, (_, definition) => [new SteelSeriesDeviceDescriptor(Name, definition)],
                                                                                     timeProvider: Options.TimeProvider, logger: Logger);
 
     /// <inheritdoc />

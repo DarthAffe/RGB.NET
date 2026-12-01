@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
@@ -19,6 +20,8 @@ internal abstract class ProviderFixture : IAsyncDisposable
     /// </summary>
     public static readonly Color COLOR = Color.FromRgb(255, 0, 0);
 
+    private static readonly Color OTHER_COLOR = Color.FromRgb(0, 0, 255);
+
     #endregion
 
     #region Properties & Fields
@@ -37,6 +40,12 @@ internal abstract class ProviderFixture : IAsyncDisposable
     /// Gets a value indicating whether the session of the provider can be lost, see <see cref="LoseSessionAsync"/>.
     /// </summary>
     public virtual bool CanLoseSession => false;
+
+    /// <summary>
+    /// Gets a value indicating whether a device that is plugged in again is found, see <see cref="PlugAsync"/>.
+    /// Providers reading their devices once per session don't find it until the session is connected again.
+    /// </summary>
+    public virtual bool CanReplug => true;
 
     /// <summary>
     /// Gets a value indicating whether the LEDs of the device can change, see <see cref="ChangeLedsAsync"/>.
@@ -100,6 +109,23 @@ internal abstract class ProviderFixture : IAsyncDisposable
             Step();
             await Task.Delay(10);
         }
+    }
+
+    /// <summary>
+    /// Writes another color until the condition is met, then the contract color again.
+    /// SDKs that don't tell about an unplugged device or a lost session are noticed by a failed write.
+    /// </summary>
+    protected async Task WriteUntilAsync(Func<bool> condition, string description)
+    {
+        IRGBDevice device = Provider.Devices.Single();
+
+        device.Submit([.. Enumerable.Repeat(OTHER_COLOR, device.Leds.Count)]);
+        Surface.Update();
+        await WaitUntilAsync(condition, description);
+
+        // the device keeps the colors while it's away and sends them when it's back
+        device.Submit([.. Enumerable.Repeat(COLOR, device.Leds.Count)]);
+        Surface.Update();
     }
 
     public virtual async ValueTask DisposeAsync()

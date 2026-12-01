@@ -66,6 +66,8 @@ public abstract class ProviderContractTest
     public async Task AReturningDeviceIsRebound()
     {
         await using ProviderFixture fixture = CreateFixture();
+        if (!fixture.CanReplug) Assert.Inconclusive("The provider doesn't find devices plugged in during a session.");
+
         IRGBDevice device = await StartAsync(fixture);
         await UnplugAsync(fixture, device);
 
@@ -79,6 +81,8 @@ public abstract class ProviderContractTest
     public async Task AReboundDeviceIsSentAgain()
     {
         await using ProviderFixture fixture = CreateFixture();
+        if (!fixture.CanReplug) Assert.Inconclusive("The provider doesn't find devices plugged in during a session.");
+
         IRGBDevice device = await StartAsync(fixture);
         await UnplugAsync(fixture, device);
 

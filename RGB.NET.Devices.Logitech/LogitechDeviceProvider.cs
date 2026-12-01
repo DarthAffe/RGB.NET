@@ -39,7 +39,6 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
 
     #region Properties & Fields
 
-    private readonly IHidDeviceList _deviceList;
     private volatile _LogitechGSDK? _sdk;
 
     /// <inheritdoc />
@@ -55,17 +54,8 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     public LogitechDeviceProvider(LogitechDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : this(options, loggerFactory, LocalHidDeviceList.Instance)
-    { }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="LogitechDeviceProvider"/> class finding its devices in the specified device list.
-    /// </summary>
-    internal LogitechDeviceProvider(LogitechDeviceProviderOptions? options, ILoggerFactory? loggerFactory, IHidDeviceList deviceList)
         : base("Logitech", options ?? new LogitechDeviceProviderOptions(), loggerFactory)
-    {
-        this._deviceList = deviceList;
-    }
+    { }
 
     #endregion
 
@@ -113,7 +103,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
                                                                                 .Select(productId => new HidDeviceDefinition<LogitechDeviceData>(LogitechDeviceDefinitions.VENDOR_ID, productId, RGBDeviceType.Unknown,
                                                                                                                                                   "Lightspeed Receiver", LogitechReceiverData.Instance));
 
-        return new HidDeviceWatcher<LogitechDeviceDescriptor, LogitechDeviceData>(_deviceList, Options.DeviceDefinitions.With(receivers), Describe, timeProvider: Options.TimeProvider, logger: Logger);
+        return new HidDeviceWatcher<LogitechDeviceDescriptor, LogitechDeviceData>(Options.DeviceDefinitions.With(receivers), Describe, timeProvider: Options.TimeProvider, logger: Logger);
     }
 
     private IEnumerable<LogitechDeviceDescriptor> Describe(HidDevice device, HidDeviceDefinition<LogitechDeviceData> definition)

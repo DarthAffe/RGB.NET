@@ -70,19 +70,13 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     /// <param name="detection">The detection of devices that aren't defined. If <c>null</c> only defined devices are reported.</param>
     public HidDeviceWatcher(HidDeviceDefinitions<TData> definitions, Func<HidDevice, HidDeviceDefinition<TData>, IEnumerable<TDescriptor>> describe,
                             TimeSpan? debounce = null, TimeProvider? timeProvider = null, ILogger? logger = null, HidDeviceDetection<TData>? detection = null)
-        : this(LocalHidDeviceList.Instance, definitions, describe, debounce, timeProvider, logger, detection)
-    { }
-
-    internal HidDeviceWatcher(IHidDeviceList deviceList, HidDeviceDefinitions<TData> definitions, Func<HidDevice, HidDeviceDefinition<TData>, IEnumerable<TDescriptor>> describe,
-                              TimeSpan? debounce = null, TimeProvider? timeProvider = null, ILogger? logger = null, HidDeviceDetection<TData>? detection = null)
     {
-        ArgumentNullException.ThrowIfNull(deviceList);
         ArgumentNullException.ThrowIfNull(definitions);
         ArgumentNullException.ThrowIfNull(describe);
         if (debounce != null)
             ArgumentOutOfRangeException.ThrowIfLessThan(debounce.Value, TimeSpan.Zero, nameof(debounce));
 
-        this._deviceList = deviceList;
+        this._deviceList = HidDeviceLists.Current;
         this._definitions = definitions;
         this._describe = describe;
         this._debounce = debounce ?? DEFAULT_DEBOUNCE;

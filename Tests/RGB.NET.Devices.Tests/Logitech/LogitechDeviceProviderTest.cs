@@ -55,11 +55,11 @@ public class LogitechDeviceProviderTest
     [TestMethod]
     public async Task TheWirelessDevicesOfAReceiverAreReported()
     {
-        TestHidDeviceList devices = new();
+        using TestHidDeviceList devices = new();
         devices.Add(new TestHidDevice(LogitechDeviceDefinitions.VENDOR_ID, 0xC336));
         devices.Add(new TestLightspeedReceiver(0xC539, 0x4079));
         FakeTimeProvider time = new();
-        using LogitechDeviceProvider provider = new(new LogitechDeviceProviderOptions { TimeProvider = time }, null, devices);
+        using LogitechDeviceProvider provider = new(new LogitechDeviceProviderOptions { TimeProvider = time });
 
         await using HidDeviceWatcher<LogitechDeviceDescriptor, LogitechDeviceData> watcher = provider.CreateHidWatcher();
         await using IAsyncEnumerator<DeviceEvent<LogitechDeviceDescriptor>> watch = watcher.WatchAsync(CancellationToken.None).GetAsyncEnumerator();
@@ -70,11 +70,11 @@ public class LogitechDeviceProviderTest
     [TestMethod]
     public async Task TheReceiverIsOnlyAskedAgainAfterItWasPluggedIn()
     {
-        TestHidDeviceList devices = new();
+        using TestHidDeviceList devices = new();
         TestLightspeedReceiver receiver = new(0xC539, 0x4079);
         devices.Add(receiver);
         FakeTimeProvider time = new();
-        using LogitechDeviceProvider provider = new(new LogitechDeviceProviderOptions { TimeProvider = time }, null, devices);
+        using LogitechDeviceProvider provider = new(new LogitechDeviceProviderOptions { TimeProvider = time });
 
         await using HidDeviceWatcher<LogitechDeviceDescriptor, LogitechDeviceData> watcher = provider.CreateHidWatcher();
         await using IAsyncEnumerator<DeviceEvent<LogitechDeviceDescriptor>> watch = watcher.WatchAsync(CancellationToken.None).GetAsyncEnumerator();

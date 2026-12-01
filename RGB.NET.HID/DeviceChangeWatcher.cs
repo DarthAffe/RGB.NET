@@ -54,20 +54,14 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
     /// <param name="debounce">The time the device list has to stay unchanged before a new snapshot is reported. If <c>null</c> 500ms are used.</param>
     /// <param name="timeProvider">The time provider used for the debounce and the fallback interval. If <c>null</c> <see cref="TimeProvider.System"/> is used.</param>
     public DeviceChangeWatcher(Func<CancellationToken, ValueTask<ImmutableArray<TDescriptor>>> enumerate, TimeSpan fallbackInterval, TimeSpan? debounce = null, TimeProvider? timeProvider = null)
-        : this(LocalHidDeviceList.Instance, enumerate, fallbackInterval, debounce, timeProvider)
-    { }
-
-    internal DeviceChangeWatcher(IHidDeviceList deviceList, Func<CancellationToken, ValueTask<ImmutableArray<TDescriptor>>> enumerate, TimeSpan fallbackInterval,
-                                 TimeSpan? debounce = null, TimeProvider? timeProvider = null)
     {
-        ArgumentNullException.ThrowIfNull(deviceList);
         ArgumentNullException.ThrowIfNull(enumerate);
         if ((fallbackInterval <= TimeSpan.Zero) && (fallbackInterval != Timeout.InfiniteTimeSpan))
             throw new ArgumentOutOfRangeException(nameof(fallbackInterval), fallbackInterval, "The fallback interval needs to be positive or infinite.");
         if (debounce != null)
             ArgumentOutOfRangeException.ThrowIfLessThan(debounce.Value, TimeSpan.Zero, nameof(debounce));
 
-        this._deviceList = deviceList;
+        this._deviceList = HidDeviceLists.Current;
         this._enumerate = enumerate;
         this._fallbackInterval = fallbackInterval;
         this._debounce = debounce ?? DEFAULT_DEBOUNCE;

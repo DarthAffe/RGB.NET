@@ -46,6 +46,9 @@ public class HidDeviceWatcherTest
         _time = new CountingTimeProvider();
     }
 
+    [TestCleanup]
+    public void Cleanup() => _deviceList.Dispose();
+
     #endregion
 
     #region Helper
@@ -53,7 +56,7 @@ public class HidDeviceWatcherTest
     private static IEnumerable<TestDescriptor> DescribeByPath(HidDevice device, HidDeviceDefinition<int> definition) => [new TestDescriptor(device.DevicePath)];
 
     private HidDeviceWatcher<TestDescriptor, int> CreateWatcher(Func<HidDevice, HidDeviceDefinition<int>, IEnumerable<TestDescriptor>> describe = null, ILogger logger = null)
-        => new(_deviceList, DEFINITIONS, describe ?? DescribeByPath, DEBOUNCE, _time, logger);
+        => new(DEFINITIONS, describe ?? DescribeByPath, DEBOUNCE, _time, logger);
 
     private async Task WaitForTimersAsync(int count) => await TestTime.WaitUntilAsync(() => _time.Timers >= count);
 
@@ -333,7 +336,7 @@ public class HidDeviceWatcherTest
 
     [TestMethod]
     public void DebounceMustNotBeNegative()
-        => Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new HidDeviceWatcher<TestDescriptor, int>(_deviceList, DEFINITIONS, DescribeByPath, TimeSpan.FromTicks(-1)));
+        => Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new HidDeviceWatcher<TestDescriptor, int>(DEFINITIONS, DescribeByPath, TimeSpan.FromTicks(-1)));
 
     #endregion
 }

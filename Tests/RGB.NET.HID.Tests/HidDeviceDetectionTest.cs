@@ -45,6 +45,9 @@ public class HidDeviceDetectionTest
         _calls = [];
     }
 
+    [TestCleanup]
+    public void Cleanup() => _deviceList.Dispose();
+
     #endregion
 
     #region Helper
@@ -66,7 +69,7 @@ public class HidDeviceDetectionTest
     }
 
     private HidDeviceWatcher<TestDescriptor, string> CreateWatcher(HidDetectionModes modes = HidDetectionModes.All)
-        => new(_deviceList, DEFINITIONS, Describe, DEBOUNCE, _time, _logger,
+        => new(DEFINITIONS, Describe, DEBOUNCE, _time, _logger,
                new HidDeviceDetection<string>([VENDOR]) { Modes = modes, FromLampArray = FromLampArray, FromProductId = FromProductId });
 
     private async Task<string[]> FirstSnapshotAsync(HidDetectionModes modes = HidDetectionModes.All)
@@ -198,7 +201,7 @@ public class HidDeviceDetectionTest
     {
         List<string> described = [];
         _deviceList.Set(new TestHidDevice(VENDOR, UNKNOWN, "a"), new TestHidDevice(VENDOR, KEYBOARD, "b"));
-        await using WatchReader reader = new(new HidDeviceWatcher<TestDescriptor, string>(_deviceList, DEFINITIONS, (_, definition) =>
+        await using WatchReader reader = new(new HidDeviceWatcher<TestDescriptor, string>(DEFINITIONS, (_, definition) =>
                                                                                          {
                                                                                              described.Add(definition.ProviderData);
                                                                                              return [new TestDescriptor("same")];
@@ -226,7 +229,7 @@ public class HidDeviceDetectionTest
     public async Task ExceptionsOfTheProviderSkipTheDevice()
     {
         _deviceList.Set(new TestHidDevice(VENDOR, UNKNOWN, "a"));
-        await using WatchReader reader = new(new HidDeviceWatcher<TestDescriptor, string>(_deviceList, DEFINITIONS, Describe, DEBOUNCE, _time, _logger,
+        await using WatchReader reader = new(new HidDeviceWatcher<TestDescriptor, string>(DEFINITIONS, Describe, DEBOUNCE, _time, _logger,
                                                                                          new HidDeviceDetection<string>([VENDOR]) { FromProductId = _ => throw new InvalidOperationException() }));
 
         Assert.IsEmpty(await reader.NextSnapshotAsync());

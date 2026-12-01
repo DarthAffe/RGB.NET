@@ -36,12 +36,15 @@ public class DeviceChangeWatcherTest
         _enumerations = 0;
     }
 
+    [TestCleanup]
+    public void Cleanup() => _deviceList.Dispose();
+
     #endregion
 
     #region Helper
 
     private DeviceChangeWatcher<TestDescriptor> CreateWatcher(TimeSpan? fallbackInterval = null, Func<CancellationToken, ValueTask<ImmutableArray<TestDescriptor>>> enumerate = null)
-        => new(_deviceList, enumerate ?? EnumerateAsync, fallbackInterval ?? Timeout.InfiniteTimeSpan, DEBOUNCE, _time);
+        => new(enumerate ?? EnumerateAsync, fallbackInterval ?? Timeout.InfiniteTimeSpan, DEBOUNCE, _time);
 
     // the watcher enumerates on its own thread, the present devices are set before it's signaled
     private ValueTask<ImmutableArray<TestDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
@@ -263,10 +266,10 @@ public class DeviceChangeWatcherTest
     [TestMethod]
     public void TheArgumentsAreValidated()
     {
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DeviceChangeWatcher<TestDescriptor>(_deviceList, EnumerateAsync, TimeSpan.Zero));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DeviceChangeWatcher<TestDescriptor>(_deviceList, EnumerateAsync, TimeSpan.FromSeconds(-2)));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DeviceChangeWatcher<TestDescriptor>(_deviceList, EnumerateAsync, FALLBACK, TimeSpan.FromTicks(-1)));
-        Assert.ThrowsExactly<ArgumentNullException>(() => new DeviceChangeWatcher<TestDescriptor>(_deviceList, null, FALLBACK));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DeviceChangeWatcher<TestDescriptor>(EnumerateAsync, TimeSpan.Zero));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DeviceChangeWatcher<TestDescriptor>(EnumerateAsync, TimeSpan.FromSeconds(-2)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DeviceChangeWatcher<TestDescriptor>(EnumerateAsync, FALLBACK, TimeSpan.FromTicks(-1)));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new DeviceChangeWatcher<TestDescriptor>(null, FALLBACK));
     }
 
     #endregion

@@ -1,0 +1,31 @@
+# The fakes of the native vendor SDKs, built against their official headers. RGB.NET.Devices.Tests builds them into its output.
+cmake_minimum_required(VERSION 3.15)
+project(RGBNetNativeFakes LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+
+# no runtime has to be installed next to the fakes
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+
+if(NOT FAKES_OUTPUT_DIR)
+    set(FAKES_OUTPUT_DIR "${CMAKE_BINARY_DIR}/out")
+endif()
+
+# a fake gets the file name of the SDK it replaces
+function(add_fake name)
+    add_library(${name} SHARED ${ARGN})
+    set_target_properties(${name} PROPERTIES
+                          PREFIX ""
+                          RUNTIME_OUTPUT_DIRECTORY "$<1:${FAKES_OUTPUT_DIR}>"
+                          LIBRARY_OUTPUT_DIRECTORY "$<1:${FAKES_OUTPUT_DIR}>")
+    if(MSVC)
+        target_compile_options(${name} PRIVATE /W4 /WX /utf-8)
+    else()
+        target_compile_options(${name} PRIVATE -Wall -Wextra -Werror)
+    endif()
+endfunction()
+
+add_fake(iCUESDK Corsair/FakeICUESDK.cpp)
+target_include_directories(iCUESDK PRIVATE Corsair/include)

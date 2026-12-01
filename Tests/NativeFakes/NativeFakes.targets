@@ -1,0 +1,43 @@
+<Project>
+
+  <!--
+    Builds the fakes of the native SDKs into the output of the tests. It needs cmake and a C++ compiler, on Windows the ones of Visual Studio are found.
+    Without them the fakes are missing and the tests using them are inconclusive.
+  -->
+
+  <Target Name="BuildNativeFakes" AfterTargets="Build" Condition="'$(TargetFramework)' != '' And '$(SkipNativeFakes)' != 'true'">
+    <!-- the output paths are only known once the project is evaluated -->
+    <PropertyGroup>
+      <_NativeFakesSourceDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)').Replace('\', '/').TrimEnd('/'))</_NativeFakesSourceDir>
+      <_NativeFakesBuildDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(IntermediateOutputPath)NativeFakes').Replace('\', '/'))</_NativeFakesBuildDir>
+      <_NativeFakesOutputDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(OutDir)NativeFakes').Replace('\', '/'))</_NativeFakesOutputDir>
+      <_NativeFakesVsWhere>$(MSBuildProgramFiles32)\Microsoft Visual Studio\Installer\vswhere.exe</_NativeFakesVsWhere>
+    </PropertyGroup>
+
+    <Exec Condition="'$(OS)' == 'Windows_NT' And Exists('$(_NativeFakesVsWhere)')"
+          Command="&quot;$(_NativeFakesVsWhere)&quot; -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -find Common7\IDE\CommonExtensions\Microsoft\CMake\CMake\bin\cmake.exe"
+          ConsoleToMSBuild="true" StandardOutputImportance="low" IgnoreExitCode="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_NativeFakesVsCMake" />
+    </Exec>
+
+    <PropertyGroup>
+      <_NativeFakesCMake Condition="'$(_NativeFakesVsCMake)' != '' And Exists('$(_NativeFakesVsCMake)')">$(_NativeFakesVsCMake)</_NativeFakesCMake>
+      <_NativeFakesCMake Condition="'$(_NativeFakesCMake)' == ''">cmake</_NativeFakesCMake>
+    </PropertyGroup>
+
+    <Exec Command="&quot;$(_NativeFakesCMake)&quot; -S &quot;$(_NativeFakesSourceDir)&quot; -B &quot;$(_NativeFakesBuildDir)&quot; --no-warn-unused-cli -DCMAKE_BUILD_TYPE=Release -DFAKES_OUTPUT_DIR=&quot;$(_NativeFakesOutputDir)&quot;"
+          StandardOutputImportance="low" StandardErrorImportance="low" IgnoreStandardErrorWarningFormat="true" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="_NativeFakesConfigureExitCode" />
+    </Exec>
+
+    <Exec Condition="'$(_NativeFakesConfigureExitCode)' == '0'"
+          Command="&quot;$(_NativeFakesCMake)&quot; --build &quot;$(_NativeFakesBuildDir)&quot; --config Release"
+          StandardOutputImportance="low" IgnoreExitCode="true">
+      <Output TaskParameter="ExitCode" PropertyName="_NativeFakesBuildExitCode" />
+    </Exec>
+
+    <Warning Condition="'$(_NativeFakesConfigureExitCode)' != '0' Or '$(_NativeFakesBuildExitCode)' != '0'"
+             Text="The fakes of the native SDKs couldn't be built, the tests using them are inconclusive. They need cmake and a C++ compiler." />
+  </Target>
+
+</Project>

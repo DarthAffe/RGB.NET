@@ -50,7 +50,7 @@ internal sealed class SteelSeriesFixture : ProviderFixture
                                                       CorePropsPath = _coreProps,
                                                       TimeProvider = _time,
                                                       Watch = { Debounce = TimeSpan.Zero }
-                                                  }, null, _gameSense, _devices);
+                                                  }, null, _gameSense);
     }
 
     #endregion
@@ -102,6 +102,7 @@ internal sealed class SteelSeriesFixture : ProviderFixture
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
+        _devices.Dispose();
         File.Delete(_coreProps);
     }
 

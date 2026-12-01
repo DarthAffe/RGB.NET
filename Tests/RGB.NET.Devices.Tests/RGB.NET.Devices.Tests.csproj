@@ -37,4 +37,6 @@
     <ProjectReference Include="..\..\RGB.NET.Devices.WS281X\RGB.NET.Devices.WS281X.csproj" />
   </ItemGroup>
 
+  <Import Project="..\NativeFakes\NativeFakes.targets" />
+
 </Project>

@@ -2,10 +2,12 @@ using System;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Devices.Corsair;
 using RGB.NET.Devices.Corsair.Native;
+using RGB.NET.Devices.Tests.Contract;
 
 namespace RGB.NET.Devices.Tests.Corsair;
 
@@ -252,7 +254,51 @@ public class CorsairDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ThePropertiesOfTheSdkAreFreed()
+    {
+        await using CorsairFixture fixture = new();
+
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        Assert.HasCount(1, fixture.Provider.Devices);
+        Assert.AreEqual(0, fixture.Sdk.OpenProperties);
+    }
+
+    [TestMethod]
+    public async Task TheControlIsHandedToiCUEAndTakenBack()
+    {
+        await using CorsairFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        Assert.IsTrue(fixture.Sdk.IsControlled(CorsairFixture.DEVICE_ID));
+
+        await fixture.Provider.ReleaseControlAsync();
+        Assert.IsFalse(fixture.Sdk.IsControlled(CorsairFixture.DEVICE_ID));
+
+        await fixture.Provider.ResumeControlAsync();
+        Assert.IsTrue(fixture.Sdk.IsControlled(CorsairFixture.DEVICE_ID));
+    }
+
+    [TestMethod]
+    public async Task ADeviceWhoseControlWasTakenGetsItBack()
+    {
+        await using CorsairFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        int requests = fixture.Sdk.ControlRequests;
+
+        fixture.Sdk.TakeControl(CorsairFixture.DEVICE_ID);
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+
+        // the failed writes disconnect the device, it asks for the control again when it's rebound
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+        Assert.AreEqual(requests + 1, fixture.Sdk.ControlRequests);
+        Assert.AreSame(device, fixture.Provider.Devices.Single());
+    }
+
+    [TestMethod]
     public void TheConnectionTimeoutNeedsToBePositive()
+
     {
         Assert.ThrowsExactly<ArgumentException>(() => new CorsairDeviceProvider(new CorsairDeviceProviderOptions { ConnectionTimeout = TimeSpan.Zero }));
         using CorsairDeviceProvider provider = new(new CorsairDeviceProviderOptions { ConnectionTimeout = System.Threading.Timeout.InfiniteTimeSpan });
