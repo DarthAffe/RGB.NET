@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Threading;
@@ -13,11 +14,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace RGB.NET.Devices.Tests.OpenRGB;
 
 /// <summary>
-/// An OpenRGB server in memory, writing its controllers as the OpenRGB SDK documentation describes them.
+/// An OpenRGB server on a loopback port, writing its controllers as the OpenRGB SDK documentation describes them.
 /// </summary>
-/// <remarks>
-/// The provider connects through <see cref="ConnectAsync"/> instead of TCP, so nothing on the machine can block or answer it.
-/// </remarks>
 internal sealed class TestOpenRGBServer : IAsyncDisposable
 {
     #region Constants
@@ -37,15 +35,17 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     #region Properties & Fields
 
     private readonly CancellationTokenSource _cts = new();
+    private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
+    private readonly Task _acceptTask;
     private readonly ConcurrentQueue<Packet> _packets = new();
-    private readonly List<TestStream> _connections = [];
+    private readonly List<Connection> _connections = [];
     private readonly List<Task> _serveTasks = [];
     private int _connectionCount;
 
     /// <summary>
-    /// A server that isn't running refuses connections.
+    /// Gets the port the server listens on.
     /// </summary>
-    public bool IsRunning { get; set; } = true;
+    public int Port { get; }
 
     /// <summary>
     /// The highest protocol version of the server, it doesn't answer the version request with 0.
@@ -69,37 +69,56 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     public int ConnectionCount => Volatile.Read(ref _connectionCount);
 
     /// <summary>
-    /// Gets the number of connections that aren't closed yet.
+    /// Gets the number of connections the client didn't close yet.
     /// </summary>
     public int OpenConnectionCount => GetConnections().Length;
+
+    #endregion
+
+    #region Constructors
+
+    public TestOpenRGBServer()
+    {
+        _listener.Start();
+        Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
+        _acceptTask = AcceptAsync();
+    }
 
     #endregion
 
     #region Methods
 
     /// <summary>
-    /// Connects a client, used as the connector of the provider.
+    /// Stops the server, the port refuses connections.
     /// </summary>
-    public ValueTask<Stream> ConnectAsync(string host, int port, CancellationToken cancellationToken)
+    public void Stop() => _listener.Stop();
+
+    private async Task AcceptAsync()
     {
-        if (!IsRunning) throw new SocketException((int)SocketError.ConnectionRefused);
-
-        (TestStream client, TestStream server) = TestStream.CreatePair();
-        lock (_connections)
+        try
         {
-            _connections.Add(server);
-            _serveTasks.Add(ServeAsync(server));
-        }
+            while (true)
+            {
+                Socket socket = await _listener.AcceptSocketAsync(_cts.Token);
+                Connection connection = new(new NetworkStream(socket, true));
+                lock (_connections)
+                {
+                    _connections.Add(connection);
+                    _serveTasks.Add(ServeAsync(connection));
+                }
 
-        Interlocked.Increment(ref _connectionCount);
-        return ValueTask.FromResult<Stream>(client);
+                Interlocked.Increment(ref _connectionCount);
+            }
+        }
+        catch { /* stopped */ }
     }
 
-    private async Task ServeAsync(Stream stream)
+    private async Task ServeAsync(Connection connection)
     {
-        // the client continues on its own
+        // the next connection is accepted on its own
         await Task.Yield();
 
+        Stream stream = connection.Stream;
         uint protocolVersion = 0;
         try
         {
@@ -124,11 +143,11 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
                 {
                     case REQUEST_PROTOCOL_VERSION when ProtocolVersion > 0:
                         protocolVersion = Math.Min(ProtocolVersion, BinaryPrimitives.ReadUInt32LittleEndian(data));
-                        await SendAsync(stream, 0, command, UInt32(ProtocolVersion));
+                        await SendAsync(connection, 0, command, UInt32(ProtocolVersion));
                         break;
 
                     case REQUEST_CONTROLLER_COUNT:
-                        await SendAsync(stream, 0, command, UInt32((uint)Controllers.Count));
+                        await SendAsync(connection, 0, command, UInt32((uint)Controllers.Count));
                         break;
 
                     case REQUEST_CONTROLLER_DATA when !IgnoresControllerData:
@@ -146,7 +165,7 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
                             return;
                         }
 
-                        await SendAsync(stream, deviceIndex, command, Controllers[(int)deviceIndex].Serialize(protocolVersion));
+                        await SendAsync(connection, deviceIndex, command, Controllers[(int)deviceIndex].Serialize(protocolVersion));
                         break;
                 }
             }
@@ -154,11 +173,14 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
         catch { /* closed */ }
         finally
         {
+            lock (_connections)
+                _connections.Remove(connection);
+
             await stream.DisposeAsync();
         }
     }
 
-    private static async Task SendAsync(Stream stream, uint deviceIndex, uint command, byte[] data)
+    private static async Task SendAsync(Connection connection, uint deviceIndex, uint command, byte[] data)
     {
         byte[] packet = new byte[16 + data.Length];
         Encoding.ASCII.GetBytes("ORGB", packet);
@@ -167,7 +189,16 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
         BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(12), (uint)data.Length);
         data.CopyTo(packet, 16);
 
-        await stream.WriteAsync(packet);
+        // the replies and the notifications of the device list don't mix
+        await connection.WriteLock.WaitAsync();
+        try
+        {
+            await connection.Stream.WriteAsync(packet);
+        }
+        finally
+        {
+            connection.WriteLock.Release();
+        }
     }
 
     private static byte[] UInt32(uint value)
@@ -179,23 +210,20 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
 
     public async Task SendDeviceListUpdatedAsync()
     {
-        foreach (TestStream connection in GetConnections())
+        foreach (Connection connection in GetConnections())
             await SendAsync(connection, 0, DEVICE_LIST_UPDATED, []);
     }
 
     public void DropConnections()
     {
-        foreach (TestStream connection in GetConnections())
-            connection.Dispose();
+        foreach (Connection connection in GetConnections())
+            connection.Stream.Dispose();
     }
 
-    private TestStream[] GetConnections()
+    private Connection[] GetConnections()
     {
         lock (_connections)
-        {
-            _connections.RemoveAll(x => x.IsClosed);
             return [.. _connections];
-        }
     }
 
     public async Task<Packet> WaitForPacketAsync(Func<Packet, bool> predicate)
@@ -215,6 +243,8 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _cts.CancelAsync();
+        Stop();
+        await _acceptTask;
         DropConnections();
 
         Task[] serveTasks;
@@ -232,6 +262,11 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     public sealed record Packet(uint DeviceIndex, uint Command, byte[] Data)
     {
         public byte[] GetColor(int led) => Data.AsSpan(6 + (led * 4), 4).ToArray();
+    }
+
+    private sealed record Connection(NetworkStream Stream)
+    {
+        public SemaphoreSlim WriteLock { get; } = new(1, 1);
     }
 
     #endregion

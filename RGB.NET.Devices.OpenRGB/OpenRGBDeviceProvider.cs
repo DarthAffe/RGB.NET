@@ -25,7 +25,6 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
 {
     #region Properties & Fields
 
-    private readonly OpenRGBConnector _connector;
     private readonly Lock _lock = new();
     private readonly SemaphoreSlim _enumerationLock = new(1, 1);
 
@@ -50,17 +49,8 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     public OpenRGBDeviceProvider(OpenRGBDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : this(options, loggerFactory, null)
-    { }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="OpenRGBDeviceProvider"/> class connecting through the specified connector.
-    /// </summary>
-    internal OpenRGBDeviceProvider(OpenRGBDeviceProviderOptions? options, ILoggerFactory? loggerFactory, OpenRGBConnector? connector)
         : base(options?.Name ?? OpenRGBDeviceProviderOptions.DEFAULT_NAME, options ?? new OpenRGBDeviceProviderOptions(), loggerFactory)
-    {
-        _connector = connector ?? ((host, port, cancellationToken) => OpenRGBClient.ConnectTcpAsync(host, port, Options.RequestTimeout, cancellationToken));
-    }
+    { }
 
     #endregion
 
@@ -69,7 +59,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
     /// <inheritdoc />
     protected override async ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        OpenRGBClient client = await OpenRGBClient.ConnectAsync(_connector, Options.Host, Options.Port, Options.ClientName, Options.ConnectTimeout, Options.RequestTimeout, Options.TimeProvider,
+        OpenRGBClient client = await OpenRGBClient.ConnectAsync(Options.Host, Options.Port, Options.ClientName, Options.ConnectTimeout, Options.RequestTimeout, Options.TimeProvider,
                                                                 OnDeviceListUpdated, OnConnectionClosed, cancellationToken).ConfigureAwait(false);
 
         await _enumerationLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);

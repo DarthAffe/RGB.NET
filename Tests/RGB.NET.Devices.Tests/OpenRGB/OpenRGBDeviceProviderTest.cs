@@ -25,9 +25,10 @@ public class OpenRGBDeviceProviderTest
 
     private static TestController Fan() => TestController.Create(3, "Vendor Fan", "HID: /dev/hidraw5", "", false, new TestZone("Ring", 4));
 
-    private static OpenRGBDeviceProviderOptions Options()
+    private static OpenRGBDeviceProviderOptions Options(TestOpenRGBServer server)
         => new()
            {
+               Port = server.Port,
                SessionRetry = { InitialDelay = TimeSpan.FromMilliseconds(50), MaxDelay = TimeSpan.FromMilliseconds(50) },
                Watch = { Debounce = TimeSpan.Zero }
            };
@@ -79,7 +80,7 @@ public class OpenRGBDeviceProviderTest
     public async Task TheDevicesOfTheServerAreLoaded()
     {
         await using TestOpenRGBServer server = new() { Controllers = [Keyboard(), Fan(), Mainboard()] };
-        await using OpenRGBDeviceProvider provider = new(Options(), null, server.ConnectAsync);
+        await using OpenRGBDeviceProvider provider = new(Options(server));
 
         ProviderStartResult result = await provider.StartAsync();
 
@@ -108,9 +109,9 @@ public class OpenRGBDeviceProviderTest
     public async Task DevicesWithoutDirectModeCanBeIncluded()
     {
         await using TestOpenRGBServer server = new() { Controllers = [Fan()] };
-        OpenRGBDeviceProviderOptions options = Options();
+        OpenRGBDeviceProviderOptions options = Options(server);
         options.IncludeDevicesWithoutDirectMode = true;
-        await using OpenRGBDeviceProvider provider = new(options, null, server.ConnectAsync);
+        await using OpenRGBDeviceProvider provider = new(options);
 
         ProviderStartResult result = await provider.StartAsync();
 
@@ -122,7 +123,7 @@ public class OpenRGBDeviceProviderTest
     public async Task TheLedsOfAControllerAreSentTogether()
     {
         await using TestOpenRGBServer server = new() { Controllers = [Keyboard(), Mainboard()] };
-        await using OpenRGBDeviceProvider provider = new(Options(), null, server.ConnectAsync);
+        await using OpenRGBDeviceProvider provider = new(Options(server));
         await using RGBSurface surface = new();
         await surface.AddProviderAsync(provider);
 
@@ -145,7 +146,7 @@ public class OpenRGBDeviceProviderTest
     public async Task ANewDeviceListIsLoadedRightAway()
     {
         await using TestOpenRGBServer server = new() { Controllers = [Keyboard()] };
-        await using OpenRGBDeviceProvider provider = new(Options(), null, server.ConnectAsync);
+        await using OpenRGBDeviceProvider provider = new(Options(server));
         await using RGBSurface surface = new();
         await surface.AddProviderAsync(provider);
         IRGBDevice keyboard = provider.Devices.Single();
@@ -174,9 +175,9 @@ public class OpenRGBDeviceProviderTest
     public async Task WithoutWatchingTheIndicesStillFollowTheServer()
     {
         await using TestOpenRGBServer server = new() { Controllers = [Keyboard()] };
-        OpenRGBDeviceProviderOptions options = Options();
+        OpenRGBDeviceProviderOptions options = Options(server);
         options.Watch.Enabled = false;
-        await using OpenRGBDeviceProvider provider = new(options, null, server.ConnectAsync);
+        await using OpenRGBDeviceProvider provider = new(options);
         await using RGBSurface surface = new();
         await surface.AddProviderAsync(provider);
         IRGBDevice keyboard = provider.Devices.Single();
@@ -194,10 +195,11 @@ public class OpenRGBDeviceProviderTest
     [TestMethod]
     public async Task WithoutAServerTheProviderIsUnavailable()
     {
-        await using TestOpenRGBServer server = new() { IsRunning = false };
-        OpenRGBDeviceProviderOptions options = Options();
+        await using TestOpenRGBServer server = new();
+        server.Stop();
+        OpenRGBDeviceProviderOptions options = Options(server);
         options.SessionRetry.Enabled = false;
-        await using OpenRGBDeviceProvider provider = new(options, null, server.ConnectAsync);
+        await using OpenRGBDeviceProvider provider = new(options);
 
         ProviderStartResult result = await provider.StartAsync();
 
@@ -209,10 +211,10 @@ public class OpenRGBDeviceProviderTest
     public async Task AServerThatDoesNotAnswerTimesOut()
     {
         await using TestOpenRGBServer server = new() { Controllers = [Keyboard()], IgnoresControllerData = true };
-        OpenRGBDeviceProviderOptions options = Options();
+        OpenRGBDeviceProviderOptions options = Options(server);
         options.RequestTimeout = TimeSpan.FromMilliseconds(200);
         options.SessionRetry.Enabled = false;
-        await using OpenRGBDeviceProvider provider = new(options, null, server.ConnectAsync);
+        await using OpenRGBDeviceProvider provider = new(options);
 
         ProviderStartResult result = await provider.StartAsync();
 
@@ -227,9 +229,9 @@ public class OpenRGBDeviceProviderTest
     public async Task TheProtocolVersionIsNegotiated(uint serverVersion)
     {
         await using TestOpenRGBServer server = new() { Controllers = [Keyboard()], ProtocolVersion = serverVersion };
-        OpenRGBDeviceProviderOptions options = Options();
+        OpenRGBDeviceProviderOptions options = Options(server);
         options.RequestTimeout = TimeSpan.FromMilliseconds(300);
-        await using OpenRGBDeviceProvider provider = new(options, null, server.ConnectAsync);
+        await using OpenRGBDeviceProvider provider = new(options);
 
         ProviderStartResult result = await provider.StartAsync();
 

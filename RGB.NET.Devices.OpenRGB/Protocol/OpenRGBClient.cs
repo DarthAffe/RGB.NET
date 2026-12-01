@@ -7,15 +7,6 @@ using System.Threading.Tasks;
 namespace RGB.NET.Devices.OpenRGB;
 
 /// <summary>
-/// Opens the stream to an OpenRGB server.
-/// </summary>
-/// <param name="host">The host name or IP of the server.</param>
-/// <param name="port">The port of the server.</param>
-/// <param name="cancellationToken">The token to cancel the connect, it's also canceled when the connect takes too long.</param>
-/// <returns>The stream.</returns>
-internal delegate ValueTask<Stream> OpenRGBConnector(string host, int port, CancellationToken cancellationToken);
-
-/// <summary>
 /// Represents a connection to an OpenRGB server.
 /// </summary>
 /// <remarks>
@@ -70,7 +61,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     /// <param name="sendTimeout">The time a write may take.</param>
     /// <param name="cancellationToken">The token to cancel the connect.</param>
     /// <returns>The stream of the connection.</returns>
-    public static async ValueTask<Stream> ConnectTcpAsync(string host, int port, TimeSpan sendTimeout, CancellationToken cancellationToken)
+    private static async ValueTask<Stream> ConnectTcpAsync(string host, int port, TimeSpan sendTimeout, CancellationToken cancellationToken)
     {
         Socket socket = new(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
         if (sendTimeout != Timeout.InfiniteTimeSpan)
@@ -91,7 +82,6 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     /// <summary>
     /// Connects to an OpenRGB server, sets the name of the client and negotiates the protocol version.
     /// </summary>
-    /// <param name="connector">Opens the stream to the server.</param>
     /// <param name="host">The host name or IP of the server.</param>
     /// <param name="port">The port of the server.</param>
     /// <param name="clientName">The name the client is shown with in OpenRGB.</param>
@@ -102,8 +92,9 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     /// <param name="onClosed">Called once when the connection is closed by anything but <see cref="DisposeAsync"/>.</param>
     /// <param name="cancellationToken">The token to cancel the connect.</param>
     /// <returns>The connected client.</returns>
-    /// <exception cref="TimeoutException">The server didn't accept the connection in time.</exception>
-    public static async Task<OpenRGBClient> ConnectAsync(OpenRGBConnector connector, string host, int port, string clientName, TimeSpan connectTimeout, TimeSpan requestTimeout,
+    /// <exception cref="SocketException">The server refused the connection or didn't accept it in time.</exception>
+    /// <exception cref="TimeoutException">The server didn't answer in time.</exception>
+    public static async Task<OpenRGBClient> ConnectAsync(string host, int port, string clientName, TimeSpan connectTimeout, TimeSpan requestTimeout,
                                                         TimeProvider timeProvider, Action<OpenRGBClient> onDeviceListUpdated, Action<OpenRGBClient, Exception> onClosed,
                                                         CancellationToken cancellationToken)
     {
@@ -113,11 +104,12 @@ internal sealed class OpenRGBClient : IAsyncDisposable
         {
             try
             {
-                stream = await connector(host, port, connect.Token).ConfigureAwait(false);
+                stream = await ConnectTcpAsync(host, port, requestTimeout, connect.Token).ConfigureAwait(false);
             }
-            catch (OperationCanceledException ex) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            // nothing accepting the connection means the server can't be reached, like a refused one (Windows only refuses a closed port after seconds)
+            catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
             {
-                throw new TimeoutException($"The OpenRGB server at {host}:{port} didn't accept the connection within {connectTimeout}.", ex);
+                throw new SocketException((int)SocketError.TimedOut, $"The OpenRGB server at {host}:{port} didn't accept the connection within {connectTimeout}.");
             }
         }
 

@@ -38,9 +38,10 @@ internal sealed class OpenRGBFixture : ProviderFixture
     {
         _provider = new OpenRGBDeviceProvider(new OpenRGBDeviceProviderOptions
                                               {
+                                                  Port = _server.Port,
                                                   SessionRetry = { InitialDelay = TimeSpan.FromMilliseconds(50), MaxDelay = TimeSpan.FromMilliseconds(50) },
                                                   Watch = { Debounce = TimeSpan.Zero }
-                                              }, null, _server.ConnectAsync);
+                                              });
     }
 
     #endregion

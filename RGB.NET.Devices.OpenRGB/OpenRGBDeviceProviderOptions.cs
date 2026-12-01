@@ -49,7 +49,7 @@ public sealed class OpenRGBDeviceProviderOptions : RGBDeviceProviderOptions
     public string ClientName { get; set; } = "RGB.NET";
 
     /// <summary>
-    /// Gets or sets the time the server may take to accept the connection.
+    /// Gets or sets the time the server may take to accept the connection. A server that doesn't accept it in time is unavailable, like one that refuses it.
     /// </summary>
     public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(1);
 
