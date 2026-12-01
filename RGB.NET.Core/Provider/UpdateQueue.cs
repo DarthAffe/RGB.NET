@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Threading;
@@ -277,7 +278,11 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             float alphaResolution = ColorResolution;
 
             int count = 0;
-            for (int slot = 0; slot < next.Length; slot++)
+            int slot = 0;
+            if (Vector256.IsHardwareAccelerated)
+                count += Commit256(table, next, last, alphaResolution, ref slot);
+
+            for (; slot < next.Length; slot++)
             {
                 Vector128<float> requested = next[slot];
 
@@ -292,10 +297,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
 
                 last[slot] = color;
                 count++;
-
-                int entry = table.Entries[slot];
-                if (entry >= 0)
-                    Bitset.Set(table.PendingDirty, entry);
+                MarkDirty(table, slot);
             }
 
             if (flush)
@@ -303,6 +305,61 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
 
             return count;
         }
+    }
+
+    // two colors at once, the same math as the single colors in Commit
+    // Vector512 isn't faster here, the memory accesses are the limit
+    private static int Commit256(SlotTable table, ReadOnlySpan<Vector128<float>> next, Span<Vector128<float>> last, float resolution, ref int slot)
+    {
+        ref float nextData = ref Unsafe.As<Vector128<float>, float>(ref MemoryMarshal.GetReference(next));
+        ref Vector128<float> lastColors = ref MemoryMarshal.GetReference(last);
+        ref float lastData = ref Unsafe.As<Vector128<float>, float>(ref lastColors);
+        int[] entries = table.Entries;
+        ulong[] pendingDirty = table.PendingDirty;
+        Vector256<float> resolutions = Vector256.Create(resolution);
+
+        // a local counter, the ref one would be read and written through memory every step
+        int i = slot;
+        int count = 0;
+        for (; i <= (next.Length - 2); i += 2)
+        {
+            Vector256<float> requested = Vector256.LoadUnsafe(ref nextData, (nuint)i * 4);
+            Vector256<float> alpha = Vector256.Shuffle(requested, Vector256.Create(0, 0, 0, 0, 4, 4, 4, 4));
+            Vector256<float> isDriven = Vector256.GreaterThan(Vector256.Round(alpha * resolutions), Vector256<float>.Zero);
+            Vector256<float> color = Vector256.Round(Vector256.ConditionalSelect(Vector256.Create(-1, 0, 0, 0, -1, 0, 0, 0).AsSingle(),
+                                                                                 Vector256<float>.One, requested * alpha) * resolutions) / resolutions;
+
+            // 4 bits per color, a color changed if any of its components did
+            uint changed = (isDriven & ~Vector256.Equals(color, Vector256.LoadUnsafe(ref lastData, (nuint)i * 4))).ExtractMostSignificantBits();
+            if (changed == 0) continue;
+
+            // single colors are written straight from the register, a wider store often crosses a cache line
+            if ((changed & 0x0F) != 0) count += Write(ref lastColors, entries, pendingDirty, i, color.GetLower());
+            if ((changed & 0xF0) != 0) count += Write(ref lastColors, entries, pendingDirty, i + 1, color.GetUpper());
+        }
+
+        slot = i;
+        return count;
+    }
+
+    // writes a changed color and marks its entry, returns 1 to count it
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static int Write(ref Vector128<float> lastColors, int[] entries, ulong[] pendingDirty, int slot, Vector128<float> color)
+    {
+        Unsafe.Add(ref lastColors, slot) = color;
+
+        int entry = entries[slot];
+        if (entry >= 0)
+            Bitset.Set(pendingDirty, entry);
+
+        return 1;
+    }
+
+    private static void MarkDirty(SlotTable table, int slot)
+    {
+        int entry = table.Entries[slot];
+        if (entry >= 0)
+            Bitset.Set(table.PendingDirty, entry);
     }
 
     /// <inheritdoc />

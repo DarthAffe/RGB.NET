@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.Intrinsics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Provider;
@@ -80,6 +81,30 @@ public class UpdateQueueTest
     }
 
     private static void CommitAll(TestQueue queue, Core.Color[] colors) => queue.Commit(colors, queue.Output, true);
+
+    // mostly normal colors, with alphas that aren't driven, NaN and components outside of 0..1
+    private static Core.Color CreateEdgeCaseColor(Random random)
+    {
+        float alpha = random.Next(8) switch
+        {
+            0 => 0,
+            1 => 0.001f,
+            2 => float.NaN,
+            3 => 1,
+            _ => random.NextSingle()
+        };
+
+        float Component() => random.Next(10) switch
+        {
+            0 => float.NaN,
+            1 => -0.5f,
+            2 => 1.5f,
+            _ => random.NextSingle()
+        };
+
+        // not clamped, a renderer can write anything into the requested colors
+        return Unsafe.BitCast<Vector128<float>, Core.Color>(Vector128.Create(alpha, Component(), Component(), Component()));
+    }
 
     // opaque and exact in 8 bit, so they survive the rounding in Commit
     private static Core.Color[] CreateDistinctColors(int count) => [.. Enumerable.Range(0, count).Select(x => Core.Color.FromRgb((byte)x, (byte)(255 - x), (byte)(x * 7)))];
@@ -383,6 +408,53 @@ public class UpdateQueueTest
         CommitAll(queue, new Core.Color[200]);
         queue.Process(false);
         Assert.HasCount(200, queue.Batches[1].Changed);
+    }
+
+    [TestMethod]
+    [DataRow(1)]
+    [DataRow(2)]
+    [DataRow(3)]
+    [DataRow(4)]
+    [DataRow(5)]
+    [DataRow(7)]
+    [DataRow(9)]
+    [DataRow(13)]
+    [DataRow(67)]
+    public void CommitMatchesTheMathOfSingleColors(int slotCount)
+    {
+        // lengths that end in every tail of the 4- and 2-color steps
+        TestQueue queue = CreateQueue(slotCount);
+        Core.Color[] expectedOutput = new Core.Color[slotCount];
+        Random random = new(slotCount);
+
+        Core.Color[] colors = new Core.Color[slotCount];
+        for (int frame = 0; frame < 4; frame++)
+        {
+            for (int i = 0; i < slotCount; i++)
+                if ((frame == 0) || (random.Next(3) == 0))
+                    colors[i] = CreateEdgeCaseColor(random);
+
+            HashSet<int> expectedChanged = [];
+            for (int i = 0; i < slotCount; i++)
+            {
+                Vector128<float> requested = colors[i].AsVector128();
+                float alpha = requested.ToScalar();
+                if (!(MathF.Round(alpha * 255) > 0)) continue;
+
+                Vector128<float> color = Vector128.Round((requested * alpha).WithElement(0, 1.0f) * 255) / 255;
+                if (Vector128.EqualsAll(color, expectedOutput[i].AsVector128())) continue;
+
+                expectedOutput[i] = Unsafe.BitCast<Vector128<float>, Core.Color>(color);
+                expectedChanged.Add(i);
+            }
+
+            Assert.AreEqual(expectedChanged.Count, queue.Commit(colors, queue.Output, false), $"Frame {frame}");
+            CollectionAssert.AreEqual(expectedOutput.Select(x => x.AsVector128()).ToArray(), queue.Output.Select(x => x.AsVector128()).ToArray(), $"Frame {frame}");
+
+            queue.Batches.Clear();
+            queue.Process(false);
+            CollectionAssert.AreEquivalent(expectedChanged.ToArray(), queue.Batches.SelectMany(x => x.Changed).Select(x => x.Slot).ToArray(), $"Frame {frame}");
+        }
     }
 
     [TestMethod]
