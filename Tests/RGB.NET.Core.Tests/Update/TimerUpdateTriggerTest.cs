@@ -191,6 +191,22 @@ public class TimerUpdateTriggerTest
     }
 
     [TestMethod]
+    public void StopFromTheUpdateDoesntBlock()
+    {
+        FakeTimeProvider time = new();
+        using TimerUpdateTrigger trigger = new(INTERVAL, time);
+        trigger.UpdateRequested += (IUpdateTrigger sender, UpdateRequest _) => sender.Stop();
+        Probe probe = new(trigger, time);
+
+        trigger.Start();
+
+        probe.NextFrame();
+        Assert.IsFalse(trigger.IsRunning);
+        time.Advance(INTERVAL * 5);
+        Assert.AreEqual(0, probe.RemainingFrames);
+    }
+
+    [TestMethod]
     public void DisposeFromTheUpdateDoesntBlock()
     {
         FakeTimeProvider time = new();

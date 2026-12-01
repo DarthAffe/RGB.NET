@@ -25,6 +25,13 @@ public interface IUpdateTrigger : IAsyncDisposable, IDisposable
     void Start();
 
     /// <summary>
+    /// Stops the trigger and blocks until the last update request has returned.
+    /// </summary>
+#pragma warning disable CA1716 // the counterpart of Start, VB can still implement it as [Stop]
+    void Stop();
+#pragma warning restore CA1716
+
+    /// <summary>
     /// Stops the trigger. The returned task completes after the last update request has returned.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel waiting for the trigger.</param>

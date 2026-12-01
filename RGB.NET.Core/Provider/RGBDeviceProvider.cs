@@ -1182,7 +1182,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         lock (_lock)
             if (_isDisposed) return;
 
-        ProviderEventScope.ThrowIfActive($"The provider '{Name}'");
+        ProviderEventScope.ThrowIfActive($"The provider '{Name}' can't be disposed", nameof(DisposeAsync));
 
         // runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
         Task.Run(async () => await DisposeAsync().ConfigureAwait(false)).GetAwaiter().GetResult();

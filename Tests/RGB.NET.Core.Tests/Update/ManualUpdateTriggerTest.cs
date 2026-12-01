@@ -115,6 +115,52 @@ public class ManualUpdateTriggerTest
     }
 
     [TestMethod]
+    public async Task StopBlocksUntilTheLastUpdateReturned()
+    {
+        ManualUpdateTrigger trigger = new();
+        using ManualResetEventSlim release = new(false);
+        using ManualResetEventSlim entered = new(false);
+        bool hasReturned = false;
+        trigger.UpdateRequested += (IUpdateTrigger _, UpdateRequest _) =>
+        {
+            entered.Set();
+            release.Wait(TIMEOUT);
+            hasReturned = true;
+        };
+        trigger.Start();
+        trigger.Request();
+        Assert.IsTrue(entered.Wait(TIMEOUT));
+
+        Task stop = Task.Run(trigger.Stop);
+        await Task.Delay(50);
+        Assert.IsFalse(stop.IsCompleted);
+
+        release.Set();
+        await stop.WaitAsync(TIMEOUT);
+
+        Assert.IsTrue(hasReturned);
+        Assert.IsFalse(trigger.IsRunning);
+    }
+
+    [TestMethod]
+    public void StopFromAnUpdateRequestDoesntBlock()
+    {
+        using ManualUpdateTrigger trigger = new();
+        using ManualResetEventSlim stopped = new(false);
+        trigger.UpdateRequested += (IUpdateTrigger sender, UpdateRequest _) =>
+        {
+            sender.Stop();
+            stopped.Set();
+        };
+        trigger.Start();
+
+        trigger.Request();
+
+        Assert.IsTrue(stopped.Wait(TIMEOUT));
+        Assert.IsFalse(trigger.IsRunning);
+    }
+
+    [TestMethod]
     public async Task RequestAfterStopIsRaisedAfterRestart()
     {
         using ManualUpdateTrigger trigger = new();

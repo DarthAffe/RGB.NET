@@ -6,7 +6,7 @@ namespace RGB.NET.Core.Provider;
 /// Marks the threads that are raising an event of a provider or one of its devices.
 /// </summary>
 /// <remarks>
-/// A synchronous dispose from such a handler would wait for the thread it runs on, so it throws instead.
+/// A synchronous dispose, start or stop from such a handler would wait for the thread it runs on, so it throws instead.
 /// </remarks>
 internal static class ProviderEventScope
 {
@@ -37,12 +37,13 @@ internal static class ProviderEventScope
     /// <summary>
     /// Throws if the current thread is raising an event of a provider or one of its devices.
     /// </summary>
-    /// <param name="name">The name of what is disposed, used in the message.</param>
+    /// <param name="operation">What can't be done, used in the message, e.g. "The surface can't be disposed".</param>
+    /// <param name="asyncMethod">The name of the method to await instead.</param>
     /// <exception cref="InvalidOperationException">The current thread is raising an event of a provider or one of its devices.</exception>
-    public static void ThrowIfActive(string name)
+    public static void ThrowIfActive(string operation, string asyncMethod)
     {
         if (IsActive)
-            throw new InvalidOperationException($"{name} can't be disposed synchronously from a handler of a provider or device event, it would wait for the thread the handler runs on. Await DisposeAsync instead.");
+            throw new InvalidOperationException($"{operation} synchronously from a handler of a provider or device event, it would wait for the thread the handler runs on. Await {asyncMethod} instead.");
     }
 
     #endregion

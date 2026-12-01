@@ -428,6 +428,26 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
+    /// Adds the specified provider and attaches its present and future devices. The provider is started if it isn't yet, this blocks until its first enumeration of devices is done.
+    /// </summary>
+    /// <remarks>
+    /// Removed devices are detached. Disconnected devices stay attached and are written again once they return.
+    /// The surface only stops and disposes the provider if <see cref="ProviderAttachOptions.OwnsProvider"/> is set.
+    /// </remarks>
+    /// <param name="provider">The provider to add.</param>
+    /// <param name="configure">The action configuring how the provider is added.</param>
+    /// <returns>The result of the start, or the current state and devices if the provider was already started.</returns>
+    /// <exception cref="InvalidOperationException">The provider is already added, or it's called from a handler of an event of a provider or of the connection of a device, await <see cref="AddProviderAsync"/> there.</exception>
+    public ProviderStartResult AddProvider(IRGBDeviceProvider provider, Action<ProviderAttachOptions>? configure = null)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' can't be added", nameof(AddProviderAsync));
+
+        // runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
+        return Task.Run(() => AddProviderAsync(provider, configure)).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
     /// Removes the specified provider and detaches its devices. The provider is disposed if the surface owns it.
     /// </summary>
     /// <param name="provider">The provider to remove.</param>
@@ -437,15 +457,37 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     {
         ArgumentNullException.ThrowIfNull(provider);
 
-        ProviderAttachment? attachment = null;
-        foreach (ProviderAttachment candidate in _attachments)
-            if (candidate.Provider == provider)
-                attachment = candidate;
-
+        ProviderAttachment? attachment = FindAttachment(provider);
         if ((attachment == null) || !RemoveAttachment(attachment)) return;
 
         if (attachment.Options.OwnsProvider)
             await provider.DisposeAsync().AsTask().WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Removes the specified provider and detaches its devices. The provider is disposed if the surface owns it, this blocks until it's done.
+    /// </summary>
+    /// <param name="provider">The provider to remove.</param>
+    /// <exception cref="InvalidOperationException">It's called from a handler of an event of a provider or of the connection of a device, await <see cref="RemoveProviderAsync"/> there.</exception>
+    public void RemoveProvider(IRGBDeviceProvider provider)
+    {
+        ArgumentNullException.ThrowIfNull(provider);
+        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' can't be removed", nameof(RemoveProviderAsync));
+
+        ProviderAttachment? attachment = FindAttachment(provider);
+        if ((attachment == null) || !RemoveAttachment(attachment)) return;
+
+        if (attachment.Options.OwnsProvider)
+            provider.Dispose();
+    }
+
+    private ProviderAttachment? FindAttachment(IRGBDeviceProvider provider)
+    {
+        foreach (ProviderAttachment attachment in _attachments)
+            if (attachment.Provider == provider)
+                return attachment;
+
+        return null;
     }
 
     private bool RemoveAttachment(ProviderAttachment attachment)
@@ -732,7 +774,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         lock (_collectionLock)
             if (_isDisposed) return;
 
-        ProviderEventScope.ThrowIfActive("The surface");
+        ProviderEventScope.ThrowIfActive("The surface can't be disposed", nameof(DisposeAsync));
 
         if (!BeginDispose(out TimerUpdateTrigger? ownedTrigger, out ImmutableArray<ProviderAttachment> attachments)) return;
 

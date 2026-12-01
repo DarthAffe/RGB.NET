@@ -100,6 +100,14 @@ internal sealed class WorkerThread
     }
 
     /// <summary>
+    /// Stops the thread and blocks until it has exited.
+    /// </summary>
+    /// <remarks>
+    /// If called from the thread itself, it returns right away and the thread exits once the current run returns.
+    /// </remarks>
+    public void Stop() => StopAsync().GetAwaiter().GetResult();
+
+    /// <summary>
     /// Stops the thread. The returned task completes after the thread has exited.
     /// </summary>
     /// <remarks>

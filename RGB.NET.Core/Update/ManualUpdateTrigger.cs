@@ -83,6 +83,12 @@ public sealed class ManualUpdateTrigger : IUpdateTrigger
 
     /// <inheritdoc />
     /// <remarks>
+    /// If called from an update request, it returns right away and the trigger stops after the request returns.
+    /// </remarks>
+    public void Stop() => _worker.Stop();
+
+    /// <inheritdoc />
+    /// <remarks>
     /// If called from an update request, the trigger stops after it returns.
     /// </remarks>
     public Task StopAsync(CancellationToken cancellationToken = default) => _worker.StopAsync(cancellationToken);

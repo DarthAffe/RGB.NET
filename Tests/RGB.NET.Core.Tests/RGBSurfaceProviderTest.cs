@@ -198,6 +198,57 @@ public class RGBSurfaceProviderTest
     }
 
     [TestMethod]
+    public async Task BlockingAddAndRemoveWork()
+    {
+        await using RGBSurface surface = new();
+        TestDeviceProvider provider = Create(new FakeTimeProvider(), "a");
+
+        ProviderStartResult result = surface.AddProvider(provider, options => options.OwnsProvider = true);
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        CollectionAssert.AreEqual(provider.Devices.ToArray(), surface.Devices.ToArray());
+
+        surface.RemoveProvider(provider);
+
+        Assert.IsEmpty(surface.Devices);
+        Assert.IsEmpty(surface.Providers);
+        Assert.AreEqual(ProviderState.Stopped, provider.State);
+        await Assert.ThrowsExactlyAsync<ObjectDisposedException>(() => provider.StartAsync());
+    }
+
+    [TestMethod]
+    public async Task BlockingAddAndRemoveFromAProviderEventHandlerThrow()
+    {
+        await using RGBSurface surface = new();
+        await using TestDeviceProvider provider = Create(new FakeTimeProvider(), "a");
+        await using TestDeviceProvider other = Create(new FakeTimeProvider(), "b");
+        ConcurrentQueue<string> failed = new();
+        void TryCall(string name, Action call)
+        {
+            try
+            {
+                call();
+            }
+            catch (InvalidOperationException)
+            {
+                failed.Enqueue(name);
+            }
+        }
+
+        provider.DevicesChanged += (_, _) =>
+        {
+            TryCall(nameof(RGBSurface.AddProvider), () => surface.AddProvider(other));
+            TryCall(nameof(RGBSurface.RemoveProvider), () => surface.RemoveProvider(provider));
+        };
+
+        await surface.AddProviderAsync(provider);
+
+        CollectionAssert.AreEqual(new[] { nameof(RGBSurface.AddProvider), nameof(RGBSurface.RemoveProvider) }, failed.ToArray());
+        CollectionAssert.AreEqual(new IRGBDeviceProvider[] { provider }, surface.Providers.ToArray());
+        Assert.AreEqual(ProviderState.Stopped, other.State);
+    }
+
+    [TestMethod]
     public async Task ProviderCantBeAddedTwice()
     {
         await using RGBSurface surface = new();
