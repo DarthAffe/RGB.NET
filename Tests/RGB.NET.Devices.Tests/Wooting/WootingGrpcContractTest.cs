@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Threading.Tasks;
-using Grpc.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Devices.Tests.Contract;
@@ -48,9 +47,10 @@ internal sealed class WootingGrpcFixture : ProviderFixture
         _service.SetDevices(TestWootingService.Device(_id, SERIAL));
         _provider = new WootingGrpcDeviceProvider(new WootingGrpcDeviceProviderOptions
                                                   {
+                                                      Address = _service.Address,
                                                       SessionRetry = { InitialDelay = TimeSpan.FromMilliseconds(50), MaxDelay = TimeSpan.FromMilliseconds(50) },
                                                       Watch = { Debounce = TimeSpan.Zero, PollInterval = TimeSpan.FromMilliseconds(50) }
-                                                  }, null, _service.CreateInvoker);
+                                                  });
     }
 
     #endregion
@@ -71,12 +71,12 @@ internal sealed class WootingGrpcFixture : ProviderFixture
 
     public override async Task LoseSessionAsync()
     {
-        _service.Fail = (_, _) => StatusCode.Unavailable;
+        await _service.StopAsync();
         await WaitUntilAsync(() => Provider.State != ProviderState.Ready, "the session is lost");
 
         _id = 5;
         _service.SetDevices(TestWootingService.Device(_id, SERIAL));
-        _service.Fail = (_, _) => null;
+        _service.Start();
     }
 
     public override Task ChangeLedsAsync()
@@ -90,6 +90,12 @@ internal sealed class WootingGrpcFixture : ProviderFixture
     // escape is at the start of the matrix, sent as RGBA
     public override bool HasReceived(IRGBDevice device)
         => _service.Calls.Skip(_seenCalls).Any(x => (x.Method == "SetColors") && (x.Id == _id) && x.Colors is [255, 0, 0, 0, ..]);
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        await _service.DisposeAsync();
+    }
 
     #endregion
 }

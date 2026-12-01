@@ -1,42 +1,74 @@
 using System;
+using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using Google.Protobuf;
 using Grpc.Core;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 using WootingRgbSdk;
 
 namespace RGB.NET.Devices.Tests.Wooting;
 
 /// <summary>
-/// Represents a fake Wooting RGB gRPC-service. It answers the calls of the provider without a network.
+/// Represents a fake Wooting RGB gRPC-service on a loopback port.
 /// </summary>
-internal sealed class TestWootingService
+/// <remarks>
+/// It speaks gRPC over HTTP/2 itself: a unary call is one message with a 5 byte prefix each way, the status is sent in the trailers.
+/// Generated server code would bring its own copies of the message types the provider already has.
+/// </remarks>
+internal sealed class TestWootingService : IAsyncDisposable
 {
     #region Properties & Fields
 
     private readonly Lock _lock = new();
     private readonly List<RgbGetConnectedDevicesResponse.Types.RgbDevice> _devices = [];
-    private int _connectionCount;
+    private LocalHttpServer _server;
+    private readonly int _port;
+
+    /// <summary>
+    /// Gets the address of the service.
+    /// </summary>
+    public Uri Address { get; }
 
     /// <summary>
     /// Gets the calls in the order they were made.
     /// </summary>
     public ConcurrentQueue<Call> Calls { get; } = new();
 
-    /// <summary>
-    /// Gets or sets the status the calls of the specified method and device id fail with. If it returns <c>null</c> the call succeeds.
-    /// </summary>
-    public Func<string, ulong, StatusCode?> Fail { get; set; } = (_, _) => null;
+    #endregion
 
-    /// <summary>
-    /// Gets the number of invokers created, one per session.
-    /// </summary>
-    public int ConnectionCount => _connectionCount;
+    #region Constructors
+
+    public TestWootingService()
+    {
+        _server = LocalHttpServer.Start(HandleAsync, protocols: HttpProtocols.Http2);
+        _port = _server.Port;
+        Address = new Uri($"http://{_server.Authority}");
+    }
 
     #endregion
 
     #region Methods
+
+    /// <summary>
+    /// Stops the service, its port refuses connections.
+    /// </summary>
+    public async Task StopAsync()
+    {
+        LocalHttpServer server = Interlocked.Exchange(ref _server, null);
+        if (server != null)
+            await server.DisposeAsync();
+    }
+
+    /// <summary>
+    /// Starts the service again, at the same address.
+    /// </summary>
+    public void Start() => _server ??= LocalHttpServer.Start(HandleAsync, _port, HttpProtocols.Http2);
 
     public void SetDevices(params RgbGetConnectedDevicesResponse.Types.RgbDevice[] devices)
     {
@@ -47,48 +79,67 @@ internal sealed class TestWootingService
         }
     }
 
-    public CallInvoker CreateInvoker()
-    {
-        Interlocked.Increment(ref _connectionCount);
-        return new Invoker(this);
-    }
-
     public static RgbGetConnectedDevicesResponse.Types.RgbDevice Device(ulong id, string serial, RgbDeviceType type = RgbDeviceType.FullSize, string model = "Wooting Two HE",
                                                                          RgbDeviceLayout layout = RgbDeviceLayout.Iso)
         => new() { Id = id, SerialNumber = serial, DeviceType = type, ModelName = model, LayoutType = layout, Rows = 6, Columns = 21 };
 
-    private object Handle(string method, object request)
+    private async Task HandleAsync(HttpContext context)
     {
-        ulong id = request switch
+        using MemoryStream body = new();
+        await context.Request.Body.CopyToAsync(body);
+        byte[] frame = body.ToArray();
+        ReadOnlySpan<byte> message = frame.AsSpan(5, (int)BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(1)));
+
+        // the path is /package.Service/Method
+        string method = context.Request.Path.Value![(context.Request.Path.Value!.LastIndexOf('/') + 1)..];
+        IMessage request = method switch
         {
-            RgbInitializeRequest initialize => initialize.Id,
-            RgbSetColorsRequest setColors => setColors.Id,
-            RgbCloseRequest close => close.Id,
-            _ => 0
+            "GetConnectedDevices" => RgbGetConnectedDevicesRequest.Parser.ParseFrom(message),
+            "Initialize" => RgbInitializeRequest.Parser.ParseFrom(message),
+            "SetColors" => RgbSetColorsRequest.Parser.ParseFrom(message),
+            "Close" => RgbCloseRequest.Parser.ParseFrom(message),
+            _ => null
         };
 
-        StatusCode? status = Fail(method, id);
-        if (status != null) throw new RpcException(new Status(status.Value, "test"));
+        context.Response.ContentType = "application/grpc";
+        try
+        {
+            byte[] data = Handle(method, request).ToByteArray();
+            byte[] reply = new byte[5 + data.Length];
+            BinaryPrimitives.WriteUInt32BigEndian(reply.AsSpan(1), (uint)data.Length);
+            data.CopyTo(reply, 5);
 
+            await context.Response.Body.WriteAsync(reply);
+            context.Response.AppendTrailer("grpc-status", "0");
+        }
+        catch (RpcException ex)
+        {
+            context.Response.AppendTrailer("grpc-status", ((int)ex.StatusCode).ToString(CultureInfo.InvariantCulture));
+            context.Response.AppendTrailer("grpc-message", ex.Status.Detail);
+        }
+    }
+
+    private IMessage Handle(string method, IMessage request)
+    {
         switch (request)
         {
             case RgbGetConnectedDevicesRequest:
-                Calls.Enqueue(new Call(method, id, null));
+                Calls.Enqueue(new Call(method, 0, null));
                 RgbGetConnectedDevicesResponse response = new();
                 lock (_lock)
                     response.Devices.Add(_devices);
                 return response;
 
-            case RgbInitializeRequest:
-                Calls.Enqueue(new Call(method, id, null));
+            case RgbInitializeRequest initialize:
+                Calls.Enqueue(new Call(method, initialize.Id, null));
                 return new RgbInitializeResponse();
 
             case RgbSetColorsRequest setColors:
-                Calls.Enqueue(new Call(method, id, setColors.Colors.ToByteArray()));
+                Calls.Enqueue(new Call(method, setColors.Id, setColors.Colors.ToByteArray()));
                 return new RgbSetColorsResponse();
 
-            case RgbCloseRequest:
-                Calls.Enqueue(new Call(method, id, null));
+            case RgbCloseRequest close:
+                Calls.Enqueue(new Call(method, close.Id, null));
                 return new RgbCloseResponse();
 
             default:
@@ -96,41 +147,13 @@ internal sealed class TestWootingService
         }
     }
 
+    public ValueTask DisposeAsync() => new(StopAsync());
+
     #endregion
 
     #region Types
 
     public sealed record Call(string Method, ulong Id, byte[] Colors);
-
-    private sealed class Invoker(TestWootingService service) : CallInvoker
-    {
-        public override TResponse BlockingUnaryCall<TRequest, TResponse>(Method<TRequest, TResponse> method, string host, CallOptions options, TRequest request)
-            => (TResponse)service.Handle(method.Name, request);
-
-        public override AsyncUnaryCall<TResponse> AsyncUnaryCall<TRequest, TResponse>(Method<TRequest, TResponse> method, string host, CallOptions options, TRequest request)
-        {
-            Task<TResponse> response;
-            try
-            {
-                response = Task.FromResult((TResponse)service.Handle(method.Name, request));
-            }
-            catch (Exception ex)
-            {
-                response = Task.FromException<TResponse>(ex);
-            }
-
-            return new AsyncUnaryCall<TResponse>(response, Task.FromResult(new Metadata()), () => Status.DefaultSuccess, () => [], () => { });
-        }
-
-        public override AsyncServerStreamingCall<TResponse> AsyncServerStreamingCall<TRequest, TResponse>(Method<TRequest, TResponse> method, string host, CallOptions options, TRequest request)
-            => throw new NotSupportedException();
-
-        public override AsyncClientStreamingCall<TRequest, TResponse> AsyncClientStreamingCall<TRequest, TResponse>(Method<TRequest, TResponse> method, string host, CallOptions options)
-            => throw new NotSupportedException();
-
-        public override AsyncDuplexStreamingCall<TRequest, TResponse> AsyncDuplexStreamingCall<TRequest, TResponse>(Method<TRequest, TResponse> method, string host, CallOptions options)
-            => throw new NotSupportedException();
-    }
 
     #endregion
 }

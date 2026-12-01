@@ -25,8 +25,6 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
 {
     #region Properties & Fields
 
-    private readonly Func<CallInvoker>? _createCallInvoker;
-
     private readonly Lock _lock = new();
     private GrpcChannel? _channel;
     private volatile RgbSdkService.RgbSdkServiceClient? _client;
@@ -60,17 +58,8 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     public WootingGrpcDeviceProvider(WootingGrpcDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : this(options, loggerFactory, null)
-    { }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="WootingGrpcDeviceProvider"/> class sending its calls through the specified invokers, one per session.
-    /// </summary>
-    internal WootingGrpcDeviceProvider(WootingGrpcDeviceProviderOptions? options, ILoggerFactory? loggerFactory, Func<CallInvoker>? createCallInvoker)
         : base("WootingGrpc", options ?? new WootingGrpcDeviceProviderOptions(), loggerFactory)
-    {
-        this._createCallInvoker = createCallInvoker;
-    }
+    { }
 
     #endregion
 
@@ -79,22 +68,14 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        GrpcChannel? channel = null;
-        CallInvoker callInvoker;
-        if (_createCallInvoker != null)
-            callInvoker = _createCallInvoker();
-        else
-        {
-            channel = GrpcChannel.ForAddress(Options.Address);
-            callInvoker = channel.CreateCallInvoker();
-        }
+        GrpcChannel channel = GrpcChannel.ForAddress(Options.Address);
 
         GrpcChannel? old;
         lock (_lock)
         {
             old = _channel;
             _channel = channel;
-            _client = new RgbSdkService.RgbSdkServiceClient(callInvoker);
+            _client = new RgbSdkService.RgbSdkServiceClient(channel);
             _session++;
         }
 

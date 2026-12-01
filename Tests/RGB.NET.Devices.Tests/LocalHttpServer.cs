@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Server.Kestrel.Core;
 
 namespace RGB.NET.Devices.Tests;
 
@@ -50,10 +51,11 @@ internal sealed class LocalHttpServer : IAsyncDisposable
     /// </summary>
     /// <param name="handle">The handler of the requests.</param>
     /// <param name="port">The port to listen on, 0 for a free one. A stopped server can be started again on its port.</param>
-    public static LocalHttpServer Start(RequestDelegate handle, int port = 0)
+    /// <param name="protocols">The HTTP versions the server speaks, without TLS HTTP/2 needs to be the only one.</param>
+    public static LocalHttpServer Start(RequestDelegate handle, int port = 0, HttpProtocols protocols = HttpProtocols.Http1)
     {
         WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
-        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
+        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port, listen => listen.Protocols = protocols));
 
         WebApplication app = builder.Build();
         app.Run(handle);

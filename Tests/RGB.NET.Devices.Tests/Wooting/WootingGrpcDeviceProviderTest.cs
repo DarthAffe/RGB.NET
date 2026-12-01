@@ -2,7 +2,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading.Tasks;
-using Grpc.Core;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Devices.Wooting;
@@ -21,9 +20,10 @@ public class WootingGrpcDeviceProviderTest
 
     #region Helper
 
-    private static WootingGrpcDeviceProviderOptions Options()
+    private static WootingGrpcDeviceProviderOptions Options(TestWootingService service)
         => new()
            {
+               Address = service.Address,
                SessionRetry = { InitialDelay = TimeSpan.FromMilliseconds(50), MaxDelay = TimeSpan.FromMilliseconds(50) },
                Watch = { Debounce = TimeSpan.Zero, PollInterval = TimeSpan.FromMilliseconds(50) }
            };
@@ -101,9 +101,9 @@ public class WootingGrpcDeviceProviderTest
     [TestMethod]
     public async Task TheDevicesOfTheServiceAreLoaded()
     {
-        TestWootingService service = new();
+        await using TestWootingService service = new();
         service.SetDevices(TestWootingService.Device(1, "SERIAL1"), TestWootingService.Device(2, "SERIAL2", RgbDeviceType.ThreeKey, "Wooting UwU RGB"));
-        await using WootingGrpcDeviceProvider provider = new(Options(), null, service.CreateInvoker);
+        await using WootingGrpcDeviceProvider provider = new(Options(service));
 
         ProviderStartResult result = await provider.StartAsync();
 
@@ -130,9 +130,9 @@ public class WootingGrpcDeviceProviderTest
     [TestMethod]
     public async Task TheWholeMatrixIsSentAsRgba()
     {
-        TestWootingService service = new();
+        await using TestWootingService service = new();
         service.SetDevices(TestWootingService.Device(1, "SERIAL1"));
-        await using WootingGrpcDeviceProvider provider = new(Options(), null, service.CreateInvoker);
+        await using WootingGrpcDeviceProvider provider = new(Options(service));
         await using RGBSurface surface = new();
         await surface.AddProviderAsync(provider);
         IRGBDevice keyboard = provider.Devices.Single();
@@ -153,24 +153,24 @@ public class WootingGrpcDeviceProviderTest
     [TestMethod]
     public async Task AnUnavailableServiceIsConnectedAgain()
     {
-        TestWootingService service = new();
+        await using TestWootingService service = new();
         service.SetDevices(TestWootingService.Device(1, "SERIAL1"));
-        await using WootingGrpcDeviceProvider provider = new(Options(), null, service.CreateInvoker);
+        await using WootingGrpcDeviceProvider provider = new(Options(service));
         ConcurrentQueue<ProviderState> states = new();
         provider.StateChanged += (_, args) => states.Enqueue(args.NewState);
         await using RGBSurface surface = new();
         await surface.AddProviderAsync(provider);
         IRGBDevice keyboard = provider.Devices.Single();
 
-        // the service restarted and reports the device with another id
-        service.Fail = (method, id) => (method == "SetColors") && (id == 1) ? StatusCode.Unavailable : null;
-        service.SetDevices(TestWootingService.Device(5, "SERIAL1"));
+        // the service restarts and reports the device with another id
+        await service.StopAsync();
         SetColor(surface, keyboard, new Color(1, 1f, 0, 0));
         await WaitUntilAsync(() => states.Contains(ProviderState.Lost));
 
+        service.SetDevices(TestWootingService.Device(5, "SERIAL1"));
+        service.Start();
         await WaitUntilAsync(() => (provider.State == ProviderState.Ready) && (keyboard.ConnectionState == DeviceConnectionState.Connected));
 
-        Assert.AreEqual(2, service.ConnectionCount);
         Assert.AreSame(keyboard, provider.Devices.Single());
         Assert.AreEqual(1, Count(service, "Initialize", 5));
 
@@ -182,23 +182,25 @@ public class WootingGrpcDeviceProviderTest
     [TestMethod]
     public async Task WithoutTheServiceTheProviderIsUnavailable()
     {
-        TestWootingService service = new() { Fail = (_, _) => StatusCode.Unavailable };
-        WootingGrpcDeviceProviderOptions options = Options();
+        await using TestWootingService service = new();
+        await service.StopAsync();
+        WootingGrpcDeviceProviderOptions options = Options(service);
         options.SessionRetry.Enabled = false;
-        await using WootingGrpcDeviceProvider provider = new(options, null, service.CreateInvoker);
+        await using WootingGrpcDeviceProvider provider = new(options);
 
         ProviderStartResult result = await provider.StartAsync();
 
         Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.AreEqual(ProviderProblemKind.ServiceUnavailable, result.Problems.Single().Kind);
         Assert.IsEmpty(result.Devices);
     }
 
     [TestMethod]
     public async Task TheControlIsHandedOverPerDevice()
     {
-        TestWootingService service = new();
+        await using TestWootingService service = new();
         service.SetDevices(TestWootingService.Device(1, "SERIAL1"));
-        await using WootingGrpcDeviceProvider provider = new(Options(), null, service.CreateInvoker);
+        await using WootingGrpcDeviceProvider provider = new(Options(service));
         await provider.StartAsync();
 
         await provider.ReleaseControlAsync();
@@ -211,8 +213,8 @@ public class WootingGrpcDeviceProviderTest
     [TestMethod]
     public async Task AReleasedControlIsNotTakenByNewDevices()
     {
-        TestWootingService service = new();
-        await using WootingGrpcDeviceProvider provider = new(Options(), null, service.CreateInvoker);
+        await using TestWootingService service = new();
+        await using WootingGrpcDeviceProvider provider = new(Options(service));
         await provider.StartAsync();
         await provider.ReleaseControlAsync();
 
