@@ -90,12 +90,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
     }
 
     /// <inheritdoc />
-    protected override IDeviceWatcher<LogitechDeviceDescriptor> CreateWatcher() => CreateHidWatcher();
-
-    /// <summary>
-    /// Creates the watcher of the HID-devices. It doesn't need the SDK.
-    /// </summary>
-    internal HidDeviceWatcher<LogitechDeviceDescriptor, LogitechDeviceData> CreateHidWatcher()
+    protected override IDeviceWatcher<LogitechDeviceDescriptor> CreateWatcher()
     {
         // receivers that aren't defined as a device only report their wireless devices
         IEnumerable<HidDeviceDefinition<LogitechDeviceData>> receivers = Options.ReceiverProductIds

@@ -1,0 +1,10 @@
+LIBRARY LogitechLedEnginesWrapper
+EXPORTS
+    LogiLedInit
+    LogiLedShutdown
+    LogiLedSetTargetDevice
+    LogiLedSaveCurrentLighting
+    LogiLedRestoreLighting
+    LogiLedSetLighting
+    LogiLedSetLightingForKeyWithKeyName
+    LogiLedSetLightingForTargetZone

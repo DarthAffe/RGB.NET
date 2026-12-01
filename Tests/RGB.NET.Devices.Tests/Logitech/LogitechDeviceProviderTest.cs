@@ -1,15 +1,13 @@
 using System;
-using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Logitech;
 using RGB.NET.Devices.Logitech.Native;
+using RGB.NET.Devices.Tests.Contract;
 using RGB.NET.HID;
 
 namespace RGB.NET.Devices.Tests.Logitech;
@@ -31,72 +29,67 @@ public class LogitechDeviceProviderTest
     private static LogitechDeviceProviderOptions WithDevice(LogitechDeviceData data)
         => new() { DeviceDefinitions = LogitechDeviceDefinitions.Default.With([new(LogitechDeviceDefinitions.VENDOR_ID, 0xFFFF, RGBDeviceType.Unknown, "Broken", data)]) };
 
-    // the watcher waits until the device list is quiet, so the fake time is moved on while waiting
-    private static async Task<string[]> NextSnapshotAsync(IAsyncEnumerator<DeviceEvent<LogitechDeviceDescriptor>> watch, FakeTimeProvider time)
-    {
-        Task<bool> next = watch.MoveNextAsync().AsTask();
-        DateTime end = DateTime.UtcNow + TimeSpan.FromSeconds(5);
-        while (!next.IsCompleted)
-        {
-            if (DateTime.UtcNow > end) throw new AssertFailedException("The watcher didn't report a snapshot in time.");
-
-            time.Advance(TimeSpan.FromMilliseconds(500));
-            await Task.Delay(10);
-        }
-
-        Assert.IsTrue(await next);
-        return [.. Assert.IsInstanceOfType<DeviceEvent<LogitechDeviceDescriptor>.Snapshot>(watch.Current).Present.Select(x => x.Model).Order()];
-    }
+    private static string[] ConnectedModels(LogitechFixture fixture)
+        => [.. fixture.Provider.Devices.Where(x => x.ConnectionState == DeviceConnectionState.Connected).Select(x => x.DeviceInfo.Model).Order()];
 
     #endregion
 
     #region Tests
 
     [TestMethod]
-    public async Task TheWirelessDevicesOfAReceiverAreReported()
+    public async Task TheWirelessDevicesOfAReceiverAreLoaded()
     {
-        using TestHidDeviceList devices = new();
-        devices.Add(new TestHidDevice(LogitechDeviceDefinitions.VENDOR_ID, 0xC336));
-        devices.Add(new TestLightspeedReceiver(0xC539, 0x4079));
-        FakeTimeProvider time = new();
-        using LogitechDeviceProvider provider = new(new LogitechDeviceProviderOptions { TimeProvider = time });
+        await using LogitechFixture fixture = new();
+        fixture.Devices.Add(new TestLightspeedReceiver(0xC539, 0x4079));
 
-        await using HidDeviceWatcher<LogitechDeviceDescriptor, LogitechDeviceData> watcher = provider.CreateHidWatcher();
-        await using IAsyncEnumerator<DeviceEvent<LogitechDeviceDescriptor>> watch = watcher.WatchAsync(CancellationToken.None).GetAsyncEnumerator();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
 
-        CollectionAssert.AreEqual(new[] { "G Pro Wireless", "G213" }, await NextSnapshotAsync(watch, time));
+        CollectionAssert.AreEqual(new[] { "G Pro Wireless", "G213" }, ConnectedModels(fixture));
     }
 
     [TestMethod]
     public async Task TheReceiverIsOnlyAskedAgainAfterItWasPluggedIn()
     {
-        using TestHidDeviceList devices = new();
+        await using LogitechFixture fixture = new();
         TestLightspeedReceiver receiver = new(0xC539, 0x4079);
-        devices.Add(receiver);
-        FakeTimeProvider time = new();
-        using LogitechDeviceProvider provider = new(new LogitechDeviceProviderOptions { TimeProvider = time });
-
-        await using HidDeviceWatcher<LogitechDeviceDescriptor, LogitechDeviceData> watcher = provider.CreateHidWatcher();
-        await using IAsyncEnumerator<DeviceEvent<LogitechDeviceDescriptor>> watch = watcher.WatchAsync(CancellationToken.None).GetAsyncEnumerator();
-        CollectionAssert.AreEqual(new[] { "G Pro Wireless" }, await NextSnapshotAsync(watch, time));
+        fixture.Devices.Add(receiver);
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
 
         // another device was plugged in, the receiver isn't bothered
-        Task<string[]> next = NextSnapshotAsync(watch, time);
-        devices.RaiseChanged();
-        CollectionAssert.AreEqual(new[] { "G Pro Wireless" }, await next);
+        fixture.Devices.Add(new TestHidDevice(LogitechDeviceDefinitions.VENDOR_ID, 0xC32B));
+        await fixture.WaitUntilAsync(() => ConnectedModels(fixture).Contains("G910"), "the G910 is loaded");
         Assert.AreEqual(1, receiver.OpenCount);
 
-        next = NextSnapshotAsync(watch, time);
-        devices.Remove(receiver);
-        Assert.IsEmpty(await next);
+        fixture.Devices.Remove(receiver);
+        await fixture.WaitUntilAsync(() => !ConnectedModels(fixture).Contains("G Pro Wireless"), "the wireless device is disconnected");
 
         // a device switched on while the receiver was unplugged is found once it's back
         receiver.WirelessProductIds = [0x4079, 0x405F];
-        next = NextSnapshotAsync(watch, time);
-        devices.Add(receiver);
-        CollectionAssert.AreEqual(new[] { "G Pro Wireless", "POWERPLAY" }, await next);
+        fixture.Devices.Add(receiver);
+        await fixture.WaitUntilAsync(() => ConnectedModels(fixture).SequenceEqual(["G Pro Wireless", "G213", "G910", "POWERPLAY"]), "the wireless devices are connected");
         Assert.AreEqual(2, receiver.OpenCount);
         Assert.AreEqual(0, receiver.OpenStreams);
+    }
+
+    [TestMethod]
+    public async Task KeysZonesAndWholeDevicesAreWritten()
+    {
+        await using LogitechFixture fixture = new();
+        fixture.Devices.Add(new TestHidDevice(LogitechDeviceDefinitions.VENDOR_ID, 0xC32B));
+        fixture.Devices.Add(new TestHidDevice(LogitechDeviceDefinitions.VENDOR_ID, 0xC228));
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        Assert.IsTrue(fixture.Sdk.IsSaved);
+
+        foreach (IRGBDevice device in fixture.Provider.Devices)
+            device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+
+        IRGBDevice g213 = fixture.Provider.Devices.Single(x => x.DeviceInfo.Model == "G213");
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(g213)
+                                        && (fixture.Sdk.GetKey(LogitechLedId.ESC) == (100, 0, 0))
+                                        && (fixture.Sdk.GetDevice(LogitechDeviceCaps.DeviceRGB) == (100, 0, 0)),
+                                     "the colors are received");
+        Assert.IsNull(fixture.Sdk.GetDevice(LogitechDeviceCaps.PerKeyRGB));
     }
 
     [TestMethod]
