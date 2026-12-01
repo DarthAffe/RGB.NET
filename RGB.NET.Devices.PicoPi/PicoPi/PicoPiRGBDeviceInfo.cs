@@ -27,7 +27,7 @@ public sealed class PicoPiRGBDeviceInfo : IRGBDeviceInfo
     public string Id { get; }
 
     /// <summary>
-    /// Gets the version of the device firmware.
+    /// Gets the version of the device firmware, the major version in the high byte (0x0200 is 2.0).
     /// </summary>
     public int Version { get; }
 

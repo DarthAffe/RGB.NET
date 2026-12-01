@@ -17,6 +17,12 @@ internal sealed class TestHidDeviceList : IHidDeviceList, IDisposable
     private readonly Lock _lock = new();
     private readonly List<HidDevice> _devices = [];
     private readonly IDisposable _scope;
+    private int _enumerations;
+
+    /// <summary>
+    /// Gets the number of times the devices were listed, every snapshot of a watcher lists them.
+    /// </summary>
+    public int Enumerations => Volatile.Read(ref _enumerations);
 
     #endregion
 
@@ -39,6 +45,7 @@ internal sealed class TestHidDeviceList : IHidDeviceList, IDisposable
 
     public IEnumerable<HidDevice> GetHidDevices()
     {
+        Interlocked.Increment(ref _enumerations);
         lock (_lock)
             return [.. _devices];
     }

@@ -1,6 +1,6 @@
-// The firmware of the Arduino sketch as a library: its protocol core with a board like the one of the sketch.
-// The tests run it behind a fake serial port, so the provider talks to the parser the Arduinos run.
-// Every fake Arduino has its own instance, it's created when its port is opened, like the Arduino restarts then.
+// The firmware of the Arduino sketch and the Pico as a library: their protocol core with a board like theirs.
+// The tests run it behind a fake serial port or HID-interface, so the providers talk to the parser the boards run.
+// Every fake board has its own instance, it's created when it restarts.
 
 #include <algorithm>
 #include <cstring>
@@ -14,6 +14,7 @@ namespace
     struct Firmware
     {
         std::vector<uint8_t> leds;
+        uint8_t id[RGBNET_MAX_ID_LENGTH] = {};
         rgbnet_channel channels[RGBNET_MAX_CHANNELS] = {};
         rgbnet_board board = {};
         rgbnet_parser parser = {};
@@ -36,19 +37,26 @@ namespace
 }
 
 // all channels in one buffer like the sketch, returns nullptr if the board isn't valid
-FAKE_EXPORT void *Fake_Create(int channelCount, const uint16_t *ledCounts, const uint8_t *pins, uint16_t firmwareVersion)
+// maxLeds 0 is the longest channel like the sketch, the id is optional
+FAKE_EXPORT void *Fake_Create(int channelCount, const uint16_t *ledCounts, const uint8_t *pins, uint16_t firmwareVersion, uint16_t maxLeds, const uint8_t *id, int idLength)
 {
     if ((channelCount < 0) || (channelCount > RGBNET_MAX_CHANNELS)) return nullptr;
+    if ((idLength < 0) || (idLength > RGBNET_MAX_ID_LENGTH)) return nullptr;
 
     Firmware *firmware = new Firmware();
+    if (idLength > 0)
+        std::memcpy(firmware->id, id, static_cast<size_t>(idLength));
 
     size_t total = 0;
-    uint16_t maxLeds = 0;
+    uint16_t longest = 0;
     for (int i = 0; i < channelCount; i++)
     {
         total += ledCounts[i];
-        maxLeds = std::max(maxLeds, ledCounts[i]);
+        longest = std::max(longest, ledCounts[i]);
     }
+
+    if (maxLeds == 0)
+        maxLeds = longest;
 
     firmware->leds.resize(std::max<size_t>(total * 3, 1));
 
@@ -59,7 +67,7 @@ FAKE_EXPORT void *Fake_Create(int channelCount, const uint16_t *ledCounts, const
         offset += ledCounts[i];
     }
 
-    firmware->board = {firmware->channels, static_cast<uint8_t>(channelCount), maxLeds, firmwareVersion, nullptr, 0, firmware, WriteAnswer, Show, nullptr, nullptr, nullptr};
+    firmware->board = {firmware->channels, static_cast<uint8_t>(channelCount), maxLeds, firmwareVersion, idLength > 0 ? firmware->id : nullptr, static_cast<uint8_t>(idLength), firmware, WriteAnswer, Show, nullptr, nullptr, nullptr};
     if (!rgbnet_init(&firmware->parser, &firmware->board))
     {
         delete firmware;
@@ -79,6 +87,12 @@ FAKE_EXPORT void Fake_Feed(void *firmware, const uint8_t *data, int length)
     Firmware *instance = static_cast<Firmware *>(firmware);
     for (int i = 0; i < length; i++)
         rgbnet_feed(&instance->parser, data[i]);
+}
+
+// a HID report without its report id
+FAKE_EXPORT void Fake_FeedReport(void *firmware, const uint8_t *report, int length)
+{
+    rgbnet_feed_report(&static_cast<Firmware *>(firmware)->parser, report, static_cast<uint16_t>(length));
 }
 
 // takes the answers written so far

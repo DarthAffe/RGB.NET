@@ -1,10 +1,11 @@
+using System.Collections.Generic;
 using System.Threading;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.PicoPi;
 
 /// <summary>
-/// Represents a Pico, independent of the connections to it. Its channels share an update loop, so the bulk-updates of all of them are flushed once per pass.
+/// Represents a Pico, independent of the connections to it. Its channels share an update loop, so they are shown once per pass.
 /// </summary>
 /// <param name="group">The group of the update loop of the Pico.</param>
 internal sealed class PicoPiBoard(int group)
@@ -12,8 +13,7 @@ internal sealed class PicoPiBoard(int group)
     #region Properties & Fields
 
     private readonly Lock _lock = new();
-    private int _openConnections;
-    private volatile PicoPiConnection? _bulkConnection;
+    private readonly List<PicoPiConnection> _connections = [];
 
     /// <summary>
     /// Gets the group of the update loop of the Pico.
@@ -31,11 +31,7 @@ internal sealed class PicoPiBoard(int group)
     internal void OnOpened(PicoPiConnection connection)
     {
         lock (_lock)
-        {
-            _openConnections++;
-            if (connection.UsesBulk)
-                _bulkConnection = connection;
-        }
+            _connections.Add(connection);
     }
 
     /// <summary>
@@ -47,18 +43,31 @@ internal sealed class PicoPiBoard(int group)
     {
         lock (_lock)
         {
-            if (_bulkConnection == connection)
-                _bulkConnection = null;
-
-            return --_openConnections == 0;
+            _connections.Remove(connection);
+            return _connections.Count == 0;
         }
     }
 
     /// <summary>
-    /// Sends the bulk-updates of the last opened connection using bulk.
+    /// Completes the pass on every open connection. While devices are rebound after a replug some still use the connection from before.
     /// </summary>
-    /// <returns>The result of the write.</returns>
-    internal UpdateResult Flush() => _bulkConnection?.Flush() ?? UpdateResult.Ok;
+    /// <returns>The result of the pass, the last failure if one failed.</returns>
+    internal UpdateResult Flush()
+    {
+        PicoPiConnection[] connections;
+        lock (_lock)
+            connections = [.. _connections];
+
+        UpdateResult result = UpdateResult.Ok;
+        foreach (PicoPiConnection connection in connections)
+        {
+            UpdateResult completed = connection.Complete();
+            if (completed != UpdateResult.Ok)
+                result = completed;
+        }
+
+        return result;
+    }
 
     #endregion
 }

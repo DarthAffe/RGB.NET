@@ -21,12 +21,12 @@ public sealed record PicoPiDeviceDescriptor : DeviceDescriptor
     public string BoardId { get; }
 
     /// <summary>
-    /// Gets the version of the device firmware.
+    /// Gets the version of the device firmware, see <see cref="PicoPiRGBDeviceInfo.Version"/>.
     /// </summary>
     public int Version { get; }
 
     /// <summary>
-    /// Gets the channel of the device.
+    /// Gets the channel of the device, numbered from 1.
     /// </summary>
     public int Channel { get; }
 
@@ -41,11 +41,6 @@ public sealed record PicoPiDeviceDescriptor : DeviceDescriptor
     public int Pin { get; }
 
     /// <summary>
-    /// Gets the mapping of the leds to their offset on the channel.
-    /// </summary>
-    public LedMapping<int> LedMapping { get; }
-
-    /// <summary>
     /// Gets the connection the channel is written through.
     /// </summary>
     internal PicoPiConnection Connection { get; }
@@ -54,19 +49,18 @@ public sealed record PicoPiDeviceDescriptor : DeviceDescriptor
 
     #region Constructors
 
-    internal PicoPiDeviceDescriptor(string provider, HidDeviceDefinition<PicoPiDeviceData> definition, PicoPiConnection connection, int channel, int ledCount, int pin)
-        : base(new DeviceId(provider, $"{connection.Info.Id}:{channel}"), definition.DeviceType, "RGB.NET", definition.Model)
+    internal PicoPiDeviceDescriptor(string provider, HidDeviceDefinition<object?> definition, PicoPiConnection connection, int channel, int ledCount, int pin)
+        : base(new DeviceId(provider, $"{connection.BoardId}:{channel}"), definition.DeviceType, "RGB.NET", definition.Model)
     {
-        this.BoardId = connection.Info.Id;
-        this.Version = connection.Info.Version;
+        this.BoardId = connection.BoardId;
+        this.Version = connection.FirmwareVersion;
         this.Channel = channel;
         this.LedCount = ledCount;
         this.Pin = pin;
-        this.LedMapping = definition.ProviderData.LedMapping;
         this.Connection = connection;
 
         // a channel configured with another led count gets a new device
-        LedSignature = LedSetSignature.From([.. GetLedIds(LedMapping, ledCount)]);
+        LedSignature = LedSetSignature.From([.. GetLedIds(ledCount)]);
     }
 
     #endregion
@@ -74,15 +68,14 @@ public sealed record PicoPiDeviceDescriptor : DeviceDescriptor
     #region Methods
 
     /// <summary>
-    /// Gets the leds of a channel with the specified number of leds, in the order of their offset.
+    /// Gets the leds of a channel with the specified number of leds, in the order of their offset. LEDs after the stripe ids don't get one.
     /// </summary>
-    /// <param name="ledMapping">The mapping of the leds to their offset.</param>
     /// <param name="ledCount">The number of leds of the channel.</param>
     /// <returns>The ids of the mapped leds.</returns>
-    internal static IEnumerable<LedId> GetLedIds(LedMapping<int> ledMapping, int ledCount)
+    internal static IEnumerable<LedId> GetLedIds(int ledCount)
     {
         for (int i = 0; i < ledCount; i++)
-            if (ledMapping.TryGetValue(i, out LedId id))
+            if (LedMappings.StripeMapping.TryGetValue(i, out LedId id))
                 yield return id;
     }
 

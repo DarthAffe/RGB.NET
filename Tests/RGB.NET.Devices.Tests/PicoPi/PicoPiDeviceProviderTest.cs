@@ -1,8 +1,12 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Devices.PicoPi;
+using RGB.NET.Devices.PicoPi.Protocol;
 using RGB.NET.HID;
 
 namespace RGB.NET.Devices.Tests.PicoPi;
@@ -10,25 +14,72 @@ namespace RGB.NET.Devices.Tests.PicoPi;
 [TestClass]
 public class PicoPiDeviceProviderTest
 {
+    #region Constants
+
+    private const string PATH = @"\\?\hid#vid_1209&pid_2812#pico";
+    private const string ID = "E6605838833A2B2F";
+    private const int OUTDATED_FIRMWARE = 13000;
+
+    private static readonly byte[] ID_BYTES = Convert.FromHexString(ID);
+    private static readonly TimeSpan DEBOUNCE = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan WAIT_TIMEOUT = TimeSpan.FromSeconds(10);
+
+    #endregion
+
     #region Helper
 
-    private static HidDeviceDefinition<PicoPiDeviceData> Definition
+    private static HidDeviceDefinition<object> Definition
     {
         get
         {
-            Assert.IsTrue(PicoPiDeviceDefinitions.Default.TryGet(PicoPiDeviceDefinitions.VENDOR_ID, PicoPiDeviceDefinitions.HID_BULK_CONTROLLER_PID, out HidDeviceDefinition<PicoPiDeviceData> definition));
+            Assert.IsTrue(PicoPiDeviceDefinitions.Default.TryGet(PicoPiDeviceDefinitions.VENDOR_ID, PicoPiDeviceDefinitions.HID_BULK_CONTROLLER_PID, out HidDeviceDefinition<object> definition));
             return definition;
         }
     }
 
-    private static PicoPiConnection Connection(string id, UpdateMode updateMode = UpdateMode.Auto, params (int channel, int ledCount, int pin)[] channels)
-        => new(new TestHidDevice(PicoPiDeviceDefinitions.VENDOR_ID, PicoPiDeviceDefinitions.HID_BULK_CONTROLLER_PID), new PicoPiFirmwareInfo(id, 3, channels), new PicoPiBoard(1), updateMode);
+    private static PicoPiConnection Connection(string id, params (int ledCount, int pin)[] channels)
+        => new(new TestHidDevice(PicoPiDeviceDefinitions.VENDOR_ID, PicoPiDeviceDefinitions.HID_BULK_CONTROLLER_PID),
+               new FirmwareIdentity(2, 0x0200, id, 2048, [.. channels.Select(x => new FirmwareChannel(x.ledCount, x.pin))]),
+               new PicoPiBoard(1), UpdateMode.Hid, NullLogger.Instance, "PicoPi");
 
     private static PicoPiDeviceDescriptor Descriptor(string id, int channel, int ledCount, int pin = 2)
-        => new("PicoPi", Definition, Connection(id, channels: (channel, ledCount, pin)), channel, ledCount, pin);
+        => new("PicoPi", Definition, Connection(id, (ledCount, pin)), channel, ledCount, pin);
 
-    private static PicoPiDeviceProviderOptions WithDevice(PicoPiDeviceData data)
-        => new() { DeviceDefinitions = PicoPiDeviceDefinitions.Default.With([new(0x1234, 0x5678, RGBDeviceType.LedStripe, "Broken", data)]) };
+    private static PicoPiDeviceProviderOptions Options(FakeTimeProvider time)
+        => new()
+           {
+               UpdateMode = UpdateMode.Hid,
+               TimeProvider = time,
+               Watch = { Debounce = TimeSpan.Zero },
+               SessionRetry = { Enabled = false }
+           };
+
+    // the fake time is moved on while waiting, so the debounces of the watcher pass
+    private static async Task WaitUntilAsync(Func<bool> condition, FakeTimeProvider time, TimeSpan step)
+    {
+        DateTime end = DateTime.UtcNow + WAIT_TIMEOUT;
+        while (!condition())
+        {
+            if (DateTime.UtcNow > end) throw new AssertFailedException("The condition wasn't met in time.");
+
+            time.Advance(step);
+            await Task.Delay(10);
+        }
+    }
+
+    private static Color Rgb(float r, float g, float b) => new(1, r, g, b);
+
+    private static void SetColors(RGBSurface surface, IRGBDevice device, Color color)
+    {
+        device.Submit([.. Enumerable.Repeat(color, device.Leds.Count)]);
+        surface.Update();
+    }
+
+    private static bool LastShowIs(TestPico pico, params byte[][] channels)
+    {
+        byte[][][] shows = pico.Shows;
+        return (shows.Length > 0) && shows[^1].Zip(channels).All(x => x.First.SequenceEqual(x.Second));
+    }
 
     #endregion
 
@@ -61,42 +112,21 @@ public class PicoPiDeviceProviderTest
         Assert.AreEqual("WS2812B-Controller", info.Model);
         Assert.AreEqual("RGB.NET WS2812B-Controller", info.DeviceName);
         Assert.AreEqual("E6605838833A2B2F", info.Id);
-        Assert.AreEqual((3, 2, 30, 7), (info.Version, info.Channel, info.LedCount, info.Pin));
+        Assert.AreEqual((0x0200, 2, 30, 7), (info.Version, info.Channel, info.LedCount, info.Pin));
     }
 
     [TestMethod]
     public void TheStripeMappingCoversTheLongestChannel()
     {
         Assert.IsTrue(LedMappings.StripeMapping.IsFrozen);
+        Assert.AreEqual(2048, LedMappings.MAX_LEDS_PER_CHANNEL);
         Assert.AreEqual(LedMappings.MAX_LEDS_PER_CHANNEL, LedMappings.StripeMapping.Count);
 
-        CollectionAssert.AreEqual(Enumerable.Range(0, 3).Select(x => LedId.LedStripe1 + x).ToArray(),
-                                  PicoPiDeviceDescriptor.GetLedIds(LedMappings.StripeMapping, 3).ToArray());
-        Assert.AreEqual(LedId.LedStripe1 + (LedMappings.MAX_LEDS_PER_CHANNEL - 1), PicoPiDeviceDescriptor.GetLedIds(LedMappings.StripeMapping, LedMappings.MAX_LEDS_PER_CHANNEL).Last());
-    }
+        CollectionAssert.AreEqual(Enumerable.Range(0, 3).Select(x => LedId.LedStripe1 + x).ToArray(), PicoPiDeviceDescriptor.GetLedIds(3).ToArray());
+        Assert.AreEqual(LedId.LedStripe2048, PicoPiDeviceDescriptor.GetLedIds(LedMappings.MAX_LEDS_PER_CHANNEL).Last());
 
-    [TestMethod]
-    public void LedsWithoutAMappingArentPartOfTheChannel()
-    {
-        LedMapping<int> mapping = new LedMapping<int> { { LedId.Custom1, 0 }, { LedId.Custom2, 2 } }.Freeze();
-
-        CollectionAssert.AreEqual(new[] { LedId.Custom1, LedId.Custom2 }, PicoPiDeviceDescriptor.GetLedIds(mapping, 5).ToArray());
-    }
-
-    [TestMethod]
-    [DataRow(UpdateMode.HID, 300, false)]
-    [DataRow(UpdateMode.BULK, 1, true)]
-    [DataRow(UpdateMode.Auto, 40, false)]
-    [DataRow(UpdateMode.Auto, 41, true)]
-    public void BulkIsUsedForMoreThanTwoHidReports(UpdateMode updateMode, int ledCount, bool usesBulk)
-        => Assert.AreEqual(usesBulk, PicoPiConnection.WantsBulk(updateMode, [(1, ledCount, 0)]));
-
-    [TestMethod]
-    public void TheHidReportsOfAllChannelsCount()
-    {
-        Assert.IsFalse(PicoPiConnection.WantsBulk(UpdateMode.Auto, [(1, 20, 0), (2, 20, 0), (3, 0, 0)]));
-        // three leds, but every channel needs its own report
-        Assert.IsTrue(PicoPiConnection.WantsBulk(UpdateMode.Auto, [(1, 1, 0), (2, 1, 0), (3, 1, 0)]));
+        // LEDs after the stripe ids stay black
+        Assert.AreEqual(LedMappings.MAX_LEDS_PER_CHANNEL, PicoPiDeviceDescriptor.GetLedIds(LedMappings.MAX_LEDS_PER_CHANNEL + 10).Count());
     }
 
     [TestMethod]
@@ -111,6 +141,124 @@ public class PicoPiDeviceProviderTest
 
         Assert.IsFalse(board.OnClosed(first));
         Assert.IsTrue(board.OnClosed(second));
+    }
+
+    [TestMethod]
+    public async Task TheChannelsOfAPicoAreLoaded()
+    {
+        using TestHidDeviceList devices = new();
+        using TestPico pico = new(PATH, ID_BYTES, (3, 2), (0, 3), (2, 7));
+        devices.Add(pico);
+        await using PicoPiDeviceProvider provider = new(Options(new FakeTimeProvider()));
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        IRGBDevice[] loaded = [.. result.Devices.OrderBy(x => ((PicoPiRGBDeviceInfo)x.DeviceInfo).Channel)];
+
+        // numbered from 1 like v1, so the ids stay the same
+        CollectionAssert.AreEqual(new[] { $"PicoPi:{ID}:1", $"PicoPi:{ID}:3" }, loaded.Select(x => x.Id.ToString()).ToArray());
+        CollectionAssert.AreEqual(new[] { 3, 2 }, loaded.Select(x => x.Leds.Count).ToArray());
+
+        PicoPiRGBDeviceInfo info = (PicoPiRGBDeviceInfo)loaded[1].DeviceInfo;
+        Assert.AreEqual(ID, info.Id);
+        Assert.AreEqual((FakeFirmware.FIRMWARE_VERSION, 3, 2, 7), (info.Version, info.Channel, info.LedCount, info.Pin));
+
+        await provider.StopAsync();
+        Assert.AreEqual(0, pico.OpenStreams);
+    }
+
+    [TestMethod]
+    public async Task TheChannelsAreShownTogether()
+    {
+        using TestHidDeviceList devices = new();
+        using TestPico pico = new(PATH, ID_BYTES, (3, 2), (2, 3));
+        devices.Add(pico);
+        FakeTimeProvider time = new();
+        await using PicoPiDeviceProvider provider = new(Options(time));
+        await using RGBSurface surface = new();
+        await surface.AddProviderAsync(provider);
+
+        IRGBDevice[] loaded = [.. provider.Devices.OrderBy(x => ((PicoPiRGBDeviceInfo)x.DeviceInfo).Channel)];
+        loaded[0].Submit([Rgb(1, 0, 0), Rgb(0, 1, 0), Rgb(0, 0, 1)]);
+        loaded[1].Submit([Rgb(1, 1, 1), Rgb(1, 0, 1)]);
+        surface.Update();
+
+        await WaitUntilAsync(() => LastShowIs(pico, [255, 0, 0, 0, 255, 0, 0, 0, 255], [255, 255, 255, 255, 0, 255]), time, TimeSpan.Zero);
+
+        // both channels in one show
+        Assert.IsTrue(pico.Shows.Any(x => x[0].Any(c => c != 0) && x[1].Any(c => c != 0)));
+    }
+
+    [TestMethod]
+    public async Task ABrokenFrameIsSentAgain()
+    {
+        using TestHidDeviceList devices = new();
+        using TestPico pico = new(PATH, ID_BYTES, (2, 2));
+        devices.Add(pico);
+        FakeTimeProvider time = new();
+        await using PicoPiDeviceProvider provider = new(Options(time));
+        await using RGBSurface surface = new();
+        await surface.AddProviderAsync(provider);
+
+        IRGBDevice device = provider.Devices.Single();
+        pico.BreaksNextSet = true;
+        SetColors(surface, device, Rgb(0, 1, 0));
+
+        await WaitUntilAsync(() => LastShowIs(pico, [0, 255, 0, 0, 255, 0]), time, TimeSpan.FromSeconds(1));
+
+        // the broken one was shown with the wrong color first
+        Assert.IsFalse(pico.BreaksNextSet);
+        Assert.IsGreaterThanOrEqualTo(2, pico.Shows.Length);
+        Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
+    }
+
+    [TestMethod]
+    public async Task TheLedsAreTurnedOffWhenTheProviderStops()
+    {
+        using TestHidDeviceList devices = new();
+        using TestPico pico = new(PATH, ID_BYTES, (2, 2), (1, 3));
+        devices.Add(pico);
+        FakeTimeProvider time = new();
+        await using PicoPiDeviceProvider provider = new(Options(time));
+        await using RGBSurface surface = new();
+        await surface.AddProviderAsync(provider);
+
+        foreach (IRGBDevice device in provider.Devices)
+            device.Submit([.. Enumerable.Repeat(Rgb(1, 1, 1), device.Leds.Count)]);
+        surface.Update();
+        await WaitUntilAsync(() => LastShowIs(pico, [255, 255, 255, 255, 255, 255], [255, 255, 255]), time, TimeSpan.Zero);
+
+        await provider.StopAsync();
+
+        Assert.IsTrue(LastShowIs(pico, [0, 0, 0, 0, 0, 0], [0, 0, 0]));
+        Assert.AreEqual(0, pico.OpenStreams);
+    }
+
+    [TestMethod]
+    public async Task AnOutdatedFirmwareIsReportedOnce()
+    {
+        using TestHidDeviceList devices = new();
+        TestV1Pico pico = new(PATH);
+        devices.Add(pico);
+        TestLogger logger = new();
+        FakeTimeProvider time = new();
+        await using PicoPiDeviceProvider provider = new(Options(time), logger);
+
+        ProviderStartResult result = await provider.StartAsync();
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.IsEmpty(result.Devices);
+
+        // it's described again when it's plugged in again
+        int enumerations = devices.Enumerations;
+        devices.Remove(pico);
+        await WaitUntilAsync(() => devices.Enumerations > enumerations, time, DEBOUNCE);
+        devices.Add(pico);
+        await WaitUntilAsync(() => pico.OpenCount >= 2, time, DEBOUNCE);
+
+        Assert.IsEmpty(provider.Devices);
+        Assert.AreEqual(1, logger.Count(OUTDATED_FIRMWARE));
+        Assert.AreEqual(0, pico.OpenStreams);
     }
 
     [TestMethod]
@@ -134,13 +282,6 @@ public class PicoPiDeviceProviderTest
     [TestMethod]
     public void DefinitionsAreRequired()
         => Assert.ThrowsExactly<ArgumentException>(() => new PicoPiDeviceProvider(new PicoPiDeviceProviderOptions { DeviceDefinitions = null! }));
-
-    [TestMethod]
-    public void MappingsAreRequired()
-    {
-        Assert.ThrowsExactly<ArgumentException>(() => new PicoPiDeviceProvider(WithDevice(new PicoPiDeviceData(null!))));
-        Assert.ThrowsExactly<ArgumentException>(() => new PicoPiDeviceProvider(WithDevice(null!)));
-    }
 
     [TestMethod]
     public void TheUpdateModeHasToBeKnown()

@@ -4,7 +4,7 @@ using RGB.NET.HID;
 namespace RGB.NET.Devices.PicoPi;
 
 /// <summary>
-/// Contains the HID-definitions for PicoPi-devices.
+/// Contains the HID-definitions for PicoPi-devices. They carry no provider data, the firmware tells everything else.
 /// </summary>
 public static class PicoPiDeviceDefinitions
 {
@@ -29,9 +29,9 @@ public static class PicoPiDeviceDefinitions
     /// <summary>
     /// Gets the definitions of all known PicoPi-devices.
     /// </summary>
-    public static HidDeviceDefinitions<PicoPiDeviceData> Default { get; } = new(
+    public static HidDeviceDefinitions<object?> Default { get; } = new(
     [
-        new(VENDOR_ID, HID_BULK_CONTROLLER_PID, RGBDeviceType.LedStripe, "WS2812B-Controller", new(LedMappings.StripeMapping)),
+        new(VENDOR_ID, HID_BULK_CONTROLLER_PID, RGBDeviceType.LedStripe, "WS2812B-Controller", null),
     ]);
 
     #endregion

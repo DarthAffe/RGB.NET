@@ -1,111 +1,55 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
+using System.Linq;
 using RGB.NET.Devices.PicoPi;
 
 namespace RGB.NET.Devices.Tests.PicoPi;
 
 /// <summary>
-/// A HID-stream answering the requests like the PicoPi firmware and recording everything written to it.
+/// A Pico running firmware v2, its firmware is the protocol core of the Pico. It answers on its HID-interface and records the colors it shows.
+/// It restarts with all LEDs black when it's plugged in again.
 /// </summary>
-internal sealed class TestPicoPiStream(byte[] id, int version, params (int ledCount, int pin)[] channels) : Stream
-{
-    #region Properties & Fields
-
-    private readonly Queue<byte[]> _answers = new();
-
-    public List<byte[]> Written { get; } = [];
-
-    // a report that's too short, to test the answer check
-    public bool AnswersTooShort { get; set; }
-
-    public bool IsDisposed { get; private set; }
-
-    public override bool CanRead => true;
-    public override bool CanSeek => false;
-    public override bool CanWrite => true;
-    public override long Length => throw new NotSupportedException();
-    public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-
-    #endregion
-
-    #region Methods
-
-    public override void Write(byte[] buffer, int offset, int count)
-    {
-        byte[] report = buffer.AsSpan(offset, count).ToArray();
-        Written.Add(report);
-
-        // requests are two bytes, everything else is an update or a configuration
-        if (count != 2) return;
-
-        int channel = report[1] >> 4;
-        byte[] answer = (report[1] & 0x0F) switch
-        {
-            0x0E => [0x00, .. id],
-            0x0F => [0x00, (byte)version],
-            0x01 => [0x00, (byte)channels.Length],
-            0x0A => [0x00, (byte)channels[channel - 1].ledCount],
-            0x0B => [0x00, (byte)channels[channel - 1].pin],
-            _ => throw new InvalidOperationException($"Unknown request 0x{report[1]:X2}.")
-        };
-
-        _answers.Enqueue(AnswersTooShort ? [0x00] : answer);
-    }
-
-    public override int Read(byte[] buffer, int offset, int count)
-    {
-        if (!_answers.TryDequeue(out byte[] answer)) throw new TimeoutException();
-
-        int length = Math.Min(answer.Length, count);
-        answer.AsSpan(0, length).CopyTo(buffer.AsSpan(offset));
-        return length;
-    }
-
-    public override void Flush() { }
-    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
-    public override void SetLength(long value) => throw new NotSupportedException();
-
-    protected override void Dispose(bool disposing)
-    {
-        IsDisposed = true;
-        base.Dispose(disposing);
-    }
-
-    #endregion
-}
-
-/// <summary>
-/// A Pico running the PicoPi firmware, answering on its HID-interface and recording the colors it shows.
-/// </summary>
-internal sealed class TestPico : ScriptedHidDevice
+internal sealed class TestPico : ScriptedHidDevice, IDisposable
 {
     #region Constants
 
     private const int REPORT_LENGTH = 65;
-    private const int HID_HEADER_LENGTH = 4;
+    private const int MAX_LEDS = 2048;
 
     #endregion
 
     #region Properties & Fields
 
+    private readonly FakeFirmware _firmware = new();
     private readonly byte[] _id;
-    private readonly List<(int Channel, byte[] Colors)> _shows = [];
-    private byte[][] _leds;
+    private readonly List<byte[][]> _shows = [];
+    private (int ledCount, int pin)[] _channels;
+    private (int ledCount, int pin)[] _bootedChannels;
+    private int _seenShows;
+    private bool _breaksNextSet;
 
     /// <summary>
-    /// Gets or sets the LED count and pin of every channel, as configured in the firmware.
+    /// Gets or sets the LED count and pin of every channel, as configured on the Pico. It's used when the Pico restarts.
     /// </summary>
     public (int ledCount, int pin)[] Channels
     {
-        get => Read(() => field);
-        set => Read(() => field = value);
+        get => Read(() => _channels);
+        set => Read(() => _channels = value);
     }
 
     /// <summary>
-    /// Gets the colors of a channel every time they were shown.
+    /// Gets or sets a value indicating whether a color of the next SET arrives broken, so its CRC doesn't fit.
     /// </summary>
-    public (int Channel, byte[] Colors)[] Shows => Read(() => _shows.ToArray());
+    public bool BreaksNextSet
+    {
+        get => Read(() => _breaksNextSet);
+        set => Read(() => _breaksNextSet = value);
+    }
+
+    /// <summary>
+    /// Gets the colors of all channels every time they were shown.
+    /// </summary>
+    public byte[][][] Shows => Read(() => _shows.ToArray());
 
     #endregion
 
@@ -115,9 +59,94 @@ internal sealed class TestPico : ScriptedHidDevice
         : base(PicoPiDeviceDefinitions.VENDOR_ID, PicoPiDeviceDefinitions.HID_BULK_CONTROLLER_PID, path, REPORT_LENGTH)
     {
         this._id = id;
-        this.Channels = channels;
-        this._leds = [];
+        this._channels = channels;
+
+        Boot();
     }
+
+    #endregion
+
+    #region Methods
+
+    private void Boot()
+    {
+        _bootedChannels = _channels;
+        _firmware.Boot([.. _bootedChannels.Select(x => x.ledCount)], [.. _bootedChannels.Select(x => x.pin)], MAX_LEDS, _id);
+        _seenShows = 0;
+    }
+
+    protected override void Receive(byte[] report, Queue<byte[]> answers)
+    {
+        // without the report id
+        byte[] data = report[1..];
+
+        // the host starts every frame in a new report: count, SYNC, length, type, channel, offset, count, colors
+        if (_breaksNextSet && (data.Length > 10) && (data[0] > 10) && (data[1] == 0xA5) && (data[4] == 0x02))
+        {
+            _breaksNextSet = false;
+            data[10] ^= 0xFF;
+        }
+
+        _firmware.FeedReport(data);
+
+        int showCount = _firmware.ShowCount;
+        for (; _seenShows < showCount; _seenShows++)
+        {
+            byte[] colors = _firmware.GetShow(_seenShows);
+
+            byte[][] channels = new byte[_bootedChannels.Length][];
+            int offset = 0;
+            for (int i = 0; i < channels.Length; i++)
+            {
+                channels[i] = colors[offset..(offset + (_bootedChannels[i].ledCount * 3))];
+                offset += _bootedChannels[i].ledCount * 3;
+            }
+
+            _shows.Add(channels);
+        }
+
+        // like the firmware, one report per answer
+        byte[] written = _firmware.TakeAnswers();
+        for (int position = 0; position < written.Length;)
+        {
+            int length = 4 + (written[position + 1] | (written[position + 2] << 8)) + 1;
+
+            byte[] answer = new byte[REPORT_LENGTH];
+            answer[1] = (byte)length;
+            written.AsSpan(position, length).CopyTo(answer.AsSpan(2));
+            answers.Enqueue(answer);
+
+            position += length;
+        }
+    }
+
+    /// <summary>
+    /// Plugs the Pico in again. It restarts with the configured channels and black LEDs.
+    /// </summary>
+    public void Restart()
+    {
+        Read(() =>
+        {
+            Boot();
+            return true;
+        });
+        IsPluggedIn = true;
+    }
+
+    public void Dispose() => _firmware.Dispose();
+
+    #endregion
+}
+
+/// <summary>
+/// A Pico running firmware v1. It answers the version command, the first byte of a report, with its version 1.
+/// </summary>
+internal sealed class TestV1Pico(string path) : ScriptedHidDevice(PicoPiDeviceDefinitions.VENDOR_ID, PicoPiDeviceDefinitions.HID_BULK_CONTROLLER_PID, path, REPORT_LENGTH)
+{
+    #region Constants
+
+    private const int REPORT_LENGTH = 65;
+    private const byte VERSION_COMMAND = 0x0F;
 
     #endregion
 
@@ -125,77 +154,12 @@ internal sealed class TestPico : ScriptedHidDevice
 
     protected override void Receive(byte[] report, Queue<byte[]> answers)
     {
-        (int ledCount, int pin)[] channels = Channels;
-        if (_leds.Length != channels.Length)
-            _leds = Array.ConvertAll(channels, x => new byte[x.ledCount * 3]);
+        if (report[1] != VERSION_COMMAND) return;
 
-        int channel = report[1] >> 4;
-        int command = report[1] & 0x0F;
-
-        // requests are two bytes, everything else is an update
-        if (report.Length == 2)
-        {
-            answers.Enqueue(command switch
-            {
-                0x0E => [0x00, .. _id],
-                0x0F => [0x00, 3],
-                0x01 => [0x00, (byte)channels.Length],
-                0x0A => [0x00, (byte)channels[channel - 1].ledCount],
-                0x0B => [0x00, (byte)channels[channel - 1].pin],
-                _ => throw new InvalidOperationException($"Unknown request 0x{report[1]:X2}.")
-            });
-            return;
-        }
-
-        if ((command != 0x01) || (channel < 1) || (channel > _leds.Length)) return;
-
-        byte[] leds = _leds[channel - 1];
-        int offset = report[3] * PicoPiSDK.HID_OFFSET_MULTIPLIER;
-        int length = Math.Min(PicoPiSDK.HID_OFFSET_MULTIPLIER, leds.Length - offset);
-        if (length > 0)
-            report.AsSpan(HID_HEADER_LENGTH, length).CopyTo(leds.AsSpan(offset));
-
-        if (report[2] == 1)
-            _shows.Add((channel, (byte[])leds.Clone()));
+        byte[] answer = new byte[REPORT_LENGTH];
+        answer[1] = 1;
+        answers.Enqueue(answer);
     }
-
-    /// <summary>
-    /// Plugs the Pico in again. It starts with black LEDs.
-    /// </summary>
-    public void Restart()
-    {
-        Read(() => _leds = []);
-        IsPluggedIn = true;
-    }
-
-    #endregion
-}
-
-/// <summary>
-/// A bulk-endpoint recording everything written to it.
-/// </summary>
-internal sealed class TestPicoPiBulkEndpoint : IPicoPiBulkEndpoint
-{
-    #region Properties & Fields
-
-    public List<byte[]> Written { get; } = [];
-
-    public bool Fails { get; set; }
-
-    public bool IsDisposed { get; private set; }
-
-    #endregion
-
-    #region Methods
-
-    public void Write(ReadOnlySpan<byte> data)
-    {
-        if (Fails) throw new IOException("Test");
-
-        Written.Add(data.ToArray());
-    }
-
-    public void Dispose() => IsDisposed = true;
 
     #endregion
 }

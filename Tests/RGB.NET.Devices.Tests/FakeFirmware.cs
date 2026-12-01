@@ -1,11 +1,11 @@
 using System;
 using System.Linq;
 
-namespace RGB.NET.Devices.Tests.WS281X;
+namespace RGB.NET.Devices.Tests;
 
 /// <summary>
-/// The protocol core of the Arduino sketch from Tests/NativeFakes, with a board like the one of the sketch.
-/// Every instance is a booted Arduino, it starts with all LEDs black.
+/// The protocol core of the Arduino sketch and the Pico firmware from Tests/NativeFakes, with a board like theirs.
+/// Every boot is a restarted board, it starts with all LEDs black.
 /// </summary>
 internal sealed unsafe class FakeFirmware : NativeFake
 {
@@ -17,9 +17,10 @@ internal sealed unsafe class FakeFirmware : NativeFake
 
     #region Properties & Fields
 
-    private readonly delegate* unmanaged[Cdecl]<int, ushort*, byte*, ushort, nint> _create;
+    private readonly delegate* unmanaged[Cdecl]<int, ushort*, byte*, ushort, ushort, byte*, int, nint> _create;
     private readonly delegate* unmanaged[Cdecl]<nint, void> _destroy;
     private readonly delegate* unmanaged[Cdecl]<nint, byte*, int, void> _feed;
+    private readonly delegate* unmanaged[Cdecl]<nint, byte*, int, void> _feedReport;
     private readonly delegate* unmanaged[Cdecl]<nint, byte*, int, int> _read;
     private readonly delegate* unmanaged[Cdecl]<nint, int> _getShowCount;
     private readonly delegate* unmanaged[Cdecl]<nint, int, byte*, int, int> _getShow;
@@ -34,9 +35,10 @@ internal sealed unsafe class FakeFirmware : NativeFake
     public FakeFirmware()
         : base("rgbnet_firmware")
     {
-        _create = (delegate* unmanaged[Cdecl]<int, ushort*, byte*, ushort, nint>)GetExport("Fake_Create");
+        _create = (delegate* unmanaged[Cdecl]<int, ushort*, byte*, ushort, ushort, byte*, int, nint>)GetExport("Fake_Create");
         _destroy = (delegate* unmanaged[Cdecl]<nint, void>)GetExport("Fake_Destroy");
         _feed = (delegate* unmanaged[Cdecl]<nint, byte*, int, void>)GetExport("Fake_Feed");
+        _feedReport = (delegate* unmanaged[Cdecl]<nint, byte*, int, void>)GetExport("Fake_FeedReport");
         _read = (delegate* unmanaged[Cdecl]<nint, byte*, int, int>)GetExport("Fake_Read");
         _getShowCount = (delegate* unmanaged[Cdecl]<nint, int>)GetExport("Fake_GetShowCount");
         _getShow = (delegate* unmanaged[Cdecl]<nint, int, byte*, int, int>)GetExport("Fake_GetShow");
@@ -49,15 +51,21 @@ internal sealed unsafe class FakeFirmware : NativeFake
     /// <summary>
     /// Boots the firmware with the specified channels, the one running before is gone.
     /// </summary>
-    public void Boot(int[] ledCounts, int[] pins)
+    /// <param name="ledCounts">The number of LEDs of every channel.</param>
+    /// <param name="pins">The pin of every channel.</param>
+    /// <param name="maxLeds">The highest number of LEDs per channel, 0 for the longest channel like the sketch.</param>
+    /// <param name="id">The id of the board, empty if it has none like the sketch.</param>
+    public void Boot(int[] ledCounts, int[] pins, int maxLeds = 0, byte[] id = null)
     {
         Reset();
 
         ushort[] counts = Array.ConvertAll(ledCounts, x => (ushort)x);
         byte[] pinBytes = Array.ConvertAll(pins, x => (byte)x);
+        id ??= [];
         fixed (ushort* countsPointer = counts)
         fixed (byte* pinsPointer = pinBytes)
-            _firmware = _create(counts.Length, countsPointer, pinsPointer, FIRMWARE_VERSION);
+        fixed (byte* idPointer = id)
+            _firmware = _create(counts.Length, countsPointer, pinsPointer, FIRMWARE_VERSION, (ushort)maxLeds, idPointer, id.Length);
 
         if (_firmware == 0) throw new InvalidOperationException("The firmware refused the board.");
         _totalLeds = ledCounts.Sum();
@@ -70,6 +78,15 @@ internal sealed unsafe class FakeFirmware : NativeFake
     {
         fixed (byte* pointer = data)
             _feed(_firmware, pointer, data.Length);
+    }
+
+    /// <summary>
+    /// Feeds the specified received HID report to the firmware, without its report id.
+    /// </summary>
+    public void FeedReport(ReadOnlySpan<byte> report)
+    {
+        fixed (byte* pointer = report)
+            _feedReport(_firmware, pointer, report.Length);
     }
 
     /// <summary>

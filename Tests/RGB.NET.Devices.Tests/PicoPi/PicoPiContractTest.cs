@@ -41,7 +41,7 @@ internal sealed class PicoPiFixture : ProviderFixture
         _devices.Add(_pico);
         _provider = new PicoPiDeviceProvider(new PicoPiDeviceProviderOptions
                                              {
-                                                 UpdateMode = UpdateMode.HID,
+                                                 UpdateMode = UpdateMode.Hid,
                                                  TimeProvider = _time,
                                                  Watch = { Debounce = TimeSpan.Zero },
                                                  SessionRetry = { Enabled = false }
@@ -83,12 +83,13 @@ internal sealed class PicoPiFixture : ProviderFixture
     public override void ClearReceived() => _seenShows = _pico.Shows.Length;
 
     public override bool HasReceived(IRGBDevice device)
-        => _pico.Shows.Skip(_seenShows).Any(x => (x.Channel == 1) && (x.Colors.Length == (device.Leds.Count * 3)) && x.Colors.Chunk(3).All(c => c is [255, 0, 0]));
+        => _pico.Shows.Skip(_seenShows).Any(x => (x[0].Length == (device.Leds.Count * 3)) && x[0].Chunk(3).All(c => c is [255, 0, 0]));
 
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
         _devices.Dispose();
+        _pico.Dispose();
     }
 
     #endregion

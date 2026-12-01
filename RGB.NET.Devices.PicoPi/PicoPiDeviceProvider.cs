@@ -8,6 +8,7 @@ using HidSharp;
 using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.PicoPi.Protocol;
 using RGB.NET.HID;
 
 namespace RGB.NET.Devices.PicoPi;
@@ -19,6 +20,7 @@ namespace RGB.NET.Devices.PicoPi;
 /// <remarks>
 /// The devices are found through their HID-definitions, see <see cref="PicoPiDeviceProviderOptions.DeviceDefinitions"/>.
 /// Every channel with leds is its own device. The channels of a Pico share an update loop, every Pico has its own.
+/// A Pico running firmware v1 is reported once and skipped, it has to be flashed with firmware v2.
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProviderOptions, PicoPiDeviceDescriptor>
@@ -28,6 +30,7 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
     private readonly Lock _boardsLock = new();
     private readonly Dictionary<string, PicoPiBoard> _boards = [];
     private readonly List<PicoPiBoard> _boardsByGroup = [];
+    private readonly HashSet<string> _outdated = [];
 
     #endregion
 
@@ -57,17 +60,38 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
 
     /// <inheritdoc />
     protected override IDeviceWatcher<PicoPiDeviceDescriptor> CreateWatcher()
-        => new HidDeviceWatcher<PicoPiDeviceDescriptor, PicoPiDeviceData>(Options.DeviceDefinitions, Describe, timeProvider: Options.TimeProvider, logger: Logger);
+        => new HidDeviceWatcher<PicoPiDeviceDescriptor, object?>(Options.DeviceDefinitions, Describe, timeProvider: Options.TimeProvider, logger: Logger);
 
-    private IEnumerable<PicoPiDeviceDescriptor> Describe(HidDevice device, HidDeviceDefinition<PicoPiDeviceData> definition)
+    private IEnumerable<PicoPiDeviceDescriptor> Describe(HidDevice device, HidDeviceDefinition<object?> definition)
     {
-        PicoPiFirmwareInfo info;
-        using (HidStream stream = PicoPiSDK.OpenStream(device))
-            info = PicoPiSDK.ReadFirmwareInfo(stream, device.GetMaxInputReportLength());
+        FirmwareIdentity identity;
+        using (FirmwareClient client = PicoPiConnection.OpenHid(device))
+        {
+            int protocolVersion = client.GetProtocolVersion();
+            if (protocolVersion < FirmwareProtocol.PROTOCOL_VERSION)
+            {
+                ReportOutdated(device, protocolVersion);
+                return [];
+            }
 
-        PicoPiConnection connection = new(device, info, GetBoard(info.Id), Options.UpdateMode);
-        return [.. info.Channels.Where(c => c.ledCount > 0)
-                       .Select(c => new PicoPiDeviceDescriptor(Name, definition, connection, c.channel, c.ledCount, c.pin))];
+            identity = client.Identify();
+        }
+
+        PicoPiConnection connection = new(device, identity, GetBoard(PicoPiConnection.GetBoardId(device, identity)), Options.UpdateMode, Logger, Name);
+
+        // the ids number the channels from 1, like v1 did
+        return [.. identity.Channels.Select((channel, index) => (channel, index))
+                       .Where(x => x.channel.LedCount > 0)
+                       .Select(x => new PicoPiDeviceDescriptor(Name, definition, connection, x.index + 1, x.channel.LedCount, x.channel.Pin))];
+    }
+
+    // once per Pico, it's described again with every change of the device list
+    private void ReportOutdated(HidDevice device, int protocolVersion)
+    {
+        lock (_boardsLock)
+            if (!_outdated.Add(device.DevicePath)) return;
+
+        Logger.OutdatedFirmware(Name, device.DevicePath, protocolVersion);
     }
 
     private PicoPiBoard GetBoard(string id)
@@ -114,7 +138,7 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
 
     /// <inheritdoc />
     /// <remarks>
-    /// The channels using bulk are sent with one transfer per pass.
+    /// The channels of the Pico are shown together with one SHOW per pass, its answer is the result of the pass.
     /// </remarks>
     protected override UpdateResult OnUpdatePassCompleted(int group)
     {

@@ -1,5 +1,7 @@
+using System;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.PicoPi.Protocol;
 
 namespace RGB.NET.Devices.PicoPi;
 
@@ -7,14 +9,13 @@ namespace RGB.NET.Devices.PicoPi;
 /// Represents the update-queue writing one channel of a Pico.
 /// </summary>
 /// <remarks>
-/// The firmware takes the whole channel at once, so the changed leds are written into one buffer per queue and the buffer is sent.
+/// The changed leds are written into a SET of the whole channel, which is posted. The pass shows all channels of the Pico at once.
 /// </remarks>
 internal sealed class PicoPiUpdateQueue : UpdateQueue<int>
 {
     #region Properties & Fields
 
-    private readonly int _channel;
-    private readonly byte[] _buffer;
+    private readonly byte[] _frame;
     private volatile PicoPiConnection _connection;
 
     #endregion
@@ -26,14 +27,13 @@ internal sealed class PicoPiUpdateQueue : UpdateQueue<int>
     /// </summary>
     /// <param name="loop">The loop writing this queue.</param>
     /// <param name="connection">The connection to the Pico. It's acquired by the queue.</param>
-    /// <param name="channel">The channel to update.</param>
+    /// <param name="channel">The channel to update, numbered from 1.</param>
     /// <param name="ledCount">The number of leds of the channel.</param>
     internal PicoPiUpdateQueue(DeviceUpdateLoop loop, PicoPiConnection connection, int channel, int ledCount)
         : base(loop)
     {
-        this._channel = channel;
-
-        _buffer = new byte[ledCount * 3];
+        // the firmware numbers the channels from 0
+        _frame = FirmwareProtocol.CreateSet(channel - 1, 0, ledCount);
 
         connection.Acquire();
         _connection = connection;
@@ -62,15 +62,17 @@ internal sealed class PicoPiUpdateQueue : UpdateQueue<int>
     {
         if (batch.Changed.IsEmpty) return UpdateResult.Ok;
 
+        Span<byte> colors = FirmwareProtocol.GetColors(_frame);
         foreach (LedUpdate<int> update in batch.Changed)
         {
             int offset = update.Key * 3;
-            _buffer[offset] = update.Color.R8;
-            _buffer[offset + 1] = update.Color.G8;
-            _buffer[offset + 2] = update.Color.B8;
+            colors[offset] = update.Color.R8;
+            colors[offset + 1] = update.Color.G8;
+            colors[offset + 2] = update.Color.B8;
         }
 
-        return _connection.Send(_buffer, _channel);
+        FirmwareProtocol.Seal(_frame);
+        return _connection.Send(_frame);
     }
 
     /// <inheritdoc />
