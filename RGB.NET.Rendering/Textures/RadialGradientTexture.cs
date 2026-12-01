@@ -1,6 +1,7 @@
 // ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
 
+using System;
 using RGB.NET.Core;
 
 namespace RGB.NET.Rendering;
@@ -60,7 +61,14 @@ public sealed class RadialGradientTexture : GradientTexture
         => GradientHelper.CalculateDistance(new Point(center.X < 0.5f ? 1 : 0, center.Y < 0.5f ? 1 : 0), center);
 
     /// <inheritdoc />
-    protected override Color GetColor(Point point) => Gradient.GetColor(GradientHelper.CalculateDistance(point, Center) / _referenceDistance);
+    protected override void GetOffsets(ReadOnlySpan<Rectangle> normalizedAreas, Span<float> offsets)
+    {
+        Point center = Center;
+        float referenceDistance = _referenceDistance;
+
+        for (int i = 0; i < normalizedAreas.Length; i++)
+            offsets[i] = GradientHelper.CalculateDistance(normalizedAreas[i].Center, center) / referenceDistance;
+    }
 
     #endregion
 }

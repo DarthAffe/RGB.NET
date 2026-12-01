@@ -53,6 +53,43 @@ public class GradientTextureTest
     }
 
     [TestMethod]
+    public void SamplingManyAreasGivesTheColorsOfSingleSamples()
+    {
+        GradientTexture[] textures =
+        [
+            new LinearGradientTexture(new RainbowGradient(), new Point(0.1f, 0.2f), new Point(0.9f, 0.7f)),
+            new RadialGradientTexture(new RainbowGradient(), new Point(0.3f, 0.6f)),
+            new ConicalGradientTexture(new RainbowGradient(), new Point(0.4f, 0.5f), 1.0f)
+        ];
+
+        // more than one chunk, spread over the texture
+        Rectangle[] areas = new Rectangle[150];
+        for (int i = 0; i < areas.Length; i++)
+            areas[i] = new Rectangle(((i * 37) % 150) / 150.0f, ((i * 11) % 150) / 150.0f, 0.01f, 0.02f);
+
+        foreach (GradientTexture texture in textures)
+        {
+            Color[] results = new Color[areas.Length];
+            texture.Sample(areas, results);
+
+            for (int i = 0; i < areas.Length; i++)
+                Assert.AreEqual(texture.Sample(areas[i]), results[i], $"{texture.GetType().Name} area {i}");
+        }
+    }
+
+    [TestMethod]
+    public void SamplingManyAreasTakesTheColorsOfAChunkAtOnce()
+    {
+        RecordingGradient gradient = new();
+        LinearGradientTexture texture = new(gradient);
+
+        texture.Sample(new Rectangle[150], new Color[150]);
+
+        Assert.AreEqual(0, gradient.GetColorCalls);
+        Assert.AreEqual(3, gradient.GetColorsCalls);
+    }
+
+    [TestMethod]
     public void AdvanceForwardsToTheGradientOncePerFrame()
     {
         CountingGradient gradient = new();
@@ -151,5 +188,25 @@ public class GradientTextureTest
         public override void Move(float offset) { }
 
         protected override void AdvanceCore(in FrameTime time) => AdvanceCount++;
+    }
+
+    private sealed class RecordingGradient : Gradient
+    {
+        public int GetColorCalls { get; private set; }
+        public int GetColorsCalls { get; private set; }
+
+        public override Color GetColor(float offset)
+        {
+            GetColorCalls++;
+            return default;
+        }
+
+        public override void GetColors(ReadOnlySpan<float> offsets, Span<Color> results)
+        {
+            GetColorsCalls++;
+            results[..offsets.Length].Clear();
+        }
+
+        public override void Move(float offset) { }
     }
 }

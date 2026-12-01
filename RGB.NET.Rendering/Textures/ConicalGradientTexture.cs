@@ -79,13 +79,19 @@ public sealed class ConicalGradientTexture : GradientTexture
     #region Methods
 
     /// <inheritdoc />
-    protected override Color GetColor(Point point)
+    protected override void GetOffsets(ReadOnlySpan<Rectangle> normalizedAreas, Span<float> offsets)
     {
         Point center = Center;
-        float angle = (MathF.Atan2(point.Y - center.Y, point.X - center.X) - Origin) % PI2;
-        if (angle < 0) angle += PI2;
+        float origin = Origin;
 
-        return Gradient.GetColor(angle / PI2);
+        for (int i = 0; i < normalizedAreas.Length; i++)
+        {
+            Point point = normalizedAreas[i].Center;
+            float angle = (MathF.Atan2(point.Y - center.Y, point.X - center.X) - origin) % PI2;
+            if (angle < 0) angle += PI2;
+
+            offsets[i] = angle / PI2;
+        }
     }
 
     #endregion

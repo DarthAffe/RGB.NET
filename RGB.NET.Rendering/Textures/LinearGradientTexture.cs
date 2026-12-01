@@ -1,6 +1,7 @@
 // ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
 
+using System;
 using RGB.NET.Core;
 
 namespace RGB.NET.Rendering;
@@ -61,7 +62,14 @@ public sealed class LinearGradientTexture : GradientTexture
     #region Methods
 
     /// <inheritdoc />
-    protected override Color GetColor(Point point) => Gradient.GetColor(GradientHelper.CalculateLinearGradientOffset(StartPoint, EndPoint, point));
+    protected override void GetOffsets(ReadOnlySpan<Rectangle> normalizedAreas, Span<float> offsets)
+    {
+        Point startPoint = StartPoint;
+        Point endPoint = EndPoint;
+
+        for (int i = 0; i < normalizedAreas.Length; i++)
+            offsets[i] = GradientHelper.CalculateLinearGradientOffset(startPoint, endPoint, normalizedAreas[i].Center);
+    }
 
     #endregion
 }
