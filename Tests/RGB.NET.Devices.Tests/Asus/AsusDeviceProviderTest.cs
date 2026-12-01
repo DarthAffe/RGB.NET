@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Asus;
+using RGB.NET.Devices.Tests.Contract;
 
 namespace RGB.NET.Devices.Tests.Asus;
 
@@ -216,6 +219,56 @@ public class AsusDeviceProviderTest
         Assert.AreEqual("Asus", provider.Name);
         Assert.AreEqual(ProviderState.Stopped, provider.State);
         Assert.IsTrue(provider.SupportsControlHandoff);
+    }
+
+    [TestMethod]
+    public async Task TheControlIsHandedBackAndTakenAgain()
+    {
+        await using AsusFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        Assert.IsTrue(fixture.Sdk.IsControlled);
+
+        await fixture.Provider.ReleaseControlAsync();
+        Assert.IsFalse(fixture.Sdk.IsControlled);
+
+        // nothing is applied while Aura shows its own effects
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+
+        await fixture.Provider.ResumeControlAsync();
+        Assert.IsTrue(fixture.Sdk.IsControlled);
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+        Assert.AreEqual(0, fixture.Sdk.UncontrolledApplies);
+    }
+
+    [TestMethod]
+    public async Task TheKeysOfAKeyboardAreWritten()
+    {
+        await using AsusFixture fixture = new();
+        fixture.Sdk.AddDevice(AsusDeviceType.KEYBOARD_RGB, "Keyboard", 10, (ushort)AsusLedId.KEY_ESCAPE, (ushort)AsusLedId.KEY_A);
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        IRGBDevice keyboard = fixture.Provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Keyboard);
+        CollectionAssert.AreEquivalent(new[] { LedId.Keyboard_Escape, LedId.Keyboard_A }, keyboard.Leds.Select(x => x.Id).ToArray());
+
+        keyboard.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, keyboard.Leds.Count)]);
+        fixture.Surface.Update();
+
+        // only the keys are written, the lights of the keyboard aren't used
+        await fixture.WaitUntilAsync(() => fixture.Sdk.CountShown("Keyboard", ProviderFixture.COLOR) == 2, "the keys are written");
+    }
+
+    [TestMethod]
+    public async Task WithoutTheAuraServiceTheProviderIsUnavailable()
+    {
+        await using AsusFixture fixture = new();
+        fixture.Sdk.IsRunning = false;
+
+        ProviderStartResult result = await fixture.Provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.IsInstanceOfType<COMException>(result.Problems.Single().Exception);
     }
 
     [TestMethod]

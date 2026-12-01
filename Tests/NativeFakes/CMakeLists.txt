@@ -53,11 +53,14 @@ endif()
 
 add_fake(CMSDK CoolerMaster/FakeCMSDK.cpp)
 
-# the types of the Chroma SDK and the strings of Mystic Light need the ones of Windows
+# the types of the Chroma SDK, the strings of Mystic Light and the COM of Aura need the ones of Windows
 if(WIN32)
     add_fake(RzChromaSDK Razer/FakeRzChromaSDK.cpp)
     target_include_directories(RzChromaSDK PRIVATE Razer/include)
 
     add_fake(MysticLight_SDK Msi/FakeMysticLightSdk.cpp)
     target_link_libraries(MysticLight_SDK PRIVATE oleaut32)
+
+    add_fake(AuraSdk Asus/FakeAuraSdk.cpp)
+    target_link_libraries(AuraSdk PRIVATE ole32 oleaut32)
 endif()
