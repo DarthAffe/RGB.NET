@@ -50,7 +50,7 @@ public sealed record WledDeviceDescriptor : DeviceDescriptor
     internal int ReportedLedCount { get; }
 
     /// <summary>
-    /// Gets the endpoint the device receives realtime data on.
+    /// Gets the endpoint the device receives DDP on.
     /// </summary>
     internal IPEndPoint EndPoint { get; }
 

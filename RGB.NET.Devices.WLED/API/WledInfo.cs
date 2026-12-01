@@ -28,10 +28,10 @@ internal sealed class WledInfo
     public string MacAddress { get; set; } = "";
 
     /// <summary>
-    /// Gets or sets the UDP port the device receives realtime data on.
+    /// Gets or sets the version of the firmware, like "0.15.0" or "0.15.0-b6".
     /// </summary>
-    [JsonPropertyName("udpport")]
-    public int UdpPort { get; set; }
+    [JsonPropertyName("ver")]
+    public string Version { get; set; } = "";
 
     /// <summary>
     /// Gets or sets the information about the LEDs.

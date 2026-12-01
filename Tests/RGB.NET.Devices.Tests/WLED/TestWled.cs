@@ -5,23 +5,34 @@ using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
+using RGB.NET.Devices.WLED;
 
 namespace RGB.NET.Devices.Tests.WLED;
 
 /// <summary>
-/// A WLED device on loopback ports, instead of a real one. Its web server answers the info request, the realtime packets are received on its UDP port.
+/// A WLED device on loopback ports, instead of a real one. Its web server answers the info request, the DDP packets are received on port 4048.
 /// </summary>
+/// <remarks>
+/// The DDP port is fixed and the machine might not route other loopback addresses, so the devices of a test share one receiver.
+/// The test runs of the frameworks run side by side, a device waits until the other run released the port.
+/// </remarks>
 internal sealed class TestWled : IAsyncDisposable
 {
     #region Constants
 
     private static readonly TimeSpan RECEIVE_TIMEOUT = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan BIND_TIMEOUT = TimeSpan.FromSeconds(60);
 
     #endregion
 
     #region Properties & Fields
 
-    private volatile UdpClient _udp = new(new IPEndPoint(IPAddress.Loopback, 0));
+    private static readonly Lock _receiverLock = new();
+    private static UdpClient _receiver;
+    private static int _receiverUsers;
+
+    private readonly UdpClient _udp;
+    private bool _isDisposed;
     private LocalHttpServer _server;
     private readonly int _httpPort;
 
@@ -29,11 +40,6 @@ internal sealed class TestWled : IAsyncDisposable
     /// Gets the address of the device, as it's configured in the definition.
     /// </summary>
     public string Address { get; }
-
-    /// <summary>
-    /// Gets the port the realtime packets are received on.
-    /// </summary>
-    public int Port => ((IPEndPoint)_udp.Client.LocalEndPoint!).Port;
 
     /// <summary>
     /// Gets or sets the name set in WLED.
@@ -51,6 +57,11 @@ internal sealed class TestWled : IAsyncDisposable
     public int LedCount { get; set; } = 3;
 
     /// <summary>
+    /// Gets or sets the version of the firmware.
+    /// </summary>
+    public string Version { get; set; } = "0.15.0";
+
+    /// <summary>
     /// Gets the number of info requests.
     /// </summary>
     public int RequestCount => _requestCount;
@@ -62,6 +73,7 @@ internal sealed class TestWled : IAsyncDisposable
 
     public TestWled()
     {
+        _udp = AcquireReceiver();
         _server = LocalHttpServer.Start(HandleAsync);
         _httpPort = _server.Port;
         Address = _server.Authority;
@@ -70,6 +82,42 @@ internal sealed class TestWled : IAsyncDisposable
     #endregion
 
     #region Methods
+
+    private static UdpClient AcquireReceiver()
+    {
+        lock (_receiverLock)
+        {
+            if (_receiverUsers++ > 0) return _receiver;
+
+            DateTime end = DateTime.UtcNow + BIND_TIMEOUT;
+            while (true)
+            {
+                try
+                {
+                    return _receiver = new UdpClient(new IPEndPoint(IPAddress.Loopback, WledUpdateQueue.DDP_PORT));
+                }
+                catch (SocketException ex) when ((ex.SocketErrorCode == SocketError.AddressAlreadyInUse) && (DateTime.UtcNow < end))
+                {
+                    Thread.Sleep(20);
+                }
+                catch
+                {
+                    _receiverUsers--;
+                    throw;
+                }
+            }
+        }
+    }
+
+    private static void ReleaseReceiver()
+    {
+        lock (_receiverLock)
+            if (--_receiverUsers == 0)
+            {
+                _receiver.Dispose();
+                _receiver = null;
+            }
+    }
 
     /// <summary>
     /// Switches the device off, its address doesn't answer anymore.
@@ -85,11 +133,6 @@ internal sealed class TestWled : IAsyncDisposable
     /// Switches the device on again, at the same address.
     /// </summary>
     public void Plug() => _server ??= LocalHttpServer.Start(HandleAsync, _httpPort);
-
-    /// <summary>
-    /// Changes the UDP port of the device, like a changed setting in WLED.
-    /// </summary>
-    public void MoveUdpPort() => Interlocked.Exchange(ref _udp, new UdpClient(new IPEndPoint(IPAddress.Loopback, 0))).Dispose();
 
     private async Task HandleAsync(HttpContext context)
     {
@@ -109,15 +152,15 @@ internal sealed class TestWled : IAsyncDisposable
     /// Gets the answer of the info endpoint, with some of the fields the provider doesn't read.
     /// </summary>
     private string GetInfo()
-        => $$$"""{"ver":"0.15.0","vid":2412100,"leds":{"count":{{{LedCount}}},"pwr":0,"fps":0,"maxseg":32,"seglc":[1]},"str":false,"name":"{{{Name}}}","udpport":{{{Port}}},"live":false,"brand":"WLED","product":"FOSS","mac":"{{{MacAddress}}}","ip":"127.0.0.1","wifi":{"rssi":-50}}""";
+        => $$$"""{"ver":"{{{Version}}}","vid":2412100,"leds":{"count":{{{LedCount}}},"pwr":0,"fps":0,"maxseg":32,"seglc":[1]},"str":false,"name":"{{{Name}}}","udpport":21324,"live":false,"brand":"WLED","product":"FOSS","mac":"{{{MacAddress}}}","ip":"127.0.0.1","wifi":{"rssi":-50}}""";
 
     /// <summary>
-    /// Waits for the next realtime packet.
+    /// Waits for the next DDP packet, sent to any of the devices of the test.
     /// </summary>
     public Task<byte[]> ReceiveAsync() => ReceiveAsync(_ => true);
 
     /// <summary>
-    /// Waits for the next realtime packet matching the specified condition, the others are dropped.
+    /// Waits for the next DDP packet matching the specified condition, the others are dropped.
     /// </summary>
     /// <remarks>
     /// The firewall of Windows can drop all but the first of the packets sent right after each other to a new port, so tests wait for a frame they can tell apart.
@@ -153,7 +196,12 @@ internal sealed class TestWled : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await UnplugAsync();
-        _udp.Dispose();
+
+        if (!_isDisposed)
+        {
+            _isDisposed = true;
+            ReleaseReceiver();
+        }
     }
 
     #endregion

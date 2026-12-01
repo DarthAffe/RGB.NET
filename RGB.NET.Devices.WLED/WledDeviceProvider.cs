@@ -24,13 +24,14 @@ namespace RGB.NET.Devices.WLED;
 /// </summary>
 /// <remarks>
 /// The devices are configured in <see cref="WledDeviceProviderOptions.DeviceDefinitions"/> and checked through the WLED-JSON-API every <see cref="DeviceWatchOptions.PollInterval"/>.
-/// The colors are sent as UDP realtime packets. If the control is released or the provider stops, WLED shows its own effects again after 2 seconds.
+/// The colors are sent as DDP packets to UDP port 4048, which needs WLED 0.11.0 or newer.
+/// If the control is released or the provider stops, WLED shows its own effects again after its realtime timeout, 2.5 seconds by default.
 /// </remarks>
 public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOptions, WledDeviceDescriptor>
 {
     #region Constants
 
-    // shorter than the realtime timeout, so WLED doesn't fall back to its own effects while the colors don't change
+    // shorter than the realtime timeout set in WLED, so it doesn't fall back to its own effects while the colors don't change. DDP has no timeout of its own.
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
 
     #endregion
@@ -46,6 +47,7 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
 
     // the addresses that are logged until they answer again, or for good
     private readonly HashSet<string> _unreachable = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _outdated = new(StringComparer.Ordinal);
     private readonly HashSet<string> _duplicates = new(StringComparer.Ordinal);
 
     private volatile HttpClient? _client;
@@ -132,14 +134,22 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
         try
         {
             WledInfo info = await WledAPI.GetInfoAsync(client, baseAddress, cancellationToken).ConfigureAwait(false);
-            if ((info.UdpPort <= 0) || (info.UdpPort > ushort.MaxValue)) throw new InvalidDataException($"The device reported the invalid UDP port {info.UdpPort}.");
             if (info.Leds.Count <= 0) throw new InvalidDataException("The device reported no LEDs.");
 
+            if (!WledAPI.SupportsDdp(info.Version))
+            {
+                ReportOutdated(definition.Address, info.Version);
+                return null;
+            }
+
             IPAddress address = await ResolveAsync(baseAddress, cancellationToken).ConfigureAwait(false);
-            WledDeviceDescriptor descriptor = new(Name, definition, info, new IPEndPoint(address, info.UdpPort));
+            WledDeviceDescriptor descriptor = new(Name, definition, info, new IPEndPoint(address, WledUpdateQueue.DDP_PORT));
 
             lock (_lock)
+            {
                 _unreachable.Remove(definition.Address);
+                _outdated.Remove(definition.Address);
+            }
 
             return descriptor;
         }
@@ -163,6 +173,20 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
         // WLED is only reachable over IPv4
         IPAddress[] addresses = await Dns.GetHostAddressesAsync(baseAddress.DnsSafeHost, AddressFamily.InterNetwork, cancellationToken).ConfigureAwait(false);
         return addresses.Length > 0 ? addresses[0] : throw new SocketException((int)SocketError.HostNotFound);
+    }
+
+    private void ReportOutdated(string address, string version)
+    {
+        bool isNew;
+        lock (_lock)
+        {
+            // it answers, so it's logged again if it stops answering
+            _unreachable.Remove(address);
+            isNew = _outdated.Add(address);
+        }
+
+        if (isNew)
+            Logger.DdpNotSupported(Name, address, version, WledAPI.DDP_VERSION.ToString());
     }
 
     private void ReportDuplicate(WledDeviceDescriptor first, WledDeviceDescriptor duplicate)

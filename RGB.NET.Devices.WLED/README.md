@@ -21,8 +21,8 @@ Up to 2048 LEDs per device are supported.
 # Required SDK
 This provider does not require an additional SDK.
 
-UDP realtime needs to be enabled on the WLED device (Settings → Sync Interfaces → Receive UDP realtime).  
-WLED shows its own effects again 2 seconds after the provider stops sending, for example after it's stopped or released the control.
+The colors are sent as [DDP](http://www.3waylabs.com/ddp/) to UDP port 4048, which WLED 0.11.0 and newer receive without any setting. Older devices are skipped with a warning.  
+WLED shows its own effects again once its realtime timeout passed after the provider stops sending, for example after it's stopped or released the control. The timeout is set in Settings → Sync Interfaces → Realtime → Timeout, 2500 ms by default. Keep it above 1000 ms, the provider repeats unchanged colors every second.
 
 # Automatic device discovery
 Due to the requirement of an additional dependency and the requirement to be able to configure devices manually anyway automatic discovery is not part of the provider.

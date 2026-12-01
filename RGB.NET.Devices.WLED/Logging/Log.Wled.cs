@@ -13,4 +13,7 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 8002, Level = LogLevel.Warning, Message = "Provider '{Provider}' drives only the first {MaxLeds} of the {LedCount} LEDs of the WLED device at '{Address}'.")]
     public static partial void TooManyLeds(this ILogger logger, string provider, string address, int ledCount, int maxLeds);
+
+    [LoggerMessage(EventId = 8003, Level = LogLevel.Warning, Message = "Provider '{Provider}' can't drive the WLED device at '{Address}', its version '{Version}' doesn't receive DDP. Update it to WLED {DdpVersion} or newer.")]
+    public static partial void DdpNotSupported(this ILogger logger, string provider, string address, string version, string ddpVersion);
 }

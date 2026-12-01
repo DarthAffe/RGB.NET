@@ -78,8 +78,8 @@ internal sealed class WledFixture : ProviderFixture
 
     public override bool HasReceived(IRGBDevice device)
     {
-        // DRGB: protocol, timeout and the colors
-        _hasReceived |= _wled.ReceiveAvailable().Any(x => (x.Length == (2 + (device.Leds.Count * 3))) && (x[0] == 2) && x.Skip(2).Chunk(3).All(c => c is [255, 0, 0]));
+        // one DDP packet with the push flag: the header and the colors
+        _hasReceived |= _wled.ReceiveAvailable().Any(x => (x.Length == (10 + (device.Leds.Count * 3))) && (x[0] == 0x41) && x.Skip(10).Chunk(3).All(c => c is [255, 0, 0]));
         return _hasReceived;
     }
 

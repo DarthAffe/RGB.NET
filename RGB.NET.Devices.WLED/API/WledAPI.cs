@@ -12,7 +12,36 @@ namespace RGB.NET.Devices.WLED.API;
 /// </summary>
 internal static class WledAPI
 {
+    #region Constants
+
+    /// <summary>
+    /// The first version of WLED that receives DDP.
+    /// </summary>
+    internal static readonly Version DDP_VERSION = new(0, 11, 0);
+
+    #endregion
+
     #region Methods
+
+    /// <summary>
+    /// Checks if the firmware with the specified version receives DDP.
+    /// </summary>
+    /// <param name="version">The version the device reported.</param>
+    /// <returns><c>false</c> if the version is older than <see cref="DDP_VERSION"/>; otherwise, <c>true</c>.</returns>
+    internal static bool SupportsDdp(string? version)
+    {
+        // builds and forks append anything to the version, a version that can't be read is tried
+        if (string.IsNullOrWhiteSpace(version)) return true;
+
+        int end = 0;
+        while ((end < version.Length) && (char.IsAsciiDigit(version[end]) || (version[end] == '.')))
+            end++;
+
+        if (!Version.TryParse(version.AsSpan(0, end).TrimEnd('.'), out Version? parsed)) return true;
+
+        // "0.11" is the same as "0.11.0"
+        return new Version(parsed.Major, parsed.Minor, Math.Max(parsed.Build, 0)) >= DDP_VERSION;
+    }
 
     /// <summary>
     /// Gets the base address of the JSON-API of the device at the specified address.
