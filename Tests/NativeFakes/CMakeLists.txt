@@ -37,3 +37,9 @@ target_include_directories(iCUESDK PRIVATE Corsair/include)
 
 add_fake(CUESDK CorsairLegacy/FakeCUESDK.cpp)
 target_include_directories(CUESDK PRIVATE CorsairLegacy/include)
+
+# the types of the Chroma SDK need the ones of Windows
+if(WIN32)
+    add_fake(RzChromaSDK Razer/FakeRzChromaSDK.cpp)
+    target_include_directories(RzChromaSDK PRIVATE Razer/include)
+endif()

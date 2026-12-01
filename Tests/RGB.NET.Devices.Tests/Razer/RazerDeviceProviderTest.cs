@@ -9,6 +9,7 @@ using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Razer;
 using RGB.NET.Devices.Razer.Native;
+using RGB.NET.Devices.Tests.Contract;
 using RGB.NET.HID;
 
 namespace RGB.NET.Devices.Tests.Razer;
@@ -67,21 +68,55 @@ public class RazerDeviceProviderTest
     }
 
     [TestMethod]
-    public async Task DefinedAndDetectedDevicesAreFoundInTheDeviceList()
+    public async Task DefinedAndDetectedDevicesAreLoaded()
     {
+        using FakeRzChromaSDK sdk = new();
         using TestHidDeviceList devices = new();
         devices.Add(new TestHidDevice(RazerDeviceDefinitions.VENDOR_ID, 0x010D));
         devices.Add(new TestHidDevice(RazerDeviceDefinitions.VENDOR_ID, 0x00FF));
         devices.Add(new TestHidDevice(0x1234, 0x00FF));
-        using RazerDeviceProvider provider = new(new RazerDeviceProviderOptions { Detection = HidDetectionModes.ProductId });
+        await using RazerDeviceProvider provider = new(new RazerDeviceProviderOptions { LibrarySearchPaths = { sdk.Path }, Detection = HidDetectionModes.ProductId });
 
-        await using IDeviceWatcher<RazerDeviceDescriptor> watcher = provider.CreateDeviceWatcher();
-        ImmutableArray<RazerDeviceDescriptor> present = await GetFirstSnapshotAsync(watcher);
+        ProviderStartResult result = await provider.StartAsync();
 
-        Assert.HasCount(2, present);
-        Assert.AreEqual("BlackWidow Ultimate 2012", present[0].Model);
-        Assert.AreEqual(RazerEndpointType.Keyboard, present[0].Endpoint);
-        Assert.AreEqual(RazerEndpointType.Mouse, present[1].Endpoint);
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        // the detected mouse is named by its product name
+        CollectionAssert.AreEquivalent(new[] { ("BlackWidow Ultimate 2012", RazerEndpointType.Keyboard), ("Test", RazerEndpointType.Mouse) },
+                                       provider.Devices.Select(x => (x.DeviceInfo.Model, ((RazerRGBDeviceInfo)x.DeviceInfo).EndpointType)).ToArray());
+    }
+
+    [TestMethod]
+    public async Task EmulatorDevicesAreOnlyLoadedForEndpointsWithoutDevice()
+    {
+        await using RazerFixture fixture = new(RazerEndpointType.Keyboard | RazerEndpointType.Mouse);
+
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        CollectionAssert.AreEquivalent(new[] { "BlackWidow Ultimate 2012", "Emulator Mouse" }, fixture.Provider.Devices.Select(x => x.DeviceInfo.Model).ToArray());
+
+        // the mouse has its own effect
+        IRGBDevice mouse = fixture.Provider.Devices.Single(x => x.DeviceInfo.Model == "Emulator Mouse");
+        mouse.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, mouse.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(mouse), "the colors are received");
+    }
+
+    [TestMethod]
+    public async Task AReplacedEffectIsDeleted()
+    {
+        await using RazerFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+
+        device.Submit([.. Enumerable.Repeat(Color.FromRgb(0, 0, 255), device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasShown(device, 0x00FF0000), "the next colors are received");
+
+        Assert.AreEqual(1, fixture.Sdk.EffectCount);
     }
 
     [TestMethod]

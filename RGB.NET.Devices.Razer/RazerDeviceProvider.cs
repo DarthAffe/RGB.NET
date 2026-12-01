@@ -88,12 +88,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
     }
 
     /// <inheritdoc />
-    protected override IDeviceWatcher<RazerDeviceDescriptor> CreateWatcher() => CreateDeviceWatcher();
-
-    /// <summary>
-    /// Creates the watcher of the HID- and emulator-devices. It doesn't need the SDK.
-    /// </summary>
-    internal IDeviceWatcher<RazerDeviceDescriptor> CreateDeviceWatcher()
+    protected override IDeviceWatcher<RazerDeviceDescriptor> CreateWatcher()
     {
         HidDeviceDetection<RazerDeviceData>? detection = Options.Detection == HidDetectionModes.None
                                                              ? null
