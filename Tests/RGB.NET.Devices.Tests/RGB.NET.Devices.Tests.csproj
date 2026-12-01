@@ -20,6 +20,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- the local services and network devices are real servers -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\RGB.NET.Devices.Asus\RGB.NET.Devices.Asus.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.CoolerMaster\RGB.NET.Devices.CoolerMaster.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Corsair\RGB.NET.Devices.Corsair.csproj" />

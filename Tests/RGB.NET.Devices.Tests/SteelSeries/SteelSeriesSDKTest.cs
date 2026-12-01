@@ -3,7 +3,6 @@ using System.Buffers;
 using System.IO;
 using System.Linq;
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Threading;
@@ -25,17 +24,9 @@ public class SteelSeriesSDKTest
 
     private static async Task<SteelSeriesSDK> ConnectAsync(TestGameSense gameSense, TimeSpan? timeout = null)
     {
-        string coreProps = TestGameSense.WriteCoreProps();
-        try
-        {
-            SteelSeriesSDK sdk = new(timeout ?? TIMEOUT, gameSense);
-            await sdk.ConnectAsync(coreProps, CancellationToken.None);
-            return sdk;
-        }
-        finally
-        {
-            File.Delete(coreProps);
-        }
+        SteelSeriesSDK sdk = new(timeout ?? TIMEOUT);
+        await sdk.ConnectAsync(gameSense.CorePropsPath, CancellationToken.None);
+        return sdk;
     }
 
     private static string WriteEvent(SteelSeriesDeviceType deviceType, params LedUpdate<SteelSeriesLedId>[] updates)
@@ -71,11 +62,11 @@ public class SteelSeriesSDKTest
     [TestMethod]
     public async Task TheConnectRegistersTheGameAndItsHandler()
     {
-        TestGameSense gameSense = new();
+        await using TestGameSense gameSense = new();
         await ConnectAsync(gameSense);
 
-        (Uri uri, string body)[] requests = gameSense.Requests;
-        CollectionAssert.AreEqual(new[] { "http://127.0.0.1:51234/game_metadata", "http://127.0.0.1:51234/load_golisp_handlers" }, requests.Select(x => x.uri.AbsoluteUri).ToArray());
+        (string path, string body)[] requests = gameSense.Requests;
+        CollectionAssert.AreEqual(new[] { "/game_metadata", "/load_golisp_handlers" }, requests.Select(x => x.path).ToArray());
 
         using JsonDocument metadata = JsonDocument.Parse(requests[0].body);
         Assert.AreEqual("RGBNET", metadata.RootElement.GetProperty("game").GetString());
@@ -100,7 +91,8 @@ public class SteelSeriesSDKTest
     [TestMethod]
     public async Task ARefusedRegistrationFailsTheConnect()
     {
-        TestGameSense gameSense = new() { StatusCode = HttpStatusCode.BadRequest };
+        await using TestGameSense gameSense = new();
+        gameSense.StatusCode = HttpStatusCode.BadRequest;
 
         RGBDeviceException exception = await Assert.ThrowsExactlyAsync<RGBDeviceException>(() => ConnectAsync(gameSense));
         StringAssert.Contains(exception.Message, "Test");
@@ -109,7 +101,7 @@ public class SteelSeriesSDKTest
     [TestMethod]
     public async Task AMissingCorePropsFailsTheConnect()
     {
-        SteelSeriesSDK sdk = new(TIMEOUT, new TestGameSense());
+        SteelSeriesSDK sdk = new(TIMEOUT);
 
         await Assert.ThrowsExactlyAsync<RGBDeviceException>(async () => await sdk.ConnectAsync(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "coreProps.json"), CancellationToken.None));
         Assert.AreEqual(UpdateResult.SessionLost, sdk.SendHeartbeat());
@@ -141,23 +133,23 @@ public class SteelSeriesSDKTest
     [TestMethod]
     public async Task EventsAndHeartbeatsArePosted()
     {
-        TestGameSense gameSense = new();
+        await using TestGameSense gameSense = new();
         SteelSeriesSDK sdk = await ConnectAsync(gameSense);
 
         string json = WriteEvent(SteelSeriesDeviceType.OneZone, new LedUpdate<SteelSeriesLedId>(0, SteelSeriesLedId.ZoneOne, Color.FromRgb(1, 2, 3)));
         Assert.AreEqual(UpdateResult.Ok, sdk.TriggerEvent(Encoding.UTF8.GetBytes(json)));
         Assert.AreEqual(UpdateResult.Ok, sdk.SendHeartbeat());
 
-        (Uri uri, string body)[] requests = gameSense.Requests;
-        Assert.AreEqual("/game_event", requests[^2].uri.AbsolutePath);
+        (string path, string body)[] requests = gameSense.Requests;
+        Assert.AreEqual("/game_event", requests[^2].path);
         Assert.AreEqual(json, requests[^2].body);
-        Assert.AreEqual("/game_heartbeat", requests[^1].uri.AbsolutePath);
+        Assert.AreEqual("/game_heartbeat", requests[^1].path);
     }
 
     [TestMethod]
     public async Task ARefusedEventIsRetried()
     {
-        TestGameSense gameSense = new();
+        await using TestGameSense gameSense = new();
         SteelSeriesSDK sdk = await ConnectAsync(gameSense);
 
         gameSense.StatusCode = HttpStatusCode.BadRequest;
@@ -167,17 +159,17 @@ public class SteelSeriesSDKTest
     [TestMethod]
     public async Task AnUnreachableApiLosesTheSession()
     {
-        TestGameSense gameSense = new();
+        await using TestGameSense gameSense = new();
         SteelSeriesSDK sdk = await ConnectAsync(gameSense);
 
-        gameSense.Failure = new HttpRequestException("Connection refused", null, HttpStatusCode.ServiceUnavailable);
+        await gameSense.StopAsync();
         Assert.AreEqual(UpdateResult.SessionLost, sdk.SendHeartbeat());
     }
 
     [TestMethod]
     public async Task ATimedOutEventIsRetried()
     {
-        TestGameSense gameSense = new();
+        await using TestGameSense gameSense = new();
         SteelSeriesSDK sdk = await ConnectAsync(gameSense, TimeSpan.FromMilliseconds(100));
 
         gameSense.IsHanging = true;
@@ -187,27 +179,29 @@ public class SteelSeriesSDKTest
     [TestMethod]
     public async Task TheDisconnectStopsTheGame()
     {
-        TestGameSense gameSense = new();
+        await using TestGameSense gameSense = new();
         SteelSeriesSDK sdk = await ConnectAsync(gameSense);
 
         await sdk.DisconnectAsync(CancellationToken.None);
 
-        Assert.AreEqual("/stop_game", gameSense.Requests[^1].Uri.AbsolutePath);
+        Assert.AreEqual("/stop_game", gameSense.Requests[^1].Path);
         Assert.AreEqual(UpdateResult.SessionLost, sdk.SendHeartbeat());
+
+        // a second disconnect has nothing to stop
+        await sdk.DisconnectAsync(CancellationToken.None);
+        Assert.HasCount(3, gameSense.Requests);
     }
 
     [TestMethod]
     public async Task ALostSessionDisconnectsQuietly()
     {
-        TestGameSense gameSense = new();
+        await using TestGameSense gameSense = new();
         SteelSeriesSDK sdk = await ConnectAsync(gameSense);
 
-        gameSense.Failure = new HttpRequestException("Connection refused");
+        await gameSense.StopAsync();
         await sdk.DisconnectAsync(CancellationToken.None);
 
-        // a second disconnect has nothing to stop
-        await sdk.DisconnectAsync(CancellationToken.None);
-        Assert.HasCount(3, gameSense.Requests);
+        Assert.AreEqual(UpdateResult.SessionLost, sdk.SendHeartbeat());
     }
 
     #endregion

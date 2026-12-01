@@ -1,7 +1,5 @@
 using System;
-using System.IO;
 using System.Linq;
-using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -19,7 +17,7 @@ public class SteelSeriesContractTest : ProviderContractTest
 }
 
 /// <summary>
-/// An Apex 7 driven through GameSense. Unplugging removes it from the device list, losing the session makes SteelSeries GG unreachable for a moment.
+/// An Apex 7 driven through GameSense. Unplugging removes it from the device list, losing the session restarts SteelSeries GG on another port.
 /// </summary>
 internal sealed class SteelSeriesFixture : ProviderFixture
 {
@@ -29,14 +27,13 @@ internal sealed class SteelSeriesFixture : ProviderFixture
     private readonly TestHidDeviceList _devices = new();
     private readonly TestHidDevice _apex7 = new(SteelSeriesDeviceDefinitions.VENDOR_ID, 0x1612);
     private readonly TestGameSense _gameSense = new();
-    private readonly string _coreProps = TestGameSense.WriteCoreProps();
     private readonly SteelSeriesDeviceProvider _provider;
     private int _seenRequests;
 
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanLoseSession => true;
     public override bool CanChangeLeds => true;
-    public override bool IsReleased => _gameSense.Requests.Any(x => x.Uri.AbsolutePath == "/stop_game");
+    public override bool IsReleased => _gameSense.Requests.Any(x => x.Path == "/stop_game");
 
     #endregion
 
@@ -47,10 +44,10 @@ internal sealed class SteelSeriesFixture : ProviderFixture
         _devices.Add(_apex7);
         _provider = new SteelSeriesDeviceProvider(new SteelSeriesDeviceProviderOptions
                                                   {
-                                                      CorePropsPath = _coreProps,
+                                                      CorePropsPath = _gameSense.CorePropsPath,
                                                       TimeProvider = _time,
                                                       Watch = { Debounce = TimeSpan.Zero }
-                                                  }, null, _gameSense);
+                                                  });
     }
 
     #endregion
@@ -74,9 +71,9 @@ internal sealed class SteelSeriesFixture : ProviderFixture
 
     public override async Task LoseSessionAsync()
     {
-        _gameSense.Failure = new HttpRequestException("SteelSeries GG isn't running.");
+        await _gameSense.StopAsync();
         await WaitUntilAsync(() => Provider.State != ProviderState.Ready, "the session is lost");
-        _gameSense.Failure = null;
+        _gameSense.Start();
     }
 
     // the TKL uses the same device type, so it gets the same id
@@ -90,7 +87,7 @@ internal sealed class SteelSeriesFixture : ProviderFixture
     public override void ClearReceived() => _seenRequests = _gameSense.Requests.Length;
 
     public override bool HasReceived(IRGBDevice device)
-        => _gameSense.Requests.Skip(_seenRequests).Any(x => (x.Uri.AbsolutePath == "/game_event") && HasColor(x.Body, device.Leds.Count));
+        => _gameSense.Requests.Skip(_seenRequests).Any(x => (x.Path == "/game_event") && HasColor(x.Body, device.Leds.Count));
 
     private static bool HasColor(string body, int ledCount)
     {
@@ -103,7 +100,7 @@ internal sealed class SteelSeriesFixture : ProviderFixture
     {
         await base.DisposeAsync();
         _devices.Dispose();
-        File.Delete(_coreProps);
+        await _gameSense.DisposeAsync();
     }
 
     #endregion

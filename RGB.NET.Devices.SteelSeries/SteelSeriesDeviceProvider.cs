@@ -2,7 +2,6 @@
 // ReSharper disable UnusedMember.Global
 
 using System;
-using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -44,16 +43,9 @@ public sealed class SteelSeriesDeviceProvider : RGBDeviceProvider<SteelSeriesDev
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     public SteelSeriesDeviceProvider(SteelSeriesDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : this(options, loggerFactory, null)
-    { }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="SteelSeriesDeviceProvider"/> class sending its requests through the specified handler.
-    /// </summary>
-    internal SteelSeriesDeviceProvider(SteelSeriesDeviceProviderOptions? options, ILoggerFactory? loggerFactory, HttpMessageHandler? handler)
         : base("SteelSeries", options ?? new SteelSeriesDeviceProviderOptions(), loggerFactory)
     {
-        _sdk = new SteelSeriesSDK(Options.RequestTimeout, handler);
+        _sdk = new SteelSeriesSDK(Options.RequestTimeout);
     }
 
     #endregion

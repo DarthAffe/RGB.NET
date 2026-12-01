@@ -2,26 +2,33 @@ using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Net;
-using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 
 namespace RGB.NET.Devices.Tests.SteelSeries;
 
 /// <summary>
-/// A GameSense API that records the requests it gets, instead of SteelSeries GG.
+/// A GameSense API on a loopback port that records the requests it gets, instead of SteelSeries GG.
+/// Like SteelSeries GG it writes its address to a coreProps.json and gets another port every time it starts.
 /// </summary>
-internal sealed class TestGameSense : HttpMessageHandler
+internal sealed class TestGameSense : IAsyncDisposable
 {
     #region Properties & Fields
 
-    private readonly ConcurrentQueue<(Uri Uri, string Body)> _requests = new();
+    private readonly ConcurrentQueue<(string Path, string Body)> _requests = new();
+    private LocalHttpServer _server;
+
+    /// <summary>
+    /// Gets the path of the coreProps.json telling the address.
+    /// </summary>
+    public string CorePropsPath { get; } = Path.GetTempFileName();
 
     /// <summary>
     /// Gets the requests in the order they arrived.
     /// </summary>
-    public (Uri Uri, string Body)[] Requests => [.. _requests];
+    public (string Path, string Body)[] Requests => [.. _requests];
 
     /// <summary>
     /// Gets or sets the status code of the responses.
@@ -29,49 +36,59 @@ internal sealed class TestGameSense : HttpMessageHandler
     public HttpStatusCode StatusCode { get; set; } = HttpStatusCode.OK;
 
     /// <summary>
-    /// Gets or sets the exception thrown instead of a response, <c>null</c> to respond.
-    /// </summary>
-    public Exception Failure { get; set; }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the requests don't get a response until they are canceled.
+    /// Gets or sets a value indicating whether the requests don't get a response until they are aborted.
     /// </summary>
     public bool IsHanging { get; set; }
+
+    #endregion
+
+    #region Constructors
+
+    public TestGameSense()
+    {
+        Start();
+    }
 
     #endregion
 
     #region Methods
 
     /// <summary>
-    /// Writes a coreProps.json with the specified address to a new temporary file.
+    /// Starts SteelSeries GG on a new port.
     /// </summary>
-    /// <param name="address">The address of the API.</param>
-    /// <returns>The path of the file.</returns>
-    public static string WriteCoreProps(string address = "127.0.0.1:51234")
+    public void Start()
     {
-        string path = Path.GetTempFileName();
-        File.WriteAllText(path, $$"""{"address":"{{address}}","encrypted_address":"127.0.0.1:51235"}""");
-        return path;
+        _server = LocalHttpServer.Start(HandleAsync);
+        File.WriteAllText(CorePropsPath, $$"""{"address":"{{_server.Authority}}","encrypted_address":"127.0.0.1:51235"}""");
     }
 
-    protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken)
+    /// <summary>
+    /// Stops SteelSeries GG. The coreProps.json stays with the address that refuses connections now.
+    /// </summary>
+    public async Task StopAsync()
     {
-        using (StreamReader reader = new(request.Content!.ReadAsStream(cancellationToken), Encoding.UTF8))
-            _requests.Enqueue((request.RequestUri!, reader.ReadToEnd()));
+        LocalHttpServer server = Interlocked.Exchange(ref _server, null);
+        if (server != null)
+            await server.DisposeAsync();
+    }
+
+    private async Task HandleAsync(HttpContext context)
+    {
+        using (StreamReader reader = new(context.Request.Body, Encoding.UTF8))
+            _requests.Enqueue((context.Request.Path, await reader.ReadToEndAsync()));
 
         if (IsHanging)
-        {
-            cancellationToken.WaitHandle.WaitOne(TimeSpan.FromSeconds(10));
-            cancellationToken.ThrowIfCancellationRequested();
-        }
+            await Task.Delay(Timeout.Infinite, context.RequestAborted);
 
-        if (Failure != null) throw Failure;
-
-        return new HttpResponseMessage(StatusCode) { Content = new StringContent(StatusCode == HttpStatusCode.OK ? "{}" : """{"error":"Test"}""") };
+        context.Response.StatusCode = (int)StatusCode;
+        await context.Response.WriteAsync(StatusCode == HttpStatusCode.OK ? "{}" : """{"error":"Test"}""");
     }
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        => Task.FromResult(Send(request, cancellationToken));
+    public async ValueTask DisposeAsync()
+    {
+        await StopAsync();
+        File.Delete(CorePropsPath);
+    }
 
     #endregion
 }

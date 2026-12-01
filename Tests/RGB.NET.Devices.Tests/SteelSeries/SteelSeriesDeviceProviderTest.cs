@@ -121,29 +121,35 @@ public class SteelSeriesDeviceProviderTest
     [TestMethod]
     public async Task TheSessionRegistersTheGameAndStopsIt()
     {
-        string coreProps = TestGameSense.WriteCoreProps();
-        try
-        {
-            TestGameSense gameSense = new();
-            await using SteelSeriesDeviceProvider provider = new(WithoutDevices(coreProps), null, gameSense);
+        await using TestGameSense gameSense = new();
+        await using SteelSeriesDeviceProvider provider = new(WithoutDevices(gameSense.CorePropsPath));
 
-            ProviderStartResult result = await provider.StartAsync();
-            Assert.AreEqual(ProviderState.Ready, result.State);
+        ProviderStartResult result = await provider.StartAsync();
+        Assert.AreEqual(ProviderState.Ready, result.State);
 
-            await provider.StopAsync();
+        await provider.StopAsync();
 
-            CollectionAssert.AreEqual(new[] { "/game_metadata", "/load_golisp_handlers", "/stop_game" }, gameSense.Requests.Select(x => x.Uri.AbsolutePath).ToArray());
-        }
-        finally
-        {
-            File.Delete(coreProps);
-        }
+        CollectionAssert.AreEqual(new[] { "/game_metadata", "/load_golisp_handlers", "/stop_game" }, gameSense.Requests.Select(x => x.Path).ToArray());
     }
 
     [TestMethod]
     public async Task WithoutSteelSeriesGGTheProviderIsUnavailable()
     {
-        await using SteelSeriesDeviceProvider provider = new(WithoutDevices(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "coreProps.json")), null, new TestGameSense());
+        await using SteelSeriesDeviceProvider provider = new(WithoutDevices(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "coreProps.json")));
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.AreEqual(ProviderProblemKind.ServiceUnavailable, result.Problems.Single().Kind);
+    }
+
+    [TestMethod]
+    public async Task AnAddressOfAStoppedSteelSeriesGGMakesTheProviderUnavailable()
+    {
+        // SteelSeries GG leaves its coreProps.json behind when it's closed
+        await using TestGameSense gameSense = new();
+        await gameSense.StopAsync();
+        await using SteelSeriesDeviceProvider provider = new(WithoutDevices(gameSense.CorePropsPath));
 
         ProviderStartResult result = await provider.StartAsync();
 
@@ -154,22 +160,15 @@ public class SteelSeriesDeviceProviderTest
     [TestMethod]
     public async Task ARefusedRegistrationMakesTheProviderUnavailable()
     {
-        string coreProps = TestGameSense.WriteCoreProps();
-        try
-        {
-            TestGameSense gameSense = new() { StatusCode = HttpStatusCode.InternalServerError };
-            await using SteelSeriesDeviceProvider provider = new(WithoutDevices(coreProps), null, gameSense);
+        await using TestGameSense gameSense = new();
+        gameSense.StatusCode = HttpStatusCode.InternalServerError;
+        await using SteelSeriesDeviceProvider provider = new(WithoutDevices(gameSense.CorePropsPath));
 
-            ProviderStartResult result = await provider.StartAsync();
+        ProviderStartResult result = await provider.StartAsync();
 
-            Assert.AreEqual(ProviderState.Unavailable, result.State);
-            // the registration failed, so there is no game to stop
-            Assert.HasCount(1, gameSense.Requests);
-        }
-        finally
-        {
-            File.Delete(coreProps);
-        }
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        // the registration failed, so there is no game to stop
+        Assert.HasCount(1, gameSense.Requests);
     }
 
     #endregion

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -25,6 +26,9 @@ internal sealed class SteelSeriesSDK
 
     private const string CORE_PROPS_WINDOWS = "%PROGRAMDATA%/SteelSeries/SteelSeries Engine 3/coreProps.json";
     private const string CORE_PROPS_OSX = "/Library/Application Support/SteelSeries Engine 3/coreProps.json";
+
+    // SteelSeries GG runs on the same machine and accepts at once, Windows only refuses a closed port after seconds
+    private static readonly TimeSpan CONNECT_TIMEOUT = TimeSpan.FromMilliseconds(500);
 
     private static readonly Uri GAME_METADATA = new("game_metadata", UriKind.Relative);
     private static readonly Uri LOAD_GOLISP_HANDLERS = new("load_golisp_handlers", UriKind.Relative);
@@ -85,7 +89,6 @@ internal sealed class SteelSeriesSDK
     #region Properties & Fields
 
     private readonly TimeSpan _timeout;
-    private readonly HttpMessageHandler? _handler;
     private volatile HttpClient? _client;
 
     #endregion
@@ -96,11 +99,9 @@ internal sealed class SteelSeriesSDK
     /// Initializes a new instance of the <see cref="SteelSeriesSDK"/> class.
     /// </summary>
     /// <param name="timeout">The time a request may take.</param>
-    /// <param name="handler">The handler sending the requests, <c>null</c> for the default one. It isn't disposed with the clients.</param>
-    internal SteelSeriesSDK(TimeSpan timeout, HttpMessageHandler? handler = null)
+    internal SteelSeriesSDK(TimeSpan timeout)
     {
         this._timeout = timeout;
-        this._handler = handler;
     }
 
     #endregion
@@ -133,9 +134,11 @@ internal sealed class SteelSeriesSDK
         byte[] coreProps = await File.ReadAllBytesAsync(corePropsPath, cancellationToken).ConfigureAwait(false);
         Uri address = GetAddress(coreProps);
 
-        HttpClient client = _handler == null ? new HttpClient() : new HttpClient(_handler, false);
-        client.BaseAddress = address;
-        client.Timeout = _timeout;
+        HttpClient client = new(new SocketsHttpHandler { ConnectCallback = ConnectAsync })
+                            {
+                                BaseAddress = address,
+                                Timeout = _timeout
+                            };
 
         try
         {
@@ -243,6 +246,30 @@ internal sealed class SteelSeriesSDK
         catch (OperationCanceledException)
         {
             return UpdateResult.Retry;
+        }
+    }
+
+    // a connect that doesn't get through means SteelSeries GG isn't running, so it fails like a refused one and loses the session instead of timing out like a slow answer
+    private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
+    {
+        Socket socket = new(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(CONNECT_TIMEOUT);
+
+            await socket.ConnectAsync(context.DnsEndPoint, timeout.Token).ConfigureAwait(false);
+            return new NetworkStream(socket, true);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            socket.Dispose();
+            throw new SocketException((int)SocketError.ConnectionRefused);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
         }
     }
 
