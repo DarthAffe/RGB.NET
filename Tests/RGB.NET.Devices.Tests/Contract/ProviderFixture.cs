@@ -42,6 +42,11 @@ internal abstract class ProviderFixture : IAsyncDisposable
     public virtual bool CanLoseSession => false;
 
     /// <summary>
+    /// Gets a value indicating whether the device can be unplugged, see <see cref="UnplugAsync"/>.
+    /// </summary>
+    public virtual bool CanUnplug => true;
+
+    /// <summary>
     /// Gets a value indicating whether a device that is plugged in again is found, see <see cref="PlugAsync"/>.
     /// Providers reading their devices once per session don't find it until the session is connected again.
     /// </summary>
@@ -64,12 +69,12 @@ internal abstract class ProviderFixture : IAsyncDisposable
     /// <summary>
     /// Unplugs the device, or makes it unreachable.
     /// </summary>
-    public abstract Task UnplugAsync();
+    public virtual Task UnplugAsync() => throw new NotSupportedException();
 
     /// <summary>
     /// Plugs the device in again. The hardware lost its colors.
     /// </summary>
-    public abstract Task PlugAsync();
+    public virtual Task PlugAsync() => throw new NotSupportedException();
 
     /// <summary>
     /// Ends the session of the provider, like a restarted service. The device is still there afterwards.

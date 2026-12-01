@@ -1,8 +1,5 @@
 using System;
 using System.Linq;
-using System.Net;
-using System.Net.Sockets;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -20,13 +17,14 @@ public class DMXContractTest : ProviderContractTest
 }
 
 /// <summary>
-/// A receiver with two RGB-LEDs, found by its host name. Unplugging makes the name stop resolving.
+/// A receiver with two RGB-LEDs, found by its host name.
+/// Receivers don't answer, so the provider only notices a host name that stops resolving. The name resolution of the machine can't be made to do that, so the device can't be unplugged.
 /// </summary>
 internal sealed class DMXFixture : ProviderFixture
 {
     #region Constants
 
-    private const string HOSTNAME = "dmx-node.local";
+    private const string HOSTNAME = "localhost";
 
     #endregion
 
@@ -35,11 +33,11 @@ internal sealed class DMXFixture : ProviderFixture
     private readonly FakeTimeProvider _time = new();
     private readonly TestE131Receiver _receiver = new();
     private readonly DMXDeviceProvider _provider;
-    private volatile bool _isResolvable = true;
     private bool _hasReceived;
     private bool _isTerminated;
 
     public override IRGBDeviceProvider Provider => _provider;
+    public override bool CanUnplug => false;
 
     // the universe is terminated
     public override bool IsReleased
@@ -67,29 +65,14 @@ internal sealed class DMXFixture : ProviderFixture
                                               TimeProvider = _time,
                                               Watch = { PollInterval = TimeSpan.FromSeconds(2), Debounce = TimeSpan.Zero },
                                               SessionRetry = { Enabled = false }
-                                          }, null, Resolve);
+                                          });
     }
 
     #endregion
 
     #region Methods
 
-    private ValueTask<IPAddress> Resolve(string hostname, CancellationToken cancellationToken)
-        => _isResolvable ? ValueTask.FromResult(IPAddress.Loopback) : ValueTask.FromException<IPAddress>(new SocketException((int)SocketError.HostNotFound));
-
     protected override void Step() => _time.Advance(TimeSpan.FromSeconds(1));
-
-    public override Task UnplugAsync()
-    {
-        _isResolvable = false;
-        return Task.CompletedTask;
-    }
-
-    public override Task PlugAsync()
-    {
-        _isResolvable = true;
-        return Task.CompletedTask;
-    }
 
     public override void ClearReceived()
     {

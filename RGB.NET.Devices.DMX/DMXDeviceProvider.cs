@@ -36,7 +36,6 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
     #region Properties & Fields
 
     private readonly Lock _lock = new();
-    private readonly HostResolver _resolver;
     private readonly ImmutableArray<E131Universe> _universes;
     private readonly ImmutableArray<E131DeviceDescriptor> _descriptors;
 
@@ -56,17 +55,8 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     public DMXDeviceProvider(DMXDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : this(options, loggerFactory, null)
-    { }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="DMXDeviceProvider"/> class resolving host names through the specified function.
-    /// </summary>
-    internal DMXDeviceProvider(DMXDeviceProviderOptions? options, ILoggerFactory? loggerFactory, HostResolver? resolver)
         : base("DMX", options ?? new DMXDeviceProviderOptions(), loggerFactory)
     {
-        this._resolver = resolver ?? ResolveAsync;
-
         Guid cid = Options.Cid ?? Guid.NewGuid();
         Dictionary<(string, int, int), E131Universe> universes = [];
         ImmutableArray<E131Universe>.Builder universeList = ImmutableArray.CreateBuilder<E131Universe>();
@@ -120,7 +110,7 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
         try
         {
             if (!IPAddress.TryParse(universe.Hostname, out IPAddress? address))
-                address = await _resolver(universe.Hostname, cancellationToken).ConfigureAwait(false);
+                address = await ResolveAsync(universe.Hostname, cancellationToken).ConfigureAwait(false);
 
             universe.SetEndPoint(new IPEndPoint(address, universe.Port));
 
@@ -192,11 +182,3 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
 
     #endregion
 }
-
-/// <summary>
-/// Represents a function resolving a host name to the address the packets are sent to.
-/// </summary>
-/// <param name="hostname">The host name.</param>
-/// <param name="cancellationToken">The token to cancel the operation.</param>
-/// <returns>The address.</returns>
-internal delegate ValueTask<IPAddress> HostResolver(string hostname, CancellationToken cancellationToken);

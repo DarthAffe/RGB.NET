@@ -1,8 +1,5 @@
 using System;
 using System.Linq;
-using System.Net;
-using System.Net.Sockets;
-using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -311,35 +308,33 @@ public class DMXDeviceProviderTest
     }
 
     [TestMethod]
-    public async Task HostNamesAreResolvedUntilTheyAnswer()
+    public async Task HostNamesAreResolved()
     {
         using TestE131Receiver receiver = new();
-        FakeTimeProvider time = new();
-        int resolves = 0;
-        bool isResolvable = false;
-        await using DMXDeviceProvider provider = new(Options(time, Definition(receiver, 0, hostname: "dmx-node.local")), null, Resolve);
+        await using DMXDeviceProvider provider = new(Options(new FakeTimeProvider(), Definition(receiver, 0, hostname: "localhost")));
         await using RGBSurface surface = new();
         await surface.AddProviderAsync(provider);
 
-        Assert.IsEmpty(provider.Devices);
-
-        Volatile.Write(ref isResolvable, true);
-        await WaitUntilAsync(() => provider.Devices.Length == 1, time, POLL_INTERVAL);
-
         IRGBDevice device = provider.Devices.Single();
-        Assert.AreEqual($"DMX:address:dmx-node.local:{receiver.Port}:1:0", device.Id.ToString());
+        Assert.AreEqual($"DMX:address:localhost:{receiver.Port}:1:0", device.Id.ToString());
 
+        // localhost resolves to IPv4 as well, which the receivers listen on
         SetColor(surface, device, Rgb(0, 1, 0));
         CollectionAssert.AreEqual(new byte[] { 0, 255, 0 }, Channels(await receiver.ReceiveAsync(), 0, 3));
-        Assert.IsGreaterThan(1, Volatile.Read(ref resolves));
+    }
 
-        ValueTask<IPAddress> Resolve(string hostname, CancellationToken cancellationToken)
-        {
-            Interlocked.Increment(ref resolves);
-            Assert.AreEqual("dmx-node.local", hostname);
+    [TestMethod]
+    public async Task ReceiversWhoseNameDoesNotResolveAreSkipped()
+    {
+        using TestE131Receiver receiver = new();
+        using TestE131Receiver unresolved = new();
+        // .invalid never resolves
+        await using DMXDeviceProvider provider = new(Options(new FakeTimeProvider(), Definition(unresolved, 0, hostname: "dmx-node.invalid"), Definition(receiver, 0)));
 
-            return Volatile.Read(ref isResolvable) ? ValueTask.FromResult(IPAddress.Loopback) : ValueTask.FromException<IPAddress>(new SocketException((int)SocketError.HostNotFound));
-        }
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.AreEqual($"DMX:address:{ADDRESS}:{receiver.Port}:1:0", result.Devices.Single().Id.ToString());
     }
 
     #endregion

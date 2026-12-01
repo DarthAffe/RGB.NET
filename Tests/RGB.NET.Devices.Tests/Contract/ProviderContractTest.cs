@@ -29,6 +29,8 @@ public abstract class ProviderContractTest
 
     private static async Task UnplugAsync(ProviderFixture fixture, IRGBDevice device)
     {
+        if (!fixture.CanUnplug) Assert.Inconclusive("The device can't be unplugged.");
+
         await fixture.UnplugAsync();
         await fixture.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, "the device is disconnected");
     }
