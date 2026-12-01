@@ -2,6 +2,7 @@
 
 using System;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using RGB.NET.Core;
 
@@ -54,6 +55,8 @@ public static class ColorBlend
 
         switch (mode)
         {
+            // opaque colors simply replace what's below
+            case BlendMode.Normal when IsOpaque(source): source.CopyTo(destination); break;
             case BlendMode.Normal: Apply<Normal>(destination, source); break;
             case BlendMode.Replace: source.CopyTo(destination); break;
             case BlendMode.Add: Apply<Mixed<Add>>(destination, source); break;
@@ -78,6 +81,7 @@ public static class ColorBlend
 
         switch (mode)
         {
+            case BlendMode.Normal when IsOpaque(source): Apply<Replace>(destination, indices, source); break;
             case BlendMode.Normal: Apply<Normal>(destination, indices, source); break;
             case BlendMode.Replace: Apply<Replace>(destination, indices, source); break;
             case BlendMode.Add: Apply<Mixed<Add>>(destination, indices, source); break;
@@ -107,6 +111,27 @@ public static class ColorBlend
             ref Color color = ref destination[indices[i]];
             color = TBlend.Blend(color, source[i]);
         }
+    }
+
+    // NaN isn't opaque, so it still takes the blend
+    private static bool IsOpaque(ReadOnlySpan<Color> colors)
+    {
+        ref float data = ref Unsafe.As<Color, float>(ref MemoryMarshal.GetReference(colors));
+
+        int i = 0;
+        if (Vector256.IsHardwareAccelerated)
+        {
+            // two colors per vector, the alphas are element 0 and 4
+            for (; i <= (colors.Length - 2); i += 2)
+                if ((Vector256.GreaterThanOrEqual(Vector256.LoadUnsafe(ref data, (nuint)(i * 4)), Vector256<float>.One).ExtractMostSignificantBits() & 0x11) != 0x11)
+                    return false;
+        }
+
+        for (; i < colors.Length; i++)
+            if (!(colors[i].A >= 1))
+                return false;
+
+        return true;
     }
 
     #endregion

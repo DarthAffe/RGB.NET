@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 
@@ -69,6 +70,31 @@ public class LedGroupRendererTest
         Render(surface);
 
         Assert.AreEqual(BLUE, device.Leds[0].Color);
+    }
+
+    [TestMethod]
+    [DataRow(new[] { 0, 1, 2, 3 })]
+    [DataRow(new[] { 1, 2 })]
+    [DataRow(new[] { 3, 1, 0, 2 })]
+    [DataRow(new[] { 0, 2, 3 })]
+    public void ColorsReachTheirLedsInAnyOrder(int[] ledIndices)
+    {
+        (RGBSurface surface, TestDevice device) = CreateSurface(4);
+        Led[] leds = [.. ledIndices.Select(x => device.Leds[x])];
+
+        // the color at an offset is (1, offset, 0, 0), absolute mode puts the offset at the position on the surface
+        LinearGradient gradient = new(new GradientStop(0, new Color(1f, 0, 0, 0)), new GradientStop(1, new Color(1f, 1, 0, 0)));
+        _ = new ListLedGroup(surface, leds) { Brush = new TextureBrush(new LinearGradientTexture(gradient)) { Mode = RenderMode.Absolute } };
+
+        Render(surface);
+
+        for (int i = 0; i < 4; i++)
+        {
+            if (ledIndices.Contains(i))
+                ColorAssert.AreClose(new Color(1, (i + 0.5f) / 4, 0, 0), device.Leds[i].Color, 1E-5f);
+            else
+                Assert.AreEqual(Color.Transparent, device.Leds[i].Color);
+        }
     }
 
     [TestMethod]

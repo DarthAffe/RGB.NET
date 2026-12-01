@@ -11,6 +11,9 @@ public class ColorBlendTest
     private static readonly Color FOREGROUND = new(1, 0.3f, 0.9f, 0.4f);
     private static readonly Color[] DESTINATIONS = [BACKGROUND, Color.Transparent, new(0.5f, 0.1f, 0.6f, 0.9f), new(1f, 1, 1, 1)];
     private static readonly Color[] SOURCES = [FOREGROUND, FOREGROUND.WithAlpha(0), new(0.3f, 0.8f, 0.2f, 0.5f), new(1f, 0, 0, 0)];
+    private static readonly Color RED = new(1f, 1, 0, 0);
+    private static readonly Color GREEN = new(1f, 0, 1, 0);
+    private static readonly Color BLUE = new(1f, 0, 0, 1);
 
     private static Color Blend(BlendMode mode, Color destination, Color source)
     {
@@ -106,6 +109,51 @@ public class ColorBlendTest
         Assert.AreEqual(Blend(mode, DESTINATIONS[0], SOURCES[1]), destination[0]);
         Assert.AreEqual(Blend(mode, DESTINATIONS[2], SOURCES[2]), destination[2]);
         Assert.AreEqual(DESTINATIONS[1], destination[1]);
+    }
+
+    [TestMethod]
+    public void NormalWithOpaqueSpansReplaces()
+    {
+        // odd length, so the last color isn't part of a vector
+        Color[] sources = [new(1f, 0.1f, 0.2f, 0.3f), new(1f, 0.4f, 0.5f, 0.6f), new(1f, 0.7f, 0.8f, 0.9f), new(1f, 1, 0, 0), new(1f, 0, 0, 1)];
+        Color[] destination = [.. DESTINATIONS, BACKGROUND];
+
+        ColorBlend.Apply(BlendMode.Normal, destination, sources);
+
+        CollectionAssert.AreEqual(sources, destination);
+    }
+
+    [TestMethod]
+    [DataRow(0)]
+    [DataRow(1)]
+    [DataRow(3)]
+    [DataRow(4)]
+    public void NormalWithOneTranslucentColorStillBlends(int translucentIndex)
+    {
+        Color[] sources = [new(1f, 0.1f, 0.2f, 0.3f), new(1f, 0.4f, 0.5f, 0.6f), new(1f, 0.7f, 0.8f, 0.9f), new(1f, 1, 0, 0), new(1f, 0, 0, 1)];
+        sources[translucentIndex] = sources[translucentIndex].WithAlpha(0.5f);
+        Color[] destinations = [.. DESTINATIONS, BACKGROUND];
+
+        Color[] destination = [.. destinations];
+        ColorBlend.Apply(BlendMode.Normal, destination, sources);
+
+        Color[] indexed = [.. destinations];
+        ColorBlend.Apply(BlendMode.Normal, indexed, [0, 1, 2, 3, 4], sources);
+
+        for (int i = 0; i < sources.Length; i++)
+        {
+            Assert.AreEqual(Blend(BlendMode.Normal, destinations[i], sources[i]), destination[i], $"Index {i}");
+            Assert.AreEqual(Blend(BlendMode.Normal, destinations[i], sources[i]), indexed[i], $"Indexed {i}");
+        }
+    }
+
+    [TestMethod]
+    public void NormalWithOpaqueColorsAtIndicesReplaces()
+    {
+        Color[] destination = [.. DESTINATIONS];
+        ColorBlend.Apply(BlendMode.Normal, destination, [3, 0, 2], [RED, GREEN, BLUE]);
+
+        CollectionAssert.AreEqual(new[] { GREEN, DESTINATIONS[1], BLUE, RED }, destination);
     }
 
     [TestMethod]

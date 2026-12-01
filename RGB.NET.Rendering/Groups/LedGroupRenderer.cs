@@ -115,7 +115,11 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
                 continue;
             }
 
-            ColorBlend.Apply(blendMode, colors, entry.Slots.AsSpan(run.Start, run.Count), results.Slice(run.Start, run.Count));
+            Span<Color> source = results.Slice(run.Start, run.Count);
+            if (run.FirstSlot >= 0)
+                ColorBlend.Apply(blendMode, colors.Slice(run.FirstSlot, run.Count), source);
+            else
+                ColorBlend.Apply(blendMode, colors, entry.Slots.AsSpan(run.Start, run.Count), source);
         }
     }
 
@@ -145,7 +149,8 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
 
     #endregion
 
-    private readonly record struct DeviceRun(IRGBDevice Device, LedCollection Leds, int Start, int Count);
+    // FirstSlot is -1 if the slots of the run aren't in order without gaps
+    private readonly record struct DeviceRun(IRGBDevice Device, LedCollection Leds, int Start, int Count, int FirstSlot);
 
     /// <summary>
     /// A group and its cached targets. The cache is only used on the frame thread.
@@ -225,7 +230,15 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
             {
                 if (deviceTargets.Count == 0) continue;
 
-                runs.Add(new DeviceRun(device, deviceLeds, index, deviceTargets.Count));
+                int firstSlot = deviceTargets[0].slot;
+                for (int i = 1; i < deviceTargets.Count; i++)
+                    if (deviceTargets[i].slot != (firstSlot + i))
+                    {
+                        firstSlot = -1;
+                        break;
+                    }
+
+                runs.Add(new DeviceRun(device, deviceLeds, index, deviceTargets.Count, firstSlot));
                 foreach ((Led led, int slot) in deviceTargets)
                 {
                     Rectangle rectangle = led.AbsoluteBoundary.Translate(offset);

@@ -66,6 +66,12 @@ public class FrameBenchmark
     [GlobalSetup(Target = nameof(AllChange))]
     public void SetupAllChange() => Setup(surface => surface.AddRenderer(new AlternatingRenderer()));
 
+    [GlobalSetup(Target = nameof(SolidGroup))]
+    public void SetupSolidGroup() => Setup(surface =>
+    {
+        _ = new SurfaceLedGroup(surface) { Brush = new SolidColorBrush(Color.FromRgb(255, 0, 0)) };
+    });
+
     [GlobalSetup(Target = nameof(Gradient))]
     public void SetupGradient() => Setup(surface =>
     {
@@ -100,6 +106,9 @@ public class FrameBenchmark
 
     [Benchmark]
     public void AllChange() => _surface.Update();
+
+    [Benchmark]
+    public void SolidGroup() => _surface.Update();
 
     [Benchmark]
     public void Gradient() => _surface.Update();
