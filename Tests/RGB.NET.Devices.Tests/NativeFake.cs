@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Devices.Tests;
@@ -9,11 +10,19 @@ namespace RGB.NET.Devices.Tests;
 /// A fake of a native SDK from Tests/NativeFakes. The provider loads it like the SDK, the tests load it as well to control it.
 /// Holding it loaded keeps its state while the provider frees its own handle.
 /// </summary>
-internal abstract class NativeFake : IDisposable
+internal abstract unsafe class NativeFake : IDisposable
 {
+    #region Constants
+
+    private const int RTLD_LAZY = 0x1;
+    private const int RTLD_NOLOAD_LINUX = 0x4;
+    private const int RTLD_NOLOAD_MACOS = 0x10;
+
+    #endregion
+
     #region Properties & Fields
 
-    private readonly nint _library;
+    private nint _library;
 
     /// <summary>
     /// Gets the full path of the fake, it's passed to the provider as search path.
@@ -52,11 +61,64 @@ internal abstract class NativeFake : IDisposable
     /// </summary>
     protected abstract void Reset();
 
+    /// <summary>
+    /// Frees the handle of the tests and checks whether the fake is unloaded, so nobody else holds it anymore.
+    /// It's for SDKs without a disconnect, where freeing the library is the only release. The fake can't be controlled afterwards.
+    /// </summary>
+    public bool FreeAndCheckUnloaded()
+    {
+        if (_library != 0)
+        {
+            NativeLibrary.Free(_library);
+            _library = 0;
+        }
+
+        return !IsLoaded();
+    }
+
+    private bool IsLoaded()
+    {
+        if (OperatingSystem.IsWindows())
+            fixed (char* path = Path)
+                return GetModuleHandleW(path) != 0;
+
+        fixed (byte* path = Encoding.UTF8.GetBytes(Path + '\0'))
+        {
+            // only finds the library if it's loaded, but counts the handle like a load
+            nint handle = dlopen(path, RTLD_LAZY | (OperatingSystem.IsMacOS() ? RTLD_NOLOAD_MACOS : RTLD_NOLOAD_LINUX));
+            if (handle == 0) return false;
+
+            _ = dlclose(handle);
+            return true;
+        }
+    }
+
     public void Dispose()
     {
-        Reset();
-        NativeLibrary.Free(_library);
+        if (_library != 0)
+        {
+            Reset();
+            NativeLibrary.Free(_library);
+            _library = 0;
+        }
+        else if (IsLoaded())
+        {
+            // someone still holds the fake, the next test would get its state
+            _library = NativeLibrary.Load(Path);
+            Reset();
+            NativeLibrary.Free(_library);
+            _library = 0;
+        }
     }
+
+    [DllImport("kernel32", ExactSpelling = true)]
+    private static extern nint GetModuleHandleW(char* moduleName);
+
+    [DllImport("libc", ExactSpelling = true)]
+    private static extern nint dlopen(byte* fileName, int flags);
+
+    [DllImport("libc", ExactSpelling = true)]
+    private static extern int dlclose(nint handle);
 
     #endregion
 }

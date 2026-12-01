@@ -25,7 +25,15 @@ function(add_fake name)
     else()
         target_compile_options(${name} PRIVATE -Wall -Wextra -Werror)
     endif()
+
+    # unique symbols would keep the fake loaded, the tests of SDKs without a disconnect check that it's unloaded
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+        target_compile_options(${name} PRIVATE -fno-gnu-unique)
+    endif()
 endfunction()
 
 add_fake(iCUESDK Corsair/FakeICUESDK.cpp)
 target_include_directories(iCUESDK PRIVATE Corsair/include)
+
+add_fake(CUESDK CorsairLegacy/FakeCUESDK.cpp)
+target_include_directories(CUESDK PRIVATE CorsairLegacy/include)

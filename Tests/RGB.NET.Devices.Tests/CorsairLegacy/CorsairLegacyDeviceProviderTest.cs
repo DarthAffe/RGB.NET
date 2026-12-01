@@ -3,11 +3,13 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.CorsairLegacy;
 using RGB.NET.Devices.CorsairLegacy.Native;
+using RGB.NET.Devices.Tests.Contract;
 
 namespace RGB.NET.Devices.Tests.CorsairLegacy;
 
@@ -387,6 +389,58 @@ public class CorsairLegacyDeviceProviderTest
         Assert.AreEqual(ProviderState.Stopped, provider.State);
         Assert.IsFalse(provider.SupportsControlHandoff);
         Assert.IsNull(provider.ProtocolDetails);
+    }
+
+    [TestMethod]
+    public async Task TheHandshakeIsDoneAndTheLayerIsAboveCUE()
+    {
+        await using CorsairLegacyFixture fixture = new();
+
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        Assert.AreEqual(FakeCUESDK.SERVER_VERSION, ((CorsairLegacyDeviceProvider)fixture.Provider).ProtocolDetails?.ServerVersion);
+        Assert.AreEqual(128, fixture.Sdk.LayerPriority);
+    }
+
+    [TestMethod]
+    public async Task WithoutCUETheProviderIsUnavailable()
+    {
+        await using CorsairLegacyFixture fixture = new();
+        fixture.Sdk.IsRunning = false;
+
+        ProviderStartResult result = await fixture.Provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.AreEqual(ProviderProblemKind.ServiceUnavailable, result.Problems.Single().Kind);
+    }
+
+    [TestMethod]
+    public async Task ACUEWithBreakingChangesIsntUsed()
+    {
+        await using CorsairLegacyFixture fixture = new();
+        fixture.Sdk.BreakingChanges = true;
+
+        ProviderStartResult result = await fixture.Provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.IsEmpty(fixture.Provider.Devices);
+    }
+
+    [TestMethod]
+    public async Task AFailedFlushIsWrittenAgain()
+    {
+        await using CorsairLegacyFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+
+        // the colors of the failed flush are lost in the SDK, so the device has to write them again
+        fixture.Sdk.FailFlushes(1, CorsairError.NoControl);
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+        Assert.AreEqual(0, fixture.Sdk.FailingFlushes);
+        Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
     }
 
     #endregion

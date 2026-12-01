@@ -298,7 +298,6 @@ public class CorsairDeviceProviderTest
 
     [TestMethod]
     public void TheConnectionTimeoutNeedsToBePositive()
-
     {
         Assert.ThrowsExactly<ArgumentException>(() => new CorsairDeviceProvider(new CorsairDeviceProviderOptions { ConnectionTimeout = TimeSpan.Zero }));
         using CorsairDeviceProvider provider = new(new CorsairDeviceProviderOptions { ConnectionTimeout = System.Threading.Timeout.InfiniteTimeSpan });

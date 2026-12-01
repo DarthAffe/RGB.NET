@@ -32,7 +32,7 @@
 
     <Exec Condition="'$(_NativeFakesConfigureExitCode)' == '0'"
           Command="&quot;$(_NativeFakesCMake)&quot; --build &quot;$(_NativeFakesBuildDir)&quot; --config Release"
-          StandardOutputImportance="low" IgnoreExitCode="true">
+          StandardOutputImportance="low" IgnoreStandardErrorWarningFormat="true" IgnoreExitCode="true">
       <Output TaskParameter="ExitCode" PropertyName="_NativeFakesBuildExitCode" />
     </Exec>
 
