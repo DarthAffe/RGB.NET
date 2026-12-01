@@ -51,9 +51,7 @@ if(WIN32)
     target_sources(LogitechLedEnginesWrapper PRIVATE Logitech/LogitechLedEnginesWrapper.def)
 endif()
 
-add_fake(CMSDK CoolerMaster/FakeCMSDK.cpp)
-
-# the types of the Chroma SDK, the strings of Mystic Light and the COM of Aura need the ones of Windows
+# the types of the Chroma SDK, the strings of Mystic Light, the COM of Aura and the header of Cooler Master need the ones of Windows
 if(WIN32)
     add_fake(RzChromaSDK Razer/FakeRzChromaSDK.cpp)
     target_include_directories(RzChromaSDK PRIVATE Razer/include)
@@ -63,4 +61,9 @@ if(WIN32)
 
     add_fake(AuraSdk Asus/FakeAuraSdk.cpp)
     target_link_libraries(AuraSdk PRIVATE ole32 oleaut32)
+
+    # the header links the import library of the SDK, the fake is the library
+    add_fake(CMSDK CoolerMaster/FakeCMSDK.cpp CoolerMaster/CMSDK.def)
+    target_include_directories(CMSDK PRIVATE CoolerMaster/include)
+    target_link_options(CMSDK PRIVATE "/NODEFAULTLIB:.\\SDKDLL.lib" "/NODEFAULTLIB:.\\SDKDLL64.lib")
 endif()

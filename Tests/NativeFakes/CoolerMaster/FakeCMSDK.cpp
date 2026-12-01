@@ -1,35 +1,31 @@
-// A fake of the Cooler Master SDK. It behaves like the SDK as far as the provider uses it,
+// A fake of the Cooler Master SDK (SDKDLL, distributed as CMSDK), built against its official header. It behaves like the SDK as far as the provider uses it,
 // the Fake_ functions let the tests plug devices and look at their LEDs.
-// Cooler Master doesn't offer the SDK anymore, the declarations are the ones the provider was written against.
+// The header declares the functions without exporting them, so they're listed in a module definition like in the SDK.
 
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
+#include "SDKDLL.h"
+
+#include <cstring>
 #include <mutex>
 
 #include "../FakeExport.h"
 
 namespace
 {
-    const int MAX_LED_ROW = 8;
-    const int MAX_LED_COLUMN = 24;
-    const int DEVICE_COUNT = 32;
-
-    struct KEY_COLOR
-    {
-        unsigned char r;
-        unsigned char g;
-        unsigned char b;
-    };
-
-    struct COLOR_MATRIX
-    {
-        KEY_COLOR KeyColor[MAX_LED_ROW][MAX_LED_COLUMN];
-    };
+    const int DEVICE_COUNT = DEV_MM831 + 1;
 
     struct Device
     {
         bool isPlugged = false;
-        int layout = 0;
+        LAYOUT_KEYBOARD layout = LAYOUT_UNINIT;
         bool isControlled = false;
-        COLOR_MATRIX colors = {};
+        COLOR_MATRIX colors;
+
+        // the constructors of the SDK don't initialize the colors
+        Device() { std::memset(&colors, 0, sizeof(colors)); }
     };
 
     std::recursive_mutex _lock;
@@ -37,7 +33,7 @@ namespace
     int _uncontrolledWrites = 0;
     Device _devices[DEVICE_COUNT];
 
-    // the default device (-1) isn't a device of its own
+    // the default device isn't a device of its own
     Device *Find(int devIndex) { return (devIndex >= 0) && (devIndex < DEVICE_COUNT) ? &_devices[devIndex] : nullptr; }
 
     Device *FindPlugged(int devIndex)
@@ -49,27 +45,28 @@ namespace
 
 // ---------------------------------------------------------------- SDK
 
-FAKE_EXPORT int GetCM_SDK_DllVer()
+int GetCM_SDK_DllVer()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
     return _version;
 }
 
-FAKE_EXPORT bool IsDevicePlug(int devIndex)
+bool IsDevicePlug(DEVICE_INDEX devIndex)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
     return FindPlugged(devIndex) != nullptr;
 }
 
-FAKE_EXPORT int GetDeviceLayout(int devIndex)
+LAYOUT_KEYBOARD GetDeviceLayout(DEVICE_INDEX devIndex)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
 
     Device *device = FindPlugged(devIndex);
-    return device != nullptr ? device->layout : 0;
+    return device != nullptr ? device->layout : LAYOUT_UNINIT;
 }
 
-FAKE_EXPORT bool EnableLedControl(bool bEnable, int devIndex)
+// true lets the software control the LEDs, false the firmware
+bool EnableLedControl(bool bEnable, DEVICE_INDEX devIndex)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
 
@@ -80,15 +77,14 @@ FAKE_EXPORT bool EnableLedControl(bool bEnable, int devIndex)
     return true;
 }
 
-// the matrix is passed by value like in the SDK
-FAKE_EXPORT bool SetAllLedColor(COLOR_MATRIX colorMatrix, int devIndex)
+bool SetAllLedColor(COLOR_MATRIX colorMatrix, DEVICE_INDEX devIndex)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
 
     Device *device = FindPlugged(devIndex);
     if (device == nullptr) return false;
 
-    // the device shows its own effect while it isn't controlled
+    // the firmware shows its own effect while the software doesn't control the LEDs
     if (!device->isControlled)
     {
         _uncontrolledWrites++;
@@ -126,7 +122,7 @@ FAKE_EXPORT void Fake_Plug(int devIndex, int layout)
     if (device == nullptr) return;
 
     device->isPlugged = true;
-    device->layout = layout;
+    device->layout = static_cast<LAYOUT_KEYBOARD>(layout);
 }
 
 // unplugs the device, it loses its colors and the control
@@ -144,7 +140,7 @@ FAKE_EXPORT void Fake_ClearColors()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
     for (Device &device : _devices)
-        device.colors = {};
+        std::memset(&device.colors, 0, sizeof(device.colors));
 }
 
 // the number of LEDs of the device with the specified color

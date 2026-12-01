@@ -1,0 +1,7 @@
+LIBRARY CMSDK
+EXPORTS
+    GetCM_SDK_DllVer
+    IsDevicePlug
+    GetDeviceLayout
+    EnableLedControl
+    SetAllLedColor
