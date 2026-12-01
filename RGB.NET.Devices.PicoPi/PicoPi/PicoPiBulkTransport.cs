@@ -60,7 +60,7 @@ internal sealed class PicoPiBulkTransport : FirmwareTransport
     /// <exception cref="DllNotFoundException">libusb isn't available.</exception>
     internal static PicoPiBulkTransport Open(HidDevice hidDevice, TimeSpan timeout)
     {
-        UsbContext context = new();
+        UsbContext context = new GuardedUsbContext();
         IUsbDevice? bulkDevice = null;
         try
         {
