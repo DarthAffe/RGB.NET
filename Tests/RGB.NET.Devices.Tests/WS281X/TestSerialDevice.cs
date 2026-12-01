@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
+using System.Linq;
+using System.Text;
 using System.Threading;
 using RGB.NET.Devices.WS281X;
 
@@ -30,24 +33,15 @@ internal sealed class TestSerialPorts
 }
 
 /// <summary>
-/// A controller on a serial port that answers every command with a prompt, instead of a real one. It answers right when it receives a command.
+/// A device on a serial port, instead of a real one. It answers right when it receives something, a read waits up to its timeout for an answer.
 /// </summary>
-internal abstract class TestSerialDevice
+internal abstract class TestSerialDevice : IDisposable
 {
-    #region Constants
-
-    protected const byte PROMPT = (byte)'>';
-
-    #endregion
-
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
-    private readonly Queue<(byte Value, bool IsPrompt)> _output = new();
+    private readonly object _lock = new();
+    private readonly Queue<byte> _output = new();
     private Connection _connection;
-    private int _pendingPrompts;
-    private bool _isBooting;
-    private bool _isCheckSkipped;
 
     /// <summary>
     /// Gets or sets a value indicating whether the port exists. If it's unplugged the open connection fails.
@@ -59,7 +53,7 @@ internal abstract class TestSerialDevice
     } = true;
 
     /// <summary>
-    /// Gets or sets a value indicating whether the controller stopped answering.
+    /// Gets or sets a value indicating whether the device stopped answering.
     /// </summary>
     public bool IsHung
     {
@@ -68,14 +62,16 @@ internal abstract class TestSerialDevice
     }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the controller restarts when the port is opened. Its boot prompt arrives together with the first answer.
-    /// </summary>
-    public bool PromptsOnBoot { get; set; }
-
-    /// <summary>
     /// Gets a value indicating whether the port is open.
     /// </summary>
-    public bool IsOpen => Read(() => (_connection != null) && !_connection.IsDisposed);
+    public bool IsOpen
+    {
+        get
+        {
+            lock (_lock)
+                return (_connection != null) && !_connection.IsDisposed;
+        }
+    }
 
     /// <summary>
     /// Gets the number of times the port was opened.
@@ -85,17 +81,7 @@ internal abstract class TestSerialDevice
     /// <summary>
     /// Gets the baud rate the port was opened with.
     /// </summary>
-    public int BaudRate { get; private set; }
-
-    /// <summary>
-    /// Gets the timeout the port was opened with.
-    /// </summary>
-    public TimeSpan Timeout { get; private set; }
-
-    /// <summary>
-    /// Gets the number of commands sent before the prompt of the one before was read.
-    /// </summary>
-    public int ProtocolViolations { get { lock (_lock) return field; } private set; }
+    public int BaudRate { get { lock (_lock) return field; } private set; }
 
     #endregion
 
@@ -109,62 +95,49 @@ internal abstract class TestSerialDevice
 
             OpenCount++;
             BaudRate = baudRate;
-            Timeout = timeout;
 
             _output.Clear();
-            _pendingPrompts = 0;
-            _isBooting = PromptsOnBoot;
             OnOpened();
 
-            _connection = new Connection(this);
+            _connection = new Connection(this) { ReadTimeout = timeout };
             return _connection;
         }
     }
 
     /// <summary>
-    /// Resets the state of the protocol when the port is opened.
+    /// Restarts the device when the port is opened, like most Arduinos do. It's called under the lock.
     /// </summary>
     protected virtual void OnOpened() { }
 
     /// <summary>
-    /// Handles a received byte. It's called under the lock.
+    /// Handles received data. It's called under the lock and not while the device is hung.
     /// </summary>
-    protected abstract void Receive(byte value);
+    protected abstract void Receive(ReadOnlySpan<byte> data);
 
     /// <summary>
-    /// Counts a violation if the command starting now is sent before the last prompt was read.
+    /// Called under the lock before a read looks for answers.
     /// </summary>
-    protected void CheckPrompt()
+    protected virtual void OnReading() { }
+
+    /// <summary>
+    /// Called under the lock after a read took all answers.
+    /// </summary>
+    protected virtual void OnAnswersTaken() { }
+
+    /// <summary>
+    /// Sends the specified data to the host.
+    /// </summary>
+    protected void Answer(ReadOnlySpan<byte> data)
     {
-        // the boot prompt arrives right before the answer to the first command
-        if (_isCheckSkipped)
-        {
-            _isCheckSkipped = false;
-            return;
-        }
-
-        if (_pendingPrompts > 0)
-            ProtocolViolations++;
-    }
-
-    protected void Answer(params ReadOnlySpan<byte> data)
-    {
-        if (IsHung) return;
-
         foreach (byte value in data)
-            _output.Enqueue((value, false));
-    }
+            _output.Enqueue(value);
 
-    protected void Prompt()
-    {
-        if (IsHung) return;
-
-        _output.Enqueue((PROMPT, true));
-        _pendingPrompts++;
+        if (!data.IsEmpty)
+            Monitor.PulseAll(_lock);
     }
 
     /// <summary>
-    /// Runs the specified action under the lock, for reading the state of the protocol.
+    /// Runs the specified function under the lock, for reading the state of the device.
     /// </summary>
     protected T Read<T>(Func<T> read)
     {
@@ -183,23 +156,39 @@ internal abstract class TestSerialDevice
         lock (_lock)
         {
             Check(connection);
-
             _output.Clear();
-            _pendingPrompts = 0;
         }
     }
 
-    private byte ReadByte(Connection connection)
+    private int Read(Connection connection, Span<byte> buffer)
     {
+        long start = Stopwatch.GetTimestamp();
         lock (_lock)
         {
-            Check(connection);
-            if (!_output.TryDequeue(out (byte Value, bool IsPrompt) output)) throw new TimeoutException("The controller didn't answer.");
+            while (true)
+            {
+                Check(connection);
 
-            if (output.IsPrompt)
-                _pendingPrompts--;
+                if (!IsHung)
+                {
+                    OnReading();
+                    if (_output.Count > 0) break;
+                }
 
-            return output.Value;
+                TimeSpan remaining = connection.ReadTimeout - Stopwatch.GetElapsedTime(start);
+                if (remaining <= TimeSpan.Zero) throw new TimeoutException("The device didn't answer.");
+
+                Monitor.Wait(_lock, remaining);
+            }
+
+            int count = 0;
+            while ((count < buffer.Length) && _output.TryDequeue(out byte value))
+                buffer[count++] = value;
+
+            if (_output.Count == 0)
+                OnAnswersTaken();
+
+            return count;
         }
     }
 
@@ -208,20 +197,12 @@ internal abstract class TestSerialDevice
         lock (_lock)
         {
             Check(connection);
-
-            foreach (byte value in data)
-            {
-                if (_isBooting)
-                {
-                    _isBooting = false;
-                    _isCheckSkipped = true;
-                    Prompt();
-                }
-
-                Receive(value);
-            }
+            if (!IsHung)
+                Receive(data);
         }
     }
+
+    public virtual void Dispose() { }
 
     #endregion
 
@@ -233,32 +214,48 @@ internal abstract class TestSerialDevice
 
         public void DiscardInBuffer() => device.DiscardInBuffer(this);
 
-        public byte ReadByte() => device.ReadByte(this);
+        public int Read(Span<byte> buffer) => device.Read(this, buffer);
 
-        public void Write(byte[] buffer, int offset, int count) => device.Write(this, buffer.AsSpan(offset, count));
+        public void Write(ReadOnlySpan<byte> data) => device.Write(this, data);
 
         public void Dispose() => IsDisposed = true;
     }
 }
 
 /// <summary>
-/// An Arduino running the 'RGB.NET_Arduino' sketch.
+/// An Arduino running the 'RGB.NET_Arduino' sketch, its firmware is the protocol core of the sketch.
+/// It restarts when the port is opened, with all LEDs black.
 /// </summary>
 internal sealed class TestArduino : TestSerialDevice
 {
     #region Properties & Fields
 
+    private readonly FakeFirmware _firmware = new();
     private readonly List<byte[][]> _shows = [];
-    private readonly List<(int Channel, int Length)> _channelWrites = [];
-    private byte[][] _leds = [];
-    private int _channel;
-    private int _offset;
-    private int _remaining;
+    private int _seenShows;
+    private int _ignoredWrites;
+    private bool _isShowing;
+    private int _writesWhileShowing;
+    private volatile bool _breaksNextSet;
 
     /// <summary>
-    /// Gets or sets the number of LEDs of every channel, as configured in the sketch.
+    /// Gets or sets the number of LEDs of every channel, as configured in the sketch. It's used when the Arduino restarts.
     /// </summary>
     public int[] LedCounts { get; set; }
+
+    /// <summary>
+    /// Gets or sets the number of writes after the port was opened the Arduino misses, because it's still booting.
+    /// </summary>
+    public int WritesMissedWhileBooting { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether a color of the next SET arrives broken, so its CRC doesn't fit.
+    /// </summary>
+    public bool BreaksNextSet
+    {
+        get => _breaksNextSet;
+        set => _breaksNextSet = value;
+    }
 
     /// <summary>
     /// Gets the colors of all channels every time they were shown.
@@ -266,9 +263,10 @@ internal sealed class TestArduino : TestSerialDevice
     public byte[][][] Shows => Read(() => _shows.ToArray());
 
     /// <summary>
-    /// Gets the channel and the number of color bytes of every set command.
+    /// Gets the number of writes that arrived while the Arduino showed, before the host read the answer of SHOW.
+    /// The sketch can't receive then.
     /// </summary>
-    public (int Channel, int Length)[] ChannelWrites => Read(() => _channelWrites.ToArray());
+    public int WritesWhileShowing => Read(() => _writesWhileShowing);
 
     #endregion
 
@@ -277,7 +275,6 @@ internal sealed class TestArduino : TestSerialDevice
     public TestArduino(params int[] ledCounts)
     {
         this.LedCounts = ledCounts;
-        OnOpened();
     }
 
     #endregion
@@ -286,71 +283,105 @@ internal sealed class TestArduino : TestSerialDevice
 
     protected override void OnOpened()
     {
-        // the sketch starts with black LEDs
-        _leds = Array.ConvertAll(LedCounts, x => new byte[x * 3]);
-        _remaining = 0;
+        _firmware.Boot(LedCounts, [.. Enumerable.Range(0, LedCounts.Length).Select(x => 6 + x)]);
+        _seenShows = 0;
+        _ignoredWrites = WritesMissedWhileBooting;
+        _isShowing = false;
     }
 
-    protected override void Receive(byte value)
+    protected override void Receive(ReadOnlySpan<byte> data)
     {
-        if (_remaining > 0)
-        {
-            _leds[_channel - 1][_offset++] = value;
-            if (--_remaining == 0)
-            {
-                _channelWrites.Add((_channel, _offset));
-                Prompt();
-            }
+        if (_isShowing)
+            _writesWhileShowing++;
 
+        if (_ignoredWrites > 0)
+        {
+            _ignoredWrites--;
             return;
         }
 
-        CheckPrompt();
-
-        int channel = value >> 4;
-        int command = value & 0x0F;
-        if (channel == 0)
+        if (_breaksNextSet && (data.Length > 10) && (data[3] == 0x02))
         {
-            switch (command)
-            {
-                case 0x01:
-                    Answer((byte)LedCounts.Length);
-                    Prompt();
-                    break;
-
-                case 0x02:
-                    _shows.Add(Array.ConvertAll(_leds, x => (byte[])x.Clone()));
-                    Prompt();
-                    break;
-
-                case 0x0F:
-                    Prompt();
-                    break;
-            }
+            _breaksNextSet = false;
+            byte[] broken = data.ToArray();
+            broken[^2] ^= 0xFF;
+            _firmware.Feed(broken);
         }
-        else if (channel <= LedCounts.Length)
+        else
+            _firmware.Feed(data);
+
+        int showCount = _firmware.ShowCount;
+        for (; _seenShows < showCount; _seenShows++)
         {
-            switch (command)
+            byte[] colors = _firmware.GetShow(_seenShows);
+
+            byte[][] channels = new byte[LedCounts.Length][];
+            int offset = 0;
+            for (int i = 0; i < channels.Length; i++)
             {
-                case 0x01:
-                    Answer((byte)LedCounts[channel - 1]);
-                    Prompt();
-                    break;
-
-                case 0x02:
-                    _channel = channel;
-                    _offset = 0;
-                    _remaining = LedCounts[channel - 1] * 3;
-                    if (_remaining == 0)
-                    {
-                        _channelWrites.Add((channel, 0));
-                        Prompt();
-                    }
-
-                    break;
+                channels[i] = colors[offset..(offset + (LedCounts[i] * 3))];
+                offset += LedCounts[i] * 3;
             }
+
+            _shows.Add(channels);
+            _isShowing = true;
         }
+
+        Answer(_firmware.TakeAnswers());
     }
+
+    // the host read the answer of SHOW, so the Arduino is done
+    protected override void OnAnswersTaken() => _isShowing = false;
+
+    public override void Dispose() => _firmware.Dispose();
+
+    #endregion
+}
+
+/// <summary>
+/// An Arduino running the sketch of v1. It answers the version command, and everything else it knows, with its prompt.
+/// </summary>
+internal sealed class TestV1Arduino : TestSerialDevice
+{
+    #region Constants
+
+    private const byte VERSION_COMMAND = 0x0F;
+    private const byte PROMPT = (byte)'>';
+
+    #endregion
+
+    #region Methods
+
+    // the sketch prompts when it booted
+    protected override void OnOpened() => Answer([PROMPT]);
+
+    protected override void Receive(ReadOnlySpan<byte> data)
+    {
+        foreach (byte value in data)
+            if (value == VERSION_COMMAND)
+                Answer([PROMPT]);
+    }
+
+    #endregion
+}
+
+/// <summary>
+/// A device that keeps sending something else, like a GPS receiver on a serial port.
+/// </summary>
+internal sealed class TestChattyDevice : TestSerialDevice
+{
+    #region Constants
+
+    // a SYNC in it now and then
+    private static readonly byte[] SENTENCE = [.. Encoding.ASCII.GetBytes("$GPGGA,123519,4807.038,N,01131.000,E*47\r\n"), 0xA5, 0x02];
+
+    #endregion
+
+    #region Methods
+
+    protected override void Receive(ReadOnlySpan<byte> data) { }
+
+    protected override void OnReading() => Answer(SENTENCE);
 
     #endregion
 }

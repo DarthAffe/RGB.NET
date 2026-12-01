@@ -18,17 +18,16 @@ internal interface ISerialConnection : IDisposable
     void DiscardInBuffer();
 
     /// <summary>
-    /// Reads a single byte.
+    /// Reads the received data, waiting until some arrives.
     /// </summary>
-    /// <returns>The byte read.</returns>
-    /// <exception cref="TimeoutException">No byte was received within <see cref="ReadTimeout"/>.</exception>
-    byte ReadByte();
+    /// <param name="buffer">The buffer the data is read into.</param>
+    /// <returns>The number of bytes read.</returns>
+    /// <exception cref="TimeoutException">Nothing was received within <see cref="ReadTimeout"/>.</exception>
+    int Read(Span<byte> buffer);
 
     /// <summary>
     /// Writes the specified data.
     /// </summary>
-    /// <param name="buffer">The buffer containing the data.</param>
-    /// <param name="offset">The offset of the data in the buffer.</param>
-    /// <param name="count">The number of bytes to write.</param>
-    void Write(byte[] buffer, int offset, int count);
+    /// <param name="data">The data.</param>
+    void Write(ReadOnlySpan<byte> data);
 }

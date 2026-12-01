@@ -85,3 +85,22 @@ jobs:
         cmake --build build/firmware
     - name: Test
       run: ctest --test-dir build/firmware --output-on-failure
+
+  # the Arduino sketch, for a board with a USB-serial chip and one with native USB
+  sketch:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        board: [ 'arduino:avr:uno', 'arduino:avr:leonardo' ]
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup Arduino CLI
+      uses: arduino/setup-arduino-cli@v2
+    - name: Install the core and FastLED
+      run: |
+        arduino-cli core update-index
+        arduino-cli core install arduino:avr
+        arduino-cli lib install "FastLED@3.10.3"
+    - name: Compile
+      run: arduino-cli compile --fqbn ${{ matrix.board }} --warnings all RGB.NET.Devices.WS281X/Sketches/RGB.NET_Arduino

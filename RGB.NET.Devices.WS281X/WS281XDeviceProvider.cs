@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.HID;
 
 namespace RGB.NET.Devices.WS281X;
 
@@ -18,7 +19,8 @@ namespace RGB.NET.Devices.WS281X;
 /// Represents a device provider responsible for WS2812B- and WS2811-LED-stripes attached to controllers running one of the sketches of this package.
 /// </summary>
 /// <remarks>
-/// The controllers are configured in <see cref="WS281XDeviceProviderOptions.DeviceDefinitions"/> and checked every <see cref="DeviceWatchOptions.PollInterval"/>.
+/// The controllers are configured in <see cref="WS281XDeviceProviderOptions.DeviceDefinitions"/>.
+/// The ones that aren't connected are checked when devices are plugged in or out, after a controller lost its connection and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>.
 /// Every channel of a controller is a device. The devices of a controller share its update loop, the controllers don't hold up each other.
 /// </remarks>
 // ReSharper disable once InconsistentNaming
@@ -31,6 +33,9 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
 
     // the controllers that are logged until they answer again
     private readonly HashSet<int> _unreachable = [];
+    private readonly HashSet<int> _outdated = [];
+
+    private volatile DeviceChangeWatcher<WS281XDeviceDescriptor>? _watcher;
 
     #endregion
 
@@ -51,7 +56,7 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
     internal WS281XDeviceProvider(WS281XDeviceProviderOptions? options, ILoggerFactory? loggerFactory, SerialConnector? serialConnector)
         : base("WS281X", options ?? new WS281XDeviceProviderOptions(), loggerFactory)
     {
-        WS281XControllerContext context = new(Name, Logger, Options.ConnectTimeout, Options.RequestTimeout, serialConnector ?? SerialPortConnection.Open);
+        WS281XControllerContext context = new(Name, Logger, Options.ConnectTimeout, Options.RequestTimeout, serialConnector ?? SerialPortConnection.Open, () => _watcher?.RequestSnapshot());
         _controllers = [.. Options.DeviceDefinitions.Select((x, i) => x.CreateController(i, context))];
     }
 
@@ -71,13 +76,19 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
         await Task.WhenAll(_controllers.Select(x => x.DisconnectAsync().AsTask())).ConfigureAwait(false);
 
         lock (_lock)
+        {
             _unreachable.Clear();
+            _outdated.Clear();
+        }
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// The channels are only known once a controller answered, so the controllers are scanned in every snapshot. A connected one isn't asked again.
+    /// A port that stays silent is only opened again when something changed, opening it restarts most Arduinos.
+    /// </remarks>
     protected override IDeviceWatcher<WS281XDeviceDescriptor> CreateWatcher()
-        // the channels are only known once a controller answered, so the controllers are scanned in every poll
-        => new PollingWatcher<WS281XDeviceDescriptor>(EnumerateAsync, Options.Watch.PollInterval, Options.TimeProvider);
+        => _watcher = new DeviceChangeWatcher<WS281XDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
 
     private async ValueTask<ImmutableArray<WS281XDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
@@ -109,9 +120,27 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
             WS281XScan scan = await controller.ScanAsync(cancellationToken).ConfigureAwait(false);
 
             lock (_lock)
+            {
                 _unreachable.Remove(controller.Index);
+                _outdated.Remove(controller.Index);
+            }
 
             return scan;
+        }
+        catch (OutdatedFirmwareException ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            bool isNew;
+            lock (_lock)
+            {
+                // it answers, so it's logged again if it stops answering
+                _unreachable.Remove(controller.Index);
+                isNew = _outdated.Add(controller.Index);
+            }
+
+            if (isNew)
+                Logger.OutdatedFirmware(Name, controller.Definition.Address, ex.ProtocolVersion);
+
+            return null;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {

@@ -69,7 +69,7 @@ internal abstract class WS281XController
     internal virtual void ConfigureLoop(DeviceUpdateLoop loop) { }
 
     /// <summary>
-    /// Called on the update loop after a pass that wrote at least one channel.
+    /// Called on the update loop after a pass that wrote at least one channel, a heartbeat counts.
     /// </summary>
     /// <returns>The result for the channels written in the pass.</returns>
     internal virtual UpdateResult OnUpdatePassCompleted() => UpdateResult.Ok;
@@ -113,5 +113,6 @@ internal delegate ISerialConnection SerialConnector(string port, int baudRate, T
 /// <param name="ConnectTimeout">The time a serial controller may take to answer after its port was opened.</param>
 /// <param name="RequestTimeout">The time a controller may take to answer a request.</param>
 /// <param name="SerialConnector">The function opening serial ports.</param>
+/// <param name="ConnectionLost">Called when a controller lost its connection, so it's scanned again. It must not block.</param>
 // ReSharper disable once InconsistentNaming
-internal sealed record WS281XControllerContext(string Provider, ILogger Logger, TimeSpan ConnectTimeout, TimeSpan RequestTimeout, SerialConnector SerialConnector);
+internal sealed record WS281XControllerContext(string Provider, ILogger Logger, TimeSpan ConnectTimeout, TimeSpan RequestTimeout, SerialConnector SerialConnector, Action ConnectionLost);

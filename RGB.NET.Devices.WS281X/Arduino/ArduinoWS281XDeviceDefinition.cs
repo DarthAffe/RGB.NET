@@ -12,11 +12,21 @@ namespace RGB.NET.Devices.WS281X.Arduino;
 /// </summary>
 /// <remarks>
 /// Every channel with at least one LED is loaded as a device. The channels and their LEDs are read from the controller.
+/// The sketch has to be the one that comes with this version, an older one is reported and not used.
 /// </remarks>
 /// <param name="port">The name of the serial port to connect to, for example "COM3" or "/dev/ttyUSB0".</param>
-/// <param name="baudRate">The baud rate set in the sketch.</param>
-public sealed class ArduinoWS281XDeviceDefinition(string port, int baudRate = 115200) : WS281XDeviceDefinition
+/// <param name="baudRate">The baud rate set in the sketch. Boards with native USB, like the Leonardo, ignore it.</param>
+public sealed class ArduinoWS281XDeviceDefinition(string port, int baudRate = ArduinoWS281XDeviceDefinition.DEFAULT_BAUD_RATE) : WS281XDeviceDefinition
 {
+    #region Constants
+
+    /// <summary>
+    /// The baud rate the sketch uses by default.
+    /// </summary>
+    public const int DEFAULT_BAUD_RATE = 500000;
+
+    #endregion
+
     #region Properties & Fields
 
     /// <summary>

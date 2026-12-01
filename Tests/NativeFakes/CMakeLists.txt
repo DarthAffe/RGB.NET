@@ -1,10 +1,12 @@
 # The fakes of the native vendor SDKs, built against their official headers. RGB.NET.Devices.Tests builds them into its output.
 cmake_minimum_required(VERSION 3.15)
-project(RGBNetNativeFakes LANGUAGES CXX)
+project(RGBNetNativeFakes LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_VISIBILITY_PRESET hidden)
 
 # no runtime has to be installed next to the fakes
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
@@ -28,9 +30,14 @@ function(add_fake name)
 
     # unique symbols would keep the fake loaded, the tests of SDKs without a disconnect check that it's unloaded
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-        target_compile_options(${name} PRIVATE -fno-gnu-unique)
+        target_compile_options(${name} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-gnu-unique>)
     endif()
 endfunction()
+
+# the protocol core of the firmware, the WS281X tests talk to it like to an Arduino
+set(PROTOCOL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../RGB.NET.Devices.WS281X/Sketches/RGB.NET_Arduino")
+add_fake(rgbnet_firmware Firmware/FakeFirmware.cpp "${PROTOCOL_DIR}/rgbnet_protocol.c")
+target_include_directories(rgbnet_firmware PRIVATE "${PROTOCOL_DIR}")
 
 add_fake(iCUESDK Corsair/FakeICUESDK.cpp)
 target_include_directories(iCUESDK PRIVATE Corsair/include)

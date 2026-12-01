@@ -17,7 +17,7 @@ public class WS281XContractTest : ProviderContractTest
 }
 
 /// <summary>
-/// An Arduino with one stripe. Unplugging it is noticed by the heartbeat, plugging it in by the poll.
+/// An Arduino with one stripe, running the protocol core of the sketch. Unplugging it is noticed by the heartbeat, plugging it in by the change of the devices.
 /// </summary>
 internal sealed class WS281XFixture : ProviderFixture
 {
@@ -30,6 +30,7 @@ internal sealed class WS281XFixture : ProviderFixture
     #region Properties & Fields
 
     private readonly FakeTimeProvider _time = new();
+    private readonly TestHidDeviceList _devices = new();
     private readonly TestArduino _arduino = new(3);
     private readonly WS281XDeviceProvider _provider;
     private int _seenShows;
@@ -50,8 +51,10 @@ internal sealed class WS281XFixture : ProviderFixture
         _provider = new WS281XDeviceProvider(new WS281XDeviceProviderOptions
                                              {
                                                  DeviceDefinitions = [new ArduinoWS281XDeviceDefinition(PORT)],
+                                                 ConnectTimeout = TimeSpan.FromMilliseconds(500),
+                                                 RequestTimeout = TimeSpan.FromMilliseconds(500),
                                                  TimeProvider = _time,
-                                                 Watch = { PollInterval = TimeSpan.FromSeconds(2), Debounce = TimeSpan.Zero },
+                                                 Watch = { Debounce = TimeSpan.Zero },
                                                  SessionRetry = { Enabled = false }
                                              }, null, ports.Open);
     }
@@ -65,12 +68,14 @@ internal sealed class WS281XFixture : ProviderFixture
     public override Task UnplugAsync()
     {
         _arduino.IsPluggedIn = false;
+        _devices.RaiseChanged();
         return Task.CompletedTask;
     }
 
     public override Task PlugAsync()
     {
         _arduino.IsPluggedIn = true;
+        _devices.RaiseChanged();
         return Task.CompletedTask;
     }
 
@@ -89,6 +94,13 @@ internal sealed class WS281XFixture : ProviderFixture
 
     public override bool HasReceived(IRGBDevice device)
         => _arduino.Shows.Skip(_seenShows).Any(show => (show[0].Length == (device.Leds.Count * 3)) && show[0].Chunk(3).All(x => x is [255, 0, 0]));
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        _devices.Dispose();
+        _arduino.Dispose();
+    }
 
     #endregion
 }

@@ -65,14 +65,15 @@ internal sealed class SerialPortConnection : ISerialConnection
     public void DiscardInBuffer() => _serialPort.DiscardInBuffer();
 
     /// <inheritdoc />
-    public byte ReadByte()
+    public int Read(Span<byte> buffer)
     {
-        int value = _serialPort.ReadByte();
-        return value >= 0 ? (byte)value : throw new EndOfStreamException("The serial port was closed.");
+        // the stream of the port waits with the timeouts of the port
+        int read = _serialPort.BaseStream.Read(buffer);
+        return read > 0 ? read : throw new EndOfStreamException("The serial port was closed.");
     }
 
     /// <inheritdoc />
-    public void Write(byte[] buffer, int offset, int count) => _serialPort.Write(buffer, offset, count);
+    public void Write(ReadOnlySpan<byte> data) => _serialPort.BaseStream.Write(data);
 
     /// <inheritdoc />
     public void Dispose() => _serialPort.Dispose();

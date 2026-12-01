@@ -1,5 +1,7 @@
+using System;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.WS281X.Protocol;
 
 namespace RGB.NET.Devices.WS281X.Arduino;
 
@@ -12,8 +14,8 @@ internal sealed class ArduinoUpdateQueue : UpdateQueue<int>
 
     private readonly ArduinoController _controller;
 
-    // the set command followed by the colors of all LEDs of the channel, the controller reads exactly that many
-    private readonly byte[] _command;
+    // the SET of all LEDs of the channel, the colors are changed in place
+    private readonly byte[] _frame;
 
     #endregion
 
@@ -24,15 +26,14 @@ internal sealed class ArduinoUpdateQueue : UpdateQueue<int>
     /// </summary>
     /// <param name="loop">The loop writing this queue.</param>
     /// <param name="controller">The controller of the channel.</param>
-    /// <param name="channel">The channel.</param>
+    /// <param name="channel">The channel, numbered from 1.</param>
     /// <param name="ledCount">The number of LEDs on the channel.</param>
     internal ArduinoUpdateQueue(DeviceUpdateLoop loop, ArduinoController controller, int channel, int ledCount)
         : base(loop)
     {
         this._controller = controller;
 
-        _command = new byte[1 + (ledCount * 3)];
-        _command[0] = ArduinoController.GetCommand(channel, ArduinoController.UPDATE_COMMAND);
+        _frame = FirmwareProtocol.CreateSet(channel - 1, 0, ledCount);
     }
 
     #endregion
@@ -45,15 +46,17 @@ internal sealed class ArduinoUpdateQueue : UpdateQueue<int>
         // only heartbeats come without changes
         if (batch.Changed.IsEmpty) return _controller.Ping();
 
+        Span<byte> colors = FirmwareProtocol.GetColors(_frame);
         foreach (LedUpdate<int> update in batch.Changed)
         {
-            int offset = 1 + (update.Key * 3);
-            _command[offset] = update.Color.R8;
-            _command[offset + 1] = update.Color.G8;
-            _command[offset + 2] = update.Color.B8;
+            int offset = update.Key * 3;
+            colors[offset] = update.Color.R8;
+            colors[offset + 1] = update.Color.G8;
+            colors[offset + 2] = update.Color.B8;
         }
 
-        return _controller.SendChannel(_command);
+        FirmwareProtocol.Seal(_frame);
+        return _controller.SendColors(_frame);
     }
 
     #endregion

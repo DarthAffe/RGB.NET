@@ -16,13 +16,15 @@ public sealed class WS281XDeviceProviderOptions : RGBDeviceProviderOptions
     /// Gets or sets the controllers the provider loads. They aren't discovered, every controller needs a definition.
     /// </summary>
     /// <remarks>
-    /// The controllers are checked every <see cref="DeviceWatchOptions.PollInterval"/>, so controllers that are plugged in or switched on later are found.
+    /// Controllers that aren't connected are checked when devices are plugged in or out and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>,
+    /// so controllers that are plugged in or switched on later are found.
     /// </remarks>
     public List<WS281XDeviceDefinition> DeviceDefinitions { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the time a serial controller may take to answer after its port was opened.
     /// Most Arduinos restart when the port is opened, so it includes the time they need to boot.
+    /// A device that doesn't answer within it, or keeps sending something else, isn't a controller.
     /// </summary>
     public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(5);
 

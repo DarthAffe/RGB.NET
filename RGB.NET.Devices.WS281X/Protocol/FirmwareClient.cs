@@ -30,10 +30,14 @@ internal sealed class FirmwareClient : IDisposable
     #region Properties & Fields
 
     private readonly FirmwareTransport _transport;
-    private readonly TimeSpan _timeout;
     private readonly FrameDecoder _decoder = new();
     private readonly Queue<byte> _pending = new();
     private readonly byte[] _readBuffer = new byte[256];
+
+    /// <summary>
+    /// Gets or sets the time the firmware may take to answer all requests that are awaited, no matter how much else it sends.
+    /// </summary>
+    internal TimeSpan Timeout { get; set; }
 
     #endregion
 
@@ -47,7 +51,7 @@ internal sealed class FirmwareClient : IDisposable
     internal FirmwareClient(FirmwareTransport transport, TimeSpan timeout)
     {
         this._transport = transport;
-        this._timeout = timeout;
+        this.Timeout = timeout;
     }
 
     #endregion
@@ -150,7 +154,7 @@ internal sealed class FirmwareClient : IDisposable
                 }
 
                 // a device that keeps sending something else doesn't hold the caller up
-                if (Stopwatch.GetElapsedTime(start) > _timeout) throw new TimeoutException("The firmware didn't answer in time.");
+                if (Stopwatch.GetElapsedTime(start) > Timeout) throw new TimeoutException("The firmware didn't answer in time.");
 
                 int read = _transport.Read(_readBuffer);
                 _decoder.Feed(_readBuffer.AsSpan(0, read));
