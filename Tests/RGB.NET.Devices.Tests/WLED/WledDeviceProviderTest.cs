@@ -13,8 +13,8 @@ public class WledDeviceProviderTest
 {
     #region Constants
 
-    private const string ADDRESS = "127.0.0.1";
-
+    // a device that is switched off doesn't answer, Windows refuses the closed port only after seconds
+    private static readonly TimeSpan REQUEST_TIMEOUT = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan WAIT_TIMEOUT = TimeSpan.FromSeconds(5);
@@ -27,19 +27,20 @@ public class WledDeviceProviderTest
         => new()
            {
                DeviceDefinitions = [.. definitions],
+               RequestTimeout = REQUEST_TIMEOUT,
                TimeProvider = time,
                Watch = { PollInterval = POLL_INTERVAL, Debounce = TimeSpan.Zero },
                SessionRetry = { Enabled = false }
            };
 
-    private static WledDeviceProviderOptions Options(FakeTimeProvider time, params string[] addresses)
-        => Options(time, [.. addresses.Select(x => new WledDeviceDefinition(x))]);
+    private static WledDeviceProviderOptions Options(FakeTimeProvider time, params TestWled[] devices)
+        => Options(time, [.. devices.Select(x => new WledDeviceDefinition(x.Address))]);
 
-    private static TestWledNetwork Network(TestWled wled, string address = ADDRESS)
+    private static async Task<TestWled> SwitchedOffAsync()
     {
-        TestWledNetwork network = new();
-        network.Devices[address] = wled;
-        return network;
+        TestWled wled = new();
+        await wled.UnplugAsync();
+        return wled;
     }
 
     // the fake time is moved on while waiting, so polls and heartbeats happen
@@ -106,9 +107,8 @@ public class WledDeviceProviderTest
     [TestMethod]
     public async Task TheDevicesAreLoadedFromTheirInfo()
     {
-        using TestWled wled = new() { MacAddress = "A1:B2:C3:D4:E5:F6" };
-        using TestWledNetwork network = Network(wled);
-        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), ADDRESS), null, network);
+        await using TestWled wled = new() { MacAddress = "A1:B2:C3:D4:E5:F6" };
+        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), wled));
 
         ProviderStartResult result = await provider.StartAsync();
 
@@ -117,7 +117,7 @@ public class WledDeviceProviderTest
         Assert.AreEqual("WLED:mac:a1b2c3d4e5f6", device.Id.ToString());
         Assert.AreEqual(RGBDeviceType.LedStripe, device.DeviceInfo.DeviceType);
         Assert.AreEqual("WLED Desk", device.DeviceInfo.DeviceName);
-        Assert.AreEqual(ADDRESS, ((WledRGBDeviceInfo)device.DeviceInfo).Address);
+        Assert.AreEqual(wled.Address, ((WledRGBDeviceInfo)device.DeviceInfo).Address);
         Assert.AreEqual("a1b2c3d4e5f6", ((WledRGBDeviceInfo)device.DeviceInfo).MacAddress);
         CollectionAssert.AreEqual(new[] { LedId.LedStripe1, LedId.LedStripe2, LedId.LedStripe3 }, device.Leds.Select(x => x.Id).ToArray());
     }
@@ -125,9 +125,8 @@ public class WledDeviceProviderTest
     [TestMethod]
     public async Task TheDefinitionOverridesTheNames()
     {
-        using TestWled wled = new();
-        using TestWledNetwork network = Network(wled);
-        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), new WledDeviceDefinition(ADDRESS, "Vendor", "Shelf")), null, network);
+        await using TestWled wled = new();
+        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), new WledDeviceDefinition(wled.Address, "Vendor", "Shelf")));
 
         ProviderStartResult result = await provider.StartAsync();
 
@@ -140,23 +139,25 @@ public class WledDeviceProviderTest
     [TestMethod]
     public async Task TheOptionsAreCopied()
     {
-        using TestWled wled = new();
-        using TestWledNetwork network = Network(wled);
-        WledDeviceProviderOptions options = Options(new FakeTimeProvider(), ADDRESS);
-        await using WledDeviceProvider provider = new(options, null, network);
+        await using TestWled wled = new();
+        await using TestWled added = new();
+        WledDeviceProviderOptions options = Options(new FakeTimeProvider(), wled);
+        await using WledDeviceProvider provider = new(options);
 
-        options.DeviceDefinitions.Add(new WledDeviceDefinition("127.0.0.2"));
+        options.DeviceDefinitions.Add(new WledDeviceDefinition(added.Address));
         await provider.StartAsync();
 
-        Assert.AreEqual(1, network.RequestCount);
+        Assert.AreEqual(1, wled.RequestCount);
+        Assert.AreEqual(0, added.RequestCount);
     }
 
     [TestMethod]
     public async Task DevicesThatDontAnswerAreSkipped()
     {
-        using TestWled wled = new();
-        using TestWledNetwork network = Network(wled);
-        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), "127.0.0.2", ADDRESS, "127.0.0.3"), null, network);
+        await using TestWled before = await SwitchedOffAsync();
+        await using TestWled wled = new();
+        await using TestWled after = await SwitchedOffAsync();
+        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), before, wled, after));
 
         ProviderStartResult result = await provider.StartAsync();
 
@@ -167,22 +168,21 @@ public class WledDeviceProviderTest
     [TestMethod]
     public async Task ADeviceConfiguredTwiceIsLoadedOnce()
     {
-        using TestWled wled = new();
-        using TestWledNetwork network = Network(wled);
-        network.Devices["127.0.0.1:8080"] = wled;
-        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), ADDRESS, "127.0.0.1:8080"), null, network);
+        await using TestWled wled = new();
+        // the same device at another address, like its host name next to its IP, tells the same MAC address
+        await using TestWled again = new();
+        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), wled, again));
 
         ProviderStartResult result = await provider.StartAsync();
 
-        Assert.AreEqual(ADDRESS, ((WledRGBDeviceInfo)result.Devices.Single().DeviceInfo).Address);
+        Assert.AreEqual(wled.Address, ((WledRGBDeviceInfo)result.Devices.Single().DeviceInfo).Address);
     }
 
     [TestMethod]
     public async Task TheColorsAreSentAsOneDrgbPacket()
     {
-        using TestWled wled = new();
-        using TestWledNetwork network = Network(wled);
-        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), ADDRESS), null, network);
+        await using TestWled wled = new();
+        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), wled));
         await using RGBSurface surface = new();
         await surface.AddProviderAsync(provider);
 
@@ -196,9 +196,8 @@ public class WledDeviceProviderTest
     [TestMethod]
     public async Task LongStripsAreSplitIntoDnrgbPackets()
     {
-        using TestWled wled = new() { LedCount = 1000 };
-        using TestWledNetwork network = Network(wled);
-        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), ADDRESS), null, network);
+        await using TestWled wled = new() { LedCount = 1000 };
+        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), wled));
         await using RGBSurface surface = new();
         await surface.AddProviderAsync(provider);
 
@@ -228,10 +227,9 @@ public class WledDeviceProviderTest
     [TestMethod]
     public async Task AHeartbeatKeepsWledInRealtimeMode()
     {
-        using TestWled wled = new();
-        using TestWledNetwork network = Network(wled);
+        await using TestWled wled = new();
         FakeTimeProvider time = new();
-        await using WledDeviceProvider provider = new(Options(time, ADDRESS), null, network);
+        await using WledDeviceProvider provider = new(Options(time, wled));
         await using RGBSurface surface = new();
         await surface.AddProviderAsync(provider);
 
@@ -246,11 +244,9 @@ public class WledDeviceProviderTest
     [TestMethod]
     public async Task ADeviceIsSentToItsNewPort()
     {
-        using TestWled wled = new();
-        using TestWled moved = new();
-        using TestWledNetwork network = Network(wled);
+        await using TestWled wled = new();
         FakeTimeProvider time = new();
-        await using WledDeviceProvider provider = new(Options(time, ADDRESS), null, network);
+        await using WledDeviceProvider provider = new(Options(time, wled));
         await using RGBSurface surface = new();
         await surface.AddProviderAsync(provider);
 
@@ -258,24 +254,23 @@ public class WledDeviceProviderTest
         SetColors(surface, device, Rgb(1, 0, 0));
         await wled.ReceiveAsync();
 
-        // the same device answers with another port, the poll after the next one starts once the next one picked it up
-        int requests = network.RequestCount;
-        network.Devices[ADDRESS] = moved;
-        await WaitUntilAsync(() => network.RequestCount > (requests + 1), time, POLL_INTERVAL);
+        // the device answers with another port, the poll after the next one starts once the next one picked it up
+        int requests = wled.RequestCount;
+        wled.MoveUdpPort();
+        await WaitUntilAsync(() => wled.RequestCount > (requests + 1), time, POLL_INTERVAL);
 
         // heartbeats of the old colors can arrive first
         SetColors(surface, device, Rgb(0, 0, 1));
 
-        CollectionAssert.AreEqual(new byte[] { 2, 2, 0, 0, 255, 0, 0, 255, 0, 0, 255 }, await moved.ReceiveAsync(x => x[4] == 255));
+        CollectionAssert.AreEqual(new byte[] { 2, 2, 0, 0, 255, 0, 0, 255, 0, 0, 255 }, await wled.ReceiveAsync(x => x[4] == 255));
         Assert.AreSame(device, provider.Devices.Single());
     }
 
     [TestMethod]
     public async Task TheControlCanBeHandedOver()
     {
-        using TestWled wled = new();
-        using TestWledNetwork network = Network(wled);
-        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), ADDRESS), null, network);
+        await using TestWled wled = new();
+        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), wled));
 
         IRGBDevice device = (await provider.StartAsync()).Devices.Single();
 

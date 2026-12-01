@@ -1,19 +1,17 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Net;
-using System.Net.Http;
 using System.Net.Sockets;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Http;
 
 namespace RGB.NET.Devices.Tests.WLED;
 
 /// <summary>
-/// A WLED device answering the info request and receiving the realtime packets on a loopback port, instead of a real device.
+/// A WLED device on loopback ports, instead of a real one. Its web server answers the info request, the realtime packets are received on its UDP port.
 /// </summary>
-internal sealed class TestWled : IDisposable
+internal sealed class TestWled : IAsyncDisposable
 {
     #region Constants
 
@@ -23,7 +21,14 @@ internal sealed class TestWled : IDisposable
 
     #region Properties & Fields
 
-    private readonly UdpClient _udp = new(new IPEndPoint(IPAddress.Loopback, 0));
+    private volatile UdpClient _udp = new(new IPEndPoint(IPAddress.Loopback, 0));
+    private LocalHttpServer _server;
+    private readonly int _httpPort;
+
+    /// <summary>
+    /// Gets the address of the device, as it's configured in the definition.
+    /// </summary>
+    public string Address { get; }
 
     /// <summary>
     /// Gets the port the realtime packets are received on.
@@ -46,18 +51,64 @@ internal sealed class TestWled : IDisposable
     public int LedCount { get; set; } = 3;
 
     /// <summary>
-    /// Gets or sets a value indicating whether the device answers.
+    /// Gets the number of info requests.
     /// </summary>
-    public bool IsReachable { get; set; } = true;
+    public int RequestCount => _requestCount;
+    private int _requestCount;
+
+    #endregion
+
+    #region Constructors
+
+    public TestWled()
+    {
+        _server = LocalHttpServer.Start(HandleAsync);
+        _httpPort = _server.Port;
+        Address = _server.Authority;
+    }
 
     #endregion
 
     #region Methods
 
     /// <summary>
+    /// Switches the device off, its address doesn't answer anymore.
+    /// </summary>
+    public async Task UnplugAsync()
+    {
+        LocalHttpServer server = Interlocked.Exchange(ref _server, null);
+        if (server != null)
+            await server.DisposeAsync();
+    }
+
+    /// <summary>
+    /// Switches the device on again, at the same address.
+    /// </summary>
+    public void Plug() => _server ??= LocalHttpServer.Start(HandleAsync, _httpPort);
+
+    /// <summary>
+    /// Changes the UDP port of the device, like a changed setting in WLED.
+    /// </summary>
+    public void MoveUdpPort() => Interlocked.Exchange(ref _udp, new UdpClient(new IPEndPoint(IPAddress.Loopback, 0))).Dispose();
+
+    private async Task HandleAsync(HttpContext context)
+    {
+        Interlocked.Increment(ref _requestCount);
+
+        if (context.Request.Path != "/json/info")
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+
+        context.Response.ContentType = "application/json";
+        await context.Response.WriteAsync(GetInfo());
+    }
+
+    /// <summary>
     /// Gets the answer of the info endpoint, with some of the fields the provider doesn't read.
     /// </summary>
-    public string GetInfo()
+    private string GetInfo()
         => $$$"""{"ver":"0.15.0","vid":2412100,"leds":{"count":{{{LedCount}}},"pwr":0,"fps":0,"maxseg":32,"seglc":[1]},"str":false,"name":"{{{Name}}}","udpport":{{{Port}}},"live":false,"brand":"WLED","product":"FOSS","mac":"{{{MacAddress}}}","ip":"127.0.0.1","wifi":{"rssi":-50}}""";
 
     /// <summary>
@@ -99,41 +150,10 @@ internal sealed class TestWled : IDisposable
         return [.. packets];
     }
 
-    public void Dispose() => _udp.Dispose();
-
-    #endregion
-}
-
-/// <summary>
-/// The network the provider sends its info requests to, the devices are found by the authority of the request.
-/// </summary>
-internal sealed class TestWledNetwork : HttpMessageHandler
-{
-    #region Properties & Fields
-
-    /// <summary>
-    /// Gets the devices by the host and port they answer on.
-    /// </summary>
-    public ConcurrentDictionary<string, TestWled> Devices { get; } = new();
-
-    /// <summary>
-    /// Gets the number of info requests.
-    /// </summary>
-    public int RequestCount => _requestCount;
-    private int _requestCount;
-
-    #endregion
-
-    #region Methods
-
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    public async ValueTask DisposeAsync()
     {
-        Interlocked.Increment(ref _requestCount);
-
-        if (!Devices.TryGetValue(request.RequestUri!.Authority, out TestWled device) || !device.IsReachable) throw new HttpRequestException("The device isn't reachable.");
-        if (request.RequestUri.AbsolutePath != "/json/info") return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
-
-        return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(device.GetInfo(), Encoding.UTF8, "application/json") });
+        await UnplugAsync();
+        _udp.Dispose();
     }
 
     #endregion

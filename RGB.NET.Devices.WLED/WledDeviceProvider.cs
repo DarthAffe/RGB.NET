@@ -38,7 +38,6 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
     #region Properties & Fields
 
     private readonly Lock _lock = new();
-    private readonly HttpMessageHandler? _handler;
     private readonly ImmutableArray<(WledDeviceDefinition Definition, Uri BaseAddress)> _definitions;
 
     // they outlive the devices, so a rebound device is sent to the current address
@@ -64,17 +63,8 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     public WledDeviceProvider(WledDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : this(options, loggerFactory, null)
-    { }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="WledDeviceProvider"/> class sending its requests through the specified handler.
-    /// </summary>
-    internal WledDeviceProvider(WledDeviceProviderOptions? options, ILoggerFactory? loggerFactory, HttpMessageHandler? handler)
         : base("WLED", options ?? new WledDeviceProviderOptions(), loggerFactory)
     {
-        this._handler = handler;
-
         _definitions = [.. Options.DeviceDefinitions.Select(x => WledAPI.TryGetBaseAddress(x.Address, out Uri baseAddress) ? (x, baseAddress) : throw new ArgumentException($"Invalid device address '{x.Address}'."))];
     }
 
@@ -85,8 +75,7 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        HttpClient client = _handler == null ? new HttpClient() : new HttpClient(_handler, false);
-        client.Timeout = Options.RequestTimeout;
+        HttpClient client = new() { Timeout = Options.RequestTimeout };
 
         Interlocked.Exchange(ref _client, client)?.Dispose();
         return ValueTask.CompletedTask;

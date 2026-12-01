@@ -23,6 +23,11 @@ internal sealed class LocalHttpServer : IAsyncDisposable
     /// </summary>
     public string Authority { get; }
 
+    /// <summary>
+    /// Gets the port the server listens on.
+    /// </summary>
+    public int Port { get; }
+
     #endregion
 
     #region Constructors
@@ -31,7 +36,9 @@ internal sealed class LocalHttpServer : IAsyncDisposable
     {
         this._app = app;
 
-        Authority = new Uri(app.Urls.Single()).Authority;
+        Uri address = new(app.Urls.Single());
+        Authority = address.Authority;
+        Port = address.Port;
     }
 
     #endregion
@@ -41,10 +48,12 @@ internal sealed class LocalHttpServer : IAsyncDisposable
     /// <summary>
     /// Starts a server answering every request with the specified handler.
     /// </summary>
-    public static LocalHttpServer Start(RequestDelegate handle)
+    /// <param name="handle">The handler of the requests.</param>
+    /// <param name="port">The port to listen on, 0 for a free one. A stopped server can be started again on its port.</param>
+    public static LocalHttpServer Start(RequestDelegate handle, int port = 0)
     {
         WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
-        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0));
+        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port));
 
         WebApplication app = builder.Build();
         app.Run(handle);

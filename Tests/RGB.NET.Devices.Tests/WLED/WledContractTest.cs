@@ -16,21 +16,14 @@ public class WledContractTest : ProviderContractTest
 }
 
 /// <summary>
-/// A WLED strip with three LEDs. Unplugging makes it stop answering the poll.
+/// A WLED strip with three LEDs. Unplugging switches it off, so it stops answering the poll.
 /// </summary>
 internal sealed class WledFixture : ProviderFixture
 {
-    #region Constants
-
-    private const string ADDRESS = "127.0.0.1";
-
-    #endregion
-
     #region Properties & Fields
 
     private readonly FakeTimeProvider _time = new();
     private readonly TestWled _wled = new();
-    private readonly TestWledNetwork _network = new();
     private readonly WledDeviceProvider _provider;
     private bool _hasReceived;
 
@@ -46,14 +39,15 @@ internal sealed class WledFixture : ProviderFixture
 
     public WledFixture()
     {
-        _network.Devices[ADDRESS] = _wled;
         _provider = new WledDeviceProvider(new WledDeviceProviderOptions
                                            {
-                                               DeviceDefinitions = [new WledDeviceDefinition(ADDRESS)],
+                                               DeviceDefinitions = [new WledDeviceDefinition(_wled.Address)],
+                                               // a device that is switched off doesn't answer, Windows refuses the closed port only after seconds
+                                               RequestTimeout = TimeSpan.FromMilliseconds(500),
                                                TimeProvider = _time,
                                                Watch = { PollInterval = TimeSpan.FromSeconds(2), Debounce = TimeSpan.Zero },
                                                SessionRetry = { Enabled = false }
-                                           }, null, _network);
+                                           });
     }
 
     #endregion
@@ -62,15 +56,11 @@ internal sealed class WledFixture : ProviderFixture
 
     protected override void Step() => _time.Advance(TimeSpan.FromSeconds(1));
 
-    public override Task UnplugAsync()
-    {
-        _wled.IsReachable = false;
-        return Task.CompletedTask;
-    }
+    public override Task UnplugAsync() => _wled.UnplugAsync();
 
     public override Task PlugAsync()
     {
-        _wled.IsReachable = true;
+        _wled.Plug();
         return Task.CompletedTask;
     }
 
@@ -96,8 +86,7 @@ internal sealed class WledFixture : ProviderFixture
     public override async ValueTask DisposeAsync()
     {
         await base.DisposeAsync();
-        _wled.Dispose();
-        _network.Dispose();
+        await _wled.DisposeAsync();
     }
 
     #endregion
