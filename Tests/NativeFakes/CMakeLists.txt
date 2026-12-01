@@ -51,8 +51,11 @@ if(WIN32)
     target_sources(LogitechLedEnginesWrapper PRIVATE Logitech/LogitechLedEnginesWrapper.def)
 endif()
 
-# the types of the Chroma SDK need the ones of Windows
+# the types of the Chroma SDK and the strings of Mystic Light need the ones of Windows
 if(WIN32)
     add_fake(RzChromaSDK Razer/FakeRzChromaSDK.cpp)
     target_include_directories(RzChromaSDK PRIVATE Razer/include)
+
+    add_fake(MysticLight_SDK Msi/FakeMysticLightSdk.cpp)
+    target_link_libraries(MysticLight_SDK PRIVATE oleaut32)
 endif()

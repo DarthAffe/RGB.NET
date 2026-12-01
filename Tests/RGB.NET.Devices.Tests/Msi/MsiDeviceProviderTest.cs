@@ -3,12 +3,14 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Msi;
 using RGB.NET.Devices.Msi.Exceptions;
 using RGB.NET.Devices.Msi.Native;
+using RGB.NET.Devices.Tests.Contract;
 
 namespace RGB.NET.Devices.Tests.Msi;
 
@@ -160,6 +162,38 @@ public class MsiDeviceProviderTest
         Assert.AreEqual("Msi", provider.Name);
         Assert.AreEqual(ProviderState.Stopped, provider.State);
         Assert.IsFalse(provider.SupportsControlHandoff);
+    }
+
+    [TestMethod]
+    public async Task EveryDeviceIsLoadedWithSteadyLeds()
+    {
+        await using MsiFixture fixture = new();
+        fixture.Sdk.AddDevice("MSI_VGA", 3);
+
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        CollectionAssert.AreEquivalent(new[] { (RGBDeviceType.Mainboard, 6), (RGBDeviceType.GraphicsCard, 3) },
+                                       fixture.Provider.Devices.Select(x => (x.DeviceInfo.DeviceType, x.Leds.Count)).ToArray());
+        Assert.AreEqual(6, fixture.Sdk.CountStyle(MsiFixture.DEVICE_TYPE, "Steady"));
+        Assert.AreEqual(3, fixture.Sdk.CountStyle("MSI_VGA", "Steady"));
+
+        IRGBDevice graphicsCard = fixture.Provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.GraphicsCard);
+        graphicsCard.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, graphicsCard.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasShown("MSI_VGA", graphicsCard), "the colors are received");
+    }
+
+    [TestMethod]
+    public async Task WithoutMsiCenterTheProviderIsUnavailable()
+    {
+        await using MsiFixture fixture = new();
+        fixture.Sdk.IsRunning = false;
+
+        ProviderStartResult result = await fixture.Provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        MysticLightException exception = Assert.IsInstanceOfType<MysticLightException>(result.Problems.Single().Exception);
+        Assert.AreEqual((_MsiSDK.MLAPI_NO_IMPLEMENTED, "MSI Application not found or installed version not supported."), (exception.ErrorCode, exception.Description));
     }
 
     #endregion
