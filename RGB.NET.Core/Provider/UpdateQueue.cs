@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Threading;
@@ -324,15 +325,12 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             isFlush = _isFlushPending;
             _isFlushPending = false;
 
-            foreach (int entry in Bitset.Enumerate(table.PendingDirty))
-                table.Colors[entry] = table.Output[table.Slots[entry]];
+            CopyPendingColors(table);
 
             (table.PendingDirty, table.WritingDirty) = (table.WritingDirty, table.PendingDirty);
         }
 
-        int count = 0;
-        foreach (int entry in Bitset.Enumerate(table.WritingDirty))
-            table.Changed[count++] = new LedUpdate<TKey>(table.Slots[entry], table.Keys[entry], table.Colors[entry]);
+        int count = CollectChanged(table);
 
         UpdateResult result;
         try
@@ -351,6 +349,83 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             Restore(table, isFlush);
 
         return result;
+    }
+
+    // a full word is 64 entries in a row, mostly the case if everything changed
+    private static void CopyPendingColors(SlotTable table)
+    {
+        ReadOnlySpan<ulong> pending = table.PendingDirty;
+        ReadOnlySpan<int> slots = table.Slots;
+        ReadOnlySpan<Color> output = table.Output;
+        Span<Color> colors = table.Colors;
+
+        for (int word = 0; word < pending.Length; word++)
+        {
+            ulong bits = pending[word];
+            if (bits == 0) continue;
+
+            int start = word << 6;
+            if (bits == ulong.MaxValue)
+            {
+                if (table.IsIdentity)
+                    output.Slice(start, 64).CopyTo(colors.Slice(start, 64));
+                else
+                {
+                    ReadOnlySpan<int> wordSlots = slots.Slice(start, 64);
+                    Span<Color> wordColors = colors.Slice(start, 64);
+                    for (int i = 0; i < wordColors.Length; i++)
+                        wordColors[i] = output[wordSlots[i]];
+                }
+
+                continue;
+            }
+
+            do
+            {
+                int entry = start + BitOperations.TrailingZeroCount(bits);
+                colors[entry] = output[slots[entry]];
+                bits &= bits - 1;
+            } while (bits != 0);
+        }
+    }
+
+    private static int CollectChanged(SlotTable table)
+    {
+        ReadOnlySpan<ulong> writing = table.WritingDirty;
+        ReadOnlySpan<int> slots = table.Slots;
+        ReadOnlySpan<TKey> keys = table.Keys;
+        ReadOnlySpan<Color> colors = table.Colors;
+        Span<LedUpdate<TKey>> changed = table.Changed;
+
+        int count = 0;
+        for (int word = 0; word < writing.Length; word++)
+        {
+            ulong bits = writing[word];
+            if (bits == 0) continue;
+
+            int start = word << 6;
+            if (bits == ulong.MaxValue)
+            {
+                ReadOnlySpan<int> wordSlots = slots.Slice(start, 64);
+                ReadOnlySpan<TKey> wordKeys = keys.Slice(start, 64);
+                ReadOnlySpan<Color> wordColors = colors.Slice(start, 64);
+                Span<LedUpdate<TKey>> wordChanged = changed.Slice(count, 64);
+                for (int i = 0; i < wordChanged.Length; i++)
+                    wordChanged[i] = new LedUpdate<TKey>(wordSlots[i], wordKeys[i], wordColors[i]);
+
+                count += 64;
+                continue;
+            }
+
+            do
+            {
+                int entry = start + BitOperations.TrailingZeroCount(bits);
+                changed[count++] = new LedUpdate<TKey>(slots[entry], keys[entry], colors[entry]);
+                bits &= bits - 1;
+            } while (bits != 0);
+        }
+
+        return count;
     }
 
     private void Restore(SlotTable table, bool isFlush)
@@ -386,6 +461,10 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         public readonly TKey[] Keys;
         public readonly Color[] Colors;
         public readonly LedUpdate<TKey>[] Changed;
+
+        // every slot has a key, so the entry is the slot
+        public readonly bool IsIdentity;
+
         public ulong[] PendingDirty;
         public ulong[] WritingDirty;
 
@@ -403,6 +482,9 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             this.Changed = new LedUpdate<TKey>[slots.Length];
             this.PendingDirty = new ulong[Bitset.GetWordCount(slots.Length)];
             this.WritingDirty = new ulong[PendingDirty.Length];
+
+            // the slots are ascending without duplicates, so the last one tells if they are 0..n-1
+            this.IsIdentity = (Slots.Length == 0) || (Slots[^1] == (Slots.Length - 1));
 
             // a heartbeat before the first flush sends the output the device started with
             Entries.AsSpan().Fill(-1);

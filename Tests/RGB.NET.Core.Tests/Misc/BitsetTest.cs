@@ -9,8 +9,9 @@ public class BitsetTest
     private static List<int> GetSetBits(ulong[] bits)
     {
         List<int> indices = [];
-        foreach (int index in Bitset.Enumerate(bits))
-            indices.Add(index);
+        for (int index = 0; index < (bits.Length * 64); index++)
+            if (Bitset.IsSet(bits, index))
+                indices.Add(index);
 
         return indices;
     }

@@ -81,6 +81,9 @@ public class UpdateQueueTest
 
     private static void CommitAll(TestQueue queue, Core.Color[] colors) => queue.Commit(colors, queue.Output, true);
 
+    // opaque and exact in 8 bit, so they survive the rounding in Commit
+    private static Core.Color[] CreateDistinctColors(int count) => [.. Enumerable.Range(0, count).Select(x => Core.Color.FromRgb((byte)x, (byte)(255 - x), (byte)(x * 7)))];
+
     #endregion
 
     #region Tests
@@ -380,6 +383,59 @@ public class UpdateQueueTest
         CommitAll(queue, new Core.Color[200]);
         queue.Process(false);
         Assert.HasCount(200, queue.Batches[1].Changed);
+    }
+
+    [TestMethod]
+    public void FullWordsAreWrittenWithTheirColors()
+    {
+        TestQueue queue = CreateQueue(200);
+        Core.Color[] colors = CreateDistinctColors(200);
+
+        Assert.AreEqual(200, queue.Commit(colors, queue.Output, false));
+        queue.Process(false);
+
+        RecordedBatch batch = queue.Batches.Single();
+        CollectionAssert.AreEqual(Enumerable.Range(0, 200).Select(x => (x, $"K{x}", colors[x])).ToArray(), batch.Changed);
+        CollectionAssert.AreEqual(colors, batch.Colors);
+    }
+
+    [TestMethod]
+    public void FullWordsWithoutKeysInBetweenAreWrittenWithTheirColors()
+    {
+        // slot 5 and 150 have no key, so the entries are shifted against the slots
+        int[] slots = [.. Enumerable.Range(0, 200).Where(x => (x != 5) && (x != 150))];
+        TestQueue queue = new();
+        queue.Configure(200, slots, [.. slots.Select(x => $"K{x}")]);
+        Core.Color[] colors = CreateDistinctColors(200);
+
+        queue.Commit(colors, queue.Output, false);
+        queue.Process(false);
+
+        RecordedBatch batch = queue.Batches.Single();
+        CollectionAssert.AreEqual(slots.Select(x => (x, $"K{x}", colors[x])).ToArray(), batch.Changed);
+        CollectionAssert.AreEqual(slots.Select(x => colors[x]).ToArray(), batch.Colors);
+    }
+
+    [TestMethod]
+    public void FullAndPartialWordsAreWrittenTogether()
+    {
+        TestQueue queue = CreateQueue(200);
+        Core.Color[] colors = CreateDistinctColors(200);
+        queue.Commit(colors, queue.Output, false);
+        queue.Process(false);
+
+        // entries 64..127 are a full word, 3 and 130 are single bits around it
+        int[] changedSlots = [3, .. Enumerable.Range(64, 64), 130];
+        Core.Color[] next = [.. colors];
+        foreach (int slot in changedSlots)
+            next[slot] = RED;
+
+        queue.Commit(next, queue.Output, false);
+        queue.Process(false);
+
+        RecordedBatch batch = queue.Batches[1];
+        CollectionAssert.AreEqual(changedSlots.Select(x => (x, $"K{x}", RED)).ToArray(), batch.Changed);
+        CollectionAssert.AreEqual(next, batch.Colors);
     }
 
     [TestMethod]
