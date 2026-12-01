@@ -19,8 +19,8 @@ namespace RGB.NET.Devices.Wooting;
 /// Represents a device provider responsible for Wooting devices, using the native Wooting RGB SDK.
 /// </summary>
 /// <remarks>
-/// The SDK only looks for devices while none is connected, so a device plugged in next to a connected one is found after the next session loss or restart.
-/// A failed write closes all devices in the SDK, so the session is connected again and the devices are rebound.
+/// The SDK only looks for devices while none is connected, so a device plugged in next to a connected one is found after a failed write or a restart.
+/// A failed write closes all devices in the SDK, so they are looked for again at once: the ones still there get their new indexes, an unplugged one departs.
 /// The SDK is loaded once per process, so only one provider can be started at a time.
 /// </remarks>
 public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDeviceProviderOptions, WootingNativeDeviceDescriptor>
@@ -38,6 +38,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     #region Properties & Fields
 
     private volatile _WootingSDK? _sdk;
+    private volatile DeviceChangeWatcher<WootingNativeDeviceDescriptor>? _watcher;
 
     /// <inheritdoc />
     protected override NativeLibraryCandidates LibraryCandidates => LIBRARY_CANDIDATES;
@@ -68,10 +69,10 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+        // the functions stay valid as long as the library is loaded, so devices rebound after a restart keep using theirs
         _WootingSDK? sdk = _sdk;
         if (sdk?.Library != Library)
-            sdk = new _WootingSDK(Library);
+            sdk = new _WootingSDK(Library, () => _watcher?.RequestSnapshot());
 
         sdk.Connect();
         _sdk = sdk;
@@ -91,15 +92,24 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     /// <inheritdoc />
     /// <remarks>
     /// The SDK has no device events, so the devices are enumerated after the USB-devices of the system changed and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>.
-    /// As long as devices are connected, enumerating them doesn't touch them.
+    /// As long as devices are connected, enumerating them doesn't touch them. After a failed write they are enumerated at once.
     /// </remarks>
     protected override IDeviceWatcher<WootingNativeDeviceDescriptor> CreateWatcher()
-        => new DeviceChangeWatcher<WootingNativeDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
+        => _watcher = new DeviceChangeWatcher<WootingNativeDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
 
     private ValueTask<ImmutableArray<WootingNativeDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
         _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting SDK isn't loaded.");
-        return ValueTask.FromResult(WootingNativeDeviceDescriptor.Describe(Name, sdk.GetDevices()));
+        ImmutableArray<WootingNativeDeviceDescriptor> descriptors = WootingNativeDeviceDescriptor.Describe(Name, sdk.GetDevices());
+
+        // after a failed write the SDK gives new indexes, the connected devices aren't rebound so they take theirs here
+        foreach (IRGBDevice device in Devices)
+            if (device is WootingRGBDevice { DeviceQueue: WootingNativeUpdateQueue queue })
+                foreach (WootingNativeDeviceDescriptor descriptor in descriptors)
+                    if (descriptor.Id == device.Id)
+                        queue.Bind(descriptor.DeviceIndex);
+
+        return ValueTask.FromResult(descriptors);
     }
 
     /// <inheritdoc />
@@ -118,7 +128,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
 
     /// <inheritdoc />
     /// <remarks>
-    /// The SDK gives the devices new indexes in every session, the device only has to use its new one.
+    /// The SDK gives the devices new indexes whenever it looks for them, the device only has to use its new one.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, WootingNativeDeviceDescriptor descriptor)
     {

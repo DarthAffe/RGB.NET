@@ -13,8 +13,8 @@ namespace RGB.NET.Devices.Wooting.Native;
 /// </summary>
 /// <remarks>
 /// The SDK keeps the selected device in a global, so every call is serialized and a write selects its device first.
-/// It only looks for devices while none is connected, and a single failed write closes all of them. After that the session has to be connected again,
-/// so nothing touches the SDK until then: it would look for the devices on its own and give them new indexes.
+/// It only looks for devices while none is connected, and a single failed write closes all of them. After that nothing is written until
+/// <see cref="GetDevices"/> looked for them again: the SDK would do it on its own and give them new indexes.
 /// </remarks>
 internal sealed unsafe class _WootingSDK
 {
@@ -40,7 +40,10 @@ internal sealed unsafe class _WootingSDK
     private readonly delegate* unmanaged[Cdecl]<byte> _resetRgb;
     private readonly delegate* unmanaged[Cdecl]<byte> _close;
 
+    private readonly Action _onDevicesClosed;
+
     private bool _isConnected;
+    private bool _areDevicesClosed;
     private ImmutableArray<WootingSdkDevice> _devices = [];
     private volatile int _session;
 
@@ -50,7 +53,7 @@ internal sealed unsafe class _WootingSDK
     internal NativeLibraryHandle Library { get; }
 
     /// <summary>
-    /// Gets the number of the current session. The indexes of the devices are only valid in the session they were found in.
+    /// Gets the number of the current session. The indexes of the devices are only valid in the session they were found in, the SDK gives new ones when it looks for the devices again.
     /// </summary>
     internal int Session => _session;
 
@@ -62,10 +65,12 @@ internal sealed unsafe class _WootingSDK
     /// Initializes a new instance of the <see cref="_WootingSDK"/> class.
     /// </summary>
     /// <param name="library">The loaded SDK.</param>
+    /// <param name="onDevicesClosed">Called after a failed write closed all devices, they have to be looked for again with <see cref="GetDevices"/>.</param>
     /// <exception cref="EntryPointNotFoundException">A function is missing in the library.</exception>
-    internal _WootingSDK(NativeLibraryHandle library)
+    internal _WootingSDK(NativeLibraryHandle library, Action onDevicesClosed)
     {
         this.Library = library;
+        this._onDevicesClosed = onDevicesClosed;
 
         _keyboardConnected = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_rgb_kbd_connected");
         _getDeviceCount = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_usb_device_count");
@@ -89,20 +94,29 @@ internal sealed unsafe class _WootingSDK
         lock (_lock)
         {
             _isConnected = true;
+            _areDevicesClosed = false;
             _devices = [];
             _session++;
         }
     }
 
     /// <summary>
-    /// Gets the connected devices. The SDK only looks for devices while none is connected, so devices plugged in later are only found in the next session.
+    /// Gets the connected devices. The SDK only looks for devices while none is connected, so devices plugged in later are only found in the next session
+    /// or after a write failed.
     /// </summary>
-    /// <returns>The devices with RGB, the last known ones after the session was lost.</returns>
+    /// <returns>The devices with RGB, the last known ones if the session isn't connected.</returns>
     internal ImmutableArray<WootingSdkDevice> GetDevices()
     {
         lock (_lock)
         {
             if (!_isConnected) return _devices;
+
+            // the SDK looks for the closed devices again and gives them new indexes
+            if (_areDevicesClosed)
+            {
+                _areDevicesClosed = false;
+                _session++;
+            }
             if (_keyboardConnected() == 0) return _devices = [];
 
             byte count = _getDeviceCount();
@@ -125,24 +139,27 @@ internal sealed unsafe class _WootingSDK
     /// Writes the colors of all keys of the specified device.
     /// </summary>
     /// <param name="deviceIndex">The index of the device.</param>
+    /// <param name="session">The session the index is from.</param>
     /// <param name="colors">The colors as described by <see cref="COLOR_BUFFER_SIZE"/>.</param>
-    /// <returns><c>true</c> if the colors were written; <c>false</c> if the session is lost.</returns>
-    internal bool Write(byte deviceIndex, ReadOnlySpan<byte> colors)
+    /// <returns><c>true</c> if the colors were written; <c>false</c> if the write failed or the devices have to be looked for again first.</returns>
+    internal bool Write(byte deviceIndex, int session, ReadOnlySpan<byte> colors)
     {
         if (colors.Length != COLOR_BUFFER_SIZE) throw new ArgumentException($"The color buffer needs {COLOR_BUFFER_SIZE} bytes.", nameof(colors));
 
         lock (_lock)
         {
-            if (!_isConnected) return false;
+            if (!_isConnected || _areDevicesClosed || (session != _session)) return false;
 
             _selectDevice(deviceIndex);
             fixed (byte* colorsPtr = colors)
                 if ((_arraySetFull(colorsPtr) != 0) && (_arrayUpdateKeyboard() != 0))
                     return true;
 
-            _isConnected = false;
-            return false;
+            _areDevicesClosed = true;
         }
+
+        _onDevicesClosed();
+        return false;
     }
 
     /// <summary>
@@ -154,12 +171,15 @@ internal sealed unsafe class _WootingSDK
     {
         lock (_lock)
         {
-            if (!_isConnected || (session != _session) || (deviceIndex >= _devices.Length)) return;
+            if (!_isConnected || _areDevicesClosed || (session != _session) || (deviceIndex >= _devices.Length)) return;
 
             _selectDevice(deviceIndex);
-            if (_resetRgb() == 0)
-                _isConnected = false;
+            if (_resetRgb() != 0) return;
+
+            _areDevicesClosed = true;
         }
+
+        _onDevicesClosed();
     }
 
     /// <summary>
@@ -172,6 +192,7 @@ internal sealed unsafe class _WootingSDK
             _close();
 
             _isConnected = false;
+            _areDevicesClosed = false;
             _devices = [];
         }
     }

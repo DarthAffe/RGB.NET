@@ -38,6 +38,11 @@ target_include_directories(iCUESDK PRIVATE Corsair/include)
 add_fake(CUESDK CorsairLegacy/FakeCUESDK.cpp)
 target_include_directories(CUESDK PRIVATE CorsairLegacy/include)
 
+add_fake(wooting-rgb-sdk Wooting/FakeWootingRgbSdk.cpp)
+target_include_directories(wooting-rgb-sdk PRIVATE Wooting/include)
+# the header only marks the exports on Windows
+set_target_properties(wooting-rgb-sdk PROPERTIES CXX_VISIBILITY_PRESET default)
+
 # the types of the Chroma SDK need the ones of Windows
 if(WIN32)
     add_fake(RzChromaSDK Razer/FakeRzChromaSDK.cpp)

@@ -1,9 +1,12 @@
 using System;
+using System.Collections.Concurrent;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Tests.Contract;
 using RGB.NET.Devices.Wooting;
 using RGB.NET.Devices.Wooting.Native;
 
@@ -191,6 +194,54 @@ public class WootingDeviceProviderTest
         Assert.AreEqual("Wooting", provider.Name);
         Assert.AreEqual(ProviderState.Stopped, provider.State);
         Assert.IsTrue(provider.SupportsControlHandoff);
+    }
+
+    [TestMethod]
+    public async Task AnotherKeyboardKeepsWorkingWhenOneIsUnplugged()
+    {
+        const string SECOND_ID = "KB2";
+
+        await using WootingFixture fixture = new();
+        fixture.Sdk.Plug(SECOND_ID, "Wooting 60HE", WootingDeviceType.KeyboardSixtyPercent, WootingLayoutType.ANSI);
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice first = fixture.Provider.Devices.Single(x => x.DeviceInfo.Model == "Wooting Two HE");
+        IRGBDevice second = fixture.Provider.Devices.Single(x => x.DeviceInfo.Model == "Wooting 60HE");
+
+        ConcurrentQueue<DeviceConnectionState> secondStates = new();
+        second.ConnectionChanged += (_, args) => secondStates.Enqueue(args.NewState);
+
+        // the failed write to the first one closes both in the SDK
+        fixture.Sdk.Unplug(WootingFixture.DEVICE_ID);
+        first.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, first.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => first.ConnectionState == DeviceConnectionState.Disconnected, "the first keyboard is disconnected");
+
+        // the second one moved to the index of the first
+        Color color = Color.FromRgb(0, 255, 0);
+        second.Submit([.. Enumerable.Repeat(color, second.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasShown(SECOND_ID, second, color), "the second keyboard is written");
+
+        Assert.AreEqual(ProviderState.Ready, fixture.Provider.State);
+        Assert.IsEmpty(secondStates);
+    }
+
+    [TestMethod]
+    public async Task TheKeyboardShowsItsOwnColorsWhileTheControlIsReleased()
+    {
+        await using WootingFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+
+        await fixture.Provider.ReleaseControlAsync();
+        Assert.IsTrue(fixture.Sdk.IsReset(WootingFixture.DEVICE_ID));
+
+        await fixture.Provider.ResumeControlAsync();
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => !fixture.Sdk.IsReset(WootingFixture.DEVICE_ID), "the keyboard is written again");
     }
 
     #endregion
