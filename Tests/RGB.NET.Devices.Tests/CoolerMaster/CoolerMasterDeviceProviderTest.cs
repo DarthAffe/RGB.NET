@@ -1,11 +1,13 @@
 using System;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.CoolerMaster;
 using RGB.NET.Devices.CoolerMaster.Native;
+using RGB.NET.Devices.Tests.Contract;
 
 namespace RGB.NET.Devices.Tests.CoolerMaster;
 
@@ -70,7 +72,7 @@ public class CoolerMasterDeviceProviderTest
         foreach (CoolerMasterDevicesIndexes deviceIndex in CoolerMasterDeviceDescriptor.SupportedDevices)
             foreach (CoolerMasterPhysicalKeyboardLayout layout in LAYOUTS)
             {
-                LedMapping<(int row, int column)>? mapping = Describe(deviceIndex, layout).LedMapping;
+                LedMapping<(int row, int column)> mapping = Describe(deviceIndex, layout).LedMapping;
                 if (mapping == null) continue;
 
                 foreach ((LedId ledId, (int row, int column)) in mapping)
@@ -175,6 +177,56 @@ public class CoolerMasterDeviceProviderTest
         Assert.AreEqual("CoolerMaster", provider.Name);
         Assert.AreEqual(ProviderState.Stopped, provider.State);
         Assert.IsTrue(provider.SupportsControlHandoff);
+    }
+
+    [TestMethod]
+    public async Task TheControlIsHandedBackAndTakenAgain()
+    {
+        await using CoolerMasterFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        Assert.IsTrue(fixture.Sdk.IsControlled(CoolerMasterFixture.KEYBOARD));
+
+        await fixture.Provider.ReleaseControlAsync();
+        Assert.IsFalse(fixture.Sdk.IsControlled(CoolerMasterFixture.KEYBOARD));
+
+        // nothing is written while the device shows its own effect
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+
+        await fixture.Provider.ResumeControlAsync();
+        Assert.IsTrue(fixture.Sdk.IsControlled(CoolerMasterFixture.KEYBOARD));
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+        Assert.AreEqual(0, fixture.Sdk.UncontrolledWrites);
+    }
+
+    [TestMethod]
+    public async Task TheMouseIsLoadedNextToTheKeyboard()
+    {
+        await using CoolerMasterFixture fixture = new();
+        fixture.Sdk.Plug(CoolerMasterDevicesIndexes.MM830);
+
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        IRGBDevice mouse = fixture.Provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Mouse);
+        Assert.AreEqual(10, mouse.Leds.Count);
+        Assert.AreEqual(KeyboardLayoutType.ANSI, ((CoolerMasterKeyboardRGBDeviceInfo)fixture.Provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Keyboard).DeviceInfo).Layout);
+
+        mouse.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, mouse.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.Sdk.CountColor(CoolerMasterDevicesIndexes.MM830, ProviderFixture.COLOR) == mouse.Leds.Count, "the colors are received");
+    }
+
+    [TestMethod]
+    public async Task AnSdkWithoutVersionIsntUsed()
+    {
+        await using CoolerMasterFixture fixture = new();
+        fixture.Sdk.Version = 0;
+
+        ProviderStartResult result = await fixture.Provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.IsFalse(fixture.Sdk.IsControlled(CoolerMasterFixture.KEYBOARD));
     }
 
     #endregion

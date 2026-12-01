@@ -51,6 +51,8 @@ if(WIN32)
     target_sources(LogitechLedEnginesWrapper PRIVATE Logitech/LogitechLedEnginesWrapper.def)
 endif()
 
+add_fake(CMSDK CoolerMaster/FakeCMSDK.cpp)
+
 # the types of the Chroma SDK and the strings of Mystic Light need the ones of Windows
 if(WIN32)
     add_fake(RzChromaSDK Razer/FakeRzChromaSDK.cpp)
