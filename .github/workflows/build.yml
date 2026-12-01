@@ -72,3 +72,16 @@ jobs:
       run: dotnet build --no-restore --configuration Release -p:Version=${{ inputs.version }}
     - name: Test
       run: dotnet test --no-build --verbosity normal --configuration Release
+
+  # the protocol core the firmware shares, built for the host under AddressSanitizer and UndefinedBehaviorSanitizer
+  firmware:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Build
+      run: |
+        cmake -S Tests/Firmware -B build/firmware -DCMAKE_BUILD_TYPE=Debug
+        cmake --build build/firmware
+    - name: Test
+      run: ctest --test-dir build/firmware --output-on-failure

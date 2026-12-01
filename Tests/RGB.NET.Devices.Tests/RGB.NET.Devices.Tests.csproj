@@ -20,6 +20,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- the protocol of the firmware is checked against its C header and the vectors of its C tests -->
+    <None Include="..\..\RGB.NET.Devices.WS281X\Sketches\RGB.NET_Arduino\rgbnet_protocol.h" Link="Firmware\rgbnet_protocol.h" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Firmware\rgbnet_vectors.h" Link="Firmware\rgbnet_vectors.h" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- the local services and network devices are real servers -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
