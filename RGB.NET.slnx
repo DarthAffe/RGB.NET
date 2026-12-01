@@ -20,6 +20,9 @@
     <Project Path="RGB.NET.Devices.Wooting/RGB.NET.Devices.Wooting.csproj" />
     <Project Path="RGB.NET.Devices.WS281X/RGB.NET.Devices.WS281X.csproj" />
   </Folder>
+  <Folder Name="/Samples/">
+    <Project Path="Samples/RGB.NET.Samples.Console/RGB.NET.Samples.Console.csproj" />
+  </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/RGB.NET.Core.Tests/RGB.NET.Core.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Devices.Debug.Tests/RGB.NET.Devices.Debug.Tests.csproj" />

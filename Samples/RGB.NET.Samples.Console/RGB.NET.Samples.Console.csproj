@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\RGB.NET.Core\RGB.NET.Core.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Rendering\RGB.NET.Rendering.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.Asus\RGB.NET.Devices.Asus.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.CoolerMaster\RGB.NET.Devices.CoolerMaster.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.Corsair\RGB.NET.Devices.Corsair.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.Logitech\RGB.NET.Devices.Logitech.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.Msi\RGB.NET.Devices.Msi.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.Novation\RGB.NET.Devices.Novation.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.OpenRGB\RGB.NET.Devices.OpenRGB.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.PicoPi\RGB.NET.Devices.PicoPi.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.Razer\RGB.NET.Devices.Razer.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.SteelSeries\RGB.NET.Devices.SteelSeries.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.Wooting\RGB.NET.Devices.Wooting.csproj" />
+  </ItemGroup>
+
+</Project>
