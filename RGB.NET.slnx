@@ -22,6 +22,7 @@
   </Folder>
   <Folder Name="/Samples/">
     <Project Path="Samples/RGB.NET.Samples.Console/RGB.NET.Samples.Console.csproj" />
+    <Project Path="Samples/RGB.NET.Samples.LayoutEditor/RGB.NET.Samples.LayoutEditor.csproj" />
     <Project Path="Samples/RGB.NET.Samples.Playground/RGB.NET.Samples.Playground.csproj" />
   </Folder>
   <Folder Name="/Tests/">

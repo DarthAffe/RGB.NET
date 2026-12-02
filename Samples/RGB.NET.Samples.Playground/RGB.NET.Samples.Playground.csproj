@@ -12,6 +12,10 @@
   <Import Project="..\Shared\KnownProviders.props" />
 
   <ItemGroup>
+    <Compile Include="..\Shared\Ui.cs" Link="Ui.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
     <PackageReference Include="Avalonia.Themes.Fluent" />

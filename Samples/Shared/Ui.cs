@@ -4,10 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
 
-namespace RGB.NET.Samples.Playground;
+namespace RGB.NET.Samples;
 
 /// <summary>
-/// Contains helpers creating the controls used by the panels.
+/// Contains helpers creating the controls used by the panels of the Avalonia samples.
 /// </summary>
 internal static class Ui
 {
