@@ -1,0 +1,57 @@
+name: Benchmark
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'
+  pull_request:
+    branches: [ master, Development, v4 ]
+    types: [ opened, synchronize, reopened, labeled ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# other labels get a group of their own, so adding one doesn't cancel a running benchmark
+concurrency:
+  group: benchmark-${{ github.ref }}-${{ (github.event.action == 'labeled' && github.event.label.name != 'perf') && github.run_id || 'perf' }}
+  cancel-in-progress: true
+
+jobs:
+  # timings on shared runners are too noisy to gate, they are only reported; allocations are gated at 0 B
+  benchmark:
+    if: ${{ github.event_name != 'pull_request' || (contains(github.event.pull_request.labels.*.name, 'perf') && (github.event.action != 'labeled' || github.event.label.name == 'perf')) }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - framework: net10.0
+            args: ''
+          # BenchmarkDotNet 0.15.8 can't build a net11.0 toolchain
+          - framework: net11.0
+            args: '--inProcess'
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: |
+          10.0.x
+          11.0.x
+    # not the dry job, in-process it misses allocations
+    - name: Run
+      working-directory: Benchmarks/RGB.NET.Benchmarks
+      run: dotnet run --configuration Release --framework ${{ matrix.framework }} -- --filter '*' --job short --allocation-gate ${{ matrix.args }}
+    - name: Report
+      if: ${{ always() }}
+      run: |
+        echo "## ${{ matrix.framework }}" >> $GITHUB_STEP_SUMMARY
+        cat Benchmarks/RGB.NET.Benchmarks/BenchmarkDotNet.Artifacts/results/*-report-github.md >> $GITHUB_STEP_SUMMARY || true
+    - name: Upload Results
+      if: ${{ always() }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: Benchmark-${{ matrix.framework }}
+        path: Benchmarks/RGB.NET.Benchmarks/BenchmarkDotNet.Artifacts/
+        if-no-files-found: ignore
