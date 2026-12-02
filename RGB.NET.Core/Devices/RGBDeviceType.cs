@@ -99,6 +99,26 @@ public enum RGBDeviceType
     GameController = 1 << 16,
 
     /// <summary>
+    /// Represents a chassis, like the case of a PC.
+    /// </summary>
+    Chassis = 1 << 17,
+
+    /// <summary>
+    /// Represents a piece of furniture, like a desk or a shelf.
+    /// </summary>
+    Furniture = 1 << 18,
+
+    /// <summary>
+    /// Represents a wearable, like a wristband.
+    /// </summary>
+    Wearable = 1 << 19,
+
+    /// <summary>
+    /// Represents a piece of art, like a light installation.
+    /// </summary>
+    Art = 1 << 20,
+
+    /// <summary>
     /// Represents a device where the type is not known or not present in the list.
     /// </summary>
     Unknown = 1 << 31,
