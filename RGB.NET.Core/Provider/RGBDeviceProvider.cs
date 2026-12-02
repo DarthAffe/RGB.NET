@@ -143,7 +143,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// <see cref="DisconnectSessionAsync"/> is only called after a successful one.
     /// If <see cref="IsExclusivePerProcess"/> is <c>true</c> no other provider of this type is connected while it runs.
     /// </remarks>
-    /// <param name="cancellationToken">The token to cancel the connect.</param>
+    /// <param name="cancellationToken">
+    /// The token of the stop. It cancels the connect and stays valid until <see cref="DisconnectSessionAsync"/> is done, so the session can keep it
+    /// to end work a stop shouldn't wait for, like a request to the service that <see cref="CreateDevice"/> blocks on.
+    /// </param>
     protected abstract ValueTask ConnectSessionAsync(CancellationToken cancellationToken);
 
     /// <summary>

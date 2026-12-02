@@ -474,6 +474,28 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task TheTokenOfTheConnectIsCanceledFirstByTheStop()
+    {
+        CancellationToken token = default;
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider()))
+        {
+            Present = [new("a")],
+            Connect = cancellationToken =>
+            {
+                token = cancellationToken;
+                return ValueTask.CompletedTask;
+            }
+        };
+        await provider.StartAsync();
+        Assert.IsFalse(token.IsCancellationRequested);
+        token.Register(() => provider.Calls.Enqueue("stop token canceled"));
+
+        await provider.StopAsync();
+
+        CollectionAssert.AreEqual(new[] { "connect", "watch", "create a", "stop token canceled", "watcher disposed" }, provider.Calls.Take(5).ToArray());
+    }
+
+    [TestMethod]
     public async Task UpdatePassCompletedIsCalledWithTheGroupOfTheLoop()
     {
         await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a")] };

@@ -43,6 +43,9 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
     private volatile ChannelWatcher<DynamicLightingDeviceDescriptor>? _watcher;
     private volatile bool _isControlReleased;
 
+    // the stop token the session was connected with, it ends a claim that waits for Windows
+    private CancellationToken _stopToken;
+
     /// <inheritdoc />
     public override bool SupportsControlHandoff => true;
 
@@ -66,8 +69,8 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
     /// <inheritdoc />
     protected override async ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        ProxyClient client = await ProxyClient.ConnectAsync(Options.PipeName, Options.ClientName, Options.ConnectTimeout, Options.RequestTimeout, Options.TimeProvider,
-                                                            this, cancellationToken).ConfigureAwait(false);
+        ProxyClient client = await ProxyClient.ConnectAsync(Options.PipeName, Options.ClientName, Options.ConnectTimeout, Options.RequestTimeout, Options.ClaimTimeout,
+                                                            Options.TimeProvider, this, cancellationToken).ConfigureAwait(false);
 
         lock (_lock)
         {
@@ -77,6 +80,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
             _isControlReleased = false;
         }
 
+        _stopToken = cancellationToken;
         _client = client;
         Logger.ProxyConnected(Name, client.ProxyVersion, Options.PipeName);
     }
@@ -197,8 +201,19 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         }
     }
 
-    // the reconciler creates the devices synchronously, the proxy answers a claim right away
-    private void Claim(ProxyClient client, DynamicLightingBinding binding) => ClaimAsync(client, binding, CancellationToken.None).GetAwaiter().GetResult();
+    // the reconciler creates the devices synchronously; the proxy answers once Windows handed the device over, which can take seconds
+    private void Claim(ProxyClient client, DynamicLightingBinding binding)
+    {
+        CancellationToken stopToken = _stopToken;
+        try
+        {
+            ClaimAsync(client, binding, stopToken).GetAwaiter().GetResult();
+        }
+        catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
+        {
+            // the provider stops, the device is removed right after
+        }
+    }
 
     private async Task ClaimAsync(ProxyClient client, DynamicLightingBinding binding, CancellationToken cancellationToken)
     {

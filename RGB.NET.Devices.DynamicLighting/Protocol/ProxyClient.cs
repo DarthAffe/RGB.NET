@@ -51,6 +51,7 @@ internal sealed class ProxyClient : IAsyncDisposable
 
     private readonly ProxyPipe _pipe;
     private readonly TimeSpan _requestTimeout;
+    private readonly TimeSpan _claimTimeout;
     private readonly TimeProvider _timeProvider;
     private readonly IProxyClientHandler _handler;
     private readonly SemaphoreSlim _requestLock = new(1, 1);
@@ -74,10 +75,11 @@ internal sealed class ProxyClient : IAsyncDisposable
 
     #region Constructors
 
-    private ProxyClient(ProxyPipe pipe, TimeSpan requestTimeout, TimeProvider timeProvider, IProxyClientHandler handler)
+    private ProxyClient(ProxyPipe pipe, TimeSpan requestTimeout, TimeSpan claimTimeout, TimeProvider timeProvider, IProxyClientHandler handler)
     {
         this._pipe = pipe;
         this._requestTimeout = requestTimeout;
+        this._claimTimeout = claimTimeout;
         this._timeProvider = timeProvider;
         this._handler = handler;
     }
@@ -93,26 +95,27 @@ internal sealed class ProxyClient : IAsyncDisposable
     /// <param name="clientName">The name the client is shown with.</param>
     /// <param name="connectTimeout">The time to wait while the proxy is busy accepting other clients.</param>
     /// <param name="requestTimeout">The time the proxy may take to answer a request or to take a write.</param>
+    /// <param name="claimTimeout">The time the proxy may take to answer a claim, it waits for Windows to hand the device over.</param>
     /// <param name="timeProvider">The time provider used for the timeouts of the requests.</param>
     /// <param name="handler">The handler of what the proxy reports.</param>
     /// <param name="cancellationToken">The token to cancel the connect.</param>
     /// <returns>The connected client.</returns>
     /// <exception cref="IOException">The proxy isn't running, didn't accept the connection or refused the session.</exception>
     /// <exception cref="TimeoutException">The proxy didn't answer in time.</exception>
-    public static async Task<ProxyClient> ConnectAsync(string pipeName, string clientName, TimeSpan connectTimeout, TimeSpan requestTimeout, TimeProvider timeProvider,
-                                                      IProxyClientHandler handler, CancellationToken cancellationToken)
+    public static async Task<ProxyClient> ConnectAsync(string pipeName, string clientName, TimeSpan connectTimeout, TimeSpan requestTimeout, TimeSpan claimTimeout,
+                                                      TimeProvider timeProvider, IProxyClientHandler handler, CancellationToken cancellationToken)
     {
         // waiting for a busy pipe blocks
         ProxyPipe pipe = await Task.Run(() => ProxyPipe.Connect(pipeName, connectTimeout, requestTimeout, cancellationToken), cancellationToken).ConfigureAwait(false);
 
-        ProxyClient client = new(pipe, requestTimeout, timeProvider, handler);
+        ProxyClient client = new(pipe, requestTimeout, claimTimeout, timeProvider, handler);
         try
         {
             Thread reader = new(client.Read) { IsBackground = true, Name = "RGB.NET Dynamic Lighting" };
             reader.Start();
             client._isReading = true;
 
-            ProxyMessage welcome = await client.RequestAsync(ProxyProtocol.CreateHello(clientName), "hello", "welcome", cancellationToken).ConfigureAwait(false);
+            ProxyMessage welcome = await client.RequestAsync(ProxyProtocol.CreateHello(clientName), "hello", "welcome", requestTimeout, cancellationToken).ConfigureAwait(false);
             if (welcome.Type != "welcome") throw CreateException(welcome);
 
             client.ProxyVersion = welcome.Proxy;
@@ -147,14 +150,14 @@ internal sealed class ProxyClient : IAsyncDisposable
     }
 
     /// <summary>
-    /// Claims the specified device for this session.
+    /// Claims the specified device for this session. The proxy answers once Windows handed the device over, which can take seconds.
     /// </summary>
     /// <param name="device">The handle of the device.</param>
     /// <param name="cancellationToken">The token to cancel the request. Once it's sent, canceling it closes the connection.</param>
     /// <exception cref="DynamicLightingProxyException">The device is unknown or another client claimed it.</exception>
     public async Task ClaimAsync(int device, CancellationToken cancellationToken)
     {
-        ProxyMessage reply = await RequestAsync(ProxyProtocol.CreateClaim(device), "claim", "claimed", cancellationToken).ConfigureAwait(false);
+        ProxyMessage reply = await RequestAsync(ProxyProtocol.CreateClaim(device), "claim", "claimed", _claimTimeout, cancellationToken).ConfigureAwait(false);
         if (reply.Type != "claimed") throw CreateException(reply);
     }
 
@@ -165,11 +168,11 @@ internal sealed class ProxyClient : IAsyncDisposable
     /// <param name="cancellationToken">The token to cancel the request. Once it's sent, canceling it closes the connection.</param>
     public async Task ReleaseAsync(int device, CancellationToken cancellationToken)
     {
-        ProxyMessage reply = await RequestAsync(ProxyProtocol.CreateRelease(device), "release", "released", cancellationToken).ConfigureAwait(false);
+        ProxyMessage reply = await RequestAsync(ProxyProtocol.CreateRelease(device), "release", "released", _requestTimeout, cancellationToken).ConfigureAwait(false);
         if ((reply.Type != "released") && (reply.Code is not ("unknownDevice" or "notClaimed"))) throw CreateException(reply);
     }
 
-    private async Task<ProxyMessage> RequestAsync(byte[] line, string request, string replyType, CancellationToken cancellationToken)
+    private async Task<ProxyMessage> RequestAsync(byte[] line, string request, string replyType, TimeSpan timeout, CancellationToken cancellationToken)
     {
         await _requestLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -183,13 +186,13 @@ internal sealed class ProxyClient : IAsyncDisposable
             try
             {
                 Send(line);
-                return await pending.Reply.Task.WaitAsync(_requestTimeout, _timeProvider, cancellationToken).ConfigureAwait(false);
+                return await pending.Reply.Task.WaitAsync(timeout, _timeProvider, cancellationToken).ConfigureAwait(false);
             }
             catch (TimeoutException ex)
             {
                 // a late reply would be taken for the one of the next request
                 Close(ex);
-                throw new TimeoutException($"The Dynamic Lighting proxy didn't answer the request '{request}' within {_requestTimeout}.", ex);
+                throw new TimeoutException($"The Dynamic Lighting proxy didn't answer the request '{request}' within {timeout}.", ex);
             }
             catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
             {

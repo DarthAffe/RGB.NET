@@ -27,8 +27,8 @@ public class ProxyClientTest
         proxy.Answering = type => type == "release" ? answer.Task : Task.CompletedTask;
 
         Handler handler = new();
-        await using ProxyClient client = await ProxyClient.ConnectAsync(proxy.PipeName, "Test", TimeSpan.FromSeconds(1), WAIT_TIMEOUT, TimeProvider.System, handler,
-                                                                        CancellationToken.None);
+        await using ProxyClient client = await ProxyClient.ConnectAsync(proxy.PipeName, "Test", TimeSpan.FromSeconds(1), WAIT_TIMEOUT, WAIT_TIMEOUT,
+                                                                        TimeProvider.System, handler, CancellationToken.None);
         await client.ClaimAsync(handle, CancellationToken.None);
 
         using CancellationTokenSource cancellation = new();

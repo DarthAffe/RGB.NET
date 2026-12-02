@@ -47,8 +47,15 @@ public sealed class DynamicLightingDeviceProviderOptions : RGBDeviceProviderOpti
 
     /// <summary>
     /// Gets or sets the time the proxy may take to answer a request or to take the colors. A proxy that doesn't answer in time is treated as lost.
+    /// Claims have a timeout of their own, see <see cref="ClaimTimeout"/>.
     /// </summary>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// Gets or sets the time the proxy may take to answer a claim. A proxy that doesn't answer in time is treated as lost.
+    /// Windows hands a claimed device over to the proxy first, which took more than 10 seconds on some devices.
+    /// </summary>
+    public TimeSpan ClaimTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     #endregion
 
@@ -69,6 +76,7 @@ public sealed class DynamicLightingDeviceProviderOptions : RGBDeviceProviderOpti
         if (string.IsNullOrWhiteSpace(ClientName)) throw new ArgumentException($"Invalid provider options: {nameof(ClientName)} can't be empty.");
         if ((ConnectTimeout <= TimeSpan.Zero) && (ConnectTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(ConnectTimeout)} needs to be positive or infinite.");
         if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
+        if ((ClaimTimeout <= TimeSpan.Zero) && (ClaimTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(ClaimTimeout)} needs to be positive or infinite.");
     }
 
     #endregion

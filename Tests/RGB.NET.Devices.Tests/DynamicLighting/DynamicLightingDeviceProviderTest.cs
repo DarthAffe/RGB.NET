@@ -72,6 +72,7 @@ public class DynamicLightingDeviceProviderTest
         Assert.ThrowsExactly<ArgumentException>(() => new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions { ClientName = "" }));
         Assert.ThrowsExactly<ArgumentException>(() => new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions { ConnectTimeout = TimeSpan.Zero }));
         Assert.ThrowsExactly<ArgumentException>(() => new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions { RequestTimeout = TimeSpan.FromSeconds(-1) }));
+        Assert.ThrowsExactly<ArgumentException>(() => new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions { ClaimTimeout = TimeSpan.Zero }));
         Assert.ThrowsExactly<ArgumentException>(() => new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions { Name = "Dynamic:Lighting" }));
     }
 
@@ -267,6 +268,54 @@ public class DynamicLightingDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task AClaimMayTakeLongerThanARequest()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+
+        // Windows hands the device over to the proxy before it answers
+        proxy.Answering = type => type == "claim" ? Task.Delay(500) : Task.CompletedTask;
+        DynamicLightingDeviceProviderOptions options = Options(proxy);
+        options.RequestTimeout = TimeSpan.FromMilliseconds(100);
+        await using DynamicLightingDeviceProvider provider = new(options);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.AreEqual(DeviceConnectionState.Connected, result.Devices.Single().ConnectionState);
+        Assert.AreEqual(CLIENT, proxy.GetOwner(handle));
+        Assert.AreEqual(1, proxy.Received.Count(x => (string)JsonNode.Parse(x.Line)!["type"] == "hello"));
+    }
+
+    [TestMethod]
+    public async Task AStopEndsAClaimThatWaits()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        proxy.Answering = type => type == "claim" ? answer.Task : Task.CompletedTask;
+        TestLogger logger = new();
+        DynamicLightingDeviceProviderOptions options = Options(proxy);
+        options.ClaimTimeout = Timeout.InfiniteTimeSpan;
+        await using DynamicLightingDeviceProvider provider = new(options, logger);
+        await provider.StartAsync();
+
+        try
+        {
+            int handle = await proxy.PlugAsync(Keyboard());
+            await proxy.WaitForAsync(x => IsRequest(x, "claim", handle));
+
+            await provider.StopAsync().WaitAsync(WAIT_TIMEOUT);
+
+            Assert.IsEmpty(provider.Devices);
+            Assert.IsFalse(logger.Entries.Any(x => x.Level >= LogLevel.Error));
+        }
+        finally
+        {
+            answer.TrySetResult();
+        }
+    }
+
+    [TestMethod]
     public async Task ADeviceWithAnotherNameIsReplaced()
     {
         await using TestDynamicLightingProxy proxy = new();
@@ -320,8 +369,8 @@ public class DynamicLightingDeviceProviderTest
     {
         await using TestDynamicLightingProxy proxy = new();
         int handle = await proxy.PlugAsync(Keyboard());
-        await using ProxyClient client = await ProxyClient.ConnectAsync(proxy.PipeName, "Test", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeProvider.System,
-                                                                        new NullHandler(), CancellationToken.None);
+        await using ProxyClient client = await ProxyClient.ConnectAsync(proxy.PipeName, "Test", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2),
+                                                                        TimeSpan.FromSeconds(2), TimeProvider.System, new NullHandler(), CancellationToken.None);
         await client.ClaimAsync(handle, CancellationToken.None);
 
         byte[] rgb = new byte[9];
