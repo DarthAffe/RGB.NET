@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipes;
 using System.Linq;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -89,7 +91,9 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
         {
             while (true)
             {
-                NamedPipeServerStream pipe = new(PipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+                // owned by the user like the pipe of the proxy, elevated the default owner would be the administrators
+                NamedPipeServerStream pipe = NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
+                                                                             PipeOptions.Asynchronous, 0, 0, CreateSecurity());
                 try
                 {
                     await pipe.WaitForConnectionAsync(_cts.Token);
@@ -105,6 +109,15 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
             }
         }
         catch { /* stopped */ }
+    }
+
+    private static PipeSecurity CreateSecurity()
+    {
+        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+        PipeSecurity security = new();
+        security.SetOwner(identity.User!);
+        security.AddAccessRule(new PipeAccessRule(identity.User!, PipeAccessRights.FullControl, AccessControlType.Allow));
+        return security;
     }
 
     private async Task ServeAsync(Session session)

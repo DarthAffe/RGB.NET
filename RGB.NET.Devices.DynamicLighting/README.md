@@ -7,7 +7,7 @@ This provider follows the default pattern and controls the devices through the [
 await surface.AddProviderAsync(new DynamicLightingDeviceProvider());
 ```
 
-Windows only lets packaged apps control Dynamic Lighting devices in the background, and only the one chosen in the settings. The proxy is such an app, the provider talks to it over a local named pipe.
+Windows only lets packaged apps control Dynamic Lighting devices in the background, and only the one chosen in the settings. The proxy is such an app, the provider talks to it over a local named pipe. It only talks to the proxy of its own user, a pipe of that name that belongs to another user is refused and the provider tries again later.
 
 1. Install the proxy and start it once, it starts with Windows from then on.
 2. Choose it in Settings > Personalization > Dynamic Lighting > Background light control.

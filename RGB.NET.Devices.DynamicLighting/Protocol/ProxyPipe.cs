@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Principal;
 using System.Threading;
 using Microsoft.Win32.SafeHandles;
 using RGB.NET.Devices.DynamicLighting.Native;
@@ -70,8 +71,25 @@ internal sealed unsafe class ProxyPipe : IDisposable
     /// <param name="writeTimeout">The time a write may take, a proxy that doesn't read for that long is lost.</param>
     /// <param name="cancellationToken">The token to cancel the connect.</param>
     /// <returns>The connected pipe.</returns>
-    /// <exception cref="IOException">The proxy isn't running or didn't accept the connection in time.</exception>
+    /// <exception cref="IOException">The proxy isn't running, didn't accept the connection in time or the pipe belongs to another user.</exception>
     public static ProxyPipe Connect(string pipeName, TimeSpan connectTimeout, TimeSpan writeTimeout, CancellationToken cancellationToken)
+    {
+        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+        SecurityIdentifier user = identity.User ?? throw new IOException("The user of the process isn't known, so the pipe of the Dynamic Lighting proxy can't be checked.");
+        return Connect(pipeName, connectTimeout, writeTimeout, user, cancellationToken);
+    }
+
+    /// <summary>
+    /// Connects to the pipe of the proxy, if it belongs to the specified user.
+    /// </summary>
+    /// <param name="pipeName">The name of the pipe, without "\\.\pipe\".</param>
+    /// <param name="connectTimeout">The time to wait while all instances of the pipe are taken.</param>
+    /// <param name="writeTimeout">The time a write may take, a proxy that doesn't read for that long is lost.</param>
+    /// <param name="owner">The user the pipe has to belong to.</param>
+    /// <param name="cancellationToken">The token to cancel the connect.</param>
+    /// <returns>The connected pipe.</returns>
+    /// <exception cref="IOException">The proxy isn't running, didn't accept the connection in time or the pipe belongs to another user.</exception>
+    internal static ProxyPipe Connect(string pipeName, TimeSpan connectTimeout, TimeSpan writeTimeout, SecurityIdentifier owner, CancellationToken cancellationToken)
     {
         string path = $@"\\.\pipe\{pipeName}";
         long start = Stopwatch.GetTimestamp();
@@ -81,7 +99,20 @@ internal sealed unsafe class ProxyPipe : IDisposable
 
             SafeFileHandle handle = _Kernel32.CreateFile(path, _Kernel32.GENERIC_READ | _Kernel32.GENERIC_WRITE, 0, 0, _Kernel32.OPEN_EXISTING,
                                                          _Kernel32.FILE_FLAG_OVERLAPPED | _Kernel32.SECURITY_SQOS_PRESENT | _Kernel32.SECURITY_IDENTIFICATION, 0);
-            if (!handle.IsInvalid) return new ProxyPipe(handle, writeTimeout);
+            if (!handle.IsInvalid)
+            {
+                try
+                {
+                    CheckOwner(handle, pipeName, owner);
+                }
+                catch
+                {
+                    handle.Dispose();
+                    throw;
+                }
+
+                return new ProxyPipe(handle, writeTimeout);
+            }
 
             int error = Marshal.GetLastPInvokeError();
             handle.Dispose();
@@ -99,6 +130,25 @@ internal sealed unsafe class ProxyPipe : IDisposable
 
             uint wait = connectTimeout == Timeout.InfiniteTimeSpan ? BUSY_WAIT_MS : Math.Clamp(ToMilliseconds(remaining), 1, BUSY_WAIT_MS);
             _Kernel32.WaitNamedPipe(path, wait);
+        }
+    }
+
+    // the name of the pipe isn't reserved, while the proxy doesn't run any process can create it; the proxy makes its user the owner
+    private static void CheckOwner(SafeFileHandle handle, string pipeName, SecurityIdentifier expected)
+    {
+        nint owner;
+        nint descriptor;
+        int error = _Advapi32.GetSecurityInfo(handle, _Advapi32.SE_KERNEL_OBJECT, _Advapi32.OWNER_SECURITY_INFORMATION, &owner, null, null, null, &descriptor);
+        if (error != 0) throw new IOException($"The owner of the pipe '{pipeName}' couldn't be read.", new Win32Exception(error));
+
+        try
+        {
+            if (new SecurityIdentifier(owner) != expected)
+                throw new IOException($"The pipe '{pipeName}' belongs to another user, it isn't the Dynamic Lighting proxy of this one.");
+        }
+        finally
+        {
+            _Kernel32.LocalFree(descriptor);
         }
     }
 

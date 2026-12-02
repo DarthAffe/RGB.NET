@@ -64,5 +64,8 @@ internal static unsafe partial class _Kernel32
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool CancelIoEx(SafeFileHandle file, NativeOverlapped* overlapped);
 
+    [LibraryImport(LIBRARY)]
+    internal static partial nint LocalFree(nint memory);
+
     #endregion
 }
