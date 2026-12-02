@@ -147,12 +147,14 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// The token of the stop. It cancels the connect and stays valid until <see cref="DisconnectSessionAsync"/> is done, so the session can keep it
     /// to end work a stop shouldn't wait for, like a request to the service that <see cref="CreateDevice"/> blocks on.
     /// </param>
+    /// <returns>A task that completes when the session is connected.</returns>
     protected abstract ValueTask ConnectSessionAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Disconnects from the service and unloads the SDK. It's called after the session was lost and when the provider stops, after all devices are disposed.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the disconnect.</param>
+    /// <returns>A task that completes when the session is disconnected.</returns>
     protected abstract ValueTask DisconnectSessionAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -184,12 +186,14 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// Hands the control over the devices to another application. Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
+    /// <returns>A task that completes when the control is released.</returns>
     protected virtual ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <summary>
     /// Takes back the control over the devices. Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
+    /// <returns>A task that completes when the control is taken back.</returns>
     protected virtual ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <summary>

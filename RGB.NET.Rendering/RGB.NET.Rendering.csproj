@@ -4,6 +4,7 @@
     <Summary>Rendering-Module of RGB.NET, a C# (.NET) library for accessing various RGB-peripherals</Summary>
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
+    <WarningsAsErrors>$(WarningsAsErrors);CS1591;CS1572;CS1573</WarningsAsErrors>
   </PropertyGroup>
 
   <ItemGroup>

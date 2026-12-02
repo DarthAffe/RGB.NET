@@ -12,7 +12,6 @@
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <Optimize>true</Optimize>
-    <NoWarn>$(NoWarn);CS1591;CS1572;CS1573</NoWarn>
     <DefineConstants>RELEASE</DefineConstants>
   </PropertyGroup>
 </Project>

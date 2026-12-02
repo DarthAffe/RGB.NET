@@ -88,6 +88,7 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// From a handler of an event of the provider or of its devices await it, don't wait for it, the stop waits for the thread raising the event.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the stop.</param>
+    /// <returns>A task that completes when the provider is stopped.</returns>
     Task StopAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -95,6 +96,7 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// Does nothing if the control is already released.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
+    /// <returns>A task that completes when the control is released.</returns>
     /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>
     /// <exception cref="InvalidOperationException">The provider isn't started.</exception>
     Task ReleaseControlAsync(CancellationToken cancellationToken = default);
@@ -104,6 +106,7 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// Does nothing if the control isn't released.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
+    /// <returns>A task that completes when the control is taken back.</returns>
     /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>
     /// <exception cref="InvalidOperationException">The provider isn't started.</exception>
     Task ResumeControlAsync(CancellationToken cancellationToken = default);

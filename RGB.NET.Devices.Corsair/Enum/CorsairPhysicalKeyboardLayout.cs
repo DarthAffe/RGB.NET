@@ -1,5 +1,6 @@
 ﻿// ReSharper disable UnusedMember.Global
 // ReSharper disable InconsistentNaming
+#pragma warning disable 1591
 
 namespace RGB.NET.Devices.Corsair;
 
