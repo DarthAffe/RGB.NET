@@ -21,7 +21,12 @@ public class RGBNetMetricsTest
             ("rgbnet.frame.duration", typeof(Histogram<double>), "s"),
             ("rgbnet.render.duration", typeof(Histogram<double>), "s"),
             ("rgbnet.render.failures", typeof(Counter<long>), "{failure}"),
-            ("rgbnet.frames.skipped", typeof(Counter<long>), "{frame}")
+            ("rgbnet.frames.skipped", typeof(Counter<long>), "{frame}"),
+            ("rgbnet.device.writes", typeof(Counter<long>), "{write}"),
+            ("rgbnet.device.write.duration", typeof(Histogram<double>), "s"),
+            ("rgbnet.device.write.failures", typeof(Counter<long>), "{failure}"),
+            ("rgbnet.device.leds.sent", typeof(Counter<long>), "{led}"),
+            ("rgbnet.device.connection.changes", typeof(Counter<long>), "{change}")
         ];
 
         CollectionAssert.AreEquivalent(expected, listener.Instruments.Select(x => (x.Name, x.GetType(), x.Unit)).ToArray());

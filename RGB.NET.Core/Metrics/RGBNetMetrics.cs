@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Metrics;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
 
@@ -22,6 +23,10 @@ public static class RGBNetMetrics
 
     private const string TAG_RENDERER = "renderer";
     private const string TAG_TRIGGER = "trigger";
+    private const string TAG_PROVIDER = "provider";
+    private const string TAG_DEVICE = "device";
+    private const string TAG_RESULT = "result";
+    private const string TAG_REASON = "reason";
 
     #endregion
 
@@ -40,6 +45,16 @@ public static class RGBNetMetrics
 
     internal static readonly Counter<long> FRAMES_SKIPPED = METER.CreateCounter<long>("rgbnet.frames.skipped", "{frame}", "The number of frames a trigger skipped because it fell behind.");
 
+    internal static readonly Counter<long> DEVICE_WRITES = METER.CreateCounter<long>("rgbnet.device.writes", "{write}", "The number of batches handed to a device, failed ones and heartbeats included.");
+
+    internal static readonly Histogram<double> WRITE_DURATION = METER.CreateHistogram<double>("rgbnet.device.write.duration", "s", "The time a device takes to accept a batch. A flush a provider does once per pass of its update loop isn't included.", null, DURATION_ADVICE);
+
+    internal static readonly Counter<long> WRITE_FAILURES = METER.CreateCounter<long>("rgbnet.device.write.failures", "{failure}", "The number of failed writes to a device, a failed pass counts for every device written in it.");
+
+    internal static readonly Counter<long> LEDS_SENT = METER.CreateCounter<long>("rgbnet.device.leds.sent", "{led}", "The number of LEDs handed to devices.");
+
+    internal static readonly Counter<long> CONNECTION_CHANGES = METER.CreateCounter<long>("rgbnet.device.connection.changes", "{change}", "The number of times the connection state of a device changed.");
+
     #endregion
 
     #region Methods
@@ -54,6 +69,61 @@ public static class RGBNetMetrics
 
     internal static void CountSkippedFrames(long count)
         => FRAMES_SKIPPED.Add(count, new KeyValuePair<string, object?>(TAG_TRIGGER, nameof(TimerUpdateTrigger)));
+
+    internal static void CountWrite(UpdateQueue queue, int ledCount)
+    {
+        string? provider = queue.Device?.Id.Provider;
+        if (DEVICE_WRITES.Enabled)
+            DEVICE_WRITES.Add(1, new KeyValuePair<string, object?>(TAG_PROVIDER, provider), new KeyValuePair<string, object?>(TAG_DEVICE, queue.Name));
+
+        if ((ledCount > 0) && LEDS_SENT.Enabled)
+            LEDS_SENT.Add(ledCount, new KeyValuePair<string, object?>(TAG_PROVIDER, provider));
+    }
+
+    internal static void RecordWrite(UpdateQueue queue, TimeSpan duration)
+        => WRITE_DURATION.Record(duration.TotalSeconds, new KeyValuePair<string, object?>(TAG_PROVIDER, queue.Device?.Id.Provider));
+
+    internal static void CountWriteFailure(UpdateQueue queue, UpdateResult result, bool hasThrown)
+    {
+        if (!WRITE_FAILURES.Enabled) return;
+
+        WRITE_FAILURES.Add(1, new KeyValuePair<string, object?>(TAG_PROVIDER, queue.Device?.Id.Provider),
+                           new KeyValuePair<string, object?>(TAG_DEVICE, queue.Name),
+                           new KeyValuePair<string, object?>(TAG_RESULT, hasThrown ? "Exception" : GetName(result)));
+    }
+
+    internal static void CountConnectionChange(DeviceId device, ConnectionChangeReason reason)
+    {
+        if (!CONNECTION_CHANGES.Enabled) return;
+
+        CONNECTION_CHANGES.Add(1, new KeyValuePair<string, object?>(TAG_PROVIDER, device.Provider), new KeyValuePair<string, object?>(TAG_REASON, GetName(reason)));
+    }
+
+    // literals instead of ToString, which boxes the enum
+    private static string GetName(UpdateResult result)
+        => result switch
+        {
+            UpdateResult.Ok => nameof(UpdateResult.Ok),
+            UpdateResult.Retry => nameof(UpdateResult.Retry),
+            UpdateResult.DeviceGone => nameof(UpdateResult.DeviceGone),
+            UpdateResult.SessionLost => nameof(UpdateResult.SessionLost),
+            _ => "Unknown"
+        };
+
+    private static string GetName(ConnectionChangeReason reason)
+        => reason switch
+        {
+            ConnectionChangeReason.Arrived => nameof(ConnectionChangeReason.Arrived),
+            ConnectionChangeReason.Departed => nameof(ConnectionChangeReason.Departed),
+            ConnectionChangeReason.WriteFailures => nameof(ConnectionChangeReason.WriteFailures),
+            ConnectionChangeReason.SessionLost => nameof(ConnectionChangeReason.SessionLost),
+            ConnectionChangeReason.SessionRestored => nameof(ConnectionChangeReason.SessionRestored),
+            ConnectionChangeReason.Rebound => nameof(ConnectionChangeReason.Rebound),
+            ConnectionChangeReason.ControlReleased => nameof(ConnectionChangeReason.ControlReleased),
+            ConnectionChangeReason.ControlResumed => nameof(ConnectionChangeReason.ControlResumed),
+            ConnectionChangeReason.Removed => nameof(ConnectionChangeReason.Removed),
+            _ => "Unknown"
+        };
 
     #endregion
 }

@@ -389,6 +389,8 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
 
         int count = CollectChanged(table);
 
+        bool isMeasured = RGBNetMetrics.WRITE_DURATION.Enabled;
+        long start = isMeasured ? Loop.TimeProvider.GetTimestamp() : 0;
         UpdateResult result;
         try
         {
@@ -398,6 +400,14 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         {
             Restore(table, isFlush);
             throw;
+        }
+        finally
+        {
+            // failed writes count too, the loop counts their failures
+            if (isMeasured)
+                RGBNetMetrics.RecordWrite(this, Loop.TimeProvider.GetElapsedTime(start));
+
+            RGBNetMetrics.CountWrite(this, count);
         }
 
         if (result == UpdateResult.Ok)

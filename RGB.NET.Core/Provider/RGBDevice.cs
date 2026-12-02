@@ -333,6 +333,8 @@ public abstract class RGBDevice : Placeable, IRGBDevice
             ConnectionState = state;
         }
 
+        RGBNetMetrics.CountConnectionChange(Id, reason);
+
         if (state == DeviceConnectionState.Connected)
             UpdateQueue.Resume();
         else

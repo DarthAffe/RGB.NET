@@ -453,6 +453,21 @@ public class RGBDeviceTest
     }
 
     [TestMethod]
+    public void ConnectionChangesAreCountedInTheMetrics()
+    {
+        TestDevice device = TestDevice.CreateRow(1);
+        using TestMeterListener listener = new();
+
+        device.SetConnectionState(DeviceConnectionState.Disconnected, ConnectionChangeReason.WriteFailures);
+        device.SetConnectionState(DeviceConnectionState.Disconnected, ConnectionChangeReason.Departed);
+        device.SetConnectionState(DeviceConnectionState.Connected, ConnectionChangeReason.Rebound);
+
+        TestMeterListener.Measurement[] changes = listener.OnThread("rgbnet.device.connection.changes");
+        CollectionAssert.AreEqual(new[] { "WriteFailures", "Rebound" }, changes.Select(x => x.Tags["reason"]).ToArray());
+        Assert.IsTrue(changes.All(x => (x.Value == 1) && Equals(x.Tags["provider"], "Test")));
+    }
+
+    [TestMethod]
     public void IdAndProvider()
     {
         TestDevice device = TestDevice.CreateRow(1, hardwareKey: "serial:42");

@@ -83,6 +83,11 @@ public sealed class DeviceUpdateLoop
     } = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
+    /// Gets the time provider used for all deadlines.
+    /// </summary>
+    internal TimeProvider TimeProvider => _timeProvider;
+
+    /// <summary>
     /// Gets a value indicating whether the thread of this loop is running.
     /// </summary>
     public bool IsRunning => _worker.IsRunning;
@@ -357,7 +362,7 @@ public sealed class DeviceUpdateLoop
 
                 entry.IsWrittenInPass = false;
                 if (!entry.IsRemoved)
-                    hasChanged |= Settle(entry, result);
+                    hasChanged |= Settle(entry, result, exception != null);
             }
         }
 
@@ -365,7 +370,7 @@ public sealed class DeviceUpdateLoop
     }
 
     // a write only reached the device once its pass is completed, SDKs that buffer the colors send them there
-    private bool Settle(Entry entry, UpdateResult result)
+    private bool Settle(Entry entry, UpdateResult result, bool hasThrown)
     {
         if (result == UpdateResult.Ok)
         {
@@ -383,6 +388,7 @@ public sealed class DeviceUpdateLoop
         // the colors written in the pass are lost, so all of them are sent again
         entry.Queue.RequestFlush();
         entry.ConsecutiveFailures++;
+        RGBNetMetrics.CountWriteFailure(entry.Queue, result, hasThrown);
         WriteFailed?.Invoke(entry.Queue, result, entry.ConsecutiveFailures);
         return true;
     }
@@ -436,6 +442,7 @@ public sealed class DeviceUpdateLoop
         }
 
         entry.ConsecutiveFailures++;
+        RGBNetMetrics.CountWriteFailure(queue, result, exception != null);
         WriteFailed?.Invoke(queue, result, entry.ConsecutiveFailures);
 
         // only the first failure in a row is logged, the rest is counted

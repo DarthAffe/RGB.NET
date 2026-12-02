@@ -58,6 +58,7 @@ public class DeviceUpdateLoopTest
         public ManualResetEventSlim Entered { get; } = new();
         public Action DuringUpdate { get; set; }
         public bool IsWriting { get; private set; }
+        public int ThreadId { get; private set; }
         public bool WasDisposedWhileWriting { get; private set; }
 
         private readonly Core.Color[] _output = new Core.Color[SLOT_COUNT];
@@ -72,6 +73,7 @@ public class DeviceUpdateLoopTest
         protected override UpdateResult Update(in UpdateBatch<int> batch)
         {
             IsWriting = true;
+            ThreadId = Environment.CurrentManagedThreadId;
             try
             {
                 Entered.Set();
@@ -636,6 +638,114 @@ public class DeviceUpdateLoopTest
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => loop.RetryDelay = TimeSpan.FromSeconds(-1));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => loop.HeartbeatInterval = TimeSpan.Zero);
         Assert.ThrowsExactly<ArgumentException>(() => new DeviceUpdateLoop(" "));
+    }
+
+    #endregion
+
+    #region Metrics
+
+    [TestMethod]
+    public void WriteIsCountedWithItsLedsAndDuration()
+    {
+        FakeTimeProvider time = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time));
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop) { Name = "metrics:write", DuringUpdate = () => time.Advance(TimeSpan.FromMilliseconds(2)) };
+        using TestMeterListener listener = new();
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        probe.NextWait();
+
+        // a signal without changes writes nothing
+        queue.Signal();
+        probe.NextWait();
+
+        Assert.HasCount(1, listener.Tagged("rgbnet.device.writes", "device", "metrics:write"));
+        Assert.AreEqual(SLOT_COUNT, listener.OnThread("rgbnet.device.leds.sent", queue.ThreadId).Sum(x => x.Value));
+        CollectionAssert.AreEqual(new[] { 0.002 }, listener.OnThread("rgbnet.device.write.duration", queue.ThreadId).Select(x => x.Value).ToArray());
+    }
+
+    [TestMethod]
+    public void HeartbeatIsCountedAsAWriteWithoutLeds()
+    {
+        FakeTimeProvider time = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time) { HeartbeatInterval = TimeSpan.FromSeconds(1) });
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop) { Name = "metrics:heartbeat" };
+        using TestMeterListener listener = new();
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        probe.NextWait();
+        time.Advance(TimeSpan.FromSeconds(1));
+        Assert.IsTrue(queue.NextWrite());
+        probe.NextWait();
+
+        Assert.HasCount(2, listener.Tagged("rgbnet.device.writes", "device", "metrics:heartbeat"));
+        CollectionAssert.AreEqual(new[] { (double)SLOT_COUNT }, listener.OnThread("rgbnet.device.leds.sent", queue.ThreadId).Select(x => x.Value).ToArray());
+    }
+
+    [TestMethod]
+    public void FailedWritesAreCountedWithTheirResult()
+    {
+        FakeTimeProvider time = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time));
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop) { Name = "metrics:failure" };
+        queue.Results.Enqueue(UpdateResult.Retry);
+        using TestMeterListener listener = new();
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        probe.NextWait();
+        queue.NextException = new InvalidOperationException();
+        time.Advance(loop.RetryDelay);
+        queue.NextWrite();
+        probe.NextWait();
+        time.Advance(loop.RetryDelay);
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+
+        // failed writes are writes too
+        Assert.HasCount(3, listener.Tagged("rgbnet.device.writes", "device", "metrics:failure"));
+        CollectionAssert.AreEqual(new[] { "Retry", "Exception" }, listener.Tagged("rgbnet.device.write.failures", "device", "metrics:failure").Select(x => x.Tags["result"]).ToArray());
+    }
+
+    [TestMethod]
+    public void FailedPassIsCountedForEveryQueueWrittenInIt()
+    {
+        FakeTimeProvider time = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time));
+        int calls = 0;
+        loop.PassCompleted = () => ++calls switch
+        {
+            1 => UpdateResult.Retry,
+            2 => throw new InvalidOperationException(),
+            _ => UpdateResult.Ok
+        };
+        LoopProbe probe = new(loop);
+        LoopQueue first = new(loop) { Name = "metrics:pass1" };
+        LoopQueue second = new(loop) { Name = "metrics:pass2" };
+        using TestMeterListener listener = new();
+
+        first.CommitOnly();
+        second.CommitOnly();
+        first.Signal();
+        for (int i = 0; i < 2; i++)
+        {
+            first.NextWrite();
+            second.NextWrite();
+            Assert.AreEqual(loop.RetryDelay, probe.NextWait());
+            time.Advance(loop.RetryDelay);
+        }
+
+        first.NextWrite();
+        second.NextWrite();
+        Assert.IsNull(probe.NextWait());
+
+        foreach (string name in new[] { "metrics:pass1", "metrics:pass2" })
+            CollectionAssert.AreEqual(new[] { "Retry", "Exception" }, listener.Tagged("rgbnet.device.write.failures", "device", name).Select(x => x.Tags["result"]).ToArray(), name);
     }
 
     #endregion
