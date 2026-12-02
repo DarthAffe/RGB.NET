@@ -161,11 +161,13 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
     /// <inheritdoc />
     /// <remarks>
-    /// The device is only rebound if it has the same LEDs on the same lamps, otherwise it gets a new device.
+    /// The device is only rebound if it has the same name and the same LEDs on the same lamps, otherwise it gets a new device.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, DynamicLightingDeviceDescriptor descriptor)
     {
-        if ((device is not DynamicLightingDevice dynamicLightingDevice) || !dynamicLightingDevice.HasSameLeds(descriptor)) return false;
+        // Windows names a new device generically until it read its strings
+        if ((device is not DynamicLightingDevice dynamicLightingDevice) || (dynamicLightingDevice.DeviceInfo.Model != descriptor.Model)
+         || !dynamicLightingDevice.HasSameLeds(descriptor)) return false;
 
         ProxyClient client = _client ?? throw new InvalidOperationException("The Dynamic Lighting proxy isn't connected.");
         DynamicLightingBinding binding = Bind(descriptor);
@@ -191,12 +193,22 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
     }
 
     // the reconciler creates the devices synchronously, the proxy answers a claim right away
-    private static void Claim(ProxyClient client, DynamicLightingBinding binding) => ClaimAsync(client, binding, CancellationToken.None).GetAwaiter().GetResult();
+    private void Claim(ProxyClient client, DynamicLightingBinding binding) => ClaimAsync(client, binding, CancellationToken.None).GetAwaiter().GetResult();
 
-    private static async Task ClaimAsync(ProxyClient client, DynamicLightingBinding binding, CancellationToken cancellationToken)
+    private async Task ClaimAsync(ProxyClient client, DynamicLightingBinding binding, CancellationToken cancellationToken)
     {
         int handle = binding.Handle;
-        await client.ClaimAsync(handle, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await client.ClaimAsync(handle, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DynamicLightingProxyException ex) when (ex.Code == "unknownDevice")
+        {
+            // unplugged right after it was added, the proxy reports the removal as well, so the device departs anyway
+            Logger.DeviceGoneBeforeClaim(Name, handle);
+            return;
+        }
+
         binding.Claim = new DynamicLightingBinding.Target(client, handle);
     }
 

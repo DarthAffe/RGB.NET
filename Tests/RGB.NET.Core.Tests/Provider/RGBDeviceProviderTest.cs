@@ -107,6 +107,20 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ADeviceGetsANewNameWhenItsModelChanges()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider()));
+        TestDescriptor generic = new TestDescriptor("a") with { Model = "Generic" };
+
+        Assert.AreEqual("Test Generic", provider.NameOf(generic));
+        Assert.AreEqual("Test Test", provider.NameOf(new TestDescriptor("a")));
+        Assert.AreEqual("Test Test", provider.NameOf(new TestDescriptor("a")));
+
+        // the old name is free again
+        Assert.AreEqual("Test Generic", provider.NameOf(new TestDescriptor("b") with { Model = "Generic" }));
+    }
+
+    [TestMethod]
     public async Task DeviceTypesAndFilterSelectTheDevices()
     {
         await using TestDeviceProvider provider = new(Options(new FakeTimeProvider(), options =>

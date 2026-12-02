@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
@@ -220,6 +221,45 @@ public class DynamicLightingDeviceProviderTest
         await proxy.SetExternalOwnerAsync(handle, null);
         await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected);
         Assert.AreEqual("RGB.NET", proxy.GetOwner(handle));
+    }
+
+    [TestMethod]
+    public async Task ADeviceGoneBeforeItsClaimedIsNoError()
+    {
+        await using TestDynamicLightingProxy proxy = new() { UnplugOnClaim = true };
+        await proxy.PlugAsync(Keyboard());
+        TestLogger logger = new();
+        await using DynamicLightingDeviceProvider provider = new(Options(proxy), logger);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        IRGBDevice device = provider.Devices.Single();
+        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected);
+        Assert.AreEqual(1, logger.Count(14007));
+        Assert.IsFalse(logger.Entries.Any(x => x.Level >= LogLevel.Warning));
+
+        proxy.UnplugOnClaim = false;
+        int handle = await proxy.PlugAsync(Keyboard());
+        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected);
+        Assert.AreEqual("RGB.NET", proxy.GetOwner(handle));
+    }
+
+    [TestMethod]
+    public async Task ADeviceWithAnotherNameIsReplaced()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard() with { Name = "HID-compliant device" });
+        await using DynamicLightingDeviceProvider provider = new(Options(proxy));
+        await provider.StartAsync();
+        IRGBDevice generic = provider.Devices.Single();
+
+        await proxy.UnplugAsync(handle);
+        await WaitUntilAsync(() => generic.ConnectionState == DeviceConnectionState.Disconnected);
+        await proxy.PlugAsync(Keyboard());
+
+        await WaitUntilAsync(() => provider.Devices is [{ ConnectionState: DeviceConnectionState.Connected } device] && (device != generic));
+        Assert.AreEqual("Dynamic Lighting Test Keyboard", provider.Devices.Single().DeviceInfo.DeviceName);
     }
 
     [TestMethod]

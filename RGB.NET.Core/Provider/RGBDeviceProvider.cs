@@ -33,7 +33,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
     private readonly ILoggerFactory _loggerFactory;
     private readonly Dictionary<int, DeviceUpdateLoop> _updateLoops = [];
-    private readonly Dictionary<DeviceId, string> _deviceNames = [];
+    private readonly Dictionary<DeviceId, (string BaseName, string Name)> _deviceNames = [];
     private readonly HashSet<string> _usedDeviceNames = [];
     private readonly List<ProviderProblem> _startProblems = [];
 
@@ -221,7 +221,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     /// <summary>
     /// Gets the display name for the specified device: "Manufacturer Model", made unique in this provider by a counter.
-    /// The same id always gets the same name.
+    /// The same id keeps its name as long as its manufacturer and model stay the same.
     /// </summary>
     /// <param name="descriptor">The description of the device.</param>
     /// <returns>The name of the device.</returns>
@@ -229,16 +229,22 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         ArgumentNullException.ThrowIfNull(descriptor);
 
+        string baseName = $"{descriptor.Manufacturer} {descriptor.Model}";
         lock (_lock)
         {
-            if (_deviceNames.TryGetValue(descriptor.Id, out string? name)) return name;
+            if (_deviceNames.TryGetValue(descriptor.Id, out (string BaseName, string Name) known))
+            {
+                if (known.BaseName == baseName) return known.Name;
 
-            string baseName = $"{descriptor.Manufacturer} {descriptor.Model}";
-            name = baseName;
+                // a device that was named generically before its strings were read, for example
+                _usedDeviceNames.Remove(known.Name);
+            }
+
+            string name = baseName;
             for (int i = 2; !_usedDeviceNames.Add(name); i++)
                 name = $"{baseName} ({i})";
 
-            _deviceNames.Add(descriptor.Id, name);
+            _deviceNames[descriptor.Id] = (baseName, name);
             return name;
         }
     }

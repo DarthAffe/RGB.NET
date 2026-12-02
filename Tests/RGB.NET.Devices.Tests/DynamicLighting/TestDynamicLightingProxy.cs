@@ -47,6 +47,11 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
     public int Protocol { get; set; } = 1;
 
     /// <summary>
+    /// Gets or sets whether a device is unplugged when it's claimed, like one that drops out right after it was plugged in.
+    /// </summary>
+    public bool UnplugOnClaim { get; set; }
+
+    /// <summary>
     /// Gets the lines the clients sent, with the name of the client.
     /// </summary>
     public ConcurrentQueue<(string Client, string Line)> Received { get; } = new();
@@ -160,6 +165,9 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
     {
         string type = (string)message["type"];
         int handle = (int)message["device"];
+
+        if ((type == "claim") && UnplugOnClaim)
+            await UnplugAsync(handle);
 
         Device device;
         object owner;

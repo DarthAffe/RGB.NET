@@ -26,4 +26,7 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 14006, Level = LogLevel.Warning, Message = "The Dynamic Lighting proxy rejected the colors of provider '{Provider}' for its device {Handle} with '{Code}': {Message}")]
     public static partial void ColorsRejected(this ILogger logger, string provider, int handle, string code, string message);
+
+    [LoggerMessage(EventId = 14007, Level = LogLevel.Debug, Message = "Provider '{Provider}' couldn't claim the device {Handle}, the Dynamic Lighting proxy removed it already.")]
+    public static partial void DeviceGoneBeforeClaim(this ILogger logger, string provider, int handle);
 }
