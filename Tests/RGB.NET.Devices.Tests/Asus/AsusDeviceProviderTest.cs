@@ -55,7 +55,7 @@ public class AsusDeviceProviderTest
     [DataRow(AsusDeviceType.NB_KB_4ZONE_RGB, RGBDeviceType.Keyboard, LedId.Keyboard_Custom1)]
     [DataRow(AsusDeviceType.MOUSE_RGB, RGBDeviceType.Mouse, LedId.Mouse1)]
     [DataRow(AsusDeviceType.TERMINAL_RGB, RGBDeviceType.LedController, LedId.Custom1)]
-    [DataRow(AsusDeviceType.CHASSIS_RGB, RGBDeviceType.Unknown, LedId.Unknown1)]
+    [DataRow(AsusDeviceType.CHASSIS_RGB, RGBDeviceType.Chassis, LedId.Chassis1)]
     [DataRow((AsusDeviceType)0x12345, RGBDeviceType.Unknown, LedId.Unknown1)]
     public void LightsAreNumberedFromTheFirstLedOfTheType(AsusDeviceType type, RGBDeviceType expectedType, LedId firstLed)
     {

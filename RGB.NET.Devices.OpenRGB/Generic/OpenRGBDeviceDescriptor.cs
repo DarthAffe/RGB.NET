@@ -234,6 +234,7 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
             12 => RGBDeviceType.Speaker,
 
             // only known by servers of OpenRGB 1.0 and later, older ones end at 14 (unknown)
+            15 => RGBDeviceType.Chassis,
             18 => RGBDeviceType.Keypad,
             20 => RGBDeviceType.Monitor,
             _ => RGBDeviceType.Unknown
@@ -254,6 +255,7 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
             RGBDeviceType.Speaker => LedId.Speaker1,
             RGBDeviceType.Cooler => LedId.Cooler1,
             RGBDeviceType.GameController => LedId.GameController1,
+            RGBDeviceType.Chassis => LedId.Chassis1,
             RGBDeviceType.Keyboard => LedId.Keyboard_Custom1,
             _ => LedId.Custom1
         };

@@ -113,6 +113,7 @@ public sealed record AsusDeviceDescriptor : DeviceDescriptor
             AsusDeviceType.NB_KB_4ZONE_RGB => (RGBDeviceType.Keyboard, LedId.Keyboard_Custom1),
             AsusDeviceType.MOUSE_RGB => (RGBDeviceType.Mouse, LedId.Mouse1),
             AsusDeviceType.TERMINAL_RGB => (RGBDeviceType.LedController, LedId.Custom1),
+            AsusDeviceType.CHASSIS_RGB => (RGBDeviceType.Chassis, LedId.Chassis1),
             _ => (RGBDeviceType.Unknown, LedId.Unknown1)
         };
 

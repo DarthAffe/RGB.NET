@@ -69,6 +69,7 @@ public class OpenRGBDeviceDescriptorTest
     [DataRow(10, RGBDeviceType.GameController)]
     [DataRow(11, RGBDeviceType.Unknown)]
     [DataRow(14, RGBDeviceType.Unknown)]
+    [DataRow(15, RGBDeviceType.Chassis)]
     [DataRow(18, RGBDeviceType.Keypad)]
     [DataRow(20, RGBDeviceType.Monitor)]
     [DataRow(-1, RGBDeviceType.Unknown)]
@@ -134,6 +135,17 @@ public class OpenRGBDeviceDescriptorTest
 
         CollectionAssert.AreEqual(new[] { new Point(0, 0), new Point(0, 20), new Point(20, 20) }, descriptor.Leds.Select(x => x.Location).ToArray());
         CollectionAssert.AreEqual(new[] { LedId.Mouse1, LedId.Mouse2, LedId.Mouse3 }, descriptor.Leds.Select(x => x.Id).ToArray());
+    }
+
+    [TestMethod]
+    public void CasesAreChassis()
+    {
+        TestController controller = TestController.Create(15, "Vendor Case", "HID: /dev/hidraw3", "", true, new TestZone("Front", 2));
+
+        OpenRGBDeviceDescriptor descriptor = Describe(controller).Single();
+
+        Assert.AreEqual(RGBDeviceType.Chassis, descriptor.DeviceType);
+        CollectionAssert.AreEqual(new[] { LedId.Chassis1, LedId.Chassis2 }, descriptor.Leds.Select(x => x.Id).ToArray());
     }
 
     [TestMethod]
