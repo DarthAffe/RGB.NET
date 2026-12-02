@@ -27,7 +27,7 @@ jobs:
     - name: Restore dependencies
       run: dotnet restore
     - name: Build
-      run: dotnet build --no-restore --configuration Release -p:Version=${{ inputs.version }}
+      run: dotnet build --no-restore --configuration Release -p:Version=${{ inputs.version }} -p:TreatWarningsAsErrors=true
     - name: Test
       run: dotnet test --no-build --verbosity normal --configuration Release
     - name: Pack
@@ -69,7 +69,7 @@ jobs:
     - name: Restore dependencies
       run: dotnet restore
     - name: Build
-      run: dotnet build --no-restore --configuration Release -p:Version=${{ inputs.version }}
+      run: dotnet build --no-restore --configuration Release -p:Version=${{ inputs.version }} -p:TreatWarningsAsErrors=true
     - name: Test
       run: dotnet test --no-build --verbosity normal --configuration Release
 
