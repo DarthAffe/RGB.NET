@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -86,6 +87,26 @@ public class TimerUpdateTriggerTest
         Assert.AreEqual(2, trigger.SkippedFrames);
 
         Assert.AreEqual(TimeSpan.FromMilliseconds(5), probe.NextWait());
+    }
+
+    [TestMethod]
+    public void SkippedFramesAreCountedInTheMetrics()
+    {
+        Probe probe = Probe.Create(INTERVAL);
+        using TimerUpdateTrigger trigger = probe.Trigger;
+        int triggerThread = 0;
+        trigger.UpdateRequested += (_, _) => triggerThread = Environment.CurrentManagedThreadId;
+        probe.FrameDurations.Enqueue(TimeSpan.FromMilliseconds(35));
+        using TestMeterListener listener = new();
+        trigger.Start();
+
+        probe.NextFrame();
+        probe.NextFrame();
+
+        // counted before the frame is requested
+        TestMeterListener.Measurement[] skipped = listener.OnThread("rgbnet.frames.skipped", triggerThread);
+        Assert.AreEqual(2, skipped.Sum(x => x.Value));
+        Assert.IsTrue(skipped.All(x => Equals(x.Tags["trigger"], nameof(TimerUpdateTrigger))));
     }
 
     [TestMethod]

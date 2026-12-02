@@ -198,6 +198,7 @@ public sealed class TimerUpdateTrigger : IUpdateTrigger
 
         long missed = behind / interval;
         Interlocked.Add(ref _skippedFrames, missed);
+        RGBNetMetrics.CountSkippedFrames(missed);
         return next + (missed * interval);
     }
 

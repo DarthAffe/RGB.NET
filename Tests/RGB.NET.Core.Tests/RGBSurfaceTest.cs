@@ -203,6 +203,58 @@ public class RGBSurfaceTest
     }
 
     [TestMethod]
+    public void FrameDurationIsRecordedForEveryFrame()
+    {
+        FakeTimeProvider time = new();
+        using RGBSurface surface = new(new SurfaceOptions { TimeProvider = time });
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext _) => time.Advance(TimeSpan.FromMilliseconds(3))));
+        using TestMeterListener listener = new();
+
+        surface.Update();
+        surface.Update(UpdateFlags.SkipRender);
+
+        CollectionAssert.AreEqual(new[] { 0.003, 0.0 }, listener.OnThread("rgbnet.frame.duration").Select(x => x.Value).ToArray());
+    }
+
+    [TestMethod]
+    public void RenderDurationIsRecordedPerRendererWithItsTypeName()
+    {
+        FakeTimeProvider time = new();
+        using RGBSurface surface = new(new SurfaceOptions { TimeProvider = time });
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext _) => time.Advance(TimeSpan.FromMilliseconds(2))));
+        surface.AddRenderer(new TestRenderer(1, (in FrameContext _) =>
+        {
+            time.Advance(TimeSpan.FromMilliseconds(5));
+            throw new InvalidOperationException("Test");
+        }));
+        using TestMeterListener listener = new();
+
+        surface.Update();
+
+        TestMeterListener.Measurement[] measurements = listener.OnThread("rgbnet.render.duration");
+        CollectionAssert.AreEqual(new[] { 0.002, 0.005 }, measurements.Select(x => x.Value).ToArray());
+        Assert.IsTrue(measurements.All(x => Equals(x.Tags["renderer"], nameof(TestRenderer))));
+    }
+
+    [TestMethod]
+    public void RendererFailuresAreCountedWhileTheLogIsThrottled()
+    {
+        TestLogger logger = new();
+        using RGBSurface surface = new(new SurfaceOptions { TimeProvider = new FakeTimeProvider() }, logger);
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext _) => throw new InvalidOperationException("Test")));
+        using TestMeterListener listener = new();
+
+        surface.Update();
+        surface.Update();
+        surface.Update();
+
+        TestMeterListener.Measurement[] failures = listener.OnThread("rgbnet.render.failures");
+        Assert.AreEqual(3, failures.Sum(x => x.Value));
+        Assert.IsTrue(failures.All(x => Equals(x.Tags["renderer"], nameof(TestRenderer))));
+        Assert.AreEqual(1, logger.Count(1000));
+    }
+
+    [TestMethod]
     public void FailingFrameHandlerIsLoggedAndTheFrameContinues()
     {
         TestLogger logger = new();

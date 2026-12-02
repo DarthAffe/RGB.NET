@@ -227,6 +227,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             try { updated(this, new SurfaceUpdateEventArgs(trigger, flags, time)); }
             catch (Exception ex) { LogHandlerFailed(ex, nameof(Updated)); }
         }
+
+        // the frame started at the timestamp of its frame time
+        if (RGBNetMetrics.FRAME_DURATION.Enabled)
+            RGBNetMetrics.RecordFrame(_timeProvider.GetElapsedTime(_lastFrameTimestamp));
     }
 
     private FrameTime NextFrameTime()
@@ -245,17 +249,24 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
 
     private void Render(in FrameContext context, ImmutableArray<ISurfaceRenderer> renderers)
     {
+        bool isMeasured = RGBNetMetrics.RENDER_DURATION.Enabled;
         foreach (ISurfaceRenderer renderer in renderers)
         {
+            long start = isMeasured ? _timeProvider.GetTimestamp() : 0;
             try
             {
                 renderer.Render(in context);
             }
             catch (Exception ex)
             {
+                // counted every time, the log is throttled
+                RGBNetMetrics.CountRenderFailure(renderer);
                 if (_logThrottle.Hit(renderer, out int count))
                     _logger.RendererFailed(ex, renderer.GetType().Name, count);
             }
+
+            if (isMeasured)
+                RGBNetMetrics.RecordRender(renderer, _timeProvider.GetElapsedTime(start));
         }
     }
 
