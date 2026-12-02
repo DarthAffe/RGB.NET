@@ -34,3 +34,24 @@ ITexture texture = new ConicalGradientTexture(rainbow);
 // Create a brush rendering the texture and assign it to the group
 allLeds.Brush = new TextureBrush(texture);
 ```
+
+## Metrics
+RGB.NET reports metrics through the meter `RGB.NET` (`RGBNetMetrics.METER_NAME`). Measurements are only taken while a listener is attached, durations are in seconds.
+
+| Instrument | Kind | Unit | Tags |
+|---|---|---|---|
+| rgbnet.frame.duration | Histogram | s | |
+| rgbnet.render.duration | Histogram | s | renderer |
+| rgbnet.render.failures | Counter | {failure} | renderer |
+| rgbnet.frames.skipped | Counter | {frame} | trigger |
+| rgbnet.device.writes | Counter | {write} | provider, device |
+| rgbnet.device.write.duration | Histogram | s | provider |
+| rgbnet.device.write.failures | Counter | {failure} | provider, device, result |
+| rgbnet.device.leds.sent | Counter | {led} | provider |
+| rgbnet.device.connection.changes | Counter | {change} | provider, reason |
+
+Watch them live with `dotnet-counters monitor -n <your app> --counters RGB.NET`, or collect them with OpenTelemetry:
+```csharp
+builder.Services.AddOpenTelemetry()
+                .WithMetrics(metrics => metrics.AddMeter(RGBNetMetrics.METER_NAME));
+```
