@@ -70,7 +70,12 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
                                                             this, cancellationToken).ConfigureAwait(false);
 
         lock (_lock)
+        {
             _reportedHandles.Clear();
+
+            // a stop ends a released control, after a lost session it's released again before the devices are enumerated
+            _isControlReleased = false;
+        }
 
         _client = client;
         Logger.ProxyConnected(Name, client.ProxyVersion, Options.PipeName);
@@ -209,29 +214,47 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
             return;
         }
 
-        binding.Claim = new DynamicLightingBinding.Target(client, handle);
+        bool isReleased;
+        lock (_lock)
+        {
+            // the control was released while the proxy answered, the release didn't see this claim yet
+            isReleased = _isControlReleased;
+            if (!isReleased)
+                binding.Claim = new DynamicLightingBinding.Target(client, handle);
+        }
+
+        if (isReleased)
+            await client.ReleaseAsync(handle, CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
     /// <remarks>
     /// The proxy gives the devices back to Windows, which shows its own effect on them, or to another app that claims them.
+    /// The token isn't passed on to the proxy, a release that stopped halfway would leave devices without a claim. The requests time out after <see cref="DynamicLightingDeviceProviderOptions.RequestTimeout"/>.
     /// </remarks>
     protected override async ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
     {
-        _isControlReleased = true;
-        try
+        // a claim that's answered from now on is released by the claim itself
+        List<DynamicLightingBinding.Target> claims = [];
+        lock (_lock)
         {
-            foreach (DynamicLightingBinding binding in GetBindings())
+            _isControlReleased = true;
+            foreach (DynamicLightingBinding binding in _bindings.Values)
             {
                 if (binding.Claim is not { } claim) continue;
 
                 binding.Claim = null;
-                lock (_lock)
-                    ResetShown(binding);
-
-                if (claim.Client == _client)
-                    await claim.Client.ReleaseAsync(claim.Handle, cancellationToken).ConfigureAwait(false);
+                ResetShown(binding);
+                claims.Add(claim);
             }
+        }
+
+        try
+        {
+            // not canceled halfway, the released devices would be connected again without a claim; the requests time out anyway
+            foreach (DynamicLightingBinding.Target claim in claims)
+                if (claim.Client == _client)
+                    await claim.Client.ReleaseAsync(claim.Handle, CancellationToken.None).ConfigureAwait(false);
         }
         catch
         {
@@ -243,10 +266,13 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
     /// <inheritdoc />
     /// <remarks>
     /// A device another app claimed in the meantime is disconnected until it's free again.
+    /// Like the release, the requests to the proxy aren't canceled by the token.
     /// </remarks>
     protected override async ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken)
     {
-        _isControlReleased = false;
+        lock (_lock)
+            _isControlReleased = false;
+
         try
         {
             ProxyClient? client = _client;
@@ -258,7 +284,8 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
                 try
                 {
-                    await ClaimAsync(client, binding, cancellationToken).ConfigureAwait(false);
+                    // not canceled halfway either, the claimed devices would stay suspended
+                    await ClaimAsync(client, binding, CancellationToken.None).ConfigureAwait(false);
                 }
                 catch (DynamicLightingProxyException ex)
                 {
@@ -272,12 +299,6 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
             _isControlReleased = true;
             throw;
         }
-    }
-
-    private DynamicLightingBinding[] GetBindings()
-    {
-        lock (_lock)
-            return [.. _bindings.Values];
     }
 
     private DynamicLightingBinding? GetBinding(DeviceId id)

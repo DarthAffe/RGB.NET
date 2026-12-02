@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using System.Reflection;
 using System.Threading;
 using RGB.NET.Core;
 
@@ -34,8 +36,9 @@ public sealed class DynamicLightingDeviceProviderOptions : RGBDeviceProviderOpti
 
     /// <summary>
     /// Gets or sets the name the provider is shown with in the proxy and to its other clients.
+    /// It defaults to "RGB.NET (&lt;app&gt;)" with the name of the entry assembly, so the proxy can tell apps apart. The proxy shortens it to 64 characters.
     /// </summary>
-    public string ClientName { get; set; } = "RGB.NET";
+    public string ClientName { get; set; } = GetDefaultClientName();
 
     /// <summary>
     /// Gets or sets the time to wait while the proxy is busy accepting other clients. A proxy that isn't running fails the connect right away.
@@ -50,6 +53,12 @@ public sealed class DynamicLightingDeviceProviderOptions : RGBDeviceProviderOpti
     #endregion
 
     #region Methods
+
+    private static string GetDefaultClientName()
+    {
+        string? app = Assembly.GetEntryAssembly()?.GetName().Name ?? Path.GetFileNameWithoutExtension(Environment.ProcessPath);
+        return string.IsNullOrWhiteSpace(app) ? "RGB.NET" : $"RGB.NET ({app})";
+    }
 
     /// <inheritdoc />
     protected override void Validate()

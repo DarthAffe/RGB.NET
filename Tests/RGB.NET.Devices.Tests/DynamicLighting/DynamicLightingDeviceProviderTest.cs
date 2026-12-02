@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +19,8 @@ public class DynamicLightingDeviceProviderTest
     #region Constants
 
     private static readonly TimeSpan WAIT_TIMEOUT = TimeSpan.FromSeconds(5);
+
+    private static readonly string CLIENT = new DynamicLightingDeviceProviderOptions().ClientName;
 
     #endregion
 
@@ -96,10 +99,11 @@ public class DynamicLightingDeviceProviderTest
         JsonObject hello = JsonNode.Parse(proxy.Received.First().Line)!.AsObject();
         Assert.AreEqual("hello", (string)hello["type"]);
         Assert.AreEqual(1, (int)hello["protocol"]);
-        Assert.AreEqual("RGB.NET", (string)hello["client"]);
+        Assert.AreEqual(CLIENT, (string)hello["client"]);
+        Assert.AreEqual($"RGB.NET ({Assembly.GetEntryAssembly()!.GetName().Name})", CLIENT);
 
-        Assert.AreEqual("RGB.NET", proxy.GetOwner(keyboard));
-        Assert.AreEqual("RGB.NET", proxy.GetOwner(chassis));
+        Assert.AreEqual(CLIENT, proxy.GetOwner(keyboard));
+        Assert.AreEqual(CLIENT, proxy.GetOwner(chassis));
     }
 
     [TestMethod]
@@ -138,7 +142,7 @@ public class DynamicLightingDeviceProviderTest
         await proxy.SetExternalOwnerAsync(handle, null);
         await WaitUntilAsync(() => provider.Devices.Length == 1);
 
-        await WaitUntilAsync(() => proxy.GetOwner(handle) == "RGB.NET");
+        await WaitUntilAsync(() => proxy.GetOwner(handle) == CLIENT);
     }
 
     [TestMethod]
@@ -194,11 +198,28 @@ public class DynamicLightingDeviceProviderTest
         await provider.ResumeControlAsync();
 
         Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
-        Assert.AreEqual("RGB.NET", proxy.GetOwner(handle));
+        Assert.AreEqual(CLIENT, proxy.GetOwner(handle));
 
         // the colors are sent again, nothing changed
         surface.Update();
         await WaitUntilAsync(() => proxy.GetColors(handle, seen).Contains("FF0000FF0000FF0000"));
+    }
+
+    [TestMethod]
+    public async Task AStopEndsAReleasedControl()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        await using DynamicLightingDeviceProvider provider = new(Options(proxy));
+        await provider.StartAsync();
+        await provider.ReleaseControlAsync();
+        Assert.IsNull(proxy.GetOwner(handle));
+
+        await provider.StopAsync();
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(DeviceConnectionState.Connected, result.Devices.Single().ConnectionState);
+        await WaitUntilAsync(() => proxy.GetOwner(handle) == CLIENT);
     }
 
     [TestMethod]
@@ -220,7 +241,7 @@ public class DynamicLightingDeviceProviderTest
 
         await proxy.SetExternalOwnerAsync(handle, null);
         await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected);
-        Assert.AreEqual("RGB.NET", proxy.GetOwner(handle));
+        Assert.AreEqual(CLIENT, proxy.GetOwner(handle));
     }
 
     [TestMethod]
@@ -242,7 +263,7 @@ public class DynamicLightingDeviceProviderTest
         proxy.UnplugOnClaim = false;
         int handle = await proxy.PlugAsync(Keyboard());
         await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected);
-        Assert.AreEqual("RGB.NET", proxy.GetOwner(handle));
+        Assert.AreEqual(CLIENT, proxy.GetOwner(handle));
     }
 
     [TestMethod]

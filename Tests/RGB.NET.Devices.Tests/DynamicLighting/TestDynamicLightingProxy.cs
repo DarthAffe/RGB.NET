@@ -52,6 +52,11 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
     public bool UnplugOnClaim { get; set; }
 
     /// <summary>
+    /// Gets or sets what's awaited before a request is handled, with its type, for a proxy that answers late.
+    /// </summary>
+    public Func<string, Task> Answering { get; set; }
+
+    /// <summary>
     /// Gets the lines the clients sent, with the name of the client.
     /// </summary>
     public ConcurrentQueue<(string Client, string Line)> Received { get; } = new();
@@ -165,6 +170,9 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
     {
         string type = (string)message["type"];
         int handle = (int)message["device"];
+
+        if (Answering is { } answering)
+            await answering(type);
 
         if ((type == "claim") && UnplugOnClaim)
             await UnplugAsync(handle);

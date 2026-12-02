@@ -150,7 +150,7 @@ internal sealed class ProxyClient : IAsyncDisposable
     /// Claims the specified device for this session.
     /// </summary>
     /// <param name="device">The handle of the device.</param>
-    /// <param name="cancellationToken">The token to cancel the request.</param>
+    /// <param name="cancellationToken">The token to cancel the request. Once it's sent, canceling it closes the connection.</param>
     /// <exception cref="DynamicLightingProxyException">The device is unknown or another client claimed it.</exception>
     public async Task ClaimAsync(int device, CancellationToken cancellationToken)
     {
@@ -162,7 +162,7 @@ internal sealed class ProxyClient : IAsyncDisposable
     /// Releases the specified device, so Windows or other clients can use it. A device that's gone or isn't claimed is fine.
     /// </summary>
     /// <param name="device">The handle of the device.</param>
-    /// <param name="cancellationToken">The token to cancel the request.</param>
+    /// <param name="cancellationToken">The token to cancel the request. Once it's sent, canceling it closes the connection.</param>
     public async Task ReleaseAsync(int device, CancellationToken cancellationToken)
     {
         ProxyMessage reply = await RequestAsync(ProxyProtocol.CreateRelease(device), "release", "released", cancellationToken).ConfigureAwait(false);
@@ -190,6 +190,12 @@ internal sealed class ProxyClient : IAsyncDisposable
                 // a late reply would be taken for the one of the next request
                 Close(ex);
                 throw new TimeoutException($"The Dynamic Lighting proxy didn't answer the request '{request}' within {_requestTimeout}.", ex);
+            }
+            catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
+            {
+                // the request was sent, so it's the same as for a timeout
+                Close(ex);
+                throw;
             }
             finally
             {
