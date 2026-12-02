@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using AuraServiceLib;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Asus.Native;
 
 namespace RGB.NET.Devices.Asus;
 

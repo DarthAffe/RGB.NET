@@ -14,4 +14,4 @@ Some notebooks have extra lights, like the ones under wide keys. They can be add
 
 # Required SDK
 This provider requires the Aura SDK, which is installed with Armoury Crate (or the older Aura Sync).  
-The interop types of `Interop.AuraServiceLib.dll` are embedded into the provider, so the dll doesn't have to be distributed with your application.
+No interop-dll is needed, the provider talks to the SDK through source generated COM and supports trimming and NativeAOT.

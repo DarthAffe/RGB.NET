@@ -54,12 +54,23 @@ namespace
     bool _isControlled = false;
     int _generation = 0; // a restarted service disconnects the objects of the old one
     int _uncontrolledApplies = 0;
+    int _foreignApartmentCalls = 0;
     DWORD _registration = 0;
 
     ULONG ToColor(const LightState &light) { return light.red | (static_cast<ULONG>(light.green) << 8) | (static_cast<ULONG>(light.blue) << 16); }
 
+    // the SDK is only used from the multithreaded apartment, the source generated COM of the provider doesnt marshal between apartments
+    void CheckApartment()
+    {
+        APTTYPE type;
+        APTTYPEQUALIFIER qualifier;
+        if (FAILED(CoGetApartmentType(&type, &qualifier)) || (type != APTTYPE_MTA))
+            _foreignApartmentCalls++;
+    }
+
     HRESULT CheckService(int generation)
     {
+        CheckApartment();
         return _isRunning && (generation == _generation) ? S_OK : RPC_E_DISCONNECTED;
     }
 
@@ -496,6 +507,7 @@ namespace
             Sdk *sdk;
             {
                 std::lock_guard<std::recursive_mutex> lock(_lock);
+                CheckApartment();
                 if (!_isRunning) return CO_E_SERVER_EXEC_FAILURE;
 
                 sdk = new Sdk(_generation);
@@ -546,6 +558,7 @@ FAKE_EXPORT void Fake_Reset()
     _isControlled = false;
     _generation++;
     _uncontrolledApplies = 0;
+    _foreignApartmentCalls = 0;
 }
 
 // plugs a device in, keyboards get the specified keys
@@ -636,4 +649,11 @@ FAKE_EXPORT int Fake_GetUncontrolledApplies()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
     return _uncontrolledApplies;
+}
+
+// the number of calls from outside the multithreaded apartment
+FAKE_EXPORT int Fake_GetForeignApartmentCalls()
+{
+    std::lock_guard<std::recursive_mutex> lock(_lock);
+    return _foreignApartmentCalls;
 }

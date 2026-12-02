@@ -21,6 +21,7 @@ internal sealed unsafe class FakeAuraSdk : NativeFake
     private readonly delegate* unmanaged[Cdecl]<char*, uint, int> _countShown;
     private readonly delegate* unmanaged[Cdecl]<int> _isControlled;
     private readonly delegate* unmanaged[Cdecl]<int> _getUncontrolledApplies;
+    private readonly delegate* unmanaged[Cdecl]<int> _getForeignApartmentCalls;
 
     /// <summary>
     /// Sets a value indicating whether the Aura service runs. The objects of a stopped service stay disconnected.
@@ -36,6 +37,11 @@ internal sealed unsafe class FakeAuraSdk : NativeFake
     /// Gets the number of applies while the SDK didn't have the control.
     /// </summary>
     public int UncontrolledApplies => _getUncontrolledApplies();
+
+    /// <summary>
+    /// Gets the number of calls from outside the multithreaded apartment.
+    /// </summary>
+    public int ForeignApartmentCalls => _getForeignApartmentCalls();
 
     #endregion
 
@@ -53,6 +59,7 @@ internal sealed unsafe class FakeAuraSdk : NativeFake
         _countShown = (delegate* unmanaged[Cdecl]<char*, uint, int>)GetExport("Fake_CountShown");
         _isControlled = (delegate* unmanaged[Cdecl]<int>)GetExport("Fake_IsControlled");
         _getUncontrolledApplies = (delegate* unmanaged[Cdecl]<int>)GetExport("Fake_GetUncontrolledApplies");
+        _getForeignApartmentCalls = (delegate* unmanaged[Cdecl]<int>)GetExport("Fake_GetForeignApartmentCalls");
 
         Reset();
 

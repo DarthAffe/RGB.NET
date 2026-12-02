@@ -6,10 +6,10 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Threading;
 using System.Threading.Tasks;
-using AuraServiceLib;
 using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Asus.Native;
 
 namespace RGB.NET.Devices.Asus;
 
@@ -56,14 +56,13 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
 
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
-    {
-        // ReSharper disable once SuspiciousTypeConversion.Global
-        IAuraSdk2 sdk = (IAuraSdk2)new AuraSdk();
-        sdk.SwitchMode();
+        => RunInMtaAsync(() =>
+        {
+            IAuraSdk2 sdk = _AuraSdk.Create();
+            sdk.SwitchMode();
 
-        _sdk = sdk;
-        return ValueTask.CompletedTask;
-    }
+            _sdk = sdk;
+        });
 
     /// <inheritdoc />
     protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
@@ -72,10 +71,13 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
         _sdk = null;
         _devices = null;
 
-        try { sdk?.ReleaseControl(0); }
-        catch { /* at least we tried */ }
+        if (sdk == null) return ValueTask.CompletedTask;
 
-        return ValueTask.CompletedTask;
+        return RunInMtaAsync(() =>
+        {
+            try { sdk.ReleaseControl(0); }
+            catch { /* at least we tried */ }
+        });
     }
 
     /// <inheritdoc />
@@ -88,12 +90,12 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
         IAuraSyncDeviceCollection devices = sdk.Enumerate(0);
         _devices = devices;
 
-        int count = devices.Count;
+        int count = devices.get_Count();
         List<AsusSdkDevice> sdkDevices = new(count);
         for (int i = 0; i < count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            sdkDevices.Add(AsusSdkDevice.Read(devices[i]));
+            sdkDevices.Add(AsusSdkDevice.Read(devices.get_Item(i)));
         }
 
         return ValueTask.FromResult(AsusDeviceDescriptor.Describe(Name, sdkDevices, Options.KeyboardExtraLedMappings).ToImmutableArray());
@@ -110,17 +112,21 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
     protected override bool TryRebind(RGBDevice device, AsusDeviceDescriptor descriptor) => (device is AsusRGBDevice asusDevice) && asusDevice.TryRebind(descriptor);
 
     /// <inheritdoc />
-    protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
-    {
-        _sdk?.ReleaseControl(0);
-        return ValueTask.CompletedTask;
-    }
+    protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken) => RunInMtaAsync(() => _sdk?.ReleaseControl(0));
 
     /// <inheritdoc />
-    protected override ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken)
+    protected override ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken) => RunInMtaAsync(() => _sdk?.SwitchMode());
+
+    // these are called on the thread of the caller, which might be a UI-thread in a single-threaded apartment the SDK can't be used from
+    private static ValueTask RunInMtaAsync(Action action)
     {
-        _sdk?.SwitchMode();
-        return ValueTask.CompletedTask;
+        if (Thread.CurrentThread.GetApartmentState() == ApartmentState.MTA)
+        {
+            action();
+            return ValueTask.CompletedTask;
+        }
+
+        return new ValueTask(Task.Run(action));
     }
 
     #endregion

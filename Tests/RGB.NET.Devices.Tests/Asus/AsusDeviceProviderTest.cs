@@ -1,8 +1,10 @@
 using System;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
@@ -28,6 +30,21 @@ public class AsusDeviceProviderTest
     private static (LedId id, AsusLedKey key) Light(LedId id, int index) => (id, new AsusLedKey(AsusLedType.Light, index));
 
     private static (LedId id, AsusLedKey key) Key(LedId id, AsusLedId code) => (id, new AsusLedKey(AsusLedType.Key, (int)code));
+
+    private static void RunInSta(Action action)
+    {
+        ExceptionDispatchInfo error = null;
+        Thread thread = new(() =>
+        {
+            try { action(); }
+            catch (Exception ex) { error = ExceptionDispatchInfo.Capture(ex); }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        error?.Throw();
+    }
 
     #endregion
 
@@ -272,8 +289,27 @@ public class AsusDeviceProviderTest
     }
 
     [TestMethod]
-    public void TheInteropAssemblyIsNotNeeded()
-        => Assert.IsFalse(typeof(AsusDeviceProvider).Assembly.GetReferencedAssemblies().Any(x => x.Name == "Interop.AuraServiceLib"));
+    public async Task TheSdkIsOnlyUsedFromTheMultithreadedApartment()
+    {
+        await using AsusFixture fixture = new();
+
+        // a UI-thread starts the provider and hands the control over
+        RunInSta(() =>
+        {
+            fixture.Surface.AddProviderAsync(fixture.Provider).GetAwaiter().GetResult();
+            fixture.Provider.ReleaseControlAsync().GetAwaiter().GetResult();
+            fixture.Provider.ResumeControlAsync().GetAwaiter().GetResult();
+        });
+
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+
+        RunInSta(() => fixture.Provider.StopAsync().GetAwaiter().GetResult());
+
+        Assert.AreEqual(0, fixture.Sdk.ForeignApartmentCalls);
+    }
 
     #endregion
 }

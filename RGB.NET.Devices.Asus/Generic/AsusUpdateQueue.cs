@@ -2,9 +2,9 @@
 using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using AuraServiceLib;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Asus.Native;
 
 namespace RGB.NET.Devices.Asus;
 
@@ -66,9 +66,9 @@ internal sealed class AsusUpdateQueue : UpdateQueue<AsusLedKey>
             {
                 if (!target.Lights.TryGetValue(update.Key, out IAuraRgbLight? light)) continue;
 
-                light.Red = update.Color.R8;
-                light.Green = update.Color.G8;
-                light.Blue = update.Color.B8;
+                light.put_Red(update.Color.R8);
+                light.put_Green(update.Color.G8);
+                light.put_Blue(update.Color.B8);
             }
 
             target.Device.Apply();
@@ -113,7 +113,7 @@ internal sealed class AsusUpdateQueue : UpdateQueue<AsusLedKey>
         public static Target Create(AsusDeviceDescriptor descriptor)
         {
             IAuraSyncDevice device = descriptor.Device ?? throw new InvalidOperationException("The descriptor isn't backed by a device of the ASUS SDK.");
-            IAuraRgbLightCollection lights = device.Lights;
+            IAuraRgbLightCollection lights = device.get_Lights();
             IAuraSyncKeyboard? keyboard = null;
 
             // resolving a light is a call into the SDK, so it's only done once instead of every update
@@ -123,10 +123,10 @@ internal sealed class AsusUpdateQueue : UpdateQueue<AsusLedKey>
                 if (key.Type == AsusLedType.Key)
                 {
                     keyboard ??= (IAuraSyncKeyboard)device;
-                    resolved[key] = keyboard.Key[(ushort)key.Id];
+                    resolved[key] = keyboard.get_Key((ushort)key.Id);
                 }
                 else
-                    resolved[key] = lights[key.Id];
+                    resolved[key] = lights.get_Item(key.Id);
             }
 
             return new Target(device, resolved.ToFrozenDictionary());

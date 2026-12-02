@@ -1,5 +1,5 @@
 using System.Collections.Immutable;
-using AuraServiceLib;
+using RGB.NET.Devices.Asus.Native;
 
 namespace RGB.NET.Devices.Asus;
 
@@ -30,22 +30,22 @@ internal sealed record AsusSdkDevice(string Name, AsusDeviceType Type, int Light
     /// <returns>The device.</returns>
     internal static AsusSdkDevice Read(IAuraSyncDevice device)
     {
-        AsusDeviceType type = (AsusDeviceType)device.Type;
+        AsusDeviceType type = (AsusDeviceType)device.get_Type();
 
         ImmutableArray<ushort> keyCodes = [];
         if (HasKeys(type) && (device is IAuraSyncKeyboard keyboard))
         {
-            IAuraRgbKeyCollection keys = keyboard.Keys;
-            int count = keys.Count;
+            IAuraRgbKeyCollection keys = keyboard.get_Keys();
+            int count = keys.get_Count();
 
             ImmutableArray<ushort>.Builder codes = ImmutableArray.CreateBuilder<ushort>(count);
             for (int i = 0; i < count; i++)
-                codes.Add(keys[i].Code);
+                codes.Add(keys.get_Item(i).get_Code());
 
             keyCodes = codes.MoveToImmutable();
         }
 
-        return new AsusSdkDevice(device.Name ?? string.Empty, type, device.Lights.Count, keyCodes) { Device = device };
+        return new AsusSdkDevice(device.get_Name() ?? string.Empty, type, device.get_Lights().get_Count(), keyCodes) { Device = device };
     }
 
     /// <summary>
