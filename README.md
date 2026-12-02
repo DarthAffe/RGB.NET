@@ -11,32 +11,28 @@ If you're looking for a full blown software solution to manage your RGB-devices,
 
 ## Getting Started
 ### Setup
-1. Add the [RGB.NET.Core](https://www.nuget.org/packages/RGB.NET.Core) and [Devices](https://www.nuget.org/packages?q=rgb.net.Devices)-Nugets for all devices you want to use.
+1. Add the [RGB.NET.Core](https://www.nuget.org/packages/RGB.NET.Core), [RGB.NET.Rendering](https://www.nuget.org/packages/RGB.NET.Rendering) and [Devices](https://www.nuget.org/packages?q=rgb.net.Devices)-Nugets for all devices you want to use.
 2. For some of the vendors SDK-libraries are needed. Check the contained Readmes for more information in that case.
 3. Create a new `RGBSurface`.
 ```csharp
-RGBSurface surface = new RGBSurface();
+await using RGBSurface surface = new();
 ```
 
-4. Initialize the providers for all devices you want to use and add the devices to the surface. For example:
+4. Add the providers for all devices you want to use. For example:
 ```csharp
-CorsairDeviceProvider.Instance.Initialize(throwExceptions: true);
-surface.Attach(CorsairDeviceProvider.Instance.Devices);
+ProviderStartResult result = await surface.AddProviderAsync(new CorsairDeviceProvider(), options => options.OwnsProvider = true);
 ```
-The `Initialize`-method allows to load only devices of specific types by setting a filter and for debugging purposes allows to enable exception throwing. (By default they are catched and provided through the `Exception`-event.)
-You can also use the `Load`-Extension on the surface.
-```csharp
-surface.Load(CorsairDeviceProvider.Instance);
-```
-> While most device-providers are implemented in a way that supports fast loading like this some may have a different loading procedures. (For example the `WS281XDeviceProvider` requires device-definitions before loading.)
+The provider is started and its devices are attached to the surface. Devices plugged in later are attached as well, unplugged ones are kept and used again once they return.  
+The result tells if the provider is ready and which problems it ran into, like a missing SDK. A provider that can't connect yet keeps retrying in the background.  
+Since the surface owns the provider it disposes it together with itself.
+> Some providers need definitions of the devices before they can find them. (For example the `WS281XDeviceProvider` needs the serial ports of the controllers.)
 
-5. Add an update-trigger. In most cases the TimerUpdateTrigger is preferable, but you can also implement your own to fit your needs.
+5. Start updating the surface. In most cases the built-in timer is preferable, but you can also call `surface.Update()` yourself or add your own `IUpdateTrigger`.
 ```csharp
-surface.RegisterUpdateTrigger(new TimerUpdateTrigger());
+surface.StartUpdating(updatesPerSecond: 60);
 ```
-> If you want to trigger updates manually the `ManualUpdateTrigger` should be used.
 
-6. *This step is optional but recommended.* For rendering the location of each LED on the surface can be important. Since not all SDKs provide useful layout-information you might want to add Layouts to your devices. (TODO: add wiki article for this)
+6. *This step is optional but recommended.* For rendering the location of each LED on the surface can be important. Since not all SDKs provide useful layout-information you might want to add layouts to your devices with the [RGB.NET.Layout](https://www.nuget.org/packages/RGB.NET.Layout)-package.
 Same goes for the location of the device on the surface. If you don't care about the exact location of the devices you can use:
 ```csharp
 surface.AlignDevices();
@@ -46,17 +42,17 @@ The basic setup is now complete and you can start setting up your rendering.
 
 ### Basic Rendering
 As an example we'll add a moving rainbow over all devices on the surface.
-1. Create a led-group containing all leds on the surface (all devices)
+1. Create a led-group containing all leds on the surface (also the ones of devices attached later)
 ```csharp
-ILedGroup allLeds = new ListLedGroup(surface, surface.Leds);
+SurfaceLedGroup allLeds = new(surface);
 ``` 
 
 2. Create a rainbow-gradient.
 ```csharp
-RainbowGradient rainbow = new RainbowGradient();
+RainbowGradient rainbow = new();
 ```
 
-3. Add a decorator to the gradient to make it move. (Decorators are 
+3. Add a decorator to the gradient to make it move. (Decorators change gradients or brushes on every frame)
 ```csharp
 rainbow.AddDecorator(new MoveGradientDecorator());
 ```
@@ -73,15 +69,17 @@ allLeds.Brush = new TextureBrush(texture);
 
 ### Full example
 ```csharp
-RGBSurface surface = new RGBSurface();
-surface.Load(CorsairDeviceProvider.Instance);
+await using RGBSurface surface = new();
+await surface.AddProviderAsync(new CorsairDeviceProvider(), options => options.OwnsProvider = true);
 surface.AlignDevices();
 
-surface.RegisterUpdateTrigger(new TimerUpdateTrigger());
-
-ILedGroup allLeds = new ListLedGroup(surface, surface.Leds);
-RainbowGradient rainbow = new RainbowGradient();
+RainbowGradient rainbow = new();
 rainbow.AddDecorator(new MoveGradientDecorator());
-ITexture texture = new ConicalGradientTexture(rainbow);
-allLeds.Brush = new TextureBrush(texture);
+
+SurfaceLedGroup allLeds = new(surface) { Brush = new TextureBrush(new ConicalGradientTexture(rainbow)) };
+
+surface.StartUpdating(updatesPerSecond: 60);
 ```
+
+### Samples
+The [Samples](https://github.com/DarthAffe/RGB.NET/tree/master/Samples) contain a console app listing the devices, an interactive playground and a layout editor.

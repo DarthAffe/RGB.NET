@@ -4,35 +4,66 @@ Required to use RGB.NET
 
 ## Getting Started
 ```csharp
-// Create a surface - this is where all devices belongs too
-RGBSurface surface = new RGBSurface();
+// Create a surface - this is where all devices belong to
+await using RGBSurface surface = new();
 
-// Load your devices - check out the RGB.NET.Devices-packages for more information
-// TODO: Load device-providers
+// Add the providers of your devices - check out the RGB.NET.Devices-packages for more information
+// The provider is started and its devices are attached, devices plugged in later are attached as well
+ProviderStartResult result = await surface.AddProviderAsync(new MyDeviceProvider(), options => options.OwnsProvider = true);
 
 // Automatically align devices to not overlap - you can ofc also move them by hand
 surface.AlignDevices();
 
-// Register an update-trigger
-surface.RegisterUpdateTrigger(new TimerUpdateTrigger());
+// Update the surface 60 times per second
+surface.StartUpdating(updatesPerSecond: 60);
 ```
 
-## Basic Rendering
+`ProviderStartResult` contains the state of the provider, the devices it found and the problems it ran into, like a missing SDK or a service that isn't running.
+A provider that can't connect yet keeps retrying as set by `RGBDeviceProviderOptions.SessionRetry`.
+
+The surface only stops and disposes providers it owns (`ProviderAttachOptions.OwnsProvider`). Which devices are attached can be filtered with `ProviderAttachOptions.Filter`.
+
+Instead of the timer the surface can be updated manually with `surface.Update()`, or by any `IUpdateTrigger` added with `surface.AddUpdateTrigger`.
+
+## Devices
+Devices come and go while a provider runs. Unplugged devices are kept with their LEDs and settings and are used again once the same hardware returns.
 ```csharp
-// Create a led-group containing all leds on the surface
-ILedGroup allLeds = new ListLedGroup(surface, surface.Leds);
+surface.DevicesChanged += (_, e) =>
+{
+    foreach (IRGBDevice device in e.Added)
+        Console.WriteLine($"Added {device.DeviceInfo.DeviceName}");
 
-// Create a rainbow gradient
-RainbowGradient rainbow = new RainbowGradient();
+    foreach (IRGBDevice device in e.Removed)
+        Console.WriteLine($"Removed {device.DeviceInfo.DeviceName}");
+};
 
-// Animate the gradient to steadily move
-rainbow.AddDecorator(new MoveGradientDecorator());
+foreach (IRGBDevice device in surface.Devices)
+    device.ConnectionChanged += (_, e) => Console.WriteLine($"{e.Device.DeviceInfo.DeviceName}: {e.NewState} ({e.Reason})");
+```
 
-// Create a texture rendering that gradient
-ITexture texture = new ConicalGradientTexture(rainbow);
+## Rendering
+Groups, brushes, gradients and textures are part of the [RGB.NET.Rendering](https://www.nuget.org/packages/RGB.NET.Rendering)-package.  
+Without it the colors can be set by a renderer of your own, which is called once per frame:
+```csharp
+public sealed class RedRenderer : ISurfaceRenderer
+{
+    public int Order => 0;
 
-// Create a brush rendering the texture and assign it to the group
-allLeds.Brush = new TextureBrush(texture);
+    public void Render(in FrameContext context)
+    {
+        foreach (IRGBDevice device in context.Devices)
+            context.GetColors(device).Fill(Color.FromRgb(255, 0, 0));
+    }
+}
+
+surface.AddRenderer(new RedRenderer());
+```
+
+## Logging
+The surface, the update triggers and the providers take an optional `ILoggerFactory` (Microsoft.Extensions.Logging).
+```csharp
+await using RGBSurface surface = new(loggerFactory: loggerFactory);
+await surface.AddProviderAsync(new MyDeviceProvider(loggerFactory: loggerFactory));
 ```
 
 ## Metrics
