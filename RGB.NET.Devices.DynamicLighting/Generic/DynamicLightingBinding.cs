@@ -1,0 +1,55 @@
+using System.Threading;
+
+namespace RGB.NET.Devices.DynamicLighting;
+
+/// <summary>
+/// Represents the proxy device a device writes to. It outlives sessions and replugs, so a rebound device writes to the new handle.
+/// </summary>
+/// <param name="handle">The handle of the device in the current session of the proxy.</param>
+internal sealed class DynamicLightingBinding(int handle)
+{
+    #region Properties & Fields
+
+    private volatile int _handle = handle;
+    /// <summary>
+    /// Gets or sets the handle of the device in the current session of the proxy.
+    /// </summary>
+    public int Handle
+    {
+        get => _handle;
+        set => _handle = value;
+    }
+
+    private volatile Target? _claim;
+    /// <summary>
+    /// Gets or sets the session and handle the colors are sent to, <c>null</c> while the device isn't claimed.
+    /// </summary>
+    public Target? Claim
+    {
+        get => _claim;
+        set => _claim = value;
+    }
+
+    /// <summary>
+    /// Gets or sets whether Windows shows the colors of the claimed device, <c>null</c> if it isn't known. Only used under the lock of the provider.
+    /// </summary>
+    public bool? IsShown { get; set; }
+
+    /// <summary>
+    /// Gets or sets the timer that warns about a device that isn't shown for a while. Only used under the lock of the provider.
+    /// </summary>
+    public ITimer? NotShownTimer { get; set; }
+
+    #endregion
+
+    #region Types
+
+    /// <summary>
+    /// Represents a claimed device.
+    /// </summary>
+    /// <param name="Client">The session that claimed it.</param>
+    /// <param name="Handle">The handle of the device in the session.</param>
+    public sealed record Target(ProxyClient Client, int Handle);
+
+    #endregion
+}

@@ -9,6 +9,7 @@
     <Project Path="RGB.NET.Devices.Corsair_Legacy/RGB.NET.Devices.Corsair_Legacy.csproj" />
     <Project Path="RGB.NET.Devices.Debug/RGB.NET.Devices.Debug.csproj" />
     <Project Path="RGB.NET.Devices.DMX/RGB.NET.Devices.DMX.csproj" />
+    <Project Path="RGB.NET.Devices.DynamicLighting/RGB.NET.Devices.DynamicLighting.csproj" />
     <Project Path="RGB.NET.Devices.Logitech/RGB.NET.Devices.Logitech.csproj" />
     <Project Path="RGB.NET.Devices.Msi/RGB.NET.Devices.Msi.csproj" />
     <Project Path="RGB.NET.Devices.Novation/RGB.NET.Devices.Novation.csproj" />

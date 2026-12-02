@@ -1,0 +1,66 @@
+using System;
+using System.Threading;
+using RGB.NET.Core;
+
+namespace RGB.NET.Devices.DynamicLighting;
+
+/// <summary>
+/// Represents the options of the <see cref="DynamicLightingDeviceProvider"/>.
+/// </summary>
+public sealed class DynamicLightingDeviceProviderOptions : RGBDeviceProviderOptions
+{
+    #region Constants
+
+    /// <summary>
+    /// The name of the pipe of the RGB.NET Dynamic Lighting Proxy.
+    /// </summary>
+    public const string DEFAULT_PIPE_NAME = "RGB.NET.DynamicLightingProxy";
+
+    internal const string DEFAULT_NAME = "DynamicLighting";
+
+    #endregion
+
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets or sets the name of the provider. It's the provider part of the ids of the devices.
+    /// </summary>
+    public string Name { get; set; } = DEFAULT_NAME;
+
+    /// <summary>
+    /// Gets or sets the name of the pipe of the proxy, without "\\.\pipe\".
+    /// </summary>
+    public string PipeName { get; set; } = DEFAULT_PIPE_NAME;
+
+    /// <summary>
+    /// Gets or sets the name the provider is shown with in the proxy and to its other clients.
+    /// </summary>
+    public string ClientName { get; set; } = "RGB.NET";
+
+    /// <summary>
+    /// Gets or sets the time to wait while the proxy is busy accepting other clients. A proxy that isn't running fails the connect right away.
+    /// </summary>
+    public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// Gets or sets the time the proxy may take to answer a request or to take the colors. A proxy that doesn't answer in time is treated as lost.
+    /// </summary>
+    public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
+
+    #endregion
+
+    #region Methods
+
+    /// <inheritdoc />
+    protected override void Validate()
+    {
+        base.Validate();
+
+        if (string.IsNullOrWhiteSpace(PipeName) || PipeName.Contains('\\')) throw new ArgumentException($"Invalid provider options: {nameof(PipeName)} can't be empty or contain '\\'.");
+        if (string.IsNullOrWhiteSpace(ClientName)) throw new ArgumentException($"Invalid provider options: {nameof(ClientName)} can't be empty.");
+        if ((ConnectTimeout <= TimeSpan.Zero) && (ConnectTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(ConnectTimeout)} needs to be positive or infinite.");
+        if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
+    }
+
+    #endregion
+}

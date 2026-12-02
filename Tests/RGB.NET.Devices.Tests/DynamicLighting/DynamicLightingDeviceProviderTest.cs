@@ -1,0 +1,306 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Time.Testing;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core;
+using RGB.NET.Devices.DynamicLighting;
+
+namespace RGB.NET.Devices.Tests.DynamicLighting;
+
+[TestClass]
+public class DynamicLightingDeviceProviderTest
+{
+    #region Constants
+
+    private static readonly TimeSpan WAIT_TIMEOUT = TimeSpan.FromSeconds(5);
+
+    #endregion
+
+    #region Helper
+
+    private static TestLampArray Keyboard(string id = "KB")
+        => new(id, "Test Keyboard", "keyboard", [new TestLamp(10, 10, 0x04), new TestLamp(30, 10, 0x05), new TestLamp(50, 10)]);
+
+    private static TestLampArray Case() => new("CASE", "Test Case", "chassis", [new TestLamp(10, 10), new TestLamp(10, 30)], 20);
+
+    private static DynamicLightingDeviceProviderOptions Options(TestDynamicLightingProxy proxy)
+        => new()
+           {
+               PipeName = proxy.PipeName,
+               SessionRetry = { InitialDelay = TimeSpan.FromMilliseconds(50), MaxDelay = TimeSpan.FromMilliseconds(50) },
+               Watch = { Debounce = TimeSpan.Zero }
+           };
+
+    private static async Task WaitUntilAsync(Func<bool> condition)
+    {
+        DateTime end = DateTime.UtcNow + WAIT_TIMEOUT;
+        while (!condition())
+        {
+            if (DateTime.UtcNow > end) throw new AssertFailedException("The condition wasn't met in time.");
+            await Task.Delay(10);
+        }
+    }
+
+    private static Color Rgb(float r, float g, float b) => new(1, r, g, b);
+
+    private static void SetColors(RGBSurface surface, IRGBDevice device, params Color[] colors)
+    {
+        device.Submit(colors);
+        surface.Update();
+    }
+
+    private static bool IsRequest(string line, string type, int handle)
+        => JsonNode.Parse(line) is JsonObject message && ((string)message["type"] == type) && ((int)message["device"] == handle);
+
+    #endregion
+
+    #region Tests
+
+    [TestMethod]
+    public void TheOptionsAreValidated()
+    {
+        Assert.ThrowsExactly<ArgumentException>(() => new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions { PipeName = " " }));
+        Assert.ThrowsExactly<ArgumentException>(() => new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions { PipeName = "a\\b" }));
+        Assert.ThrowsExactly<ArgumentException>(() => new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions { ClientName = "" }));
+        Assert.ThrowsExactly<ArgumentException>(() => new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions { ConnectTimeout = TimeSpan.Zero }));
+        Assert.ThrowsExactly<ArgumentException>(() => new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions { RequestTimeout = TimeSpan.FromSeconds(-1) }));
+        Assert.ThrowsExactly<ArgumentException>(() => new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions { Name = "Dynamic:Lighting" }));
+    }
+
+    [TestMethod]
+    public async Task TheDevicesOfTheProxyAreLoadedAndClaimed()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int keyboard = await proxy.PlugAsync(Keyboard());
+        int chassis = await proxy.PlugAsync(Case());
+        await using DynamicLightingDeviceProvider provider = new(Options(proxy));
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        CollectionAssert.AreEquivalent(new[] { "interface:KB", "interface:CASE" }, result.Devices.Select(x => x.Id.HardwareKey).ToArray());
+
+        IRGBDevice keyboardDevice = result.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Keyboard);
+        Assert.AreEqual("Dynamic Lighting Test Keyboard", keyboardDevice.DeviceInfo.DeviceName);
+        Assert.AreEqual("keyboard", ((DynamicLightingDeviceInfo)keyboardDevice.DeviceInfo).Kind);
+        CollectionAssert.AreEqual(new[] { LedId.Keyboard_A, LedId.Keyboard_B, LedId.Keyboard_Custom1 }, keyboardDevice.Leds.Select(x => x.Id).ToArray());
+        Assert.AreEqual(TimeSpan.FromMilliseconds(10), keyboardDevice.MinUpdateInterval);
+
+        Assert.AreEqual(RGBDeviceType.Chassis, result.Devices.Single(x => x != keyboardDevice).DeviceInfo.DeviceType);
+
+        JsonObject hello = JsonNode.Parse(proxy.Received.First().Line)!.AsObject();
+        Assert.AreEqual("hello", (string)hello["type"]);
+        Assert.AreEqual(1, (int)hello["protocol"]);
+        Assert.AreEqual("RGB.NET", (string)hello["client"]);
+
+        Assert.AreEqual("RGB.NET", proxy.GetOwner(keyboard));
+        Assert.AreEqual("RGB.NET", proxy.GetOwner(chassis));
+    }
+
+    [TestMethod]
+    public async Task TheFrameIsSentAsOneLine()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        await using DynamicLightingDeviceProvider provider = new(Options(proxy));
+        await using RGBSurface surface = new();
+        await surface.AddProviderAsync(provider);
+
+        SetColors(surface, provider.Devices.Single(), Rgb(1, 0, 0), Rgb(0, 1, 0), Rgb(0, 0, 1));
+        await proxy.WaitForAsync(x => x == $"{{\"type\":\"colors\",\"device\":{handle},\"colors\":\"FF000000FF000000FF\"}}");
+
+        // only one lamp changes, all of them are sent
+        SetColors(surface, provider.Devices.Single(), Rgb(1, 0, 0), Rgb(1, 1, 1), Rgb(0, 0, 1));
+        await proxy.WaitForAsync(x => x == $"{{\"type\":\"colors\",\"device\":{handle},\"colors\":\"FF0000FFFFFF0000FF\"}}");
+    }
+
+    [TestMethod]
+    public async Task ADeviceOfAnotherAppIsLoadedOnceItsFree()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        await proxy.SetExternalOwnerAsync(handle, "Other App");
+        TestLogger logger = new();
+        await using DynamicLightingDeviceProvider provider = new(Options(proxy), logger);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.IsEmpty(result.Devices);
+        Assert.AreEqual(1, logger.Count(14002));
+        Assert.AreEqual("Other App", proxy.GetOwner(handle));
+
+        await proxy.SetExternalOwnerAsync(handle, null);
+        await WaitUntilAsync(() => provider.Devices.Length == 1);
+
+        await WaitUntilAsync(() => proxy.GetOwner(handle) == "RGB.NET");
+    }
+
+    [TestMethod]
+    public async Task AProxyOfAnotherProtocolIsUnavailable()
+    {
+        await using TestDynamicLightingProxy proxy = new() { Protocol = 2 };
+        DynamicLightingDeviceProviderOptions options = Options(proxy);
+        options.SessionRetry.Enabled = false;
+        await using DynamicLightingDeviceProvider provider = new(options);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        ProviderProblem problem = result.Problems.Single();
+        Assert.AreEqual(ProviderProblemKind.ServiceUnavailable, problem.Kind);
+        Assert.AreEqual("unsupportedProtocol", ((DynamicLightingProxyException)problem.Exception).Code);
+    }
+
+    [TestMethod]
+    public async Task WithoutTheProxyTheProviderIsUnavailableRightAway()
+    {
+        DynamicLightingDeviceProviderOptions options = new() { PipeName = $"RGB.NET.Tests.Nobody.{Guid.NewGuid():N}", ConnectTimeout = TimeSpan.FromSeconds(30) };
+        options.SessionRetry.Enabled = false;
+        await using DynamicLightingDeviceProvider provider = new(options);
+
+        Stopwatch watch = Stopwatch.StartNew();
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.AreEqual(ProviderProblemKind.ServiceUnavailable, result.Problems.Single().Kind);
+        Assert.IsLessThan(TimeSpan.FromSeconds(5), watch.Elapsed);
+    }
+
+    [TestMethod]
+    public async Task ReleasingTheControlGivesTheDevicesBack()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        await using DynamicLightingDeviceProvider provider = new(Options(proxy));
+        await using RGBSurface surface = new();
+        await surface.AddProviderAsync(provider);
+        IRGBDevice device = provider.Devices.Single();
+        SetColors(surface, device, Rgb(1, 0, 0), Rgb(1, 0, 0), Rgb(1, 0, 0));
+        await proxy.WaitForAsync(x => x.Contains("FF0000FF0000FF0000", StringComparison.Ordinal));
+
+        await provider.ReleaseControlAsync();
+
+        Assert.AreEqual(DeviceConnectionState.Suspended, device.ConnectionState);
+        Assert.IsNull(proxy.GetOwner(handle));
+        Assert.IsTrue(proxy.Received.Any(x => IsRequest(x.Line, "release", handle)));
+
+        int seen = proxy.Received.Count;
+        await provider.ResumeControlAsync();
+
+        Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
+        Assert.AreEqual("RGB.NET", proxy.GetOwner(handle));
+
+        // the colors are sent again, nothing changed
+        surface.Update();
+        await WaitUntilAsync(() => proxy.GetColors(handle, seen).Contains("FF0000FF0000FF0000"));
+    }
+
+    [TestMethod]
+    public async Task ADeviceTakenWhileReleasedIsDisconnectedUntilItsFree()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        TestLogger logger = new();
+        await using DynamicLightingDeviceProvider provider = new(Options(proxy), logger);
+        await provider.StartAsync();
+        IRGBDevice device = provider.Devices.Single();
+
+        await provider.ReleaseControlAsync();
+        await proxy.SetExternalOwnerAsync(handle, "Other App");
+        await provider.ResumeControlAsync();
+
+        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected);
+        Assert.AreEqual(1, logger.Count(14003));
+
+        await proxy.SetExternalOwnerAsync(handle, null);
+        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected);
+        Assert.AreEqual("RGB.NET", proxy.GetOwner(handle));
+    }
+
+    [TestMethod]
+    public async Task ADeviceThatIsNotShownIsLogged()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        DynamicLightingDeviceProviderOptions options = Options(proxy);
+        options.TimeProvider = time;
+        await using DynamicLightingDeviceProvider provider = new(options, logger);
+        await provider.StartAsync();
+
+        await proxy.SetAvailableAsync(handle, false);
+        await WaitUntilAsync(() => logger.Count(14004) == 1);
+        Assert.AreEqual(0, logger.Count(14005));
+
+        time.Advance(TimeSpan.FromSeconds(10));
+        await WaitUntilAsync(() => logger.Count(14005) == 1);
+
+        await proxy.SetAvailableAsync(handle, true);
+        await WaitUntilAsync(() => logger.Count(14004) == 2);
+        Assert.AreEqual(DeviceConnectionState.Connected, provider.Devices.Single().ConnectionState);
+
+        // shown again, so the warning doesn't come
+        await proxy.SetAvailableAsync(handle, false);
+        await proxy.SetAvailableAsync(handle, true);
+        await WaitUntilAsync(() => logger.Count(14004) == 4);
+        time.Advance(TimeSpan.FromSeconds(10));
+        await Task.Delay(50);
+        Assert.AreEqual(1, logger.Count(14005));
+    }
+
+    [TestMethod]
+    public async Task SendingColorsDoesNotAllocate()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        await using ProxyClient client = await ProxyClient.ConnectAsync(proxy.PipeName, "Test", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2), TimeProvider.System,
+                                                                        new NullHandler(), CancellationToken.None);
+        await client.ClaimAsync(handle, CancellationToken.None);
+
+        byte[] rgb = new byte[9];
+        byte[] line = new byte[ProxyProtocol.GetColorsLength(3)];
+        void Send(int i)
+        {
+            rgb[0] = (byte)i;
+            int length = ProxyProtocol.WriteColors(line, handle, rgb);
+            client.Send(line.AsSpan(0, length));
+        }
+
+        for (int i = 0; i < 50; i++)
+            Send(i);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int i = 0; i < 200; i++)
+            Send(i);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.AreEqual(0, allocated);
+        await WaitUntilAsync(() => proxy.GetColors(handle).Count() == 250);
+        Assert.AreEqual("C70000000000000000", proxy.GetColors(handle).Last());
+    }
+
+    #endregion
+
+    #region Types
+
+    private sealed class NullHandler : IProxyClientHandler
+    {
+        public void OnDeviceAdded(ProxyClient client, ProxyDevice device) { }
+
+        public void OnDeviceRemoved(ProxyClient client, ProxyDevice device) { }
+
+        public void OnDeviceChanged(ProxyClient client, ProxyDevice device) { }
+
+        public void OnError(ProxyClient client, ProxyMessage error) { }
+
+        public void OnClosed(ProxyClient client, Exception reason) { }
+    }
+
+    #endregion
+}

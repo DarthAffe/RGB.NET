@@ -5,6 +5,7 @@ using RGB.NET.Core;
 using RGB.NET.Devices.Asus;
 using RGB.NET.Devices.CoolerMaster;
 using RGB.NET.Devices.Corsair;
+using RGB.NET.Devices.DynamicLighting;
 using RGB.NET.Devices.Logitech;
 using RGB.NET.Devices.Msi;
 using RGB.NET.Devices.Novation;
@@ -51,6 +52,7 @@ internal static class KnownProviders
         providers["asus"] = () => new AsusDeviceProvider();
         providers["coolermaster"] = () => new CoolerMasterDeviceProvider();
         providers["corsair"] = () => new CorsairDeviceProvider();
+        providers["dynamiclighting"] = () => new DynamicLightingDeviceProvider();
         providers["logitech"] = () => new LogitechDeviceProvider();
         providers["msi"] = () => new MsiDeviceProvider();
         providers["novation"] = () => new NovationDeviceProvider();
