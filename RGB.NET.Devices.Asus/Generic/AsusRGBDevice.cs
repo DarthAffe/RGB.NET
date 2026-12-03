@@ -6,11 +6,10 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.Asus;
 
 /// <inheritdoc cref="RGBDevice{AsusRGBDeviceInfo,AsusLedKey}" />
-/// <inheritdoc cref="IAsusRGBDevice" />
 /// <summary>
 /// Represents an Asus-device.
 /// </summary>
-public sealed class AsusRGBDevice : RGBDevice<AsusRGBDeviceInfo, AsusLedKey>, IAsusRGBDevice
+public sealed class AsusRGBDevice : RGBDevice<AsusRGBDeviceInfo, AsusLedKey>
 {
     #region Properties & Fields
 

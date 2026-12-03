@@ -5,11 +5,10 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.Wooting;
 
 /// <inheritdoc cref="RGBDevice{WootingRGBDeviceInfo,Int32}" />
-/// <inheritdoc cref="IWootingRGBDevice" />
 /// <summary>
 /// Represents a Wooting-device.
 /// </summary>
-public sealed class WootingRGBDevice : RGBDevice<WootingRGBDeviceInfo, int>, IWootingRGBDevice
+public sealed class WootingRGBDevice : RGBDevice<WootingRGBDeviceInfo, int>
 {
     #region Constants
 

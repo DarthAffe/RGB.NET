@@ -278,7 +278,7 @@ public class NovationDeviceProviderTest
         CollectionAssert.AreEqual(new[] { 80, 80 }, devices.Select(x => x.Leds.Count).ToArray());
 
         NovationLaunchpadRGBDeviceInfo info = (NovationLaunchpadRGBDeviceInfo)devices[0].DeviceInfo;
-        Assert.IsInstanceOfType<INovationRGBDevice>(devices[0]);
+        Assert.IsInstanceOfType<NovationLaunchpadRGBDevice>(devices[0]);
         Assert.AreEqual((RGBDeviceType.LedMatrix, "Novation", "Launchpad MK2", "Novation Launchpad MK2"), (info.DeviceType, info.Manufacturer, info.Model, info.DeviceName));
         Assert.AreEqual((NovationDevices.LaunchpadMK2, NovationColorCapabilities.RGB, "Launchpad MK2"), (info.NovationDevice, info.ColorCapabilities, info.PortName));
         Assert.AreEqual(new Rectangle(0, 0, 20, 20), devices[0].Leds[LedId.Custom1]!.Boundary);

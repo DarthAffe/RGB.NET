@@ -6,11 +6,10 @@ using RGB.NET.Devices.CoolerMaster.Native;
 namespace RGB.NET.Devices.CoolerMaster;
 
 /// <inheritdoc cref="RGBDevice{CoolerMasterRGBDeviceInfo,Int32}" />
-/// <inheritdoc cref="ICoolerMasterRGBDevice" />
 /// <summary>
 /// Represents a CoolerMaster-device.
 /// </summary>
-public sealed class CoolerMasterRGBDevice : RGBDevice<CoolerMasterRGBDeviceInfo, int>, ICoolerMasterRGBDevice
+public sealed class CoolerMasterRGBDevice : RGBDevice<CoolerMasterRGBDeviceInfo, int>
 {
     #region Constants
 

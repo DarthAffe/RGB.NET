@@ -7,7 +7,7 @@ namespace RGB.NET.Devices.Novation;
 /// <summary>
 /// Represents a generic Novation-device. (launchpad).
 /// </summary>
-public abstract class NovationRGBDevice<TDeviceInfo> : RGBDevice<TDeviceInfo, NovationLedKey>, INovationRGBDevice
+public abstract class NovationRGBDevice<TDeviceInfo> : RGBDevice<TDeviceInfo, NovationLedKey>
     where TDeviceInfo : NovationRGBDeviceInfo
 {
     #region Properties & Fields

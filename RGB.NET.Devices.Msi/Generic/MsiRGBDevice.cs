@@ -4,11 +4,10 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.Msi;
 
 /// <inheritdoc cref="RGBDevice{MsiRGBDeviceInfo,Int32}" />
-/// <inheritdoc cref="IMsiRGBDevice" />
 /// <summary>
 /// Represents an MSI-device.
 /// </summary>
-public sealed class MsiRGBDevice : RGBDevice<MsiRGBDeviceInfo, int>, IMsiRGBDevice
+public sealed class MsiRGBDevice : RGBDevice<MsiRGBDeviceInfo, int>
 {
     #region Properties & Fields
 

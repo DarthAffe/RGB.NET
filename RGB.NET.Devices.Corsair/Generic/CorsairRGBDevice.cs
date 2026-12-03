@@ -6,11 +6,10 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.Corsair;
 
 /// <inheritdoc cref="RGBDevice{CorsairRGBDeviceInfo,CorsairLedId}" />
-/// <inheritdoc cref="ICorsairRGBDevice" />
 /// <summary>
 /// Represents an iCUE-device.
 /// </summary>
-public sealed class CorsairRGBDevice : RGBDevice<CorsairRGBDeviceInfo, CorsairLedId>, ICorsairRGBDevice
+public sealed class CorsairRGBDevice : RGBDevice<CorsairRGBDeviceInfo, CorsairLedId>
 {
     #region Constants
 

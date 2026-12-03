@@ -4,11 +4,10 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.Logitech;
 
 /// <inheritdoc cref="RGBDevice{LogitechRGBDeviceInfo,Int32}" />
-/// <inheritdoc cref="ILogitechRGBDevice" />
 /// <summary>
 /// Represents a generic Logitech-device. (keyboard, mouse, headset, mousepad).
 /// </summary>
-public abstract class LogitechRGBDevice : RGBDevice<LogitechRGBDeviceInfo, int>, ILogitechRGBDevice
+public abstract class LogitechRGBDevice : RGBDevice<LogitechRGBDeviceInfo, int>
 {
     #region Constructors
 

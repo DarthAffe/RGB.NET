@@ -4,11 +4,10 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.Razer;
 
 /// <inheritdoc cref="RGBDevice{RazerRGBDeviceInfo,Int32}" />
-/// <inheritdoc cref="IRazerRGBDevice" />
 /// <summary>
 /// Represents a generic razer-device. (keyboard, mouse, headset, mousepad).
 /// </summary>
-public abstract class RazerRGBDevice : RGBDevice<RazerRGBDeviceInfo, int>, IRazerRGBDevice
+public abstract class RazerRGBDevice : RGBDevice<RazerRGBDeviceInfo, int>
 {
     #region Constructors
 

@@ -4,11 +4,10 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.WLED;
 
 /// <inheritdoc cref="RGBDevice{WledRGBDeviceInfo,Int32}" />
-/// <inheritdoc cref="IWledRGBDevice" />
 /// <summary>
 /// Represents a WLED-device.
 /// </summary>
-public sealed class WledRGBDevice : RGBDevice<WledRGBDeviceInfo, int>, IWledRGBDevice
+public sealed class WledRGBDevice : RGBDevice<WledRGBDeviceInfo, int>
 {
     #region Properties & Fields
 

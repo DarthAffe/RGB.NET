@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.DynamicLighting;
 /// <summary>
 /// Represents a Dynamic Lighting device (a HID LampArray), controlled through the proxy.
 /// </summary>
-public sealed class DynamicLightingDevice : RGBDevice<DynamicLightingDeviceInfo, int>, IDynamicLightingDevice
+public sealed class DynamicLightingDevice : RGBDevice<DynamicLightingDeviceInfo, int>
 {
     #region Properties & Fields
 

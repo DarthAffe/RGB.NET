@@ -6,11 +6,10 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.SteelSeries;
 
 /// <inheritdoc cref="RGBDevice{SteelSeriesRGBDeviceInfo,SteelSeriesLedId}" />
-/// <inheritdoc cref="ISteelSeriesRGBDevice" />
 /// <summary>
 /// Represents a SteelSeries-device. (keyboard, mouse, headset, mousepad).
 /// </summary>
-public sealed class SteelSeriesRGBDevice : RGBDevice<SteelSeriesRGBDeviceInfo, SteelSeriesLedId>, ISteelSeriesRGBDevice
+public sealed class SteelSeriesRGBDevice : RGBDevice<SteelSeriesRGBDeviceInfo, SteelSeriesLedId>
 {
     #region Properties & Fields
 

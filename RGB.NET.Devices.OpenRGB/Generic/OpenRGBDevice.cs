@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.OpenRGB;
 /// <summary>
 /// Represents a controller of an OpenRGB server, or a zone or segment of it.
 /// </summary>
-public sealed class OpenRGBDevice : RGBDevice<OpenRGBDeviceInfo, int>, IOpenRGBDevice
+public sealed class OpenRGBDevice : RGBDevice<OpenRGBDeviceInfo, int>
 {
     #region Properties & Fields
 
