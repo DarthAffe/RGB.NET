@@ -9,7 +9,7 @@ namespace RGB.NET.Core.Provider;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a watcher that enumerates the devices once per enumeration and doesn't report any changes after that.
+/// Represents a watcher that enumerates the devices once per enumeration and does not report any changes after that.
 /// </summary>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
 public sealed class EnumerateOnceWatcher<TDescriptor> : DeviceWatcher<TDescriptor>

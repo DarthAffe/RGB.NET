@@ -8,7 +8,7 @@ using System.Diagnostics;
 namespace RGB.NET.Core;
 
 /// <summary>
-/// Represents a rectangle defined by it's position and it's size.
+/// Represents a rectangle defined by it is position and it is size.
 /// </summary>
 /// <param name="Location">The <see cref="Point"/> representing the top-left corner of the <see cref="Rectangle"/>.</param>
 /// <param name="Size">The <see cref="Core.Size"/> of the <see cref="Rectangle"/>.</param>

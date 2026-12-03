@@ -20,7 +20,7 @@ public sealed record RazerDeviceDescriptor : DeviceDescriptor
     public RazerEndpointType Endpoint { get; }
 
     /// <summary>
-    /// Gets the mapping of the leds to the matrix locations of the device. It's only used by keyboards and mice.
+    /// Gets the mapping of the leds to the matrix locations of the device. It is only used by keyboards and mice.
     /// </summary>
     public LedMapping<int> LedMapping { get; }
 

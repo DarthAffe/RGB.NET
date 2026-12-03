@@ -27,7 +27,7 @@ internal sealed class PicoPiUpdateQueue : UpdateQueue<int>
     /// Initializes a new instance of the <see cref="PicoPiUpdateQueue"/> class.
     /// </summary>
     /// <param name="loop">The loop writing this queue.</param>
-    /// <param name="connection">The connection to the Pico. It's acquired by the queue.</param>
+    /// <param name="connection">The connection to the Pico. It is acquired by the queue.</param>
     /// <param name="channel">The channel to update, numbered from 1.</param>
     /// <param name="ledCount">The number of leds of the channel.</param>
     internal PicoPiUpdateQueue(DeviceUpdateLoop loop, PicoPiConnection connection, int channel, int ledCount)

@@ -10,7 +10,7 @@ using RGB.NET.Core.Tests.TestDevices;
 namespace RGB.NET.Core.Tests.Provider;
 
 /// <summary>
-/// The SDK isn't released while a write or the completion of its pass uses it.
+/// The SDK is not released while a write or the completion of its pass uses it.
 /// </summary>
 [TestClass]
 public class WriteTeardownTest

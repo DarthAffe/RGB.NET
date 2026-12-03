@@ -48,7 +48,7 @@ public static class RGBNetMetrics
 
     internal static readonly Counter<long> DEVICE_WRITES = METER.CreateCounter<long>("rgbnet.device.writes", "{write}", "The number of batches handed to a device, failed ones and heartbeats included.");
 
-    internal static readonly Histogram<double> WRITE_DURATION = METER.CreateHistogram<double>("rgbnet.device.write.duration", "s", "The time a device takes to accept a batch. A flush a provider does once per pass of its update loop isn't included.", null, DURATION_ADVICE);
+    internal static readonly Histogram<double> WRITE_DURATION = METER.CreateHistogram<double>("rgbnet.device.write.duration", "s", "The time a device takes to accept a batch. A flush a provider does once per pass of its update loop is not included.", null, DURATION_ADVICE);
 
     internal static readonly Counter<long> WRITE_FAILURES = METER.CreateCounter<long>("rgbnet.device.write.failures", "{failure}", "The number of failed writes to a device, a failed pass counts for every device written in it.");
 

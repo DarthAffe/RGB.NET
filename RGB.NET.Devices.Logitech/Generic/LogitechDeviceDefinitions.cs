@@ -82,8 +82,8 @@ public static class LogitechDeviceDefinitions
     /// </summary>
     /// <param name="path">The path to the JSON file.</param>
     /// <returns>The definitions.</returns>
-    /// <exception cref="HidDefinitionException">The file isn't valid. The error contains the file, line and position.</exception>
-    /// <exception cref="IOException">The file can't be read.</exception>
+    /// <exception cref="HidDefinitionException">The file is not valid. The error contains the file, line and position.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
     public static HidDeviceDefinitions<LogitechDeviceData> Load(string path) => HidDeviceDefinitionsLoader.Load(path, ReadData);
 
     /// <summary>
@@ -92,7 +92,7 @@ public static class LogitechDeviceDefinitions
     /// <param name="stream">The stream containing the UTF-8 encoded JSON.</param>
     /// <param name="sourceName">The file or source name used in errors.</param>
     /// <returns>The definitions.</returns>
-    /// <exception cref="HidDefinitionException">The stream doesn't contain valid definitions. The error contains the line and position.</exception>
+    /// <exception cref="HidDefinitionException">The stream does not contain valid definitions. The error contains the line and position.</exception>
     public static HidDeviceDefinitions<LogitechDeviceData> Load(Stream stream, string? sourceName = null) => HidDeviceDefinitionsLoader.Load(stream, ReadData, sourceName);
 
     private static HidDeviceDefinitions<LogitechDeviceData> LoadEmbedded(string resource)
@@ -109,7 +109,7 @@ public static class LogitechDeviceDefinitions
             KIND_PER_KEY => PER_KEY,
             KIND_ZONES => ReadZones(properties),
             KIND_PER_DEVICE => PER_DEVICE,
-            string kind => throw properties.CreateError(KIND, $"'{kind}' isn't a valid value of '{KIND}'. Valid values are: {KIND_PER_KEY}, {KIND_ZONES}, {KIND_PER_DEVICE}.")
+            string kind => throw properties.CreateError(KIND, $"'{kind}' is not a valid value of '{KIND}'. Valid values are: {KIND_PER_KEY}, {KIND_ZONES}, {KIND_PER_DEVICE}.")
         };
 
     private static LogitechZoneData ReadZones(HidDefinitionProperties properties)
@@ -120,7 +120,7 @@ public static class LogitechDeviceDefinitions
         if (zones < 1) throw properties.CreateError(ZONES, "A zone device needs at least one zone.");
 
         int zoneOffset = properties.GetInt32(ZONE_OFFSET, 0);
-        if (zoneOffset < 0) throw properties.CreateError(ZONE_OFFSET, "The first zone can't be negative.");
+        if (zoneOffset < 0) throw properties.CreateError(ZONE_OFFSET, "The first zone cannot be negative.");
 
         LogitechZoneData data = new(GetZoneMapping(zoneType), zoneType, zones, zoneOffset);
         if (LogitechDeviceProviderOptions.GetError(data) is { } error) throw properties.CreateError(ZONES, $"The device {error}.");

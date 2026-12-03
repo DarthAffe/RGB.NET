@@ -57,7 +57,7 @@ public sealed record CoolerMasterDeviceDescriptor : DeviceDescriptor
     public CoolerMasterDevicesIndexes DeviceIndex { get; }
 
     /// <summary>
-    /// Gets the physical layout of a keyboard as reported by the SDK. It's <see cref="CoolerMasterPhysicalKeyboardLayout.UNINIT"/> for mice.
+    /// Gets the physical layout of a keyboard as reported by the SDK. It is <see cref="CoolerMasterPhysicalKeyboardLayout.UNINIT"/> for mice.
     /// </summary>
     public CoolerMasterPhysicalKeyboardLayout PhysicalLayout { get; }
 
@@ -93,7 +93,7 @@ public sealed record CoolerMasterDeviceDescriptor : DeviceDescriptor
     /// Gets the type of the device with the specified index.
     /// </summary>
     /// <param name="deviceIndex">The index of the device.</param>
-    /// <returns>The type, <see cref="RGBDeviceType.None"/> if the index isn't supported.</returns>
+    /// <returns>The type, <see cref="RGBDeviceType.None"/> if the index is not supported.</returns>
     internal static RGBDeviceType GetDeviceType(CoolerMasterDevicesIndexes deviceIndex)
         => KINDS.TryGetValue(deviceIndex, out DeviceKind? kind) ? kind.DeviceType : RGBDeviceType.None;
 
@@ -103,7 +103,7 @@ public sealed record CoolerMasterDeviceDescriptor : DeviceDescriptor
     /// <param name="provider">The name of the provider.</param>
     /// <param name="deviceIndex">The index of the device.</param>
     /// <param name="physicalLayout">The physical layout of a keyboard as reported by the SDK.</param>
-    /// <returns>The description, <c>null</c> if the index isn't supported.</returns>
+    /// <returns>The description, <c>null</c> if the index is not supported.</returns>
     internal static CoolerMasterDeviceDescriptor? Describe(string provider, CoolerMasterDevicesIndexes deviceIndex, CoolerMasterPhysicalKeyboardLayout physicalLayout = CoolerMasterPhysicalKeyboardLayout.UNINIT)
         => KINDS.TryGetValue(deviceIndex, out DeviceKind? kind) ? new CoolerMasterDeviceDescriptor(provider, deviceIndex, kind, physicalLayout) : null;
 

@@ -66,12 +66,12 @@ public sealed class DeviceLayout
     public float Height { get; init; }
 
     /// <summary>
-    /// Gets the width of one 'unit' in mm, used for LED sizes that aren't given in mm.
+    /// Gets the width of one 'unit' in mm, used for LED sizes that are not given in mm.
     /// </summary>
     public float LedUnitWidth { get; init; } = DEFAULT_LED_UNIT_SIZE;
 
     /// <summary>
-    /// Gets the height of one 'unit' in mm, used for LED sizes that aren't given in mm.
+    /// Gets the height of one 'unit' in mm, used for LED sizes that are not given in mm.
     /// </summary>
     public float LedUnitHeight { get; init; } = DEFAULT_LED_UNIT_SIZE;
 
@@ -85,8 +85,8 @@ public sealed class DeviceLayout
     } = [];
 
     /// <summary>
-    /// Gets the 'CustomData' element of the layout. It's up to the app to parse it.
-    /// It's always saved as 'CustomData', whatever the name of the element is.
+    /// Gets the 'CustomData' element of the layout. It is up to the app to parse it.
+    /// It is always saved as 'CustomData', whatever the name of the element is.
     /// </summary>
     public XElement? CustomData { get; init; }
 

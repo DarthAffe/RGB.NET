@@ -48,12 +48,12 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     public int Port { get; }
 
     /// <summary>
-    /// The highest protocol version of the server, it doesn't answer the version request with 0.
+    /// The highest protocol version of the server, it does not answer the version request with 0.
     /// </summary>
     public uint ProtocolVersion { get; set; } = 4;
 
     /// <summary>
-    /// A server that doesn't answer requests for controller data.
+    /// A server that does not answer requests for controller data.
     /// </summary>
     public bool IgnoresControllerData { get; set; }
 
@@ -69,7 +69,7 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     public int ConnectionCount => Volatile.Read(ref _connectionCount);
 
     /// <summary>
-    /// Gets the number of connections the client didn't close yet.
+    /// Gets the number of connections the client did not close yet.
     /// </summary>
     public int OpenConnectionCount => GetConnections().Length;
 
@@ -237,7 +237,7 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
             await Task.Delay(10);
         }
 
-        throw new AssertFailedException("The server didn't receive the expected packet.");
+        throw new AssertFailedException("The server did not receive the expected packet.");
     }
 
     public async ValueTask DisposeAsync()
@@ -287,7 +287,7 @@ internal sealed record TestController(int Type, string Name, string Vendor, stri
     }
 
     /// <summary>
-    /// The data of the mode at the specified index, as it's written in the controller data.
+    /// The data of the mode at the specified index, as it is written in the controller data.
     /// </summary>
     public byte[] SerializeMode(int index, uint version)
     {

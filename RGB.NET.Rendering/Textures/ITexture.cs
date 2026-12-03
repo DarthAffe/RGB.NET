@@ -16,7 +16,7 @@ public interface ITexture
     /// </summary>
     /// <remarks>
     /// Frames are counted per surface, so an instance is meant to be drawn on one surface.
-    /// Shared between surfaces it's advanced by the frames of all of them and runs too fast, or skips frames if their numbers match.
+    /// Shared between surfaces it is advanced by the frames of all of them and runs too fast, or skips frames if their numbers match.
     /// </remarks>
     /// <param name="time">The timing of the frame.</param>
     void Advance(in FrameTime time) { }

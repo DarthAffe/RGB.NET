@@ -14,7 +14,7 @@ public sealed class RazerDeviceProviderOptions : NativeSdkProviderOptions
 
     /// <summary>
     /// Gets or sets the definitions of the devices the provider looks for.
-    /// Since the Razer SDK doesn't report its devices, only defined devices are found.
+    /// Since the Razer SDK does not report its devices, only defined devices are found.
     /// </summary>
     /// <example>
     /// <code>
@@ -25,7 +25,7 @@ public sealed class RazerDeviceProviderOptions : NativeSdkProviderOptions
     public HidDeviceDefinitions<RazerDeviceData> DeviceDefinitions { get; set; } = RazerDeviceDefinitions.Default;
 
     /// <summary>
-    /// Gets or sets the ways Razer-devices are detected that aren't part of the <see cref="DeviceDefinitions"/>.
+    /// Gets or sets the ways Razer-devices are detected that are not part of the <see cref="DeviceDefinitions"/>.
     /// Defined devices always use their definition. Every detected device is logged with its ids, so it can be added to the definitions.
     /// </summary>
     /// <remarks>
@@ -48,7 +48,7 @@ public sealed class RazerDeviceProviderOptions : NativeSdkProviderOptions
     {
         base.Validate();
 
-        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} can't be null.");
+        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot be null.");
 
         foreach (HidDeviceDefinition<RazerDeviceData> definition in DeviceDefinitions)
         {

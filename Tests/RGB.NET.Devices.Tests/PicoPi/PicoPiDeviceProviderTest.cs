@@ -60,7 +60,7 @@ public class PicoPiDeviceProviderTest
         DateTime end = DateTime.UtcNow + WAIT_TIMEOUT;
         while (!condition())
         {
-            if (DateTime.UtcNow > end) throw new AssertFailedException("The condition wasn't met in time.");
+            if (DateTime.UtcNow > end) throw new AssertFailedException("The condition was not met in time.");
 
             time.Advance(step);
             await Task.Delay(10);

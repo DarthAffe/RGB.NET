@@ -46,7 +46,7 @@ public sealed class ChannelWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     #region Methods
 
     /// <summary>
-    /// Reports that the specified device was found. It's safe to call from any thread and never blocks.
+    /// Reports that the specified device was found. It is safe to call from any thread and never blocks.
     /// </summary>
     /// <param name="descriptor">The description of the device.</param>
     public void Arrive(TDescriptor descriptor)
@@ -57,14 +57,14 @@ public sealed class ChannelWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     }
 
     /// <summary>
-    /// Reports that the specified device is gone. It's safe to call from any thread and never blocks.
+    /// Reports that the specified device is gone. It is safe to call from any thread and never blocks.
     /// </summary>
     /// <param name="id">The id of the device.</param>
     public void Depart(DeviceId id) => Write(new DeviceEvent<TDescriptor>.Departed(id));
 
     /// <summary>
     /// Enumerates the devices again and reports the result as a snapshot, for example after the SDK reported that its device list changed.
-    /// It's safe to call from any thread and never blocks.
+    /// It is safe to call from any thread and never blocks.
     /// </summary>
     public void RequestSnapshot() => Write(null);
 

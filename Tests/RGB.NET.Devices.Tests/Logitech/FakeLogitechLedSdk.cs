@@ -20,7 +20,7 @@ internal sealed unsafe class FakeLogitechLedSdk : NativeFake
     private readonly delegate* unmanaged[Cdecl]<int> _isRestored;
 
     /// <summary>
-    /// Sets a value indicating whether G HUB runs. The SDK can't do anything while it's closed.
+    /// Sets a value indicating whether G HUB runs. The SDK cannot do anything while it is closed.
     /// </summary>
     public bool IsRunning { set => _setRunning(value ? 1 : 0); }
 

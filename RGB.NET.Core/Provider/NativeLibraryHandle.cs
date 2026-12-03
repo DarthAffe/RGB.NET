@@ -39,10 +39,10 @@ public sealed class NativeLibraryHandle : SafeHandle
     /// </summary>
     /// <param name="name">The name of the export.</param>
     /// <returns>The address of the export.</returns>
-    /// <exception cref="EntryPointNotFoundException">The library doesn't contain the export.</exception>
+    /// <exception cref="EntryPointNotFoundException">The library does not contain the export.</exception>
     /// <exception cref="ObjectDisposedException">The library is freed.</exception>
     public nint GetExport(string name)
-        => TryGetExport(name, out nint address) ? address : throw new EntryPointNotFoundException($"The native library '{Path}' doesn't contain the export '{name}'.");
+        => TryGetExport(name, out nint address) ? address : throw new EntryPointNotFoundException($"The native library '{Path}' does not contain the export '{name}'.");
 
     /// <summary>
     /// Gets the address of the specified export.

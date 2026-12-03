@@ -13,7 +13,7 @@ internal sealed unsafe class WinMMMidiOutputPorts : IMidiOutputPorts
 
     /// <inheritdoc />
     /// <remarks>
-    /// Ports whose capabilities can't be read have an empty name.
+    /// Ports whose capabilities cannot be read have an empty name.
     /// </remarks>
     public ImmutableArray<string> GetNames()
     {
@@ -45,13 +45,13 @@ internal sealed unsafe class WinMMMidiOutputPorts : IMidiOutputPorts
     /// <inheritdoc />
     public IMidiOutput Open(int index, string name)
     {
-        if ((index < 0) || (GetName((uint)index) != name)) throw new RGBDeviceException($"The MIDI port '{name}' isn't at index {index} anymore.");
+        if ((index < 0) || (GetName((uint)index) != name)) throw new RGBDeviceException($"The MIDI port '{name}' is not at index {index} anymore.");
 
         uint result = _WinMM.midiOutOpen(out MidiOutHandle handle, (uint)index, 0, 0, _WinMM.CALLBACK_NULL);
         if (result != _WinMM.MMSYSERR_NOERROR)
         {
             handle.Dispose();
-            throw new RGBDeviceException($"The MIDI port '{name}' couldn't be opened: {GetErrorText(result)}");
+            throw new RGBDeviceException($"The MIDI port '{name}' could not be opened: {GetErrorText(result)}");
         }
 
         return new Output(handle);

@@ -13,7 +13,7 @@ public class GuardedUsbContextTest
     [TestMethod]
     public void FailedInitializationDoesntThrowInTheFinalizer()
     {
-        if (!TryCreate()) Assert.Inconclusive("libusb is available, so the context doesn't fail.");
+        if (!TryCreate()) Assert.Inconclusive("libusb is available, so the context does not fail.");
 
         // an exception on the finalizer-thread would end the test run
         GC.Collect();

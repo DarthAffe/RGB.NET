@@ -22,7 +22,7 @@ internal sealed class DynamicLightingBinding(int handle)
 
     private volatile Target? _claim;
     /// <summary>
-    /// Gets or sets the session and handle the colors are sent to, <c>null</c> while the device isn't claimed.
+    /// Gets or sets the session and handle the colors are sent to, <c>null</c> while the device is not claimed.
     /// </summary>
     public Target? Claim
     {
@@ -31,17 +31,17 @@ internal sealed class DynamicLightingBinding(int handle)
     }
 
     /// <summary>
-    /// Gets or sets the number of the newest claim. A claim that's answered after a newer one started doesn't apply. Only used under the lock of the provider.
+    /// Gets or sets the number of the newest claim. A claim that is answered after a newer one started does not apply. Only used under the lock of the provider.
     /// </summary>
     public int ClaimGeneration { get; set; }
 
     /// <summary>
-    /// Gets or sets whether Windows shows the colors of the claimed device, <c>null</c> if it isn't known. Only used under the lock of the provider.
+    /// Gets or sets whether Windows shows the colors of the claimed device, <c>null</c> if it is not known. Only used under the lock of the provider.
     /// </summary>
     public bool? IsShown { get; set; }
 
     /// <summary>
-    /// Gets or sets the timer that warns about a device that isn't shown for a while. Only used under the lock of the provider.
+    /// Gets or sets the timer that warns about a device that is not shown for a while. Only used under the lock of the provider.
     /// </summary>
     public ITimer? NotShownTimer { get; set; }
 

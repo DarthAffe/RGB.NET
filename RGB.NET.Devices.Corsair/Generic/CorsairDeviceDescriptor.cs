@@ -31,7 +31,7 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
     public CorsairDeviceType CorsairDeviceType { get; }
 
     /// <summary>
-    /// Gets the type of the device connected to a channel, <c>null</c> if it's not connected to one.
+    /// Gets the type of the device connected to a channel, <c>null</c> if it is not connected to one.
     /// </summary>
     public CorsairChannelDeviceType? ChannelDeviceType { get; }
 

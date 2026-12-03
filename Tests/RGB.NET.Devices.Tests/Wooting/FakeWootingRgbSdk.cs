@@ -81,7 +81,7 @@ internal sealed unsafe class FakeWootingRgbSdk : NativeFake
     public void ClearColors() => _clearColors();
 
     /// <summary>
-    /// Gets the colors the keys of the specified keyboard show, row by row. It's empty if the keyboard isn't plugged.
+    /// Gets the colors the keys of the specified keyboard show, row by row. It is empty if the keyboard is not plugged.
     /// </summary>
     public Color[] GetColors(string id)
     {
@@ -98,7 +98,7 @@ internal sealed unsafe class FakeWootingRgbSdk : NativeFake
     }
 
     /// <summary>
-    /// Gets a value indicating whether the specified keyboard shows its own colors again, until it's written the next time.
+    /// Gets a value indicating whether the specified keyboard shows its own colors again, until it is written the next time.
     /// </summary>
     public bool IsReset(string id)
     {

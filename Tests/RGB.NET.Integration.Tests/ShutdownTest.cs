@@ -9,7 +9,7 @@ using RGB.NET.Devices.Debug;
 namespace RGB.NET.Integration.Tests;
 
 /// <summary>
-/// Shuts down while frames run back to back on the real clock. Only the wait is bounded by time, the result doesn't depend on it.
+/// Shuts down while frames run back to back on the real clock. Only the wait is bounded by time, the result does not depend on it.
 /// </summary>
 [TestClass]
 public class ShutdownTest

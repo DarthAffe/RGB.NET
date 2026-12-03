@@ -40,12 +40,12 @@ internal unsafe struct _SafeArray
     /// </summary>
     /// <param name="array">The array, <c>null</c> is read as an empty array.</param>
     /// <returns>The strings, a null BSTR is an empty string.</returns>
-    /// <exception cref="InvalidOperationException">The array has more than one dimension or doesn't contain BSTRs.</exception>
+    /// <exception cref="InvalidOperationException">The array has more than one dimension or does not contain BSTRs.</exception>
     internal static ImmutableArray<string> ReadStrings(_SafeArray* array)
     {
         if (array == null) return [];
         if ((array->cDims != 1) || ((array->fFeatures & FADF_BSTR) == 0))
-            throw new InvalidOperationException("The MSI SDK returned an array that doesn't contain strings.");
+            throw new InvalidOperationException("The MSI SDK returned an array that does not contain strings.");
 
         int count = (int)array->rgsabound.cElements;
         nint* items = (nint*)array->pvData;

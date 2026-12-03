@@ -11,7 +11,7 @@ namespace RGB.NET.Devices.DynamicLighting;
 /// </summary>
 /// <remarks>
 /// The proxy takes all lamps of a device at once, so the queue keeps the whole frame and sends it with the changed lamps in it.
-/// The frame and the line are reused, a write doesn't allocate.
+/// The frame and the line are reused, a write does not allocate.
 /// </remarks>
 internal sealed class DynamicLightingUpdateQueue : UpdateQueue<int>
 {
@@ -46,7 +46,7 @@ internal sealed class DynamicLightingUpdateQueue : UpdateQueue<int>
     #region Methods
 
     /// <summary>
-    /// Sends the kept colors once the device is claimed, the frames rendered before didn't reach it.
+    /// Sends the kept colors once the device is claimed, the frames rendered before did not reach it.
     /// </summary>
     internal void OnClaimed() => RequestResend();
 

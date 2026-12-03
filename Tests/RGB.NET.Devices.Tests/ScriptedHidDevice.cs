@@ -8,7 +8,7 @@ using RGB.NET.HID;
 namespace RGB.NET.Devices.Tests;
 
 /// <summary>
-/// The HID-devices the providers find instead of the ones of this machine, from its creation until it's disposed.
+/// The HID-devices the providers find instead of the ones of this machine, from its creation until it is disposed.
 /// </summary>
 internal sealed class TestHidDeviceList : IHidDeviceList, IDisposable
 {
@@ -86,7 +86,7 @@ internal sealed class TestHidDeviceList : IHidDeviceList, IDisposable
 }
 
 /// <summary>
-/// A HID-interface answering the reports written to it like the firmware of the device. Its streams fail once it's unplugged.
+/// A HID-interface answering the reports written to it like the firmware of the device. Its streams fail once it is unplugged.
 /// </summary>
 internal abstract class ScriptedHidDevice(int vendorId, int productId, string path, int reportLength, byte[] reportDescriptor = null) : HidDevice
 {
@@ -97,7 +97,7 @@ internal abstract class ScriptedHidDevice(int vendorId, int productId, string pa
     private int _openCount;
 
     /// <summary>
-    /// Gets or sets a value indicating whether the device is plugged in. Unplugged it can't be opened and its open streams fail.
+    /// Gets or sets a value indicating whether the device is plugged in. Unplugged it cannot be opened and its open streams fail.
     /// </summary>
     public bool IsPluggedIn
     {
@@ -106,7 +106,7 @@ internal abstract class ScriptedHidDevice(int vendorId, int productId, string pa
     } = true;
 
     /// <summary>
-    /// Gets the number of streams that aren't closed yet.
+    /// Gets the number of streams that are not closed yet.
     /// </summary>
     public int OpenStreams { get { lock (_lock) return _openStreams; } }
 
@@ -138,7 +138,7 @@ internal abstract class ScriptedHidDevice(int vendorId, int productId, string pa
     {
         lock (_lock)
         {
-            if (!IsPluggedIn) throw new IOException("The device isn't plugged in.");
+            if (!IsPluggedIn) throw new IOException("The device is not plugged in.");
 
             _openStreams++;
             _openCount++;
@@ -147,7 +147,7 @@ internal abstract class ScriptedHidDevice(int vendorId, int productId, string pa
     }
 
     /// <summary>
-    /// Handles a report written to the device. It's called under the lock.
+    /// Handles a report written to the device. It is called under the lock.
     /// </summary>
     /// <param name="report">The report, starting with the report id.</param>
     /// <param name="answers">The reports read next.</param>
@@ -177,7 +177,7 @@ internal abstract class ScriptedHidDevice(int vendorId, int productId, string pa
         lock (_lock)
         {
             if (!IsPluggedIn) throw new IOException("The device was removed.");
-            if (!answers.TryDequeue(out byte[] answer)) throw new TimeoutException("The device didn't answer.");
+            if (!answers.TryDequeue(out byte[] answer)) throw new TimeoutException("The device did not answer.");
 
             int length = Math.Min(answer.Length, count);
             answer.AsSpan(0, length).CopyTo(buffer.AsSpan(offset));

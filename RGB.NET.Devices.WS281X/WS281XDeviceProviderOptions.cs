@@ -13,10 +13,10 @@ public sealed class WS281XDeviceProviderOptions : RGBDeviceProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the controllers the provider loads. They aren't discovered, every controller needs a definition.
+    /// Gets or sets the controllers the provider loads. They are not discovered, every controller needs a definition.
     /// </summary>
     /// <remarks>
-    /// Controllers that aren't connected are checked when devices are plugged in or out and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>,
+    /// Controllers that are not connected are checked when devices are plugged in or out and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>,
     /// so controllers that are plugged in or switched on later are found.
     /// </remarks>
     public List<WS281XDeviceDefinition> DeviceDefinitions { get; set; } = [];
@@ -24,12 +24,12 @@ public sealed class WS281XDeviceProviderOptions : RGBDeviceProviderOptions
     /// <summary>
     /// Gets or sets the time a serial controller may take to answer after its port was opened.
     /// Most Arduinos restart when the port is opened, so it includes the time they need to boot.
-    /// A device that doesn't answer within it, or keeps sending something else, isn't a controller.
+    /// A device that does not answer within it, or keeps sending something else, is not a controller.
     /// </summary>
     public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Gets or sets the time a controller may take to answer a request. A controller that doesn't answer in time counts as gone.
+    /// Gets or sets the time a controller may take to answer a request. A controller that does not answer in time counts as gone.
     /// </summary>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
@@ -50,14 +50,14 @@ public sealed class WS281XDeviceProviderOptions : RGBDeviceProviderOptions
     {
         base.Validate();
 
-        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} can't be null.");
+        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot be null.");
         ValidateTimeout(ConnectTimeout, nameof(ConnectTimeout));
         ValidateTimeout(RequestTimeout, nameof(RequestTimeout));
 
         HashSet<string> connections = new(StringComparer.Ordinal);
         foreach (WS281XDeviceDefinition definition in DeviceDefinitions)
         {
-            if (definition == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} can't contain null.");
+            if (definition == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot contain null.");
 
             definition.Validate();
             if (!connections.Add(definition.ConnectionKey)) throw new ArgumentException($"Invalid provider options: '{definition.Address}' is used by more than one definition.");

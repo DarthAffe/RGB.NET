@@ -13,7 +13,7 @@ namespace RGB.NET.HID.Tests;
 internal sealed record TestDescriptor(string Key) : DeviceDescriptor(new DeviceId("Test", Key), RGBDeviceType.Keyboard, "Test", "Test");
 
 /// <summary>
-/// A HID-interface. A <c>null</c> product name throws like an interface that doesn't answer; a feature report lets the interface be opened to read it.
+/// A HID-interface. A <c>null</c> product name throws like an interface that does not answer; a feature report lets the interface be opened to read it.
 /// </summary>
 internal sealed class TestHidDevice(int vendorId, int productId, string path, string productName = "Test", byte[] reportDescriptor = null, byte[] feature = null) : HidDevice
 {
@@ -32,7 +32,7 @@ internal sealed class TestHidDevice(int vendorId, int productId, string path, st
 
     public override string GetFileSystemName() => path;
     public override string GetManufacturer(GetStringFlags flags) => "Test";
-    public override string GetProductName(GetStringFlags flags) => productName ?? throw new IOException("The interface doesn't answer.");
+    public override string GetProductName(GetStringFlags flags) => productName ?? throw new IOException("The interface does not answer.");
     public override string GetSerialNumber(GetStringFlags flags) => path;
     public override int GetMaxInputReportLength() => 0;
     public override int GetMaxOutputReportLength() => 0;
@@ -45,7 +45,7 @@ internal sealed class TestHidDevice(int vendorId, int productId, string path, st
         Interlocked.Increment(ref _openCount);
         if (Interlocked.Decrement(ref _failingOpens) >= 0) throw new IOException("The interface is held.");
 
-        return feature != null ? new TestHidStream(this, feature) : throw new IOException("The interface can't be opened.");
+        return feature != null ? new TestHidStream(this, feature) : throw new IOException("The interface cannot be opened.");
     }
 }
 
@@ -117,7 +117,7 @@ internal static class TestLampArray
 }
 
 /// <summary>
-/// The HID-devices the watchers find instead of the ones of this machine, from its creation until it's disposed.
+/// The HID-devices the watchers find instead of the ones of this machine, from its creation until it is disposed.
 /// </summary>
 internal sealed class TestHidDeviceList : IHidDeviceList, IDisposable
 {

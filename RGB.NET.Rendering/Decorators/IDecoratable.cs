@@ -27,7 +27,7 @@ public interface IDecoratable<T> : IDecoratable
     /// Gets the decorators in the order they are applied.
     /// </summary>
     /// <remarks>
-    /// It's a snapshot that is replaced on every change, so it can be used from any thread without locking.
+    /// It is a snapshot that is replaced on every change, so it can be used from any thread without locking.
     /// </remarks>
     ImmutableArray<T> Decorators { get; }
 

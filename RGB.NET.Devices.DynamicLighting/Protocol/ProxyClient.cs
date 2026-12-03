@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace RGB.NET.Devices.DynamicLighting;
 
 /// <summary>
-/// Receives what the proxy reports without being asked. Called on the reading thread, so it mustn't block.
+/// Receives what the proxy reports without being asked. Called on the reading thread, so it must not block.
 /// </summary>
 internal interface IProxyClientHandler
 {
@@ -17,7 +17,7 @@ internal interface IProxyClientHandler
     void OnDeviceRemoved(ProxyClient client, ProxyDevice device);
 
     /// <summary>
-    /// Called when the owner or the availability of a device changed, with the device as it's now.
+    /// Called when the owner or the availability of a device changed, with the device as it is now.
     /// </summary>
     void OnDeviceChanged(ProxyClient client, ProxyDevice device);
 
@@ -37,7 +37,7 @@ internal interface IProxyClientHandler
 /// </summary>
 /// <remarks>
 /// A thread of its own reads everything the proxy sends. Requests are sent one after another, the proxy answers them in order.
-/// A request that isn't answered in time, a failed write or a closed pipe close the client, which is reported once through the handler.
+/// A request that is not answered in time, a failed write or a closed pipe close the client, which is reported once through the handler.
 /// </remarks>
 internal sealed class ProxyClient : IAsyncDisposable
 {
@@ -99,8 +99,8 @@ internal sealed class ProxyClient : IAsyncDisposable
     /// <param name="handler">The handler of what the proxy reports.</param>
     /// <param name="cancellationToken">The token to cancel the connect.</param>
     /// <returns>The connected client.</returns>
-    /// <exception cref="IOException">The proxy isn't running, didn't accept the connection or refused the session.</exception>
-    /// <exception cref="TimeoutException">The proxy didn't answer in time.</exception>
+    /// <exception cref="IOException">The proxy is not running, did not accept the connection or refused the session.</exception>
+    /// <exception cref="TimeoutException">The proxy did not answer in time.</exception>
     public static async Task<ProxyClient> ConnectAsync(string pipeName, string clientName, TimeSpan connectTimeout, TimeSpan requestTimeout, TimeSpan claimTimeout,
                                                       TimeProvider timeProvider, IProxyClientHandler handler, CancellationToken cancellationToken)
     {
@@ -138,10 +138,10 @@ internal sealed class ProxyClient : IAsyncDisposable
     }
 
     /// <summary>
-    /// Gets the device with the specified handle as it's now.
+    /// Gets the device with the specified handle as it is now.
     /// </summary>
     /// <param name="handle">The handle.</param>
-    /// <returns>The device, <c>null</c> if the proxy doesn't have it (anymore).</returns>
+    /// <returns>The device, <c>null</c> if the proxy does not have it (anymore).</returns>
     public ProxyDevice? GetDevice(int handle)
     {
         lock (_devicesLock)
@@ -152,7 +152,7 @@ internal sealed class ProxyClient : IAsyncDisposable
     /// Claims the specified device for this session. The proxy answers once Windows handed the device over, which can take seconds.
     /// </summary>
     /// <param name="device">The handle of the device.</param>
-    /// <param name="cancellationToken">The token to cancel the request. Once it's sent, canceling it closes the connection.</param>
+    /// <param name="cancellationToken">The token to cancel the request. Once it is sent, canceling it closes the connection.</param>
     /// <exception cref="DynamicLightingProxyException">The device is unknown or another client claimed it.</exception>
     public async Task ClaimAsync(int device, CancellationToken cancellationToken)
     {
@@ -161,10 +161,10 @@ internal sealed class ProxyClient : IAsyncDisposable
     }
 
     /// <summary>
-    /// Releases the specified device, so Windows or other clients can use it. A device that's gone or isn't claimed is fine.
+    /// Releases the specified device, so Windows or other clients can use it. A device that is gone or is not claimed is fine.
     /// </summary>
     /// <param name="device">The handle of the device.</param>
-    /// <param name="cancellationToken">The token to cancel the request. Once it's sent, canceling it closes the connection.</param>
+    /// <param name="cancellationToken">The token to cancel the request. Once it is sent, canceling it closes the connection.</param>
     public async Task ReleaseAsync(int device, CancellationToken cancellationToken)
     {
         ProxyMessage reply = await RequestAsync(ProxyProtocol.CreateRelease(device), "release", "released", _requestTimeout, cancellationToken).ConfigureAwait(false);
@@ -191,7 +191,7 @@ internal sealed class ProxyClient : IAsyncDisposable
             {
                 // A late reply would be taken for the one of the next request
                 Close(ex);
-                throw new TimeoutException($"The Dynamic Lighting proxy didn't answer the request '{request}' within {timeout}.", ex);
+                throw new TimeoutException($"The Dynamic Lighting proxy did not answer the request '{request}' within {timeout}.", ex);
             }
             catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
             {
@@ -210,7 +210,7 @@ internal sealed class ProxyClient : IAsyncDisposable
     }
 
     /// <summary>
-    /// Sends a complete line, like the 'colors' written by <see cref="ProxyProtocol.WriteColors"/>. It doesn't allocate.
+    /// Sends a complete line, like the 'colors' written by <see cref="ProxyProtocol.WriteColors"/>. It does not allocate.
     /// </summary>
     /// <param name="line">The line including its line end.</param>
     /// <exception cref="IOException">The connection is closed or the write failed.</exception>
@@ -291,7 +291,7 @@ internal sealed class ProxyClient : IAsyncDisposable
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException("The Dynamic Lighting proxy sent a message that isn't valid.", ex);
+            throw new InvalidDataException("The Dynamic Lighting proxy sent a message that is not valid.", ex);
         }
 
         PendingRequest? pending = _pending;
@@ -375,7 +375,7 @@ internal sealed class ProxyClient : IAsyncDisposable
 
     /// <inheritdoc />
     /// <remarks>
-    /// The proxy releases the devices of the session when it's closed.
+    /// The proxy releases the devices of the session when it is closed.
     /// </remarks>
     public async ValueTask DisposeAsync()
     {

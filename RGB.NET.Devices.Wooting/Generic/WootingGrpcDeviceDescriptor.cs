@@ -43,7 +43,7 @@ public sealed record WootingGrpcDeviceDescriptor : WootingDeviceDescriptor
     #region Methods
 
     /// <summary>
-    /// Describes the specified devices. Devices without a type aren't supported by the service and are skipped.
+    /// Describes the specified devices. Devices without a type are not supported by the service and are skipped.
     /// </summary>
     /// <param name="provider">The name of the provider.</param>
     /// <param name="devices">The devices as reported by the service.</param>

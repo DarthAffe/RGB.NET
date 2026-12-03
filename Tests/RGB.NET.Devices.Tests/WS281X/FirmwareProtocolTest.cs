@@ -329,7 +329,7 @@ public class FirmwareProtocolTest
     #region Types
 
     /// <summary>
-    /// A transport answering with the bytes it's given.
+    /// A transport answering with the bytes it is given.
     /// </summary>
     private sealed class TestTransport : FirmwareTransport
     {
@@ -338,7 +338,7 @@ public class FirmwareProtocolTest
         public Queue<byte[]> Reads { get; } = new();
 
         /// <summary>
-        /// Gets or sets what's read once <see cref="Reads"/> is empty, nothing arrives if it's <c>null</c>.
+        /// Gets or sets what is read once <see cref="Reads"/> is empty, nothing arrives if it is <c>null</c>.
         /// </summary>
         public Func<byte[]> Endless { get; set; }
 
@@ -355,7 +355,7 @@ public class FirmwareProtocolTest
     }
 
     /// <summary>
-    /// A HID stream answering with the reports it's given.
+    /// A HID stream answering with the reports it is given.
     /// </summary>
     private sealed class TestHidStream : Stream
     {

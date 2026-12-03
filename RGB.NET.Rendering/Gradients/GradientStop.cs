@@ -13,7 +13,7 @@ public sealed class GradientStop : AbstractBindable
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the offset of this stop. It's usually in the range [0..1], but doesn't need to be.
+    /// Gets or sets the offset of this stop. It is usually in the range [0..1], but does not need to be.
     /// </summary>
     public float Offset
     {

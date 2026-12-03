@@ -13,11 +13,11 @@ namespace RGB.NET.HID;
 /// <inheritdoc />
 /// <summary>
 /// Represents a watcher that enumerates the devices whenever the USB, HID or serial devices of the system change.
-/// It's meant for SDKs and services that find the devices themselves but don't report changes, or not reliably.
+/// It is meant for SDKs and services that find the devices themselves but do not report changes, or not reliably.
 /// </summary>
 /// <remarks>
-/// A snapshot is reported on start, after the device list of the system stayed unchanged for the debounce, when it's requested
-/// and after the fallback interval passed without one, which catches what the system doesn't report, for example a device the SDK only finds later.
+/// A snapshot is reported on start, after the device list of the system stayed unchanged for the debounce, when it is requested
+/// and after the fallback interval passed without one, which catches what the system does not report, for example a device the SDK only finds later.
 /// </remarks>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
 public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
@@ -75,7 +75,7 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
 
     /// <summary>
     /// Enumerates the devices again right away and reports the result as a snapshot, for example after the SDK reported that its devices changed.
-    /// It's safe to call from any thread and never blocks. Requests while nobody is watching are dropped, since every enumeration starts with a snapshot.
+    /// It is safe to call from any thread and never blocks. Requests while nobody is watching are dropped, since every enumeration starts with a snapshot.
     /// </summary>
     public void RequestSnapshot() => Volatile.Read(ref _signals)?.Writer.TryWrite(true);
 

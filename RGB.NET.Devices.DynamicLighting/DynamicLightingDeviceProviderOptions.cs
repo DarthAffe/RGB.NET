@@ -26,7 +26,7 @@ public sealed class DynamicLightingDeviceProviderOptions : RGBDeviceProviderOpti
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the name of the provider. It's the provider part of the ids of the devices.
+    /// Gets or sets the name of the provider. It is the provider part of the ids of the devices.
     /// </summary>
     public string Name { get; set; } = DEFAULT_NAME;
 
@@ -42,18 +42,18 @@ public sealed class DynamicLightingDeviceProviderOptions : RGBDeviceProviderOpti
     public string ClientName { get; set; } = GetDefaultClientName();
 
     /// <summary>
-    /// Gets or sets the time to wait while the proxy is busy accepting other clients. A proxy that isn't running fails the connect right away.
+    /// Gets or sets the time to wait while the proxy is busy accepting other clients. A proxy that is not running fails the connect right away.
     /// </summary>
     public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Gets or sets the time the proxy may take to answer a request or to take the colors. A proxy that doesn't answer in time is treated as lost.
+    /// Gets or sets the time the proxy may take to answer a request or to take the colors. A proxy that does not answer in time is treated as lost.
     /// Claims have a timeout of their own, see <see cref="ClaimTimeout"/>.
     /// </summary>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Gets or sets the time the proxy may take to answer a claim. A proxy that doesn't answer in time is treated as lost.
+    /// Gets or sets the time the proxy may take to answer a claim. A proxy that does not answer in time is treated as lost.
     /// Windows hands a claimed device over to the proxy first, which took more than 10 seconds on some devices.
     /// </summary>
     public TimeSpan ClaimTimeout { get; set; } = TimeSpan.FromSeconds(30);
@@ -73,8 +73,8 @@ public sealed class DynamicLightingDeviceProviderOptions : RGBDeviceProviderOpti
     {
         base.Validate();
 
-        if (string.IsNullOrWhiteSpace(PipeName) || PipeName.Contains('\\')) throw new ArgumentException($"Invalid provider options: {nameof(PipeName)} can't be empty or contain '\\'.");
-        if (string.IsNullOrWhiteSpace(ClientName)) throw new ArgumentException($"Invalid provider options: {nameof(ClientName)} can't be empty.");
+        if (string.IsNullOrWhiteSpace(PipeName) || PipeName.Contains('\\')) throw new ArgumentException($"Invalid provider options: {nameof(PipeName)} cannot be empty or contain '\\'.");
+        if (string.IsNullOrWhiteSpace(ClientName)) throw new ArgumentException($"Invalid provider options: {nameof(ClientName)} cannot be empty.");
         if ((ConnectTimeout <= TimeSpan.Zero) && (ConnectTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(ConnectTimeout)} needs to be positive or infinite.");
         if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
         if ((ClaimTimeout <= TimeSpan.Zero) && (ClaimTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(ClaimTimeout)} needs to be positive or infinite.");

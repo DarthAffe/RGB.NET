@@ -189,7 +189,7 @@ internal static class LedMappings
 }
 
 /// <summary>
-/// Represents the LED ids lamps are numbered in. Lamps that don't fit continue in <see cref="LedId.Custom1"/>.
+/// Represents the LED ids lamps are numbered in. Lamps that do not fit continue in <see cref="LedId.Custom1"/>.
 /// </summary>
 /// <param name="First">The first id.</param>
 /// <param name="Count">The number of ids.</param>

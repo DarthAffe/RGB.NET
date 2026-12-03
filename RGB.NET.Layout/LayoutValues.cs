@@ -83,14 +83,14 @@ internal static class LayoutValues
 
     /// <summary>
     /// Gets the text a position is written as.
-    /// That's the descriptive value as long as it still resolves to <paramref name="value"/>, otherwise the absolute position.
+    /// That is the descriptive value as long as it still resolves to <paramref name="value"/>, otherwise the absolute position.
     /// </summary>
     /// <param name="descriptive">The descriptive value of the LED, if any.</param>
     /// <param name="value">The position of the LED.</param>
     /// <param name="lastPosition">The position of the previous LED.</param>
     /// <param name="lastSize">The size of the previous LED.</param>
     /// <param name="size">The size of the LED.</param>
-    /// <param name="resolved">The position the text resolves to on load. It's only different from <paramref name="value"/> if a negative position can't be written exactly.</param>
+    /// <param name="resolved">The position the text resolves to on load. It is only different from <paramref name="value"/> if a negative position cannot be written exactly.</param>
     /// <returns>The text that resolves to <paramref name="value"/> on load.</returns>
     internal static string DescribePosition(string? descriptive, float value, float lastPosition, float lastSize, float size, out float resolved)
     {
@@ -113,7 +113,7 @@ internal static class LayoutValues
 
     /// <summary>
     /// Gets the text a size is written as.
-    /// That's the descriptive value as long as it still resolves to <paramref name="value"/>, otherwise the size in mm.
+    /// That is the descriptive value as long as it still resolves to <paramref name="value"/>, otherwise the size in mm.
     /// </summary>
     /// <param name="descriptive">The descriptive value of the LED, if any.</param>
     /// <param name="value">The size of the LED in mm.</param>

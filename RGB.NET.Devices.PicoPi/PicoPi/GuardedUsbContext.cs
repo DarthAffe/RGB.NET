@@ -4,10 +4,10 @@ namespace RGB.NET.Devices.PicoPi;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a <see cref="UsbContext"/> that can't take the process down if it fails to initialize.
+/// Represents a <see cref="UsbContext"/> that cannot take the process down if it fails to initialize.
 /// </summary>
 /// <remarks>
-/// If the constructor of <see cref="UsbContext"/> throws (e.g. libusb isn't available), the finalizer of the half-built context still runs
+/// If the constructor of <see cref="UsbContext"/> throws (e.g. libusb is not available), the finalizer of the half-built context still runs
 /// and throws a <see cref="System.NullReferenceException"/> on the finalizer-thread, which ends the process.
 /// </remarks>
 internal sealed class GuardedUsbContext : UsbContext
@@ -23,7 +23,7 @@ internal sealed class GuardedUsbContext : UsbContext
     /// <summary>
     /// Initializes a new instance of the <see cref="GuardedUsbContext"/> class.
     /// </summary>
-    /// <exception cref="System.DllNotFoundException">libusb isn't available.</exception>
+    /// <exception cref="System.DllNotFoundException">libusb is not available.</exception>
     public GuardedUsbContext()
     {
         // Only reached if the base constructor succeeded

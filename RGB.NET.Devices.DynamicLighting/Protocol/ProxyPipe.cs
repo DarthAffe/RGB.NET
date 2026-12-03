@@ -14,8 +14,8 @@ namespace RGB.NET.Devices.DynamicLighting;
 /// Represents the connection to the named pipe of the proxy.
 /// </summary>
 /// <remarks>
-/// Reads and writes run as overlapped I/O of their own, so a read waiting for the proxy doesn't hold up a write.
-/// The handle isn't bound to the thread pool like the one of a <see cref="System.IO.Pipes.PipeStream"/>, so a write allocates nothing.
+/// Reads and writes run as overlapped I/O of their own, so a read waiting for the proxy does not hold up a write.
+/// The handle is not bound to the thread pool like the one of a <see cref="System.IO.Pipes.PipeStream"/>, so a write allocates nothing.
 /// One thread reads, any number write one after another.
 /// </remarks>
 internal sealed unsafe class ProxyPipe : IDisposable
@@ -67,14 +67,14 @@ internal sealed unsafe class ProxyPipe : IDisposable
     /// </summary>
     /// <param name="pipeName">The name of the pipe, without "\\.\pipe\".</param>
     /// <param name="connectTimeout">The time to wait while all instances of the pipe are taken.</param>
-    /// <param name="writeTimeout">The time a write may take, a proxy that doesn't read for that long is lost.</param>
+    /// <param name="writeTimeout">The time a write may take, a proxy that does not read for that long is lost.</param>
     /// <param name="cancellationToken">The token to cancel the connect.</param>
     /// <returns>The connected pipe.</returns>
-    /// <exception cref="IOException">The proxy isn't running, didn't accept the connection in time or the pipe belongs to another user.</exception>
+    /// <exception cref="IOException">The proxy is not running, did not accept the connection in time or the pipe belongs to another user.</exception>
     public static ProxyPipe Connect(string pipeName, TimeSpan connectTimeout, TimeSpan writeTimeout, CancellationToken cancellationToken)
     {
         using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-        SecurityIdentifier user = identity.User ?? throw new IOException("The user of the process isn't known, so the pipe of the Dynamic Lighting proxy can't be checked.");
+        SecurityIdentifier user = identity.User ?? throw new IOException("The user of the process is not known, so the pipe of the Dynamic Lighting proxy cannot be checked.");
         return Connect(pipeName, connectTimeout, writeTimeout, user, cancellationToken);
     }
 
@@ -83,11 +83,11 @@ internal sealed unsafe class ProxyPipe : IDisposable
     /// </summary>
     /// <param name="pipeName">The name of the pipe, without "\\.\pipe\".</param>
     /// <param name="connectTimeout">The time to wait while all instances of the pipe are taken.</param>
-    /// <param name="writeTimeout">The time a write may take, a proxy that doesn't read for that long is lost.</param>
+    /// <param name="writeTimeout">The time a write may take, a proxy that does not read for that long is lost.</param>
     /// <param name="owner">The user the pipe has to belong to.</param>
     /// <param name="cancellationToken">The token to cancel the connect.</param>
     /// <returns>The connected pipe.</returns>
-    /// <exception cref="IOException">The proxy isn't running, didn't accept the connection in time or the pipe belongs to another user.</exception>
+    /// <exception cref="IOException">The proxy is not running, did not accept the connection in time or the pipe belongs to another user.</exception>
     internal static ProxyPipe Connect(string pipeName, TimeSpan connectTimeout, TimeSpan writeTimeout, SecurityIdentifier owner, CancellationToken cancellationToken)
     {
         string path = $@"\\.\pipe\{pipeName}";
@@ -117,15 +117,15 @@ internal sealed unsafe class ProxyPipe : IDisposable
             handle.Dispose();
 
             if (error == _Kernel32.ERROR_FILE_NOT_FOUND)
-                throw new IOException($"The Dynamic Lighting proxy isn't running, there is no pipe '{pipeName}'.", new Win32Exception(error));
+                throw new IOException($"The Dynamic Lighting proxy is not running, there is no pipe '{pipeName}'.", new Win32Exception(error));
 
             if (error != _Kernel32.ERROR_PIPE_BUSY)
-                throw new IOException($"The pipe '{pipeName}' of the Dynamic Lighting proxy couldn't be opened.", new Win32Exception(error));
+                throw new IOException($"The pipe '{pipeName}' of the Dynamic Lighting proxy could not be opened.", new Win32Exception(error));
 
             // All instances are taken, the proxy creates the next one right away
             TimeSpan remaining = connectTimeout - Stopwatch.GetElapsedTime(start);
             if ((connectTimeout != Timeout.InfiniteTimeSpan) && (remaining <= TimeSpan.Zero))
-                throw new IOException($"The Dynamic Lighting proxy didn't accept the connection within {connectTimeout}.", new Win32Exception(error));
+                throw new IOException($"The Dynamic Lighting proxy did not accept the connection within {connectTimeout}.", new Win32Exception(error));
 
             uint wait = connectTimeout == Timeout.InfiniteTimeSpan ? BUSY_WAIT_MS : Math.Clamp(ToMilliseconds(remaining), 1, BUSY_WAIT_MS);
             _Kernel32.WaitNamedPipe(path, wait);
@@ -138,12 +138,12 @@ internal sealed unsafe class ProxyPipe : IDisposable
         nint owner;
         nint descriptor;
         int error = _Advapi32.GetSecurityInfo(handle, _Advapi32.SE_KERNEL_OBJECT, _Advapi32.OWNER_SECURITY_INFORMATION, &owner, null, null, null, &descriptor);
-        if (error != 0) throw new IOException($"The owner of the pipe '{pipeName}' couldn't be read.", new Win32Exception(error));
+        if (error != 0) throw new IOException($"The owner of the pipe '{pipeName}' could not be read.", new Win32Exception(error));
 
         try
         {
             if (new SecurityIdentifier(owner) != expected)
-                throw new IOException($"The pipe '{pipeName}' belongs to another user, it isn't the Dynamic Lighting proxy of this one.");
+                throw new IOException($"The pipe '{pipeName}' belongs to another user, it is not the Dynamic Lighting proxy of this one.");
         }
         finally
         {
@@ -182,7 +182,7 @@ internal sealed unsafe class ProxyPipe : IDisposable
     /// Writes the specified data. Writes of several threads happen one after another.
     /// </summary>
     /// <param name="data">The data.</param>
-    /// <exception cref="IOException">The write failed, didn't complete in time or the pipe was canceled.</exception>
+    /// <exception cref="IOException">The write failed, did not complete in time or the pipe was canceled.</exception>
     public void Write(ReadOnlySpan<byte> data)
     {
         lock (_writeLock)
@@ -215,11 +215,11 @@ internal sealed unsafe class ProxyPipe : IDisposable
         // The buffer has to stay untouched until the canceled write is done
         _Kernel32.CancelIoEx(_handle, _writeOverlapped);
         _Kernel32.GetOverlappedResult(_handle, _writeOverlapped, out _, true);
-        throw new IOException($"The Dynamic Lighting proxy didn't take the data within {_writeTimeout} ms.");
+        throw new IOException($"The Dynamic Lighting proxy did not take the data within {_writeTimeout} ms.");
     }
 
     /// <summary>
-    /// Cancels the running read and write and fails all later ones. It's safe to call from any thread and more than once.
+    /// Cancels the running read and write and fails all later ones. It is safe to call from any thread and more than once.
     /// </summary>
     public void Cancel()
     {

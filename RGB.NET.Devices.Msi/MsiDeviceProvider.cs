@@ -90,7 +90,7 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
     /// </remarks>
     private ValueTask<ImmutableArray<MsiDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        _MsiSDK sdk = _sdk ?? throw new InvalidOperationException("The Mystic Light SDK isn't connected.");
+        _MsiSDK sdk = _sdk ?? throw new InvalidOperationException("The Mystic Light SDK is not connected.");
 
         int result = sdk.GetDeviceInfo(out ImmutableArray<MsiSdkDevice> devices);
         if (result != _MsiSDK.MLAPI_OK) throw sdk.CreateException(result, "Reading the MSI devices failed.");
@@ -112,7 +112,7 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(MsiDeviceDescriptor descriptor)
     {
-        _MsiSDK sdk = _sdk ?? throw new InvalidOperationException("The Mystic Light SDK isn't connected.");
+        _MsiSDK sdk = _sdk ?? throw new InvalidOperationException("The Mystic Light SDK is not connected.");
         return new MsiRGBDevice(descriptor, GetDeviceName(descriptor), new MsiUpdateQueue(GetUpdateLoop(), sdk, descriptor));
     }
 

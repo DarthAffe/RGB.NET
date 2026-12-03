@@ -10,7 +10,7 @@ namespace RGB.NET.Core;
 /// Represents a bidirectional mapping from <see cref="LedId"/> to a custom identifier.
 /// </summary>
 /// <remarks>
-/// After <see cref="Freeze"/> the mapping can't be changed anymore and is safe to share between devices and threads.
+/// After <see cref="Freeze"/> the mapping cannot be changed anymore and is safe to share between devices and threads.
 /// </remarks>
 /// <typeparam name="T">The identifier the <see cref="LedId"/> is mapped to.</typeparam>
 public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
@@ -31,7 +31,7 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     private FrozenDictionary<T, LedId>? _frozenReverseMapping;
 
     /// <summary>
-    /// Gets a bool indicating whether this mapping is frozen and can't be changed anymore.
+    /// Gets a bool indicating whether this mapping is frozen and cannot be changed anymore.
     /// </summary>
     [MemberNotNullWhen(true, nameof(_frozenMapping), nameof(_frozenReverseMapping))]
     [MemberNotNullWhen(false, nameof(_mapping), nameof(_reverseMapping))]
@@ -209,7 +209,7 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     [MemberNotNull(nameof(_mapping), nameof(_reverseMapping))]
     private void ThrowIfFrozen()
     {
-        if (IsFrozen) throw new InvalidOperationException("The mapping is frozen and can't be changed.");
+        if (IsFrozen) throw new InvalidOperationException("The mapping is frozen and cannot be changed.");
     }
 
     /// <inheritdoc />

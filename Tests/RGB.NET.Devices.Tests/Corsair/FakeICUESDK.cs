@@ -37,7 +37,7 @@ internal sealed unsafe class FakeICUESDK : NativeFake
     public int ControlRequests => _getControlRequests();
 
     /// <summary>
-    /// Gets the number of properties the SDK handed out that aren't freed.
+    /// Gets the number of properties the SDK handed out that are not freed.
     /// </summary>
     public int OpenProperties => _getOpenProperties();
 
@@ -134,7 +134,7 @@ internal sealed unsafe class FakeICUESDK : NativeFake
     }
 
     /// <summary>
-    /// Gets a value indicating whether the provider requested the control over the specified device and didn't release it.
+    /// Gets a value indicating whether the provider requested the control over the specified device and did not release it.
     /// </summary>
     public bool IsControlled(string deviceId)
     {

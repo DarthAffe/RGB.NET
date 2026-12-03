@@ -85,7 +85,7 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
 
     private ValueTask<ImmutableArray<AsusDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        IAuraSdk2 sdk = _sdk ?? throw new InvalidOperationException("The Aura SDK isn't connected.");
+        IAuraSdk2 sdk = _sdk ?? throw new InvalidOperationException("The Aura SDK is not connected.");
 
         IAuraSyncDeviceCollection devices = sdk.Enumerate(0);
         _devices = devices;
@@ -107,7 +107,7 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
 
     /// <inheritdoc />
     /// <remarks>
-    /// The device is only rebound if it's the same model with the same LEDs, otherwise it gets a new device so its device-info and queue fit.
+    /// The device is only rebound if it is the same model with the same LEDs, otherwise it gets a new device so its device-info and queue fit.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, AsusDeviceDescriptor descriptor) => (device is AsusRGBDevice asusDevice) && asusDevice.TryRebind(descriptor);
 

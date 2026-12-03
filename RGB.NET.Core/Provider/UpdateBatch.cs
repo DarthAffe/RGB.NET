@@ -7,10 +7,10 @@ namespace RGB.NET.Core.Provider;
 /// </summary>
 /// <remarks>
 /// Devices that support partial updates iterate <see cref="Changed"/>.
-/// Devices that always write a whole frame send <see cref="Keys"/> and <see cref="Colors"/> whenever <see cref="Changed"/> isn't empty.
+/// Devices that always write a whole frame send <see cref="Keys"/> and <see cref="Colors"/> whenever <see cref="Changed"/> is not empty.
 /// The spans are only valid during the call they are passed to.
 /// The colors are always opaque: translucent colors are composited over black when they are committed, so devices ignore the alpha.
-/// LEDs that weren't driven yet are opaque black.
+/// LEDs that were not driven yet are opaque black.
 /// </remarks>
 /// <typeparam name="TKey">The type of the key the device uses to address its LEDs.</typeparam>
 public readonly ref struct UpdateBatch<TKey>

@@ -27,10 +27,10 @@ public sealed class OpenRGBDeviceProviderOptions : RGBDeviceProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the name of the provider. It's the provider part of the ids of the devices.
+    /// Gets or sets the name of the provider. It is the provider part of the ids of the devices.
     /// </summary>
     /// <remarks>
-    /// Give every provider its own name if several servers are used, so the devices of different servers can't get the same id.
+    /// Give every provider its own name if several servers are used, so the devices of different servers cannot get the same id.
     /// </remarks>
     public string Name { get; set; } = DEFAULT_NAME;
 
@@ -50,12 +50,12 @@ public sealed class OpenRGBDeviceProviderOptions : RGBDeviceProviderOptions
     public string ClientName { get; set; } = "RGB.NET";
 
     /// <summary>
-    /// Gets or sets the time the server may take to accept the connection. A server that doesn't accept it in time is unavailable, like one that refuses it.
+    /// Gets or sets the time the server may take to accept the connection. A server that does not accept it in time is unavailable, like one that refuses it.
     /// </summary>
     public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Gets or sets the time the server may take to answer a request. A server that doesn't answer in time is treated as lost.
+    /// Gets or sets the time the server may take to answer a request. A server that does not answer in time is treated as lost.
     /// </summary>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
@@ -78,9 +78,9 @@ public sealed class OpenRGBDeviceProviderOptions : RGBDeviceProviderOptions
     {
         base.Validate();
 
-        if (string.IsNullOrWhiteSpace(Host)) throw new ArgumentException($"Invalid provider options: {nameof(Host)} can't be empty.");
+        if (string.IsNullOrWhiteSpace(Host)) throw new ArgumentException($"Invalid provider options: {nameof(Host)} cannot be empty.");
         if ((Port <= 0) || (Port > ushort.MaxValue)) throw new ArgumentException($"Invalid provider options: {nameof(Port)} needs to be between 1 and {ushort.MaxValue}.");
-        if (ClientName == null) throw new ArgumentException($"Invalid provider options: {nameof(ClientName)} can't be null.");
+        if (ClientName == null) throw new ArgumentException($"Invalid provider options: {nameof(ClientName)} cannot be null.");
         if ((ConnectTimeout <= TimeSpan.Zero) && (ConnectTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(ConnectTimeout)} needs to be positive or infinite.");
         if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
     }

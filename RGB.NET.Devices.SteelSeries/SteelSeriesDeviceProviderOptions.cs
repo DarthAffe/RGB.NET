@@ -16,7 +16,7 @@ public sealed class SteelSeriesDeviceProviderOptions : RGBDeviceProviderOptions
 
     /// <summary>
     /// Gets or sets the definitions of the devices the provider looks for.
-    /// Since the GameSense API doesn't report its devices, only defined devices are found.
+    /// Since the GameSense API does not report its devices, only defined devices are found.
     /// </summary>
     /// <example>
     /// <code>
@@ -46,7 +46,7 @@ public sealed class SteelSeriesDeviceProviderOptions : RGBDeviceProviderOptions
     {
         base.Validate();
 
-        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} can't be null.");
+        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot be null.");
         if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
 
         foreach (HidDeviceDefinition<SteelSeriesDeviceData> definition in DeviceDefinitions)
@@ -55,7 +55,7 @@ public sealed class SteelSeriesDeviceProviderOptions : RGBDeviceProviderOptions
     }
 
     /// <summary>
-    /// Gets what's wrong with the specified data.
+    /// Gets what is wrong with the specified data.
     /// </summary>
     /// <param name="data">The data to check.</param>
     /// <returns>The error, <c>null</c> if the data is valid.</returns>

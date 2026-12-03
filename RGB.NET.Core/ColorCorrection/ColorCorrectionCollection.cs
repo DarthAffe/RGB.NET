@@ -84,7 +84,7 @@ public sealed class ColorCorrectionCollection : IReadOnlyCollection<IColorCorrec
     /// <summary>
     /// Returns an enumerator over the current snapshot.
     /// </summary>
-    /// <returns>An enumerator that isn't affected by later changes.</returns>
+    /// <returns>An enumerator that is not affected by later changes.</returns>
     public ImmutableArray<IColorCorrection>.Enumerator GetEnumerator() => _corrections.GetEnumerator();
 
     /// <inheritdoc />

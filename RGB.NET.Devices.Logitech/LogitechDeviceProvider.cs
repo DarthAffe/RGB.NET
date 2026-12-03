@@ -24,7 +24,7 @@ namespace RGB.NET.Devices.Logitech;
 /// <remarks>
 /// The devices are found through their HID-definitions, see <see cref="LogitechDeviceProviderOptions.DeviceDefinitions"/>.
 /// Wireless devices are found by asking their Lightspeed receiver, see <see cref="LogitechDeviceProviderOptions.WirelessDeviceDefinitions"/>.
-/// The receiver is asked once while it's plugged in, a wireless device that's switched on later is found after the receiver is plugged in again or the provider is restarted.
+/// The receiver is asked once while it is plugged in, a wireless device that is switched on later is found after the receiver is plugged in again or the provider is restarted.
 /// The SDK drives every device of a kind at once, so only the first per-key device, the first single-color device and the first zone device of each type is loaded.
 /// </remarks>
 public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDeviceProviderOptions, LogitechDeviceDescriptor>
@@ -69,7 +69,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
         if (sdk?.Library != Library)
             sdk = new _LogitechGSDK(Library);
 
-        if (!sdk.Init()) throw new RGBDeviceException("The Logitech SDK couldn't be initialized. G HUB or LGS needs to be running.");
+        if (!sdk.Init()) throw new RGBDeviceException("The Logitech SDK could not be initialized. G HUB or LGS needs to be running.");
         sdk.SaveCurrentLighting();
 
         _sdk = sdk;
@@ -118,7 +118,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(LogitechDeviceDescriptor descriptor)
     {
-        _LogitechGSDK sdk = _sdk ?? throw new InvalidOperationException("The Logitech SDK isn't initialized.");
+        _LogitechGSDK sdk = _sdk ?? throw new InvalidOperationException("The Logitech SDK is not initialized.");
         string deviceName = GetDeviceName(descriptor);
 
         // The SDK has one target device for all calls, so all queues share the loop
@@ -129,7 +129,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
             LogitechPerKeyData perKey => new LogitechPerKeyRGBDevice(descriptor, perKey, deviceName, new LogitechPerKeyUpdateQueue(loop, sdk)),
             LogitechZoneData zone => new LogitechZoneRGBDevice(descriptor, zone, deviceName, new LogitechZoneUpdateQueue(loop, sdk, zone.ZoneType)),
             LogitechPerDeviceData perDevice => new LogitechPerDeviceRGBDevice(descriptor, perDevice, deviceName, new LogitechPerDeviceUpdateQueue(loop, sdk)),
-            _ => throw new RGBDeviceException($"The Logitech SDK can't drive devices with '{descriptor.Data.GetType().Name}'.")
+            _ => throw new RGBDeviceException($"The Logitech SDK cannot drive devices with '{descriptor.Data.GetType().Name}'.")
         };
     }
 

@@ -58,7 +58,7 @@ public sealed class ArduinoWS281XDeviceDefinition(string port, int baudRate = Ar
     /// <inheritdoc />
     internal override void Validate()
     {
-        if (string.IsNullOrWhiteSpace(Port)) throw new ArgumentException("Invalid provider options: the port of an Arduino definition can't be empty.");
+        if (string.IsNullOrWhiteSpace(Port)) throw new ArgumentException("Invalid provider options: the port of an Arduino definition cannot be empty.");
         if (BaudRate <= 0) throw new ArgumentException($"Invalid provider options: the baud rate of the Arduino at '{Port}' needs to be positive.");
     }
 

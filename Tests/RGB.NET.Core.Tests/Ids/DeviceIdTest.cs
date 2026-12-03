@@ -118,7 +118,7 @@ public class DeviceIdTest
         ];
 
         foreach (DeviceId id in ids)
-            Assert.AreEqual(id, DeviceId.Parse(id.ToString()), $"{id} doesn't round-trip");
+            Assert.AreEqual(id, DeviceId.Parse(id.ToString()), $"{id} does not round-trip");
     }
 
     [TestMethod]
@@ -129,7 +129,7 @@ public class DeviceIdTest
         foreach (string value in invalid)
         {
             Assert.IsFalse(DeviceId.TryParse(value, out DeviceId id), $"'{value}' was parsed");
-            Assert.AreEqual(default, id, $"'{value}' didn't result in default");
+            Assert.AreEqual(default, id, $"'{value}' did not result in default");
         }
     }
 

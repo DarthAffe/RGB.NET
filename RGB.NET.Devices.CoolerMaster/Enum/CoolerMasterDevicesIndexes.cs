@@ -71,6 +71,6 @@ public enum CoolerMasterDevicesIndexes
     /// <summary>MK730</summary>
     MK730 = 20,
 
-    /// <summary>The device selected in the SDK. It's not used by RGB.NET.</summary>
+    /// <summary>The device selected in the SDK. It is not used by RGB.NET.</summary>
     Default = 0xFFFF
 }

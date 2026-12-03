@@ -27,7 +27,7 @@ internal static class TestTime
 
     /// <summary>
     /// Advances the time step by step while the condition is met.
-    /// The work may continue on another thread, so this doesn't rely on one step being enough.
+    /// The work may continue on another thread, so this does not rely on one step being enough.
     /// </summary>
     public static async Task AdvanceWhileAsync(FakeTimeProvider time, TimeSpan step, Func<bool> condition)
     {

@@ -16,7 +16,7 @@ public interface IDeviceWatcher<TDescriptor> : IAsyncDisposable
     /// </summary>
     /// <remarks>
     /// The first event of every enumeration is a <see cref="DeviceEvent{TDescriptor}.Snapshot"/> of everything present, so enumerating again gives a fresh state.
-    /// Only one enumeration runs at a time. It completes if there won't be any further changes and ends with an <see cref="OperationCanceledException"/> if it's cancelled or the watcher is disposed.
+    /// Only one enumeration runs at a time. It completes if there will not be any further changes and ends with an <see cref="OperationCanceledException"/> if it is cancelled or the watcher is disposed.
     /// </remarks>
     /// <param name="cancellationToken">The token to stop watching.</param>
     /// <returns>The reported events.</returns>

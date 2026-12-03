@@ -19,7 +19,7 @@ namespace RGB.NET.Devices.Wooting;
 /// Represents a device provider responsible for Wooting devices, using the Wooting RGB gRPC-service.
 /// </summary>
 /// <remarks>
-/// The service has no device events, so the devices are polled. A service that can't be reached ends the session, which is connected again.
+/// The service has no device events, so the devices are polled. A service that cannot be reached ends the session, which is connected again.
 /// </remarks>
 public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDeviceProviderOptions, WootingGrpcDeviceDescriptor>
 {
@@ -44,8 +44,8 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
     /// <summary>
     /// Gets the client of the current session.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The provider isn't connected.</exception>
-    internal RgbSdkService.RgbSdkServiceClient Client => _client ?? throw new InvalidOperationException("The provider isn't connected to the Wooting RGB service.");
+    /// <exception cref="InvalidOperationException">The provider is not connected.</exception>
+    internal RgbSdkService.RgbSdkServiceClient Client => _client ?? throw new InvalidOperationException("The provider is not connected to the Wooting RGB service.");
 
     #endregion
 
@@ -123,7 +123,7 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
     protected override RGBDevice CreateDevice(WootingGrpcDeviceDescriptor descriptor)
     {
         LedMapping<(int row, int column)> ledMapping = descriptor.LedMapping
-                                                    ?? throw new RGBDeviceException($"The Wooting device type {descriptor.WootingDeviceType} of the {descriptor.Model} isn't supported.");
+                                                    ?? throw new RGBDeviceException($"The Wooting device type {descriptor.WootingDeviceType} of the {descriptor.Model} is not supported.");
 
         TakeControl(descriptor.ServiceId);
 
@@ -135,7 +135,7 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
 
     /// <inheritdoc />
     /// <remarks>
-    /// The service might report another id for a returning device, so it's taken over again with the reported one.
+    /// The service might report another id for a returning device, so it is taken over again with the reported one.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, WootingGrpcDeviceDescriptor descriptor)
     {
@@ -191,7 +191,7 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
     }
 
     /// <summary>
-    /// Gives the control over the specified device back to the service, unless it's already released. Called by the queue of the device when it's disposed.
+    /// Gives the control over the specified device back to the service, unless it is already released. Called by the queue of the device when it is disposed.
     /// </summary>
     /// <param name="serviceId">The id the service uses for the device.</param>
     internal void ReturnControl(ulong serviceId)

@@ -6,12 +6,12 @@
 public enum ProviderProblemKind
 {
     /// <summary>
-    /// The SDK or one of its libraries wasn't found.
+    /// The SDK or one of its libraries was not found.
     /// </summary>
     SdkNotFound,
 
     /// <summary>
-    /// The service of the vendor isn't running or can't be reached.
+    /// The service of the vendor is not running or cannot be reached.
     /// </summary>
     ServiceUnavailable,
 
@@ -21,12 +21,12 @@ public enum ProviderProblemKind
     AccessDenied,
 
     /// <summary>
-    /// A single device couldn't be loaded.
+    /// A single device could not be loaded.
     /// </summary>
     DeviceFailed,
 
     /// <summary>
-    /// The operation didn't finish in time.
+    /// The operation did not finish in time.
     /// </summary>
     Timeout,
 

@@ -32,8 +32,8 @@ public static class HidDeviceDefinitionsLoader
     /// <param name="path">The path to the JSON file.</param>
     /// <param name="readData">Reads the provider-specific data of a device from its properties.</param>
     /// <returns>The definitions.</returns>
-    /// <exception cref="HidDefinitionException">The file isn't valid. The error contains the file, line and position.</exception>
-    /// <exception cref="IOException">The file can't be read.</exception>
+    /// <exception cref="HidDefinitionException">The file is not valid. The error contains the file, line and position.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
     public static HidDeviceDefinitions<TData> Load<TData>(string path, Func<HidDefinitionProperties, TData> readData)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -50,7 +50,7 @@ public static class HidDeviceDefinitionsLoader
     /// <param name="readData">Reads the provider-specific data of a device from its properties.</param>
     /// <param name="sourceName">The file or source name used in errors.</param>
     /// <returns>The definitions.</returns>
-    /// <exception cref="HidDefinitionException">The stream doesn't contain valid definitions. The error contains the line and position.</exception>
+    /// <exception cref="HidDefinitionException">The stream does not contain valid definitions. The error contains the line and position.</exception>
     public static HidDeviceDefinitions<TData> Load<TData>(Stream stream, Func<HidDefinitionProperties, TData> readData, string? sourceName = null)
     {
         ArgumentNullException.ThrowIfNull(stream);

@@ -45,7 +45,7 @@ internal sealed class OpenRGBController
     public bool HasDirectMode => _directModeIndex >= 0;
 
     /// <summary>
-    /// Gets or sets the index of the controller on the server, -1 while it's unknown.
+    /// Gets or sets the index of the controller on the server, -1 while it is unknown.
     /// </summary>
     public int Index
     {
@@ -104,7 +104,7 @@ internal sealed class OpenRGBController
     public bool Matches(OpenRGBControllerData data) => (data.LedNames.Length == LedCount) && (FindDirectMode(data) == _directModeIndex);
 
     /// <summary>
-    /// Sets the color of a LED. It's sent with the next <see cref="Flush"/>.
+    /// Sets the color of a LED. It is sent with the next <see cref="Flush"/>.
     /// </summary>
     /// <param name="led">The index of the LED in the controller.</param>
     /// <param name="color">The color.</param>

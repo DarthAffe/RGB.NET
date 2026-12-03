@@ -36,7 +36,7 @@ public sealed class RectangleLedGroup : LedGroup
 
     /// <inheritdoc />
     /// <remarks>
-    /// It's recalculated when the rectangle or the layout of the surface changed. It's empty while the group isn't attached.
+    /// It is recalculated when the rectangle or the layout of the surface changed. It is empty while the group is not attached.
     /// </remarks>
     public override ImmutableArray<Led> Leds
     {
@@ -72,7 +72,7 @@ public sealed class RectangleLedGroup : LedGroup
     /// <summary>
     /// Initializes a new instance of the <see cref="RectangleLedGroup"/> class.
     /// </summary>
-    /// <param name="surface">The surface to attach this group to or <c>null</c> if it isn't attached on creation.</param>
+    /// <param name="surface">The surface to attach this group to or <c>null</c> if it is not attached on creation.</param>
     /// <param name="rectangle">The area on the surface the LEDs are taken from.</param>
     /// <param name="minOverlap">The part of a LED that needs to be inside the <paramref name="rectangle"/>, from 0 to 1.</param>
     public RectangleLedGroup(RGBSurface? surface, Rectangle rectangle, float minOverlap = 0.5f)
@@ -87,7 +87,7 @@ public sealed class RectangleLedGroup : LedGroup
     /// <summary>
     /// Initializes a new instance of the <see cref="RectangleLedGroup"/> class.
     /// </summary>
-    /// <param name="surface">The surface to attach this group to or <c>null</c> if it isn't attached on creation.</param>
+    /// <param name="surface">The surface to attach this group to or <c>null</c> if it is not attached on creation.</param>
     /// <param name="fromPoint">The first corner of the area on the surface the LEDs are taken from.</param>
     /// <param name="toPoint">The opposite corner of the area on the surface the LEDs are taken from.</param>
     /// <param name="minOverlap">The part of a LED that needs to be inside the area, from 0 to 1.</param>
@@ -98,7 +98,7 @@ public sealed class RectangleLedGroup : LedGroup
     /// <summary>
     /// Initializes a new instance of the <see cref="RectangleLedGroup"/> class with the area spanned by two LEDs.
     /// </summary>
-    /// <param name="surface">The surface to attach this group to or <c>null</c> if it isn't attached on creation.</param>
+    /// <param name="surface">The surface to attach this group to or <c>null</c> if it is not attached on creation.</param>
     /// <param name="fromLed">The first LED spanning the area.</param>
     /// <param name="toLed">The second LED spanning the area.</param>
     /// <param name="minOverlap">The part of a LED that needs to be inside the area, from 0 to 1.</param>

@@ -34,7 +34,7 @@ public sealed class StaticWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     /// <param name="configured">The configured devices.</param>
     public StaticWatcher(ImmutableArray<TDescriptor> configured)
     {
-        if (configured.IsDefault) throw new ArgumentException("The configured devices can't be a default array.", nameof(configured));
+        if (configured.IsDefault) throw new ArgumentException("The configured devices cannot be a default array.", nameof(configured));
 
         this._configured = configured;
     }

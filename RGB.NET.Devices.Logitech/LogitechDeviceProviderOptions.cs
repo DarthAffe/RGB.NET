@@ -16,7 +16,7 @@ public sealed class LogitechDeviceProviderOptions : NativeSdkProviderOptions
 
     /// <summary>
     /// Gets or sets the definitions of the wired devices the provider looks for.
-    /// Since the Logitech SDK doesn't report its devices, only defined devices are found.
+    /// Since the Logitech SDK does not report its devices, only defined devices are found.
     /// </summary>
     /// <example>
     /// <code>
@@ -49,12 +49,12 @@ public sealed class LogitechDeviceProviderOptions : NativeSdkProviderOptions
 
         Validate(DeviceDefinitions, nameof(DeviceDefinitions));
         Validate(WirelessDeviceDefinitions, nameof(WirelessDeviceDefinitions));
-        if (ReceiverProductIds.IsDefault) throw new ArgumentException($"Invalid provider options: {nameof(ReceiverProductIds)} can't be default.");
+        if (ReceiverProductIds.IsDefault) throw new ArgumentException($"Invalid provider options: {nameof(ReceiverProductIds)} cannot be default.");
     }
 
     private static void Validate(HidDeviceDefinitions<LogitechDeviceData> definitions, string name)
     {
-        if (definitions == null) throw new ArgumentException($"Invalid provider options: {name} can't be null.");
+        if (definitions == null) throw new ArgumentException($"Invalid provider options: {name} cannot be null.");
 
         foreach (HidDeviceDefinition<LogitechDeviceData> definition in definitions)
             if (GetError(definition.ProviderData) is { } error)
@@ -62,7 +62,7 @@ public sealed class LogitechDeviceProviderOptions : NativeSdkProviderOptions
     }
 
     /// <summary>
-    /// Gets what's wrong with the specified data.
+    /// Gets what is wrong with the specified data.
     /// </summary>
     /// <param name="data">The data to check.</param>
     /// <returns>The error, <c>null</c> if the data is valid.</returns>
@@ -72,7 +72,7 @@ public sealed class LogitechDeviceProviderOptions : NativeSdkProviderOptions
             null => $"has no {nameof(LogitechDeviceData)}",
             LogitechPerKeyData { LedMapping: null } or LogitechZoneData { LedMapping: null } or LogitechPerDeviceData { LedMapping: null } => "has no led mapping",
             LogitechZoneData { Zones: < 1 } => "needs at least one zone",
-            LogitechZoneData { ZoneOffset: < 0 } => "can't start at a negative zone",
+            LogitechZoneData { ZoneOffset: < 0 } => "cannot start at a negative zone",
             LogitechZoneData zone when zone.GetLedIds().Count() != zone.Zones => "has zones without a led",
             LogitechPerDeviceData { LedMapping.Count: not 1 } => "needs exactly one led",
             LogitechPerKeyData or LogitechZoneData or LogitechPerDeviceData => null,

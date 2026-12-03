@@ -164,7 +164,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// </summary>
     /// <param name="from">The color at <paramref name="t"/> = 0.</param>
     /// <param name="to">The color at <paramref name="t"/> = 1.</param>
-    /// <param name="t">The interpolation factor. It's clamped to [0..1].</param>
+    /// <param name="t">The interpolation factor. It is clamped to [0..1].</param>
     /// <returns>The interpolated color.</returns>
     public static Color Lerp(in Color from, in Color to, float t)
     {

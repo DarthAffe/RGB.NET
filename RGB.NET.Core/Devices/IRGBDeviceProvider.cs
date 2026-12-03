@@ -11,7 +11,7 @@ namespace RGB.NET.Core;
 /// Represents a generic device provider.
 /// </summary>
 /// <remarks>
-/// The interface has internal members, so it's only implemented by providers derived from <see cref="Provider.RGBDeviceProvider{TOptions,TDescriptor}"/>.
+/// The interface has internal members, so it is only implemented by providers derived from <see cref="Provider.RGBDeviceProvider{TOptions,TDescriptor}"/>.
 /// The surface relies on what the base class guarantees, for example that devices are initialized before they are published.
 /// </remarks>
 public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
@@ -24,7 +24,7 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     internal bool IsCoreImplementation { get; }
 
     /// <summary>
-    /// Gets the name of this provider. It's also the <see cref="DeviceId.Provider"/> of its devices.
+    /// Gets the name of this provider. It is also the <see cref="DeviceId.Provider"/> of its devices.
     /// </summary>
     string Name { get; }
 
@@ -51,7 +51,7 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// Occurs when devices were added to or removed from this provider. Changes happening together are raised in one event.
     /// </summary>
     /// <remarks>
-    /// It's raised on an internal thread of the provider or on the thread calling one of its methods, and isn't posted to the <see cref="SurfaceOptions.EventContext"/>.
+    /// It is raised on an internal thread of the provider or on the thread calling one of its methods, and is not posted to the <see cref="SurfaceOptions.EventContext"/>.
     /// </remarks>
     event EventHandler<DevicesChangedEventArgs>? DevicesChanged;
 
@@ -59,7 +59,7 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// Occurs when the <see cref="State"/> changed.
     /// </summary>
     /// <remarks>
-    /// It's raised on an internal thread of the provider or on the thread calling one of its methods, and isn't posted to the <see cref="SurfaceOptions.EventContext"/>.
+    /// It is raised on an internal thread of the provider or on the thread calling one of its methods, and is not posted to the <see cref="SurfaceOptions.EventContext"/>.
     /// </remarks>
     event EventHandler<ProviderStateChangedEventArgs>? StateChanged;
 
@@ -71,8 +71,8 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// Starts this provider and waits for the first enumeration of devices.
     /// </summary>
     /// <remarks>
-    /// Problems like a missing SDK or a stopped service don't throw. They are reported in the result and the provider keeps retrying as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
-    /// A provider whose session ended because it isn't retried can be started again, what was left of the session is stopped first.
+    /// Problems like a missing SDK or a stopped service do not throw. They are reported in the result and the provider keeps retrying as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
+    /// A provider whose session ended because it is not retried can be started again, what was left of the session is stopped first.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the start.</param>
     /// <returns>The state, the devices and the problems after the start.</returns>
@@ -85,7 +85,7 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// Stops this provider and removes all its devices.
     /// </summary>
     /// <remarks>
-    /// From a handler of an event of the provider or of its devices await it, don't wait for it, the stop waits for the thread raising the event.
+    /// From a handler of an event of the provider or of its devices await it, do not wait for it, the stop waits for the thread raising the event.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the stop.</param>
     /// <returns>A task that completes when the provider is stopped.</returns>
@@ -98,24 +98,24 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>A task that completes when the control is released.</returns>
     /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>
-    /// <exception cref="InvalidOperationException">The provider isn't started.</exception>
+    /// <exception cref="InvalidOperationException">The provider is not started.</exception>
     Task ReleaseControlAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Takes back the control over the devices after <see cref="ReleaseControlAsync"/>. Suspended devices are connected again and written completely.
-    /// Does nothing if the control isn't released.
+    /// Does nothing if the control is not released.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>A task that completes when the control is taken back.</returns>
     /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>
-    /// <exception cref="InvalidOperationException">The provider isn't started.</exception>
+    /// <exception cref="InvalidOperationException">The provider is not started.</exception>
     Task ResumeControlAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Removes the specified disconnected device right away instead of keeping it for the case the same hardware returns.
     /// </summary>
     /// <param name="device">The device to remove.</param>
-    /// <returns><c>true</c> if the device was removed; <c>false</c> if it isn't a disconnected device of this provider.</returns>
+    /// <returns><c>true</c> if the device was removed; <c>false</c> if it is not a disconnected device of this provider.</returns>
     bool Remove(IRGBDevice device);
 
     #endregion

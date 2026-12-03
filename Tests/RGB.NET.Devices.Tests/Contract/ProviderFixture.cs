@@ -27,7 +27,7 @@ internal abstract class ProviderFixture : IAsyncDisposable
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the provider. It isn't started yet.
+    /// Gets the provider. It is not started yet.
     /// </summary>
     public abstract IRGBDeviceProvider Provider { get; }
 
@@ -48,7 +48,7 @@ internal abstract class ProviderFixture : IAsyncDisposable
 
     /// <summary>
     /// Gets a value indicating whether a device that is plugged in again is found, see <see cref="PlugAsync"/>.
-    /// Providers reading their devices once per session don't find it until the session is connected again.
+    /// Providers reading their devices once per session do not find it until the session is connected again.
     /// </summary>
     public virtual bool CanReplug => true;
 
@@ -97,7 +97,7 @@ internal abstract class ProviderFixture : IAsyncDisposable
     public abstract bool HasReceived(IRGBDevice device);
 
     /// <summary>
-    /// Moves the fake time on while waiting, so polls and heartbeats happen. Fixtures using the real time don't.
+    /// Moves the fake time on while waiting, so polls and heartbeats happen. Fixtures using the real time do not.
     /// </summary>
     protected virtual void Step() { }
 
@@ -118,7 +118,7 @@ internal abstract class ProviderFixture : IAsyncDisposable
 
     /// <summary>
     /// Writes another color until the condition is met, then the contract color again.
-    /// SDKs that don't tell about an unplugged device or a lost session are noticed by a failed write.
+    /// SDKs that do not tell about an unplugged device or a lost session are noticed by a failed write.
     /// </summary>
     protected async Task WriteUntilAsync(Func<bool> condition, string description)
     {

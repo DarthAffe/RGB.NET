@@ -109,7 +109,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
             }
             catch (TimeoutException ex)
             {
-                throw new RGBDeviceException($"iCUE didn't accept the connection within {Options.ConnectionTimeout}.", ex);
+                throw new RGBDeviceException($"iCUE did not accept the connection within {Options.ConnectionTimeout}.", ex);
             }
 
             error = sdk.GetSessionDetails(out _CorsairSessionDetails details);
@@ -204,7 +204,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
     /// <inheritdoc />
     /// <remarks>
     /// The devices are enumerated after the device events of iCUE and the USB-devices of the system changed.
-    /// The events aren't verified on every iCUE version, so they are enumerated every <see cref="DeviceWatchOptions.FallbackPollInterval"/> as well.
+    /// The events are not verified on every iCUE version, so they are enumerated every <see cref="DeviceWatchOptions.FallbackPollInterval"/> as well.
     /// </remarks>
     protected override IDeviceWatcher<CorsairDeviceDescriptor> CreateWatcher()
     {
@@ -215,7 +215,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
 
     private ValueTask<ImmutableArray<CorsairDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The iCUE SDK isn't connected.");
+        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The iCUE SDK is not connected.");
 
         _CorsairDeviceInfo[] devices = ArrayPool<_CorsairDeviceInfo>.Shared.Rent(_CUESDK.CORSAIR_DEVICE_COUNT_MAX);
         try
@@ -271,7 +271,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(CorsairDeviceDescriptor descriptor)
     {
-        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The iCUE SDK isn't connected.");
+        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The iCUE SDK is not connected.");
         DeviceUpdateLoop loop = GetUpdateLoop();
         string deviceName = GetDeviceName(descriptor);
 
@@ -284,7 +284,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
 
     /// <inheritdoc />
     /// <remarks>
-    /// The device is only rebound if it's the same model with the same SDK id, otherwise it gets a new device so its device-info fits.
+    /// The device is only rebound if it is the same model with the same SDK id, otherwise it gets a new device so its device-info fits.
     /// Other LEDs or SDK ids of the LEDs give another <see cref="DeviceDescriptor.LedSignature"/>, so such a device is replaced before.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, CorsairDeviceDescriptor descriptor)

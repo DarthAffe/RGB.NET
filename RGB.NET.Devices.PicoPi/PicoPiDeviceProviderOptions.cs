@@ -13,7 +13,7 @@ public sealed class PicoPiDeviceProviderOptions : RGBDeviceProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the definitions of the devices the provider looks for, for example to add a firmware built with other ids. Their provider data isn't used.
+    /// Gets or sets the definitions of the devices the provider looks for, for example to add a firmware built with other ids. Their provider data is not used.
     /// </summary>
     /// <example>
     /// <code>
@@ -37,7 +37,7 @@ public sealed class PicoPiDeviceProviderOptions : RGBDeviceProviderOptions
     {
         base.Validate();
 
-        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} can't be null.");
+        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot be null.");
         if (!Enum.IsDefined(UpdateMode)) throw new ArgumentException($"Invalid provider options: the update mode '{UpdateMode}' is unknown.");
     }
 

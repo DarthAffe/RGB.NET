@@ -12,7 +12,7 @@ namespace RGB.NET.Core;
 /// <remarks>
 /// The colors live in the slot of the LED on its device, the LED only points to it.
 /// The placement of the LED only changes through <see cref="IRGBDevice.ConfigureLeds"/> and follows the placement of its device.
-/// It's guarded by the layout lock of the device, notifications are raised after it is released.
+/// It is guarded by the layout lock of the device, notifications are raised after it is released.
 /// </remarks>
 [DebuggerDisplay("{Id} {Color}")]
 public sealed class Led : AbstractBindable
@@ -33,7 +33,7 @@ public sealed class Led : AbstractBindable
     public LedId Id { get; }
 
     /// <summary>
-    /// Gets the slot of the LED on its device, -1 if it isn't part of the device (anymore).
+    /// Gets the slot of the LED on its device, -1 if it is not part of the device (anymore).
     /// It only changes through <see cref="IRGBDevice.ConfigureLeds"/>.
     /// </summary>
     public int Index { get; internal set; } = -1;
@@ -52,7 +52,7 @@ public sealed class Led : AbstractBindable
 
     /// <summary>
     /// Gets the location of the LED relative to the device, with the scale and rotation of the device.
-    /// For a rotated device it's the rotated top left corner of the LED.
+    /// For a rotated device it is the rotated top left corner of the LED.
     /// </summary>
     public Point ActualLocation { get; private set; }
 
@@ -90,11 +90,11 @@ public sealed class Led : AbstractBindable
     }
 
     /// <summary>
-    /// Gets or sets the <see cref="Core.Color"/> requested for the next update. Setting it overwrites the previous value, it isn't blended.
+    /// Gets or sets the <see cref="Core.Color"/> requested for the next update. Setting it overwrites the previous value, it is not blended.
     /// </summary>
     /// <remarks>
     /// The device shows the color composited over black, so a transparent color turns the LED off.
-    /// A LED that isn't part of its device returns <see cref="Color.Transparent"/> and ignores new values.
+    /// A LED that is not part of its device returns <see cref="Color.Transparent"/> and ignores new values.
     /// </remarks>
     public Color Color
     {
@@ -119,7 +119,7 @@ public sealed class Led : AbstractBindable
     /// Gets the last value handed to the device, after the color corrections, composited over black and rounded to the resolution of the device.
     /// </summary>
     /// <remarks>
-    /// It's always opaque, and opaque black until the LED was driven. A LED that isn't part of its device returns <c>default</c>.
+    /// It is always opaque, and opaque black until the LED was driven. A LED that is not part of its device returns <c>default</c>.
     /// </remarks>
     public Color Output
     {

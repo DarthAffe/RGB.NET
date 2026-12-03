@@ -17,9 +17,9 @@ internal static partial class Log
     [LoggerMessage(EventId = 1003, Level = LogLevel.Error, Message = "A handler of '{Event}' failed.")]
     public static partial void SurfaceEventHandlerFailed(this ILogger logger, Exception exception, string @event);
 
-    [LoggerMessage(EventId = 1010, Level = LogLevel.Error, Message = "The filter failed for device '{Device}'. It isn't attached.")]
+    [LoggerMessage(EventId = 1010, Level = LogLevel.Error, Message = "The filter failed for device '{Device}'. It is not attached.")]
     public static partial void DeviceFilterFailed(this ILogger logger, Exception exception, DeviceId device);
 
-    [LoggerMessage(EventId = 1011, Level = LogLevel.Error, Message = "Preparing device '{Device}' before it's attached failed. It's attached anyway.")]
+    [LoggerMessage(EventId = 1011, Level = LogLevel.Error, Message = "Preparing device '{Device}' before it is attached failed. It is attached anyway.")]
     public static partial void DeviceAddingFailed(this ILogger logger, Exception exception, DeviceId device);
 }

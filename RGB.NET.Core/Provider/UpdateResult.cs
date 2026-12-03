@@ -11,7 +11,7 @@ public enum UpdateResult
     Ok,
 
     /// <summary>
-    /// The batch wasn't written. The changes are kept for the next update and it counts as a failure.
+    /// The batch was not written. The changes are kept for the next update and it counts as a failure.
     /// </summary>
     Retry,
 

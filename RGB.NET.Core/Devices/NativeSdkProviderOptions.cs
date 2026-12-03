@@ -36,7 +36,7 @@ public class NativeSdkProviderOptions : RGBDeviceProviderOptions
     {
         base.Validate();
 
-        if (LibrarySearchPaths == null) throw new ArgumentException($"Invalid provider options: {nameof(LibrarySearchPaths)} can't be null.");
+        if (LibrarySearchPaths == null) throw new ArgumentException($"Invalid provider options: {nameof(LibrarySearchPaths)} cannot be null.");
     }
 
     #endregion

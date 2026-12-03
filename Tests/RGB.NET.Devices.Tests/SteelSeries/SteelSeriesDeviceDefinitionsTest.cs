@@ -62,7 +62,7 @@ public class SteelSeriesDeviceDefinitionsTest
 
         HidDefinitionError error = Assert.ThrowsExactly<HidDefinitionException>(() => Load(JSON)).Error;
 
-        StringAssert.StartsWith(error.Message, "'rgb-1-zone' isn't a valid value of 'deviceType'. Valid values are: PerKey, OneZone,");
+        StringAssert.StartsWith(error.Message, "'rgb-1-zone' is not a valid value of 'deviceType'. Valid values are: PerKey, OneZone,");
         Assert.AreEqual((1, JSON.IndexOf("\"rgb-1-zone\"", StringComparison.Ordinal) + 1), (error.Line, error.Position));
     }
 

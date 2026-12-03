@@ -24,10 +24,10 @@ public abstract class NativeSdkDeviceProvider<TOptions, TDescriptor> : RGBDevice
     protected abstract NativeLibraryCandidates LibraryCandidates { get; }
 
     /// <summary>
-    /// Gets the loaded native library. It's available from <see cref="RGBDeviceProvider{TOptions,TDescriptor}.ConnectSessionAsync"/> until the provider stopped.
+    /// Gets the loaded native library. It is available from <see cref="RGBDeviceProvider{TOptions,TDescriptor}.ConnectSessionAsync"/> until the provider stopped.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The library isn't loaded.</exception>
-    protected NativeLibraryHandle Library => _library ?? throw new InvalidOperationException($"The native library of provider '{Name}' isn't loaded.");
+    /// <exception cref="InvalidOperationException">The library is not loaded.</exception>
+    protected NativeLibraryHandle Library => _library ?? throw new InvalidOperationException($"The native library of provider '{Name}' is not loaded.");
 
     /// <summary>
     /// Gets a value indicating whether the native library is freed after the provider stopped.
@@ -42,7 +42,7 @@ public abstract class NativeSdkDeviceProvider<TOptions, TDescriptor> : RGBDevice
     /// <summary>
     /// Initializes a new instance of the <see cref="NativeSdkDeviceProvider{TOptions,TDescriptor}"/> class.
     /// </summary>
-    /// <param name="name">The name of the provider. It's also the <see cref="DeviceId.Provider"/> of its devices and can't contain ':'.</param>
+    /// <param name="name">The name of the provider. It is also the <see cref="DeviceId.Provider"/> of its devices and cannot contain ':'.</param>
     /// <param name="options">The options of the provider. They are copied, so later changes have no effect.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     /// <exception cref="ArgumentException">The name or an option is invalid.</exception>

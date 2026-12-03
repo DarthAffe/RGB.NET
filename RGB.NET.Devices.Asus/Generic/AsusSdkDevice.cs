@@ -9,13 +9,13 @@ namespace RGB.NET.Devices.Asus;
 /// <param name="Name">The name as reported by the SDK.</param>
 /// <param name="Type">The type of the device.</param>
 /// <param name="LightCount">The number of lights of the device.</param>
-/// <param name="KeyCodes">The codes of the keys of keyboards in the order of the SDK. It's empty for all other devices.</param>
+/// <param name="KeyCodes">The codes of the keys of keyboards in the order of the SDK. It is empty for all other devices.</param>
 internal sealed record AsusSdkDevice(string Name, AsusDeviceType Type, int LightCount, ImmutableArray<ushort> KeyCodes)
 {
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the SDK-device the colors are written to, <c>null</c> if it wasn't read from the SDK.
+    /// Gets the SDK-device the colors are written to, <c>null</c> if it was not read from the SDK.
     /// </summary>
     public IAuraSyncDevice? Device { get; init; }
 

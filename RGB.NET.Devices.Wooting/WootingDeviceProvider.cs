@@ -92,14 +92,14 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     /// <inheritdoc />
     /// <remarks>
     /// The SDK has no device events, so the devices are enumerated after the USB-devices of the system changed and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>.
-    /// As long as devices are connected, enumerating them doesn't touch them. After a failed write they are enumerated at once.
+    /// As long as devices are connected, enumerating them does not touch them. After a failed write they are enumerated at once.
     /// </remarks>
     protected override IDeviceWatcher<WootingNativeDeviceDescriptor> CreateWatcher()
         => _watcher = new DeviceChangeWatcher<WootingNativeDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
 
     private ValueTask<ImmutableArray<WootingNativeDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting SDK isn't loaded.");
+        _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting SDK is not loaded.");
         ImmutableArray<WootingNativeDeviceDescriptor> descriptors = WootingNativeDeviceDescriptor.Describe(Name, sdk.GetDevices());
 
         // After a failed write the SDK gives new indexes, the connected devices aren't rebound so they take theirs here
@@ -115,10 +115,10 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(WootingNativeDeviceDescriptor descriptor)
     {
-        _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting SDK isn't loaded.");
+        _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting SDK is not loaded.");
 
         LedMapping<(int row, int column)> ledMapping = descriptor.LedMapping
-                                                    ?? throw new RGBDeviceException($"The Wooting device type {descriptor.WootingDeviceType} of the {descriptor.Model} isn't supported.");
+                                                    ?? throw new RGBDeviceException($"The Wooting device type {descriptor.WootingDeviceType} of the {descriptor.Model} is not supported.");
 
         string deviceName = GetDeviceName(descriptor with { Model = descriptor.GetShortModel() });
         WootingNativeUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor.DeviceIndex);
@@ -141,7 +141,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     /// <inheritdoc />
     /// <remarks>
     /// The devices show the colors they had before they were written, until the control is resumed.
-    /// Devices that aren't rebound in the current session yet aren't written, so they are skipped.
+    /// Devices that are not rebound in the current session yet are not written, so they are skipped.
     /// </remarks>
     protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
     {

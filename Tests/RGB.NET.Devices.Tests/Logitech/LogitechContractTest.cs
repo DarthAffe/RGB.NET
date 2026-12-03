@@ -15,7 +15,7 @@ public class LogitechContractTest : ProviderContractTest
 }
 
 /// <summary>
-/// A G213 with five zones, in the fake of the LED SDK. It's found in the device list, a closed G HUB is noticed by a failed write.
+/// A G213 with five zones, in the fake of the LED SDK. It is found in the device list, a closed G HUB is noticed by a failed write.
 /// </summary>
 internal sealed class LogitechFixture : ProviderFixture
 {

@@ -321,7 +321,7 @@ public static class LedMappings
     /// Gets the mapping for mice.
     /// </summary>
     /// <remarks>
-    /// The order of the ids is a bit messed up since the officially documented locations are 1-21 and 22 is know to be used even if it's not documented.
+    /// The order of the ids is a bit messed up since the officially documented locations are 1-21 and 22 is know to be used even if it is not documented.
     /// 23-63 is there to not run into issues in the future.
     /// </remarks>
     public static LedMapping<int> Mouse { get; } = new LedMapping<int>

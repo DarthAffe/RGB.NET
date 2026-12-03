@@ -97,7 +97,7 @@ public sealed class FlashDecorator : Decorator, IBrushDecorator
     } = 1;
 
     /// <summary>
-    /// Gets or sets the amount of repetitions the decorator should do until it's finished and removes itself. Zero means infinite. (default: 0)
+    /// Gets or sets the amount of repetitions the decorator should do until it is finished and removes itself. Zero means infinite. (default: 0)
     /// </summary>
     public int Repetitions
     {
@@ -112,7 +112,7 @@ public sealed class FlashDecorator : Decorator, IBrushDecorator
     /// <summary>
     /// Initializes a new instance of the <see cref="FlashDecorator"/> class.
     /// </summary>
-    /// <param name="advanceIfDisabled">A bool indicating whether the decorator keeps flashing while it's disabled.</param>
+    /// <param name="advanceIfDisabled">A bool indicating whether the decorator keeps flashing while it is disabled.</param>
     public FlashDecorator(bool advanceIfDisabled = false)
     {
         this.AdvanceIfDisabled = advanceIfDisabled;

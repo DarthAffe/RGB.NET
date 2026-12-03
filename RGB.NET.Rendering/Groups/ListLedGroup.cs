@@ -50,7 +50,7 @@ public sealed class ListLedGroup : LedGroup
     /// <summary>
     /// Initializes a new instance of the <see cref="ListLedGroup"/> class.
     /// </summary>
-    /// <param name="surface">The surface to attach this group to or <c>null</c> if it isn't attached on creation.</param>
+    /// <param name="surface">The surface to attach this group to or <c>null</c> if it is not attached on creation.</param>
     /// <param name="leds">The initial LEDs of this group.</param>
     public ListLedGroup(RGBSurface? surface = null, IEnumerable<Led>? leds = null)
     {
@@ -69,7 +69,7 @@ public sealed class ListLedGroup : LedGroup
     /// Adds the specified LED.
     /// </summary>
     /// <param name="led">The LED to add.</param>
-    /// <returns><c>true</c> if the LED was added; <c>false</c> if it's already part of this group.</returns>
+    /// <returns><c>true</c> if the LED was added; <c>false</c> if it is already part of this group.</returns>
     public bool Add(Led led)
     {
         ArgumentNullException.ThrowIfNull(led);
@@ -114,7 +114,7 @@ public sealed class ListLedGroup : LedGroup
     /// Removes the specified LED.
     /// </summary>
     /// <param name="led">The LED to remove.</param>
-    /// <returns><c>true</c> if the LED was removed; <c>false</c> if it isn't part of this group.</returns>
+    /// <returns><c>true</c> if the LED was removed; <c>false</c> if it is not part of this group.</returns>
     public bool Remove(Led led)
     {
         lock (_lock)

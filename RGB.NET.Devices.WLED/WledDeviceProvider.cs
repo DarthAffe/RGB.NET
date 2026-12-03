@@ -96,7 +96,7 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
 
     private async ValueTask<ImmutableArray<WledDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        HttpClient client = _client ?? throw new InvalidOperationException("The provider isn't connected.");
+        HttpClient client = _client ?? throw new InvalidOperationException("The provider is not connected.");
 
         Task<WledDeviceDescriptor?>[] probes = new Task<WledDeviceDescriptor?>[_definitions.Length];
         for (int i = 0; i < probes.Length; i++)

@@ -68,7 +68,7 @@ public sealed record PicoPiDeviceDescriptor : DeviceDescriptor
     #region Methods
 
     /// <summary>
-    /// Gets the leds of a channel with the specified number of leds, in the order of their offset. LEDs after the stripe ids don't get one.
+    /// Gets the leds of a channel with the specified number of leds, in the order of their offset. LEDs after the stripe ids do not get one.
     /// </summary>
     /// <param name="ledCount">The number of leds of the channel.</param>
     /// <returns>The ids of the mapped leds.</returns>

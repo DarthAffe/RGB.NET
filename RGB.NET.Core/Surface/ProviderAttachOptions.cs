@@ -18,14 +18,14 @@ public sealed class ProviderAttachOptions
     /// Gets or sets a filter deciding which devices are attached. If <c>null</c> all devices are attached.
     /// </summary>
     /// <remarks>
-    /// The provider still loads and controls a filtered device, it's only not drawn on this surface.
+    /// The provider still loads and controls a filtered device, it is only not drawn on this surface.
     /// Use <see cref="RGBDeviceProviderOptions.DeviceTypes"/> or <see cref="RGBDeviceProviderOptions.DeviceFilter"/> to not load it at all.
     /// </remarks>
     public Func<IRGBDevice, bool>? Filter { get; set; }
 
     /// <summary>
     /// Gets or sets an action that runs before a device is attached, for example to apply a saved layout and position.
-    /// The device isn't visible on the surface yet, so it doesn't show up at (0, 0) first.
+    /// The device is not visible on the surface yet, so it does not show up at (0, 0) first.
     /// </summary>
     /// <remarks>
     /// It runs on the thread reporting the device. If it throws, the exception is logged and the device is attached anyway.

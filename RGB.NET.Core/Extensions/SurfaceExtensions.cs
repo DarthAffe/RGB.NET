@@ -47,7 +47,7 @@ public static class SurfaceExtensions
     }
 
     /// <summary>
-    /// Places all devices next to each other in one row, so they don't overlap.
+    /// Places all devices next to each other in one row, so they do not overlap.
     /// </summary>
     /// <param name="surface">The surface containing the devices.</param>
     /// <param name="spacing">The space between two devices.</param>

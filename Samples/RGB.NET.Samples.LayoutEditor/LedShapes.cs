@@ -5,7 +5,7 @@ using Avalonia.Media;
 namespace RGB.NET.Samples.LayoutEditor;
 
 /// <summary>
-/// Parses the shape data of custom LEDs. It's a path in the SVG syntax, where 0 to 1 spans the size of the LED.
+/// Parses the shape data of custom LEDs. It is a path in the SVG syntax, where 0 to 1 spans the size of the LED.
 /// </summary>
 internal static class LedShapes
 {
@@ -18,7 +18,7 @@ internal static class LedShapes
     #region Methods
 
     /// <summary>
-    /// Gets the geometry of the shape data. <c>null</c> if it isn't a valid path.
+    /// Gets the geometry of the shape data. <c>null</c> if it is not a valid path.
     /// </summary>
     public static Geometry? Get(string? data)
     {

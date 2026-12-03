@@ -65,8 +65,8 @@ public static class RazerDeviceDefinitions
     /// </summary>
     /// <param name="path">The path to the JSON file.</param>
     /// <returns>The definitions.</returns>
-    /// <exception cref="HidDefinitionException">The file isn't valid. The error contains the file, line and position.</exception>
-    /// <exception cref="IOException">The file can't be read.</exception>
+    /// <exception cref="HidDefinitionException">The file is not valid. The error contains the file, line and position.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
     public static HidDeviceDefinitions<RazerDeviceData> Load(string path) => HidDeviceDefinitionsLoader.Load(path, ReadData);
 
     /// <summary>
@@ -75,7 +75,7 @@ public static class RazerDeviceDefinitions
     /// <param name="stream">The stream containing the UTF-8 encoded JSON.</param>
     /// <param name="sourceName">The file or source name used in errors.</param>
     /// <returns>The definitions.</returns>
-    /// <exception cref="HidDefinitionException">The stream doesn't contain valid definitions. The error contains the line and position.</exception>
+    /// <exception cref="HidDefinitionException">The stream does not contain valid definitions. The error contains the line and position.</exception>
     public static HidDeviceDefinitions<RazerDeviceData> Load(Stream stream, string? sourceName = null) => HidDeviceDefinitionsLoader.Load(stream, ReadData, sourceName);
 
     private static HidDeviceDefinitions<RazerDeviceData> LoadDefault()
@@ -91,7 +91,7 @@ public static class RazerDeviceDefinitions
         LedMapping<int> ledMapping = properties.GetValue(LED_MAPPING, LED_MAPPINGS);
 
         RazerEndpointType endpoint = properties.GetEnum<RazerEndpointType>(ENDPOINT);
-        if (!RazerDeviceProviderOptions.IsSingleEndpoint(endpoint)) throw properties.CreateError(ENDPOINT, $"A device needs exactly one endpoint, '{endpoint}' isn't one.");
+        if (!RazerDeviceProviderOptions.IsSingleEndpoint(endpoint)) throw properties.CreateError(ENDPOINT, $"A device needs exactly one endpoint, '{endpoint}' is not one.");
 
         return new RazerDeviceData(ledMapping, endpoint);
     }

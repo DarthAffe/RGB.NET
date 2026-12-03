@@ -57,8 +57,8 @@ internal sealed class PicoPiBulkTransport : FirmwareTransport
     /// <param name="hidDevice">The HID-interface of the Pico.</param>
     /// <param name="timeout">The time a read or write may take.</param>
     /// <returns>The opened transport.</returns>
-    /// <exception cref="IOException">The Pico isn't found through libusb or its interface is used by another application.</exception>
-    /// <exception cref="DllNotFoundException">libusb isn't available.</exception>
+    /// <exception cref="IOException">The Pico is not found through libusb or its interface is used by another application.</exception>
+    /// <exception cref="DllNotFoundException">libusb is not available.</exception>
     internal static PicoPiBulkTransport Open(HidDevice hidDevice, TimeSpan timeout)
     {
         UsbContext context = new GuardedUsbContext();
@@ -76,7 +76,7 @@ internal sealed class PicoPiBulkTransport : FirmwareTransport
                     device.Dispose();
             }
 
-            if (bulkDevice == null) throw new IOException("The bulk-interface of the Pico isn't found through libusb.");
+            if (bulkDevice == null) throw new IOException("The bulk-interface of the Pico is not found through libusb.");
             if (!bulkDevice.ClaimInterface(INTERFACE)) throw new IOException("The bulk-interface of the Pico is used by another application.");
 
             UsbEndpointWriter writer = bulkDevice.OpenEndpointWriter(WriteEndpointID.Ep02, EndpointType.Bulk);

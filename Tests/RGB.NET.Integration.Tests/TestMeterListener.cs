@@ -9,7 +9,7 @@ using RGB.NET.Core;
 namespace RGB.NET.Integration.Tests;
 
 /// <summary>
-/// Records the measurements of the RGB.NET meter while it's alive.
+/// Records the measurements of the RGB.NET meter while it is alive.
 /// </summary>
 /// <remarks>
 /// The meter is static, so measurements of other tests can show up. Filter them by a tag or the thread that recorded them.

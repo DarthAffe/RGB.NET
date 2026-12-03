@@ -62,7 +62,7 @@ internal sealed unsafe class RazerUpdateQueue : UpdateQueue<int>
             RazerEndpointType.Mousepad => _Defines.MOUSEPAD_MAX_LEDS,
             RazerEndpointType.Keypad => _Defines.KEYPAD_MAX_LEDS,
             RazerEndpointType.ChromaLink => _Defines.CHROMALINK_MAX_LEDS,
-            _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, "The Razer SDK doesn't support this endpoint.")
+            _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, "The Razer SDK does not support this endpoint.")
         };
 
     /// <summary>
@@ -105,7 +105,7 @@ internal sealed unsafe class RazerUpdateQueue : UpdateQueue<int>
 
     /// <inheritdoc />
     /// <remarks>
-    /// The effects of the old session are gone with it, so they aren't deleted.
+    /// The effects of the old session are gone with it, so they are not deleted.
     /// </remarks>
     protected override void OnRebind() => _lastEffect = null;
 

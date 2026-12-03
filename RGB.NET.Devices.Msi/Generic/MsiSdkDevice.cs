@@ -18,7 +18,7 @@ internal sealed record MsiSdkDevice(string Type, int LedCount)
     /// </summary>
     /// <param name="types">The types of the devices.</param>
     /// <param name="ledCounts">The number of LEDs of the devices. The SDK reports them as strings.</param>
-    /// <returns>The devices. A LED count that isn't a number is 0.</returns>
+    /// <returns>The devices. A LED count that is not a number is 0.</returns>
     internal static ImmutableArray<MsiSdkDevice> From(ImmutableArray<string> types, ImmutableArray<string> ledCounts)
     {
         int count = Math.Min(types.Length, ledCounts.Length);

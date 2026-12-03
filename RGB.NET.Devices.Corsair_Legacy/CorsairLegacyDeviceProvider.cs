@@ -83,7 +83,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
 
         CorsairProtocolDetails details = new(nativeDetails);
         if (details.BreakingChanges)
-            throw new RGBDeviceException("The SDK currently used isn't compatible with the installed version of CUE.\r\n"
+            throw new RGBDeviceException("The SDK currently used is not compatible with the installed version of CUE.\r\n"
                                        + $"CUE-Version: {details.ServerVersion} (Protocol {details.ServerProtocolVersion})\r\n"
                                        + $"SDK-Version: {details.SdkVersion} (Protocol {details.SdkProtocolVersion})");
 
@@ -107,7 +107,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
 
     private ValueTask<ImmutableArray<CorsairDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The CUE SDK isn't connected.");
+        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The CUE SDK is not connected.");
 
         int count = sdk.GetDeviceCount();
         if (count < 0) throw new CUEException(sdk.GetLastError(), "Reading the CUE devices failed.");
@@ -128,7 +128,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(CorsairDeviceDescriptor descriptor)
     {
-        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The CUE SDK isn't connected.");
+        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The CUE SDK is not connected.");
         string deviceName = GetDeviceName(descriptor);
 
         // The SDK flushes its buffer for all devices at once, so all queues share the loop
@@ -139,7 +139,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
 
     /// <inheritdoc />
     /// <remarks>
-    /// The device is only rebound if it's the same model at the same SDK index, otherwise it gets a new device so its device-info and queue fit.
+    /// The device is only rebound if it is the same model at the same SDK index, otherwise it gets a new device so its device-info and queue fit.
     /// Other LEDs or SDK ids of the LEDs give another <see cref="DeviceDescriptor.LedSignature"/>, so such a device is replaced before.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, CorsairDeviceDescriptor descriptor)

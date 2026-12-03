@@ -33,7 +33,7 @@ public sealed class OpenRGBDeviceInfo : IRGBDeviceInfo
     public string Version { get; }
 
     /// <summary>
-    /// Gets the serial of the controller as reported by OpenRGB. It's empty for many devices.
+    /// Gets the serial of the controller as reported by OpenRGB. It is empty for many devices.
     /// </summary>
     public string Serial { get; }
 

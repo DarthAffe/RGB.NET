@@ -22,7 +22,7 @@ namespace RGB.NET.Devices.DMX;
 /// </summary>
 /// <remarks>
 /// The devices are configured in <see cref="DMXDeviceProviderOptions.DeviceDefinitions"/>. E1.31 has no answers, so a device is present as long as the host name of its receiver resolves.
-/// The devices of a universe share its update loop and are sent as one packet. If the control is released or the provider stops, the receivers are told that the universes aren't sent anymore.
+/// The devices of a universe share its update loop and are sent as one packet. If the control is released or the provider stops, the receivers are told that the universes are not sent anymore.
 /// </remarks>
 public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptions, E131DeviceDescriptor>
 {

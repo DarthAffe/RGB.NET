@@ -341,7 +341,7 @@ public class TimerUpdateTriggerTest
 
         public TimeSpan NextWait()
         {
-            Assert.IsTrue(_waits.TryTake(out TimeSpan wait, TIMEOUT), "The trigger didn't wait.");
+            Assert.IsTrue(_waits.TryTake(out TimeSpan wait, TIMEOUT), "The trigger did not wait.");
             return wait;
         }
 

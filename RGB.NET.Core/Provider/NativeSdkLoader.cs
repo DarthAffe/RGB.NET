@@ -60,7 +60,7 @@ public static class NativeSdkLoader
 
         string message = probePaths.IsEmpty
                              ? $"There is no native library for {RuntimeInformation.OSDescription} ({RuntimeInformation.ProcessArchitecture})."
-                             : $"The native library couldn't be loaded from any of the probed paths:{probed}";
+                             : $"The native library could not be loaded from any of the probed paths:{probed}";
         throw new DllNotFoundException(message, lastError);
     }
 

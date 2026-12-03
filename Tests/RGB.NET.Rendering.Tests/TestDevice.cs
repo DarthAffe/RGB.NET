@@ -19,7 +19,7 @@ internal sealed class TestQueue(DeviceUpdateLoop loop) : UpdateQueue<int>(loop)
 }
 
 /// <summary>
-/// A device whose queue sits on a stopped loop, it's never written. Tests render with <see cref="UpdateFlags.SkipCommit"/> and read the requested colors.
+/// A device whose queue sits on a stopped loop, it is never written. Tests render with <see cref="UpdateFlags.SkipCommit"/> and read the requested colors.
 /// </summary>
 internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
 {

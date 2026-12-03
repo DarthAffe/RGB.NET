@@ -23,7 +23,7 @@ public abstract class LedGroup : AbstractBindable
     private LedGroupRenderer? _renderer;
 
     /// <summary>
-    /// Gets the surface this group is attached to or <c>null</c> if it isn't attached.
+    /// Gets the surface this group is attached to or <c>null</c> if it is not attached.
     /// </summary>
     public RGBSurface? Surface { get; private set; }
 
@@ -55,7 +55,7 @@ public abstract class LedGroup : AbstractBindable
     } = BlendMode.Normal;
 
     /// <summary>
-    /// Gets or sets the opacity of this group in the range [0..1]. It's applied on top of the opacity of the brush.
+    /// Gets or sets the opacity of this group in the range [0..1]. It is applied on top of the opacity of the brush.
     /// </summary>
     public float Opacity
     {
@@ -76,7 +76,7 @@ public abstract class LedGroup : AbstractBindable
     /// Gets the LEDs of this group.
     /// </summary>
     /// <remarks>
-    /// It's a snapshot that is replaced on every change. LEDs of devices that aren't attached to the <see cref="Surface"/> are skipped when the group is drawn.
+    /// It is a snapshot that is replaced on every change. LEDs of devices that are not attached to the <see cref="Surface"/> are skipped when the group is drawn.
     /// </remarks>
     public abstract ImmutableArray<Led> Leds { get; }
 
@@ -85,10 +85,10 @@ public abstract class LedGroup : AbstractBindable
     #region Methods
 
     /// <summary>
-    /// Attaches this group to the specified surface, so it's drawn on every frame. Does nothing if it's already attached to that surface.
+    /// Attaches this group to the specified surface, so it is drawn on every frame. Does nothing if it is already attached to that surface.
     /// </summary>
     /// <remarks>
-    /// If the surface of the group doesn't draw it anymore, for example because it's disposed, the group is detached from it first.
+    /// If the surface of the group does not draw it anymore, for example because it is disposed, the group is detached from it first.
     /// </remarks>
     /// <param name="surface">The surface to attach to.</param>
     /// <exception cref="InvalidOperationException">The group is already attached to another surface.</exception>
@@ -122,7 +122,7 @@ public abstract class LedGroup : AbstractBindable
     /// <summary>
     /// Detaches this group from its surface.
     /// </summary>
-    /// <returns><c>true</c> if the group was detached; <c>false</c> if it wasn't attached.</returns>
+    /// <returns><c>true</c> if the group was detached; <c>false</c> if it was not attached.</returns>
     public bool Detach()
     {
         lock (_attachLock)

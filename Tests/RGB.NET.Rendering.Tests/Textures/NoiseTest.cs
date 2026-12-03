@@ -105,7 +105,7 @@ public class NoiseTest
 }
 
 /// <summary>
-/// A noise that's the same everywhere and records where it's taken.
+/// A noise that is the same everywhere and records where it is taken.
 /// </summary>
 internal sealed class ConstantNoise(float value) : INoise
 {

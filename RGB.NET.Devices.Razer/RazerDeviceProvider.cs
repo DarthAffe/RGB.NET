@@ -20,8 +20,8 @@ namespace RGB.NET.Devices.Razer;
 /// </summary>
 /// <remarks>
 /// The devices are found through their HID-definitions, see <see cref="RazerDeviceProviderOptions.DeviceDefinitions"/>.
-/// Devices that aren't defined are detected by their LampArray or their product id, see <see cref="RazerDeviceProviderOptions.Detection"/>.
-/// The SDK can't control multiple devices using the same endpoint separately, so only the first device of each endpoint is loaded.
+/// Devices that are not defined are detected by their LampArray or their product id, see <see cref="RazerDeviceProviderOptions.Detection"/>.
+/// The SDK cannot control multiple devices using the same endpoint separately, so only the first device of each endpoint is loaded.
 /// </remarks>
 public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDeviceProviderOptions, RazerDeviceDescriptor>
 {
@@ -137,7 +137,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(RazerDeviceDescriptor descriptor)
     {
-        _RazerSDK sdk = _sdk ?? throw new InvalidOperationException("The Razer SDK isn't initialized.");
+        _RazerSDK sdk = _sdk ?? throw new InvalidOperationException("The Razer SDK is not initialized.");
         RazerUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor.Endpoint);
         string deviceName = GetDeviceName(descriptor);
 

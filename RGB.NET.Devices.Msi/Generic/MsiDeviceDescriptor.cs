@@ -80,7 +80,7 @@ public sealed record MsiDeviceDescriptor : DeviceDescriptor
     /// Gets the kind of device the specified SDK type describes.
     /// </summary>
     /// <param name="msiDeviceType">The type reported by the SDK.</param>
-    /// <returns>The kind, <c>null</c> if the type isn't supported.</returns>
+    /// <returns>The kind, <c>null</c> if the type is not supported.</returns>
     internal static DeviceKind? GetKind(string msiDeviceType)
         => msiDeviceType switch
         {

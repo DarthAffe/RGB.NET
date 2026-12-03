@@ -5,7 +5,7 @@ using HidSharp;
 namespace RGB.NET.HID;
 
 /// <summary>
-/// Represents the list of connected HID-devices. It's the seam that lets tests replace <see cref="DeviceList.Local"/>.
+/// Represents the list of connected HID-devices. It is the seam that lets tests replace <see cref="DeviceList.Local"/>.
 /// </summary>
 internal interface IHidDeviceList
 {

@@ -17,15 +17,15 @@ internal interface IMidiOutputPorts
     /// Gets the path of the device interface the specified port belongs to. Ports of the same device can share it.
     /// </summary>
     /// <param name="index">The index of the port.</param>
-    /// <returns>The path, <c>null</c> if the driver doesn't report it.</returns>
+    /// <returns>The path, <c>null</c> if the driver does not report it.</returns>
     string? GetInterfacePath(int index);
 
     /// <summary>
     /// Opens the specified port.
     /// </summary>
     /// <param name="index">The index of the port.</param>
-    /// <param name="name">The name the port has to have, so a port that moved to another index isn't opened.</param>
+    /// <param name="name">The name the port has to have, so a port that moved to another index is not opened.</param>
     /// <returns>The opened port.</returns>
-    /// <exception cref="RGB.NET.Core.RGBDeviceException">The port isn't there anymore or can't be opened, for example because another application uses it.</exception>
+    /// <exception cref="RGB.NET.Core.RGBDeviceException">The port is not there anymore or cannot be opened, for example because another application uses it.</exception>
     IMidiOutput Open(int index, string name);
 }

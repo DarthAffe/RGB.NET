@@ -21,7 +21,7 @@ public sealed class DynamicLightingDeviceInfo : IRGBDeviceInfo
 
     /// <inheritdoc />
     /// <remarks>
-    /// It's the name Windows shows for the device.
+    /// It is the name Windows shows for the device.
     /// </remarks>
     public string Model { get; }
 

@@ -11,7 +11,7 @@ public enum DeviceConnectionState
     Connected,
 
     /// <summary>
-    /// The device is gone or failed, but it's kept with its LEDs and is used again if the same hardware returns.
+    /// The device is gone or failed, but it is kept with its LEDs and is used again if the same hardware returns.
     /// </summary>
     Disconnected,
 
@@ -21,7 +21,7 @@ public enum DeviceConnectionState
     Suspended,
 
     /// <summary>
-    /// The device was removed from its provider and won't be used again.
+    /// The device was removed from its provider and will not be used again.
     /// </summary>
     Removed
 }

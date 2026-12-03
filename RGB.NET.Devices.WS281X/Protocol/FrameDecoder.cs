@@ -12,7 +12,7 @@ namespace RGB.NET.Devices.WS281X.Protocol;
 /// Represents the decoder finding the answers in the bytes RGB.NET firmware sends.
 /// </summary>
 /// <remarks>
-/// Bytes between frames are skipped. A SYNC that doesn't start a valid frame is dropped, the search goes on with the byte after it.
+/// Bytes between frames are skipped. A SYNC that does not start a valid frame is dropped, the search goes on with the byte after it.
 /// </remarks>
 internal sealed class FrameDecoder
 {

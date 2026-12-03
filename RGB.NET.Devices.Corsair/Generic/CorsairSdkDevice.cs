@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.Corsair;
 /// Represents a device as the iCUE SDK reports it. Devices with channels, like fan controllers, contain the devices of all channels.
 /// </summary>
 /// <param name="Id">The id the SDK uses for the device.</param>
-/// <param name="Serial">The serial number. It's empty if the device has none.</param>
+/// <param name="Serial">The serial number. It is empty if the device has none.</param>
 /// <param name="Model">The model as reported by the SDK.</param>
 /// <param name="Type">The type of the device.</param>
 /// <param name="LedCount">The number of LEDs of the device, including the ones of its channels.</param>

@@ -117,7 +117,7 @@ public class DeviceUpdateLoopTest
 
         public bool NextWrite()
         {
-            if (!Writes.TryTake(out bool isHeartbeat, TEST_TIMEOUT)) Assert.Fail("The queue wasn't written.");
+            if (!Writes.TryTake(out bool isHeartbeat, TEST_TIMEOUT)) Assert.Fail("The queue was not written.");
             return isHeartbeat;
         }
     }
@@ -130,7 +130,7 @@ public class DeviceUpdateLoopTest
 
         public TimeSpan? NextWait()
         {
-            if (!_waits.TryTake(out TimeSpan? wait, TEST_TIMEOUT)) Assert.Fail("The loop didn't wait.");
+            if (!_waits.TryTake(out TimeSpan? wait, TEST_TIMEOUT)) Assert.Fail("The loop did not wait.");
             return wait;
         }
     }

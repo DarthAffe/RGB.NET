@@ -26,7 +26,7 @@ internal struct _CorsairString
     /// </summary>
     /// <param name="value">The value.</param>
     /// <returns>The native string.</returns>
-    /// <exception cref="ArgumentException">The value doesn't fit.</exception>
+    /// <exception cref="ArgumentException">The value does not fit.</exception>
     internal static _CorsairString From(string value)
     {
         _CorsairString result = default;

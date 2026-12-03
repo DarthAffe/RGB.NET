@@ -57,12 +57,12 @@ public class LogitechDeviceDefinitionsTest
     }
 
     [TestMethod]
-    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zone" } ] }""", "\"Zone\"", "'Zone' isn't a valid value of 'kind'. Valid values are: PerKey, Zones, PerDevice.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zone" } ] }""", "\"Zone\"", "'Zone' is not a valid value of 'kind'. Valid values are: PerKey, Zones, PerDevice.")]
     [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "PerKey", "zones": 2 } ] }""", "\"zones\"", "Unknown property 'zones'.")]
     [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zones": 2 } ] }""", "{ \"productId\"", "The device has no 'zoneType'.")]
-    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zoneType": "Mousepad", "zones": 2 } ] }""", "\"Mousepad\"", "'Mousepad' isn't a valid value of 'zoneType'.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zoneType": "Mousepad", "zones": 2 } ] }""", "\"Mousepad\"", "'Mousepad' is not a valid value of 'zoneType'.")]
     [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zoneType": "Mouse", "zones": 0 } ] }""", "0 }", "A zone device needs at least one zone.")]
-    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zoneType": "Mouse", "zones": 1, "zoneOffset": -1 } ] }""", "-1", "The first zone can't be negative.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zoneType": "Mouse", "zones": 1, "zoneOffset": -1 } ] }""", "-1", "The first zone cannot be negative.")]
     [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zoneType": "Mouse", "zones": 1000 } ] }""", "1000", "The device has zones without a led.")]
     public void InvalidDataIsAnError(string json, string marker, string message)
     {

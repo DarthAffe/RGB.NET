@@ -11,7 +11,7 @@ namespace RGB.NET.Devices.Asus.Native;
 /// Creates the AuraSdk class of the Aura SDK.
 /// </summary>
 /// <remarks>
-/// The source generated COM doesn't marshal between apartments like the built-in one did, so the SDK has to be created and used in the multithreaded apartment.
+/// The source generated COM does not marshal between apartments like the built-in one did, so the SDK has to be created and used in the multithreaded apartment.
 /// </remarks>
 internal static unsafe partial class _AuraSdk
 {
@@ -32,7 +32,7 @@ internal static unsafe partial class _AuraSdk
     /// Creates the SDK.
     /// </summary>
     /// <returns>The SDK.</returns>
-    /// <exception cref="COMException">The SDK isn't installed or the Aura service isn't running.</exception>
+    /// <exception cref="COMException">The SDK is not installed or the Aura service is not running.</exception>
     /// <exception cref="InvalidCastException">The installed SDK is too old to hand the control back.</exception>
     internal static IAuraSdk2 Create()
     {

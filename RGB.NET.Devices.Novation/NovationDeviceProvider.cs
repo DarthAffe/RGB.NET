@@ -94,7 +94,7 @@ public sealed class NovationDeviceProvider : RGBDeviceProvider<NovationDevicePro
         {
             NovationColorCapabilities.LimitedRG => new LimitedColorUpdateQueue(GetUpdateLoop(), _ports, descriptor.Id, OnQueueDisposed),
             NovationColorCapabilities.RGB => new RGBColorUpdateQueue(GetUpdateLoop(), _ports, descriptor.Id, OnQueueDisposed),
-            _ => throw new RGBDeviceException($"The color capabilities {descriptor.ColorCapabilities} of the {descriptor.Model} aren't supported.")
+            _ => throw new RGBDeviceException($"The color capabilities {descriptor.ColorCapabilities} of the {descriptor.Model} are not supported.")
         };
 
         NovationLaunchpadRGBDevice device = new(descriptor, GetDeviceName(descriptor), queue);

@@ -10,7 +10,7 @@ namespace RGB.NET.Devices.CorsairLegacy;
 /// Represents a device as the CUE SDK reports it. DIY-devices, like fan controllers, contain the devices of all channels.
 /// </summary>
 /// <param name="Index">The index the SDK uses for the device.</param>
-/// <param name="Id">The id the SDK uses for the device. It's empty if the device has none.</param>
+/// <param name="Id">The id the SDK uses for the device. It is empty if the device has none.</param>
 /// <param name="Model">The model as reported by the SDK.</param>
 /// <param name="Type">The type of the device.</param>
 /// <param name="LedCount">The number of LEDs of the device, including the ones of its channels.</param>
@@ -40,7 +40,7 @@ internal sealed record CorsairSdkDevice(int Index, string Id, string Model, Cors
     /// </summary>
     /// <param name="sdk">The SDK.</param>
     /// <param name="index">The index of the device.</param>
-    /// <returns>The device or <c>null</c> if it doesn't support lighting.</returns>
+    /// <returns>The device or <c>null</c> if it does not support lighting.</returns>
     /// <exception cref="CUEException">Reading the device failed.</exception>
     internal static unsafe CorsairSdkDevice? Read(_CUESDK sdk, int index)
     {
@@ -56,7 +56,7 @@ internal sealed record CorsairSdkDevice(int Index, string Id, string Model, Cors
     /// <param name="index">The index of the device.</param>
     /// <param name="info">The device info returned by the SDK.</param>
     /// <param name="positions">The LED positions returned by the SDK, <c>null</c> if there are none.</param>
-    /// <returns>The device or <c>null</c> if it doesn't support lighting.</returns>
+    /// <returns>The device or <c>null</c> if it does not support lighting.</returns>
     internal static unsafe CorsairSdkDevice? From(int index, _CorsairDeviceInfo* info, _CorsairLedPositions* positions)
     {
         // Everything that doesn't support lighting control is useless

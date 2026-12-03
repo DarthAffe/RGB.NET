@@ -8,7 +8,7 @@ namespace RGB.NET.Core;
 /// Represents the LEDs of all devices of a <see cref="RGBSurface"/>, in the order of the devices.
 /// </summary>
 /// <remarks>
-/// It's a snapshot of the devices taken when it was created. Enumerating it with foreach doesn't allocate.
+/// It is a snapshot of the devices taken when it was created. Enumerating it with foreach does not allocate.
 /// </remarks>
 public readonly struct SurfaceLeds : IEnumerable<Led>
 {

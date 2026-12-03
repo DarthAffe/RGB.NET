@@ -113,7 +113,7 @@ public sealed class LedCollection : IReadOnlyList<Led>
     /// Represents the changes to the LEDs of a device, applied in one step by <see cref="IRGBDevice.ConfigureLeds"/>.
     /// </summary>
     /// <remarks>
-    /// It's only valid during the call to <see cref="IRGBDevice.ConfigureLeds"/>.
+    /// It is only valid during the call to <see cref="IRGBDevice.ConfigureLeds"/>.
     /// </remarks>
     public sealed class Builder
     {
@@ -136,7 +136,7 @@ public sealed class LedCollection : IReadOnlyList<Led>
         /// Gets the LEDs as they are now in slot order, including the ones added and without the ones removed so far.
         /// </summary>
         /// <remarks>
-        /// It changes with <see cref="Add"/> and <see cref="Remove"/>, so LEDs can't be removed while it's enumerated.
+        /// It changes with <see cref="Add"/> and <see cref="Remove"/>, so LEDs cannot be removed while it is enumerated.
         /// </remarks>
         public IReadOnlyList<Led> Leds { get; }
 
@@ -197,7 +197,7 @@ public sealed class LedCollection : IReadOnlyList<Led>
         public Led Add(LedId id, Point location, Size size)
         {
             ThrowIfCompleted();
-            if (id == LedId.Invalid) throw new ArgumentException("The id of a LED can't be invalid.", nameof(id));
+            if (id == LedId.Invalid) throw new ArgumentException("The id of a LED cannot be invalid.", nameof(id));
             if (_ledsById.ContainsKey(id)) throw new ArgumentException($"The device already has a LED '{id}'.", nameof(id));
 
             Led led = new(_device, id, location, size);
@@ -234,12 +234,12 @@ public sealed class LedCollection : IReadOnlyList<Led>
         /// <param name="led">The LED to place.</param>
         /// <param name="location">The new location relative to the device.</param>
         /// <param name="size">The new size.</param>
-        /// <exception cref="ArgumentException"><paramref name="led"/> isn't one of the LEDs of this builder.</exception>
+        /// <exception cref="ArgumentException"><paramref name="led"/> is not one of the LEDs of this builder.</exception>
         public void Place(Led led, Point location, Size size)
         {
             ArgumentNullException.ThrowIfNull(led);
             ThrowIfCompleted();
-            if (!_ledsById.TryGetValue(led.Id, out Led? current) || (current != led)) throw new ArgumentException($"The LED '{led.Id}' isn't part of this builder.", nameof(led));
+            if (!_ledsById.TryGetValue(led.Id, out Led? current) || (current != led)) throw new ArgumentException($"The LED '{led.Id}' is not part of this builder.", nameof(led));
 
             if (led.Index >= 0)
                 _originalPlacements.TryAdd(led, (led.Location, led.Size));

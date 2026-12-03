@@ -143,7 +143,7 @@ internal sealed unsafe class _CUESDK
     /// <param name="propertyId">The property to read.</param>
     /// <param name="index">The index of indexed properties, like the channel.</param>
     /// <returns>The value of the property.</returns>
-    /// <exception cref="CUEException">The property couldn't be read or isn't an integer.</exception>
+    /// <exception cref="CUEException">The property could not be read or is not an integer.</exception>
     internal int ReadInt32(in _CorsairString deviceId, CorsairDevicePropertyId propertyId, uint index = 0)
     {
         _CorsairProperty property = ReadProperty(deviceId, propertyId, index);
@@ -165,7 +165,7 @@ internal sealed unsafe class _CUESDK
     /// <param name="propertyId">The property to read.</param>
     /// <param name="index">The index of indexed properties, like the channel.</param>
     /// <returns>The values of the property.</returns>
-    /// <exception cref="CUEException">The property couldn't be read or isn't an integer array.</exception>
+    /// <exception cref="CUEException">The property could not be read or is not an integer array.</exception>
     internal int[] ReadInt32Array(in _CorsairString deviceId, CorsairDevicePropertyId propertyId, uint index = 0)
     {
         _CorsairProperty property = ReadProperty(deviceId, propertyId, index);

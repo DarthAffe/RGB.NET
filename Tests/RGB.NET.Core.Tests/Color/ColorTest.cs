@@ -386,10 +386,10 @@ public class ColorTest
     {
         Core.Color color = Core.Color.FromArgb(255, 120, 13, 1);
 
-        Assert.AreEqual(255, color.A8, $"A doesn't equal the color. ({color.A8} != 255)");
-        Assert.AreEqual(120, color.R8, $"R doesn't equal the color. ({color.R8} != 120)");
-        Assert.AreEqual(13, color.G8, $"G doesn't equal the color. ({color.G8} != 13)");
-        Assert.AreEqual(1, color.B8, $"B doesn't equal the color. ({color.B8} != 1)");
+        Assert.AreEqual(255, color.A8, $"A does not equal the color. ({color.A8} != 255)");
+        Assert.AreEqual(120, color.R8, $"R does not equal the color. ({color.R8} != 120)");
+        Assert.AreEqual(13, color.G8, $"G does not equal the color. ({color.G8} != 13)");
+        Assert.AreEqual(1, color.B8, $"B does not equal the color. ({color.B8} != 1)");
     }
 
     [TestMethod]
@@ -408,10 +408,10 @@ public class ColorTest
         for (int i = 0; i <= byte.MaxValue; i++)
         {
             Core.Color color = Core.Color.FromArgb((byte)i, (byte)i, (byte)i, (byte)i);
-            Assert.AreEqual((byte)i, color.A8, $"A doesn't round-trip {i}");
-            Assert.AreEqual((byte)i, color.R8, $"R doesn't round-trip {i}");
-            Assert.AreEqual((byte)i, color.G8, $"G doesn't round-trip {i}");
-            Assert.AreEqual((byte)i, color.B8, $"B doesn't round-trip {i}");
+            Assert.AreEqual((byte)i, color.A8, $"A does not round-trip {i}");
+            Assert.AreEqual((byte)i, color.R8, $"R does not round-trip {i}");
+            Assert.AreEqual((byte)i, color.G8, $"G does not round-trip {i}");
+            Assert.AreEqual((byte)i, color.B8, $"B does not round-trip {i}");
         }
     }
 
@@ -546,7 +546,7 @@ public class ColorTest
         foreach (string s in invalid)
         {
             Assert.IsFalse(Core.Color.TryParse(s, out Core.Color result), $"'{s}' was parsed");
-            Assert.AreEqual(Core.Color.Transparent, result, $"'{s}' didn't result in transparent");
+            Assert.AreEqual(Core.Color.Transparent, result, $"'{s}' did not result in transparent");
         }
     }
 
@@ -564,7 +564,7 @@ public class ColorTest
         for (int i = 0; i <= byte.MaxValue; i++)
         {
             Core.Color color = Core.Color.FromArgb((byte)i, (byte)(255 - i), (byte)(i / 2), (byte)((i * 7) % 256));
-            Assert.AreEqual(color, Core.Color.Parse(color.ToString()), $"{color} doesn't round-trip");
+            Assert.AreEqual(color, Core.Color.Parse(color.ToString()), $"{color} does not round-trip");
         }
     }
 

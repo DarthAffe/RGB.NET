@@ -16,7 +16,7 @@ internal sealed class WledInfo
     public string Name { get; set; } = "";
 
     /// <summary>
-    /// Gets or sets the brand of the firmware, "WLED" if it's not a fork.
+    /// Gets or sets the brand of the firmware, "WLED" if it is not a fork.
     /// </summary>
     [JsonPropertyName("brand")]
     public string Brand { get; set; } = "";

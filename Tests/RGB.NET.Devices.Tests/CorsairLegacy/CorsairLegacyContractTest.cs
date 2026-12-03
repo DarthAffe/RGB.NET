@@ -16,7 +16,7 @@ public class CorsairLegacyContractTest : ProviderContractTest
 }
 
 /// <summary>
-/// A Commander PRO with a LED strip on its channel, in the fake of CUE. CUE doesn't tell about changes, unplugged devices and a closed CUE are noticed by failed writes.
+/// A Commander PRO with a LED strip on its channel, in the fake of CUE. CUE does not tell about changes, unplugged devices and a closed CUE are noticed by failed writes.
 /// </summary>
 internal sealed class CorsairLegacyFixture : ProviderFixture
 {

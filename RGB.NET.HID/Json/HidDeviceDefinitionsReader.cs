@@ -9,7 +9,7 @@ using RGB.NET.Core;
 namespace RGB.NET.HID;
 
 /// <summary>
-/// Reads <see cref="HidDeviceDefinitions{TData}"/> from JSON. Errors contain the line and position they're found at.
+/// Reads <see cref="HidDeviceDefinitions{TData}"/> from JSON. Errors contain the line and position they are found at.
 /// </summary>
 internal sealed class HidDeviceDefinitionsReader
 {
@@ -56,7 +56,7 @@ internal sealed class HidDeviceDefinitionsReader
     /// <param name="source">The file or source name used in errors.</param>
     /// <param name="readData">Reads the provider-specific data of a device from its properties.</param>
     /// <returns>The definitions.</returns>
-    /// <exception cref="HidDefinitionException">The JSON isn't valid.</exception>
+    /// <exception cref="HidDefinitionException">The JSON is not valid.</exception>
     internal static HidDeviceDefinitions<TData> Read<TData>(ReadOnlyMemory<byte> json, string? source, Func<HidDefinitionProperties, TData> readData)
         => new HidDeviceDefinitionsReader(json, source).Read(readData);
 
@@ -68,7 +68,7 @@ internal sealed class HidDeviceDefinitionsReader
         HashSet<(int, int)> ids = [];
         foreach (Device device in devices)
         {
-            Id vendorId = device.VendorId ?? fileVendorId ?? throw CreateError($"The device has no '{VENDOR_ID}' and the file doesn't have one for all devices.", device.Offset);
+            Id vendorId = device.VendorId ?? fileVendorId ?? throw CreateError($"The device has no '{VENDOR_ID}' and the file does not have one for all devices.", device.Offset);
             if (!ids.Add((vendorId.Value, device.ProductId.Value)))
                 throw CreateError($"The device {vendorId.Value:X4}:{device.ProductId.Value:X4} is defined more than once.", device.ProductId.Offset);
 
@@ -170,7 +170,7 @@ internal sealed class HidDeviceDefinitionsReader
 
                 case MODEL:
                     model = ReadString(ref reader, name);
-                    if (string.IsNullOrWhiteSpace(model)) throw CreateError($"'{MODEL}' can't be empty.", reader.TokenStartIndex);
+                    if (string.IsNullOrWhiteSpace(model)) throw CreateError($"'{MODEL}' cannot be empty.", reader.TokenStartIndex);
                     break;
 
                 default:
@@ -224,7 +224,7 @@ internal sealed class HidDeviceDefinitionsReader
             if (BitOperations.PopCount((uint)value) == 1)
                 names.Add(value.ToString());
 
-        throw CreateError($"'{text}' isn't a device type. Valid types are: {string.Join(", ", names)}.", reader.TokenStartIndex);
+        throw CreateError($"'{text}' is not a device type. Valid types are: {string.Join(", ", names)}.", reader.TokenStartIndex);
     }
 
     private string ReadString(ref Utf8JsonReader reader, string name)
@@ -260,7 +260,7 @@ internal sealed class HidDeviceDefinitionsReader
     }
 
     /// <summary>
-    /// Parses the exact name of a member of an enum. Numbers, combined flags, other casing and whitespace aren't allowed.
+    /// Parses the exact name of a member of an enum. Numbers, combined flags, other casing and whitespace are not allowed.
     /// </summary>
     /// <typeparam name="TEnum">The type of the enum.</typeparam>
     /// <param name="text">The name.</param>

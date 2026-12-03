@@ -40,11 +40,11 @@ public sealed class AsusDeviceProviderOptions : RGBDeviceProviderOptions
     {
         base.Validate();
 
-        if (KeyboardExtraLedMappings == null) throw new ArgumentException($"Invalid provider options: {nameof(KeyboardExtraLedMappings)} can't be null.");
+        if (KeyboardExtraLedMappings == null) throw new ArgumentException($"Invalid provider options: {nameof(KeyboardExtraLedMappings)} cannot be null.");
 
         foreach (AsusKeyboardExtraMapping mapping in KeyboardExtraLedMappings)
             if ((mapping?.Regex == null) || (mapping.LedMapping == null))
-                throw new ArgumentException($"Invalid provider options: {nameof(KeyboardExtraLedMappings)} can't contain null.");
+                throw new ArgumentException($"Invalid provider options: {nameof(KeyboardExtraLedMappings)} cannot contain null.");
     }
 
     #endregion

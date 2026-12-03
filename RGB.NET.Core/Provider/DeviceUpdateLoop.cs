@@ -55,7 +55,7 @@ public sealed class DeviceUpdateLoop
     }
 
     /// <summary>
-    /// Gets or sets the time after which a queue that wasn't written is written again to keep the device alive.
+    /// Gets or sets the time after which a queue that was not written is written again to keep the device alive.
     /// <see cref="Timeout.InfiniteTimeSpan"/> disables heartbeats. Queues are only kept alive after their first write.
     /// </summary>
     public TimeSpan HeartbeatInterval
@@ -216,7 +216,7 @@ public sealed class DeviceUpdateLoop
     }
 
     /// <summary>
-    /// Tells the loop that a queue has changes. Starts the thread if it isn't running yet.
+    /// Tells the loop that a queue has changes. Starts the thread if it is not running yet.
     /// </summary>
     internal void Signal()
     {
@@ -243,7 +243,7 @@ public sealed class DeviceUpdateLoop
     /// Stops the loop. The returned task completes after the thread has exited.
     /// </summary>
     /// <remarks>
-    /// A stopped loop can't be started again. If called from the loop thread, the loop exits after the current write.
+    /// A stopped loop cannot be started again. If called from the loop thread, the loop exits after the current write.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel waiting for the thread.</param>
     /// <returns>A task that completes when the thread has exited.</returns>

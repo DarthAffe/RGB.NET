@@ -8,7 +8,7 @@ namespace RGB.NET.Core;
 /// Represents a generic RGB-device.
 /// </summary>
 /// <remarks>
-/// The interface has internal members, so it's only implemented by devices derived from <see cref="RGBDevice{TDeviceInfo,TKey}"/>.
+/// The interface has internal members, so it is only implemented by devices derived from <see cref="RGBDevice{TDeviceInfo,TKey}"/>.
 /// Devices are owned and disposed by their provider.
 /// </remarks>
 public interface IRGBDevice : INotifyPropertyChanged
@@ -88,7 +88,7 @@ public interface IRGBDevice : INotifyPropertyChanged
 
     /// <summary>
     /// Gets the actual location of the device.
-    /// It's the same as the <see cref="Location"/>: <see cref="Scale"/> and <see cref="Rotation"/> don't move it, they only change the <see cref="ActualSize"/> and the <see cref="Boundary"/>.
+    /// It is the same as the <see cref="Location"/>: <see cref="Scale"/> and <see cref="Rotation"/> do not move it, they only change the <see cref="ActualSize"/> and the <see cref="Boundary"/>.
     /// </summary>
     Point ActualLocation { get; }
 
@@ -112,7 +112,7 @@ public interface IRGBDevice : INotifyPropertyChanged
     /// Occurs when the <see cref="ConnectionState"/> changed.
     /// </summary>
     /// <remarks>
-    /// It's raised on an internal thread of the provider or on the thread calling one of its methods, and isn't posted to the <see cref="SurfaceOptions.EventContext"/>.
+    /// It is raised on an internal thread of the provider or on the thread calling one of its methods, and is not posted to the <see cref="SurfaceOptions.EventContext"/>.
     /// </remarks>
     event EventHandler<DeviceConnectionChangedEventArgs>? ConnectionChanged;
 
@@ -121,7 +121,7 @@ public interface IRGBDevice : INotifyPropertyChanged
     /// </summary>
     /// <remarks>
     /// LEDs that were only placed again report it through their own property notifications.
-    /// It's raised on the thread calling <see cref="ConfigureLeds"/>, which is an internal thread of the provider while it sets up the device, and isn't posted to the <see cref="SurfaceOptions.EventContext"/>.
+    /// It is raised on the thread calling <see cref="ConfigureLeds"/>, which is an internal thread of the provider while it sets up the device, and is not posted to the <see cref="SurfaceOptions.EventContext"/>.
     /// </remarks>
     event EventHandler<LedsChangedEventArgs>? LedsChanged;
 
@@ -156,7 +156,7 @@ public interface IRGBDevice : INotifyPropertyChanged
     /// If LEDs are only placed again, they keep their slots and nothing is sent again.
     /// </remarks>
     /// <param name="configure">The action configuring the LEDs.</param>
-    /// <exception cref="InvalidOperationException">It's called from inside another <see cref="ConfigureLeds"/> of the same device.</exception>
+    /// <exception cref="InvalidOperationException">It is called from inside another <see cref="ConfigureLeds"/> of the same device.</exception>
     void ConfigureLeds(Action<LedCollection.Builder> configure);
 
     #endregion

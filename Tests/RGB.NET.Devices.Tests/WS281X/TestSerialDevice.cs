@@ -27,7 +27,7 @@ internal sealed class TestSerialPorts
     #region Methods
 
     public ISerialConnection Open(string port, int baudRate, TimeSpan timeout)
-        => Devices.TryGetValue(port, out TestSerialDevice device) ? device.Open(baudRate, timeout) : throw new FileNotFoundException($"The port '{port}' doesn't exist.");
+        => Devices.TryGetValue(port, out TestSerialDevice device) ? device.Open(baudRate, timeout) : throw new FileNotFoundException($"The port '{port}' does not exist.");
 
     #endregion
 }
@@ -44,7 +44,7 @@ internal abstract class TestSerialDevice : IDisposable
     private Connection _connection;
 
     /// <summary>
-    /// Gets or sets a value indicating whether the port exists. If it's unplugged the open connection fails.
+    /// Gets or sets a value indicating whether the port exists. If it is unplugged the open connection fails.
     /// </summary>
     public bool IsPluggedIn
     {
@@ -91,7 +91,7 @@ internal abstract class TestSerialDevice : IDisposable
     {
         lock (_lock)
         {
-            if (!IsPluggedIn) throw new FileNotFoundException("The port doesn't exist.");
+            if (!IsPluggedIn) throw new FileNotFoundException("The port does not exist.");
 
             OpenCount++;
             BaudRate = baudRate;
@@ -105,12 +105,12 @@ internal abstract class TestSerialDevice : IDisposable
     }
 
     /// <summary>
-    /// Restarts the device when the port is opened, like most Arduinos do. It's called under the lock.
+    /// Restarts the device when the port is opened, like most Arduinos do. It is called under the lock.
     /// </summary>
     protected virtual void OnOpened() { }
 
     /// <summary>
-    /// Handles received data. It's called under the lock and not while the device is hung.
+    /// Handles received data. It is called under the lock and not while the device is hung.
     /// </summary>
     protected abstract void Receive(ReadOnlySpan<byte> data);
 
@@ -176,7 +176,7 @@ internal abstract class TestSerialDevice : IDisposable
                 }
 
                 TimeSpan remaining = connection.ReadTimeout - Stopwatch.GetElapsedTime(start);
-                if (remaining <= TimeSpan.Zero) throw new TimeoutException("The device didn't answer.");
+                if (remaining <= TimeSpan.Zero) throw new TimeoutException("The device did not answer.");
 
                 Monitor.Wait(_lock, remaining);
             }
@@ -239,17 +239,17 @@ internal sealed class TestArduino : TestSerialDevice
     private volatile bool _breaksNextSet;
 
     /// <summary>
-    /// Gets or sets the number of LEDs of every channel, as configured in the sketch. It's used when the Arduino restarts.
+    /// Gets or sets the number of LEDs of every channel, as configured in the sketch. It is used when the Arduino restarts.
     /// </summary>
     public int[] LedCounts { get; set; }
 
     /// <summary>
-    /// Gets or sets the number of writes after the port was opened the Arduino misses, because it's still booting.
+    /// Gets or sets the number of writes after the port was opened the Arduino misses, because it is still booting.
     /// </summary>
     public int WritesMissedWhileBooting { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether a color of the next SET arrives broken, so its CRC doesn't fit.
+    /// Gets or sets a value indicating whether a color of the next SET arrives broken, so its CRC does not fit.
     /// </summary>
     public bool BreaksNextSet
     {
@@ -264,7 +264,7 @@ internal sealed class TestArduino : TestSerialDevice
 
     /// <summary>
     /// Gets the number of writes that arrived while the Arduino showed, before the host read the answer of SHOW.
-    /// The sketch can't receive then.
+    /// The sketch cannot receive then.
     /// </summary>
     public int WritesWhileShowing => Read(() => _writesWhileShowing);
 

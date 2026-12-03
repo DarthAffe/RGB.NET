@@ -16,7 +16,7 @@ namespace RGB.NET.Layout;
 /// Represents a resolver loading layouts from files named after the device.
 /// </summary>
 /// <remarks>
-/// Loaded files are cached until they change. Files that can't be loaded are logged once per change and resolve to <c>null</c>.
+/// Loaded files are cached until they change. Files that cannot be loaded are logged once per change and resolve to <c>null</c>.
 /// </remarks>
 public sealed class FileSystemLayoutResolver : ILayoutResolver
 {
@@ -59,9 +59,9 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
     /// <param name="pattern">
     /// The pattern of the file paths relative to <paramref name="root"/>.
     /// "{Manufacturer}", "{DeviceType}" and "{Model}" are replaced with the values of the <see cref="IRGBDevice.DeviceInfo"/>,
-    /// characters that aren't allowed in file names are replaced with '-'.
+    /// characters that are not allowed in file names are replaced with '-'.
     /// </param>
-    /// <param name="loggerFactory">The logger factory used to report files that can't be loaded.</param>
+    /// <param name="loggerFactory">The logger factory used to report files that cannot be loaded.</param>
     public FileSystemLayoutResolver(string root, string pattern = DEFAULT_PATTERN, ILoggerFactory? loggerFactory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(root);

@@ -37,7 +37,7 @@ internal sealed class TestWled : IAsyncDisposable
     private readonly int _httpPort;
 
     /// <summary>
-    /// Gets the address of the device, as it's configured in the definition.
+    /// Gets the address of the device, as it is configured in the definition.
     /// </summary>
     public string Address { get; }
 
@@ -120,7 +120,7 @@ internal sealed class TestWled : IAsyncDisposable
     }
 
     /// <summary>
-    /// Switches the device off, its address doesn't answer anymore.
+    /// Switches the device off, its address does not answer anymore.
     /// </summary>
     public async Task UnplugAsync()
     {
@@ -149,7 +149,7 @@ internal sealed class TestWled : IAsyncDisposable
     }
 
     /// <summary>
-    /// Gets the answer of the info endpoint, with some of the fields the provider doesn't read.
+    /// Gets the answer of the info endpoint, with some of the fields the provider does not read.
     /// </summary>
     private string GetInfo()
         => $$$"""{"ver":"{{{Version}}}","vid":2412100,"leds":{"count":{{{LedCount}}},"pwr":0,"fps":0,"maxseg":32,"seglc":[1]},"str":false,"name":"{{{Name}}}","udpport":21324,"live":false,"brand":"WLED","product":"FOSS","mac":"{{{MacAddress}}}","ip":"127.0.0.1","wifi":{"rssi":-50}}""";
@@ -176,12 +176,12 @@ internal sealed class TestWled : IAsyncDisposable
     }
 
     /// <summary>
-    /// Gets a value indicating whether a packet was received that wasn't read yet.
+    /// Gets a value indicating whether a packet was received that was not read yet.
     /// </summary>
     public bool HasPacket => _udp.Available > 0;
 
     /// <summary>
-    /// Reads all received packets that weren't read yet, without waiting.
+    /// Reads all received packets that were not read yet, without waiting.
     /// </summary>
     public byte[][] ReceiveAvailable()
     {

@@ -29,7 +29,7 @@ public abstract class ProviderContractTest
 
     private static async Task UnplugAsync(ProviderFixture fixture, IRGBDevice device)
     {
-        if (!fixture.CanUnplug) Assert.Inconclusive("The device can't be unplugged.");
+        if (!fixture.CanUnplug) Assert.Inconclusive("The device cannot be unplugged.");
 
         await fixture.UnplugAsync();
         await fixture.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, "the device is disconnected");
@@ -68,7 +68,7 @@ public abstract class ProviderContractTest
     public async Task AReturningDeviceIsRebound()
     {
         await using ProviderFixture fixture = CreateFixture();
-        if (!fixture.CanReplug) Assert.Inconclusive("The provider doesn't find devices plugged in during a session.");
+        if (!fixture.CanReplug) Assert.Inconclusive("The provider does not find devices plugged in during a session.");
 
         IRGBDevice device = await StartAsync(fixture);
         await UnplugAsync(fixture, device);
@@ -83,7 +83,7 @@ public abstract class ProviderContractTest
     public async Task AReboundDeviceIsSentAgain()
     {
         await using ProviderFixture fixture = CreateFixture();
-        if (!fixture.CanReplug) Assert.Inconclusive("The provider doesn't find devices plugged in during a session.");
+        if (!fixture.CanReplug) Assert.Inconclusive("The provider does not find devices plugged in during a session.");
 
         IRGBDevice device = await StartAsync(fixture);
         await UnplugAsync(fixture, device);
@@ -122,7 +122,7 @@ public abstract class ProviderContractTest
     public async Task ADeviceWithOtherLedsIsReplaced()
     {
         await using ProviderFixture fixture = CreateFixture();
-        if (!fixture.CanChangeLeds) Assert.Inconclusive("The LEDs of the device can't change.");
+        if (!fixture.CanChangeLeds) Assert.Inconclusive("The LEDs of the device cannot change.");
 
         IRGBDevice device = await StartAsync(fixture);
 

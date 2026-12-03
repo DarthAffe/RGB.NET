@@ -19,56 +19,56 @@ public static class DeviceProviderExtensions
     /// </summary>
     /// <param name="provider">The provider to start.</param>
     /// <returns>The state, the devices and the problems after the start.</returns>
-    /// <exception cref="InvalidOperationException">The provider is already started, or it's called from a handler of an event of a provider or of the connection of a device.</exception>
+    /// <exception cref="InvalidOperationException">The provider is already started, or it is called from a handler of an event of a provider or of the connection of a device.</exception>
     /// <seealso cref="IRGBDeviceProvider.StartAsync"/>
     public static ProviderStartResult Start(this IRGBDeviceProvider provider)
     {
         ArgumentNullException.ThrowIfNull(provider);
-        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' can't be started", nameof(IRGBDeviceProvider.StartAsync));
+        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' cannot be started", nameof(IRGBDeviceProvider.StartAsync));
 
         return Wait(() => provider.StartAsync());
     }
 
     /// <summary>
-    /// Stops the provider and blocks until it's stopped and all its devices are removed.
+    /// Stops the provider and blocks until it is stopped and all its devices are removed.
     /// </summary>
     /// <param name="provider">The provider to stop.</param>
-    /// <exception cref="InvalidOperationException">It's called from a handler of an event of a provider or of the connection of a device.</exception>
+    /// <exception cref="InvalidOperationException">It is called from a handler of an event of a provider or of the connection of a device.</exception>
     /// <seealso cref="IRGBDeviceProvider.StopAsync"/>
     public static void Stop(this IRGBDeviceProvider provider)
     {
         ArgumentNullException.ThrowIfNull(provider);
-        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' can't be stopped", nameof(IRGBDeviceProvider.StopAsync));
+        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' cannot be stopped", nameof(IRGBDeviceProvider.StopAsync));
 
         Wait(() => provider.StopAsync());
     }
 
     /// <summary>
-    /// Hands the control over the devices of the provider to another application and blocks until it's done.
+    /// Hands the control over the devices of the provider to another application and blocks until it is done.
     /// </summary>
     /// <param name="provider">The provider releasing the control.</param>
     /// <exception cref="NotSupportedException"><see cref="IRGBDeviceProvider.SupportsControlHandoff"/> is <c>false</c>.</exception>
-    /// <exception cref="InvalidOperationException">The provider isn't started, or it's called from a handler of an event of a provider or of the connection of a device.</exception>
+    /// <exception cref="InvalidOperationException">The provider is not started, or it is called from a handler of an event of a provider or of the connection of a device.</exception>
     /// <seealso cref="IRGBDeviceProvider.ReleaseControlAsync"/>
     public static void ReleaseControl(this IRGBDeviceProvider provider)
     {
         ArgumentNullException.ThrowIfNull(provider);
-        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' can't release the control", nameof(IRGBDeviceProvider.ReleaseControlAsync));
+        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' cannot release the control", nameof(IRGBDeviceProvider.ReleaseControlAsync));
 
         Wait(() => provider.ReleaseControlAsync());
     }
 
     /// <summary>
-    /// Takes back the control over the devices of the provider and blocks until it's done.
+    /// Takes back the control over the devices of the provider and blocks until it is done.
     /// </summary>
     /// <param name="provider">The provider resuming the control.</param>
     /// <exception cref="NotSupportedException"><see cref="IRGBDeviceProvider.SupportsControlHandoff"/> is <c>false</c>.</exception>
-    /// <exception cref="InvalidOperationException">The provider isn't started, or it's called from a handler of an event of a provider or of the connection of a device.</exception>
+    /// <exception cref="InvalidOperationException">The provider is not started, or it is called from a handler of an event of a provider or of the connection of a device.</exception>
     /// <seealso cref="IRGBDeviceProvider.ResumeControlAsync"/>
     public static void ResumeControl(this IRGBDeviceProvider provider)
     {
         ArgumentNullException.ThrowIfNull(provider);
-        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' can't resume the control", nameof(IRGBDeviceProvider.ResumeControlAsync));
+        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' cannot resume the control", nameof(IRGBDeviceProvider.ResumeControlAsync));
 
         Wait(() => provider.ResumeControlAsync());
     }

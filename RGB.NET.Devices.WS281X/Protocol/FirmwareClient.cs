@@ -15,7 +15,7 @@ namespace RGB.NET.Devices.WS281X.Protocol;
 /// <remarks>
 /// Requests are posted and their answers awaited later, so several can be on their way at once.
 /// The firmware answers them in order, an answer of a request that was given up on is skipped.
-/// It's not thread-safe, calls have to be made one after another.
+/// It is not thread-safe, calls have to be made one after another.
 /// </remarks>
 internal sealed class FirmwareClient : IDisposable
 {
@@ -46,7 +46,7 @@ internal sealed class FirmwareClient : IDisposable
     /// <summary>
     /// Initializes a new instance of the <see cref="FirmwareClient"/> class.
     /// </summary>
-    /// <param name="transport">The transport to the firmware. It's owned by the client.</param>
+    /// <param name="transport">The transport to the firmware. It is owned by the client.</param>
     /// <param name="timeout">The time the firmware may take to answer all requests that are awaited, no matter how much else it sends.</param>
     internal FirmwareClient(FirmwareTransport transport, TimeSpan timeout)
     {
@@ -62,7 +62,7 @@ internal sealed class FirmwareClient : IDisposable
     /// Asks the firmware for the version of its protocol. v1 firmware answers as well.
     /// </summary>
     /// <returns>The version of the protocol, 1 for v1 firmware.</returns>
-    /// <exception cref="TimeoutException">The firmware didn't answer in time.</exception>
+    /// <exception cref="TimeoutException">The firmware did not answer in time.</exception>
     /// <exception cref="IOException">The connection is gone or the firmware refused the request.</exception>
     internal int GetProtocolVersion()
     {
@@ -83,8 +83,8 @@ internal sealed class FirmwareClient : IDisposable
     /// Asks the firmware what it is and which channels it has.
     /// </summary>
     /// <returns>The identity of the firmware.</returns>
-    /// <exception cref="TimeoutException">The firmware didn't answer in time.</exception>
-    /// <exception cref="IOException">The connection is gone, the firmware refused the request or its answer isn't valid.</exception>
+    /// <exception cref="TimeoutException">The firmware did not answer in time.</exception>
+    /// <exception cref="IOException">The connection is gone, the firmware refused the request or its answer is not valid.</exception>
     internal FirmwareIdentity Identify()
     {
         if (_pending.Count > 0) throw new InvalidOperationException("The answers of the posted requests have to be awaited first.");
@@ -100,7 +100,7 @@ internal sealed class FirmwareClient : IDisposable
     /// Sends the specified request without waiting for its answer, see <see cref="WaitForAnswers"/>.
     /// </summary>
     /// <param name="frame">The request.</param>
-    /// <exception cref="TimeoutException">The request couldn't be written in time.</exception>
+    /// <exception cref="TimeoutException">The request could not be written in time.</exception>
     /// <exception cref="IOException">The connection is gone.</exception>
     internal void Post(ReadOnlySpan<byte> frame)
     {
@@ -116,8 +116,8 @@ internal sealed class FirmwareClient : IDisposable
     /// <summary>
     /// Waits for the answers of all posted requests.
     /// </summary>
-    /// <exception cref="TimeoutException">The firmware didn't answer in time.</exception>
-    /// <exception cref="FirmwareException">The firmware refused a request, it's the first one refused.</exception>
+    /// <exception cref="TimeoutException">The firmware did not answer in time.</exception>
+    /// <exception cref="FirmwareException">The firmware refused a request, it is the first one refused.</exception>
     /// <exception cref="IOException">The connection is gone.</exception>
     internal void WaitForAnswers()
     {
@@ -152,7 +152,7 @@ internal sealed class FirmwareClient : IDisposable
                     return new FirmwareAnswer(FirmwareProtocol.V1_PROMPT, FirmwareProtocol.STATUS_OK, []);
                 }
 
-                if (Stopwatch.GetElapsedTime(start) > Timeout) throw new TimeoutException("The firmware didn't answer in time.");
+                if (Stopwatch.GetElapsedTime(start) > Timeout) throw new TimeoutException("The firmware did not answer in time.");
 
                 int read = _transport.Read(_readBuffer);
                 _decoder.Feed(_readBuffer.AsSpan(0, read));

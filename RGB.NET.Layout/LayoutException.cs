@@ -4,7 +4,7 @@ namespace RGB.NET.Layout;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents an exception thrown if a <see cref="DeviceLayout"/> can't be loaded.
+/// Represents an exception thrown if a <see cref="DeviceLayout"/> cannot be loaded.
 /// </summary>
 public sealed class LayoutException : Exception
 {

@@ -59,7 +59,7 @@ public abstract class PixelTexture<T> : ITexture
     /// <param name="width">The width of the texture.</param>
     /// <param name="height">The height of the texture.</param>
     /// <param name="sampler">The sampler used to get the color of an area covering more than one pixel.</param>
-    /// <param name="stride">The distance between the starts of two rows in pixels, or -1 if it's the width.</param>
+    /// <param name="stride">The distance between the starts of two rows in pixels, or -1 if it is the width.</param>
     protected PixelTexture(int width, int height, ISampler<T> sampler, int stride = -1)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(width);

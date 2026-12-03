@@ -21,9 +21,9 @@ namespace RGB.NET.HID;
 /// It reports a snapshot of all matching devices whenever the device list of the system changes.
 /// </summary>
 /// <remarks>
-/// With a <see cref="HidDeviceDetection{TData}"/> devices of known vendors that aren't defined are detected as well.
+/// With a <see cref="HidDeviceDetection{TData}"/> devices of known vendors that are not defined are detected as well.
 /// Defined devices are reported first, so they win if a detected device gets the same id.
-/// A device is described once while it stays connected, it's described again after it was plugged out or when the watcher is watched again.
+/// A device is described once while it stays connected, it is described again after it was plugged out or when the watcher is watched again.
 /// Virtual HID-devices created by software, like the Dynamic Lighting devices vendor tools create through the Windows Virtual HID Framework, are never reported.
 /// </remarks>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
@@ -61,14 +61,14 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     /// <param name="definitions">The definitions of the devices to report.</param>
     /// <param name="describe">
     /// The function describing a connected device matching a definition. It can return no descriptor to skip the device, or more than one for devices with multiple channels.
-    /// A device is usually connected with more than one HID-interface, descriptors with an id that's already reported are ignored.
-    /// It's called once per HID-interface while it stays connected and keeps its definition, its descriptors are reused for the following snapshots.
+    /// A device is usually connected with more than one HID-interface, descriptors with an id that is already reported are ignored.
+    /// It is called once per HID-interface while it stays connected and keeps its definition, its descriptors are reused for the following snapshots.
     /// If it throws the device is skipped until the device list changes again.
     /// </param>
     /// <param name="debounce">The time the device list has to stay unchanged before a new snapshot is reported. If <c>null</c> 500ms are used.</param>
     /// <param name="timeProvider">The time provider used for the debounce. If <c>null</c> <see cref="TimeProvider.System"/> is used.</param>
-    /// <param name="logger">The logger used to report devices that can't be described and the detected devices.</param>
-    /// <param name="detection">The detection of devices that aren't defined. If <c>null</c> only defined devices are reported.</param>
+    /// <param name="logger">The logger used to report devices that cannot be described and the detected devices.</param>
+    /// <param name="detection">The detection of devices that are not defined. If <c>null</c> only defined devices are reported.</param>
     public HidDeviceWatcher(HidDeviceDefinitions<TData> definitions, Func<HidDevice, HidDeviceDefinition<TData>, IEnumerable<TDescriptor>> describe,
                             TimeSpan? debounce = null, TimeProvider? timeProvider = null, ILogger? logger = null, HidDeviceDetection<TData>? detection = null)
     {
@@ -254,7 +254,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     /// Checks whether the specified HID-interface was created by software through the Windows Virtual HID Framework.
     /// </summary>
     /// <remarks>
-    /// Vendor tools use it to offer their devices to Dynamic Lighting. They take the vendor id, but not the product id of the hardware, so they can't be matched to it.
+    /// Vendor tools use it to offer their devices to Dynamic Lighting. They take the vendor id, but not the product id of the hardware, so they cannot be matched to it.
     /// </remarks>
     /// <param name="device">The HID-interface to check.</param>
     /// <returns><c>true</c> if the interface is virtual; otherwise, <c>false</c>.</returns>
@@ -308,7 +308,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         internal void Add(string devicePath, HidDeviceDefinition<TData> definition, TDescriptor[] descriptors) => _descriptors[devicePath] = (definition, descriptors);
 
         /// <summary>
-        /// Removes the interfaces that weren't part of the snapshot, so they are described again once they are back.
+        /// Removes the interfaces that were not part of the snapshot, so they are described again once they are back.
         /// </summary>
         internal void RemoveMissing()
         {

@@ -8,7 +8,7 @@ namespace RGB.NET.Core;
 /// Represents the options every <see cref="IRGBDeviceProvider"/> supports. Providers derive their own options from this class.
 /// </summary>
 /// <remarks>
-/// The provider copies the values when it's created, so changing the options afterwards has no effect.
+/// The provider copies the values when it is created, so changing the options afterwards has no effect.
 /// </remarks>
 public class RGBDeviceProviderOptions
 {
@@ -18,7 +18,7 @@ public class RGBDeviceProviderOptions
     /// Gets or sets the types of devices the provider loads. A device is loaded if it has any of them.
     /// </summary>
     /// <remarks>
-    /// Devices of other types aren't created, so the provider doesn't take control of them.
+    /// Devices of other types are not created, so the provider does not take control of them.
     /// Use <see cref="DeviceFilter"/> to decide per device, or <see cref="ProviderAttachOptions.Filter"/> to keep a device loaded but not drawn on a surface.
     /// </remarks>
     public RGBDeviceType DeviceTypes { get; set; } = RGBDeviceType.All;
@@ -27,7 +27,7 @@ public class RGBDeviceProviderOptions
     /// Gets or sets a filter deciding which of the found devices are loaded. If <c>null</c> all devices matching <see cref="DeviceTypes"/> are loaded.
     /// </summary>
     /// <remarks>
-    /// It's only called for devices matching <see cref="DeviceTypes"/>, before they are created. A filtered device isn't touched by the provider, for example to leave it to another application.
+    /// It is only called for devices matching <see cref="DeviceTypes"/>, before they are created. A filtered device is not touched by the provider, for example to leave it to another application.
     /// </remarks>
     public Func<DeviceDescriptor, bool>? DeviceFilter { get; set; }
 
@@ -77,26 +77,26 @@ public class RGBDeviceProviderOptions
     }
 
     /// <summary>
-    /// Checks whether these options are valid. Called by the provider when it's created.
+    /// Checks whether these options are valid. Called by the provider when it is created.
     /// </summary>
     /// <exception cref="ArgumentException">An option has an invalid value.</exception>
     protected internal virtual void Validate()
     {
-        if (Watch == null) throw Invalid($"{nameof(Watch)} can't be null.");
-        if (SessionRetry == null) throw Invalid($"{nameof(SessionRetry)} can't be null.");
-        if (TimeProvider == null) throw Invalid($"{nameof(TimeProvider)} can't be null.");
+        if (Watch == null) throw Invalid($"{nameof(Watch)} cannot be null.");
+        if (SessionRetry == null) throw Invalid($"{nameof(SessionRetry)} cannot be null.");
+        if (TimeProvider == null) throw Invalid($"{nameof(TimeProvider)} cannot be null.");
         if ((StartTimeout <= TimeSpan.Zero) && (StartTimeout != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(StartTimeout)} needs to be positive or infinite.");
-        if (MinUpdateInterval < TimeSpan.Zero) throw Invalid($"{nameof(MinUpdateInterval)} can't be negative.");
+        if (MinUpdateInterval < TimeSpan.Zero) throw Invalid($"{nameof(MinUpdateInterval)} cannot be negative.");
 
         if (Watch.PollInterval <= TimeSpan.Zero) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.PollInterval)} needs to be positive.");
         if ((Watch.FallbackPollInterval <= TimeSpan.Zero) && (Watch.FallbackPollInterval != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.FallbackPollInterval)} needs to be positive or infinite.");
-        if (Watch.Debounce < TimeSpan.Zero) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.Debounce)} can't be negative.");
-        if ((Watch.RemoveAfter < TimeSpan.Zero) && (Watch.RemoveAfter != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.RemoveAfter)} can't be negative unless it's infinite.");
+        if (Watch.Debounce < TimeSpan.Zero) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.Debounce)} cannot be negative.");
+        if ((Watch.RemoveAfter < TimeSpan.Zero) && (Watch.RemoveAfter != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.RemoveAfter)} cannot be negative unless it is infinite.");
         if (Watch.FailuresUntilDisconnected < 1) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.FailuresUntilDisconnected)} needs to be at least 1.");
 
         if (SessionRetry.InitialDelay <= TimeSpan.Zero) throw Invalid($"{nameof(SessionRetry)}.{nameof(RetryOptions.InitialDelay)} needs to be positive.");
         if (!(SessionRetry.Multiplier >= 1)) throw Invalid($"{nameof(SessionRetry)}.{nameof(RetryOptions.Multiplier)} needs to be at least 1.");
-        if (SessionRetry.MaxDelay < SessionRetry.InitialDelay) throw Invalid($"{nameof(SessionRetry)}.{nameof(RetryOptions.MaxDelay)} can't be shorter than {nameof(RetryOptions.InitialDelay)}.");
+        if (SessionRetry.MaxDelay < SessionRetry.InitialDelay) throw Invalid($"{nameof(SessionRetry)}.{nameof(RetryOptions.MaxDelay)} cannot be shorter than {nameof(RetryOptions.InitialDelay)}.");
     }
 
     private static ArgumentException Invalid(string message) => new($"Invalid provider options: {message}");

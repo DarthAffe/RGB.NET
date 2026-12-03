@@ -112,7 +112,7 @@ public static class LayoutExtensions
 
     /// <summary>
     /// Applies the layout the resolver finds for a device before the device is attached to the surface.
-    /// It's added to the <see cref="ProviderAttachOptions.DeviceAdding"/> that is already set.
+    /// It is added to the <see cref="ProviderAttachOptions.DeviceAdding"/> that is already set.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
     /// <param name="resolver">The resolver finding the layouts.</param>

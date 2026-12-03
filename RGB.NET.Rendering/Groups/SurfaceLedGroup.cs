@@ -15,7 +15,7 @@ public sealed class SurfaceLedGroup : LedGroup
 
     /// <inheritdoc />
     /// <remarks>
-    /// It's recalculated when the layout of the surface changed. It's empty while the group isn't attached.
+    /// It is recalculated when the layout of the surface changed. It is empty while the group is not attached.
     /// </remarks>
     public override ImmutableArray<Led> Leds
     {
@@ -42,7 +42,7 @@ public sealed class SurfaceLedGroup : LedGroup
     /// <summary>
     /// Initializes a new instance of the <see cref="SurfaceLedGroup"/> class.
     /// </summary>
-    /// <param name="surface">The surface to attach this group to or <c>null</c> if it isn't attached on creation.</param>
+    /// <param name="surface">The surface to attach this group to or <c>null</c> if it is not attached on creation.</param>
     public SurfaceLedGroup(RGBSurface? surface = null)
     {
         if (surface != null)

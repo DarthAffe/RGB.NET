@@ -18,7 +18,7 @@ namespace RGB.NET.Devices.Tests.DynamicLighting;
 /// A Dynamic Lighting proxy on a pipe of its own, speaking the protocol as PROTOCOL.md of the proxy describes it.
 /// </summary>
 /// <remarks>
-/// It adds a field and a message type the client doesn't know to everything it sends, which the client has to skip.
+/// It adds a field and a message type the client does not know to everything it sends, which the client has to skip.
 /// </remarks>
 internal sealed class TestDynamicLightingProxy : IAsyncDisposable
 {
@@ -49,12 +49,12 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
     public int Protocol { get; set; } = 1;
 
     /// <summary>
-    /// Gets or sets whether a device is unplugged when it's claimed, like one that drops out right after it was plugged in.
+    /// Gets or sets whether a device is unplugged when it is claimed, like one that drops out right after it was plugged in.
     /// </summary>
     public bool UnplugOnClaim { get; set; }
 
     /// <summary>
-    /// Gets or sets what's awaited before a request is handled, with its type, for a proxy that answers late.
+    /// Gets or sets what is awaited before a request is handled, with its type, for a proxy that answers late.
     /// </summary>
     public Func<string, Task> Answering { get; set; }
 
@@ -404,7 +404,7 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
             await Task.Delay(10);
         }
 
-        throw new AssertFailedException("The proxy didn't receive the expected line.");
+        throw new AssertFailedException("The proxy did not receive the expected line.");
     }
 
     public async ValueTask DisposeAsync()

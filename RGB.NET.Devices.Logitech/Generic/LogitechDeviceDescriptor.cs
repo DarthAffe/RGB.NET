@@ -49,7 +49,7 @@ public sealed record LogitechDeviceDescriptor : DeviceDescriptor
             LogitechPerKeyData => "PerKey",
             LogitechZoneData zone => $"Zone:{zone.ZoneType}",
             LogitechPerDeviceData => "PerDevice",
-            _ => throw new ArgumentException($"The Logitech SDK can't drive devices with '{data?.GetType().Name}'.", nameof(data))
+            _ => throw new ArgumentException($"The Logitech SDK cannot drive devices with '{data?.GetType().Name}'.", nameof(data))
         };
 
     /// <summary>

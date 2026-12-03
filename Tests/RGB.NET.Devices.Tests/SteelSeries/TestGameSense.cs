@@ -36,7 +36,7 @@ internal sealed class TestGameSense : IAsyncDisposable
     public HttpStatusCode StatusCode { get; set; } = HttpStatusCode.OK;
 
     /// <summary>
-    /// Gets or sets a value indicating whether the requests don't get a response until they are aborted.
+    /// Gets or sets a value indicating whether the requests do not get a response until they are aborted.
     /// </summary>
     public bool IsHanging { get; set; }
 

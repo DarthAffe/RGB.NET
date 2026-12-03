@@ -16,7 +16,7 @@ public readonly record struct NovationLedKey(byte Status, byte Number)
     #region Properties & Fields
 
     /// <summary>
-    /// Gets an index from 0 to 255 that's unique for every key.
+    /// Gets an index from 0 to 255 that is unique for every key.
     /// </summary>
     internal int Index => (Status == CONTROL_CHANGE ? 128 : 0) | (Number & 0x7F);
 

@@ -6,7 +6,7 @@
 public enum ProviderState
 {
     /// <summary>
-    /// The provider isn't started or was stopped.
+    /// The provider is not started or was stopped.
     /// </summary>
     Stopped,
 
@@ -21,7 +21,7 @@ public enum ProviderState
     Ready,
 
     /// <summary>
-    /// The SDK or service couldn't be reached. The provider retries while watching is enabled.
+    /// The SDK or service could not be reached. The provider retries while watching is enabled.
     /// </summary>
     Unavailable,
 

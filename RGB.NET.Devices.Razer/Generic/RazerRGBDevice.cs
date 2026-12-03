@@ -25,7 +25,7 @@ public abstract class RazerRGBDevice : RGBDevice<RazerRGBDeviceInfo, int>
     /// <param name="id">The id of the LED.</param>
     /// <param name="first">The id of the first LED.</param>
     /// <param name="count">The number of LEDs.</param>
-    /// <param name="index">The index of the LED if it's part of the row.</param>
+    /// <param name="index">The index of the LED if it is part of the row.</param>
     /// <returns><c>true</c> if the LED is part of the row; otherwise, <c>false</c>.</returns>
     private protected static bool TryGetIndex(LedId id, LedId first, int count, out int index)
     {

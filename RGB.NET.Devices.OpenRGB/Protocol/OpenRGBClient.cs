@@ -11,7 +11,7 @@ namespace RGB.NET.Devices.OpenRGB;
 /// </summary>
 /// <remarks>
 /// A single task reads everything the server sends. Requests are sent one after another, since the protocol matches replies only by their packet id.
-/// Writes are thread safe. A request that isn't answered in time, a failed write or a closed connection close the client, which is reported once through the closed callback.
+/// Writes are thread safe. A request that is not answered in time, a failed write or a closed connection close the client, which is reported once through the closed callback.
 /// </remarks>
 internal sealed class OpenRGBClient : IAsyncDisposable
 {
@@ -92,8 +92,8 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     /// <param name="onClosed">Called once when the connection is closed by anything but <see cref="DisposeAsync"/>.</param>
     /// <param name="cancellationToken">The token to cancel the connect.</param>
     /// <returns>The connected client.</returns>
-    /// <exception cref="SocketException">The server refused the connection or didn't accept it in time.</exception>
-    /// <exception cref="TimeoutException">The server didn't answer in time.</exception>
+    /// <exception cref="SocketException">The server refused the connection or did not accept it in time.</exception>
+    /// <exception cref="TimeoutException">The server did not answer in time.</exception>
     public static async Task<OpenRGBClient> ConnectAsync(string host, int port, string clientName, TimeSpan connectTimeout, TimeSpan requestTimeout,
                                                         TimeProvider timeProvider, Action<OpenRGBClient> onDeviceListUpdated, Action<OpenRGBClient, Exception> onClosed,
                                                         CancellationToken cancellationToken)
@@ -109,7 +109,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
             // Nothing accepting the connection counts as refused (Windows only refuses a closed port after seconds)
             catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
             {
-                throw new SocketException((int)SocketError.TimedOut, $"The OpenRGB server at {host}:{port} didn't accept the connection within {connectTimeout}.");
+                throw new SocketException((int)SocketError.TimedOut, $"The OpenRGB server at {host}:{port} did not accept the connection within {connectTimeout}.");
             }
         }
 
@@ -193,7 +193,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
                 if (closeOnTimeout)
                     Close(ex);
 
-                throw new TimeoutException($"The OpenRGB server didn't answer the request {command} within {_requestTimeout}.", ex);
+                throw new TimeoutException($"The OpenRGB server did not answer the request {command} within {_requestTimeout}.", ex);
             }
             finally
             {

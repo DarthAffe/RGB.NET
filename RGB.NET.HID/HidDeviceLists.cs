@@ -4,7 +4,7 @@ using System.Threading;
 namespace RGB.NET.HID;
 
 /// <summary>
-/// Holds the device list used by the watchers created with their public constructors. It's the HID-devices of this machine, tests replace it.
+/// Holds the device list used by the watchers created with their public constructors. It is the HID-devices of this machine, tests replace it.
 /// </summary>
 internal static class HidDeviceLists
 {

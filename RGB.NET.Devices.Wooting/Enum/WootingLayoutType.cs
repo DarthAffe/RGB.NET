@@ -12,7 +12,7 @@ namespace RGB.NET.Devices.Wooting;
 public enum WootingLayoutType
 {
     /// <summary>
-    /// The layout isn't known.
+    /// The layout is not known.
     /// </summary>
     Unknown = -1,
 

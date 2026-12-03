@@ -36,7 +36,7 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
     public CorsairDeviceType CorsairDeviceType { get; }
 
     /// <summary>
-    /// Gets the type of the device connected to a channel, <c>null</c> if it's not connected to one.
+    /// Gets the type of the device connected to a channel, <c>null</c> if it is not connected to one.
     /// </summary>
     public CorsairChannelDeviceType? ChannelDeviceType { get; }
 
@@ -156,7 +156,7 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
     /// Gets a value indicating whether the specified type is a DIY-device, whose LEDs are split into the devices connected to its channels.
     /// </summary>
     /// <param name="type">The type reported by the SDK.</param>
-    /// <returns><c>true</c> if it's a DIY-device; otherwise, <c>false</c>.</returns>
+    /// <returns><c>true</c> if it is a DIY-device; otherwise, <c>false</c>.</returns>
     internal static bool IsDIYDevice(CorsairDeviceType type)
         => type is CorsairDeviceType.Cooler or CorsairDeviceType.CommanderPro or CorsairDeviceType.LightningNodePro;
 

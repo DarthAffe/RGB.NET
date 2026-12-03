@@ -13,7 +13,7 @@ namespace RGB.NET.Devices.WLED;
 /// </summary>
 /// <remarks>
 /// The hardware key is the MAC address of the device "mac:{12 hex digits}", so it stays the same if its address changes.
-/// Devices that don't report one are keyed by their configured address "address:{address}".
+/// Devices that do not report one are keyed by their configured address "address:{address}".
 /// </remarks>
 public sealed record WledDeviceDescriptor : DeviceDescriptor
 {
@@ -36,7 +36,7 @@ public sealed record WledDeviceDescriptor : DeviceDescriptor
     public string Address { get; }
 
     /// <summary>
-    /// Gets the MAC address of the device as 12 lowercase hex digits, <c>null</c> if the device didn't report one.
+    /// Gets the MAC address of the device as 12 lowercase hex digits, <c>null</c> if the device did not report one.
     /// </summary>
     public string? MacAddress { get; }
 
@@ -46,7 +46,7 @@ public sealed record WledDeviceDescriptor : DeviceDescriptor
     public int LedCount { get; }
 
     /// <summary>
-    /// Gets the number of LEDs the device reported. It's higher than <see cref="LedCount"/> if the device has more than <see cref="MAX_LEDS"/>.
+    /// Gets the number of LEDs the device reported. It is higher than <see cref="LedCount"/> if the device has more than <see cref="MAX_LEDS"/>.
     /// </summary>
     internal int ReportedLedCount { get; }
 
@@ -93,7 +93,7 @@ public sealed record WledDeviceDescriptor : DeviceDescriptor
     /// Normalizes the specified MAC address to 12 lowercase hex digits.
     /// </summary>
     /// <param name="macAddress">The MAC address reported by the device.</param>
-    /// <returns>The normalized MAC address, <c>null</c> if it isn't a valid one.</returns>
+    /// <returns>The normalized MAC address, <c>null</c> if it is not a valid one.</returns>
     internal static string? NormalizeMacAddress(string? macAddress)
     {
         if (string.IsNullOrWhiteSpace(macAddress)) return null;

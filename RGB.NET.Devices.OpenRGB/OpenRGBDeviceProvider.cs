@@ -138,7 +138,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
         await _enumerationLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            OpenRGBClient client = _client ?? throw new InvalidOperationException("The OpenRGB server isn't connected.");
+            OpenRGBClient client = _client ?? throw new InvalidOperationException("The OpenRGB server is not connected.");
 
             Dictionary<string, OpenRGBController> previous = _controllersByKey;
             Dictionary<string, OpenRGBController> controllers = new(StringComparer.Ordinal);
@@ -236,7 +236,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(OpenRGBDeviceDescriptor descriptor)
     {
-        OpenRGBClient client = _client ?? throw new InvalidOperationException("The OpenRGB server isn't connected.");
+        OpenRGBClient client = _client ?? throw new InvalidOperationException("The OpenRGB server is not connected.");
         OpenRGBBinding binding = GetBinding(descriptor.Id);
 
         binding.Current.Controller.ActivateDirectMode(client);
@@ -246,7 +246,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
 
     /// <inheritdoc />
     /// <remarks>
-    /// The device is only rebound if it's the same model, otherwise it gets a new device so its device-info fits.
+    /// The device is only rebound if it is the same model, otherwise it gets a new device so its device-info fits.
     /// Other LEDs or LED indices give another <see cref="DeviceDescriptor.LedSignature"/>, so such a device is replaced before.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, OpenRGBDeviceDescriptor descriptor)
@@ -256,7 +256,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
             return false;
 
         // A restarted server starts with the modes it saved
-        OpenRGBClient client = _client ?? throw new InvalidOperationException("The OpenRGB server isn't connected.");
+        OpenRGBClient client = _client ?? throw new InvalidOperationException("The OpenRGB server is not connected.");
         GetBinding(descriptor.Id).Current.Controller.ActivateDirectMode(client);
 
         return true;

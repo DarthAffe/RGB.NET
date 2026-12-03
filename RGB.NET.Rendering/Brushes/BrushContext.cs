@@ -6,7 +6,7 @@ using RGB.NET.Core;
 namespace RGB.NET.Rendering;
 
 /// <summary>
-/// Represents the information a <see cref="IBrush"/> is rendered with. It's only valid during the call it's passed to.
+/// Represents the information a <see cref="IBrush"/> is rendered with. It is only valid during the call it is passed to.
 /// </summary>
 public readonly ref struct BrushContext
 {
@@ -14,7 +14,7 @@ public readonly ref struct BrushContext
 
     /// <summary>
     /// Gets the area the brush is rendered in.
-    /// That's the bounds of the rendered LEDs moved to the origin for <see cref="RenderMode.Relative"/> and the bounds of the surface for <see cref="RenderMode.Absolute"/>.
+    /// That is the bounds of the rendered LEDs moved to the origin for <see cref="RenderMode.Relative"/> and the bounds of the surface for <see cref="RenderMode.Absolute"/>.
     /// </summary>
     public Rectangle Area { get; }
 
@@ -28,7 +28,7 @@ public readonly ref struct BrushContext
     /// (0, 0, 1, 1) is the whole area.
     /// </summary>
     /// <remarks>
-    /// It's empty if the caller doesn't provide them. Brushes that need them calculate them with <see cref="Rectangle.NormalizeTo"/> then.
+    /// It is empty if the caller does not provide them. Brushes that need them calculate them with <see cref="Rectangle.NormalizeTo"/> then.
     /// </remarks>
     public ReadOnlySpan<Rectangle> NormalizedRectangles { get; }
 

@@ -23,7 +23,7 @@ public static class ColorBlend
     /// Blends the source color into the destination color.
     /// </summary>
     /// <param name="mode">The mode to blend with.</param>
-    /// <param name="destination">The color to blend into. It's replaced with the result.</param>
+    /// <param name="destination">The color to blend into. It is replaced with the result.</param>
     /// <param name="source">The color to blend.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is not a valid <see cref="BlendMode"/>.</exception>
     public static void Apply(BlendMode mode, ref Color destination, in Color source)
@@ -45,7 +45,7 @@ public static class ColorBlend
     /// Blends the source colors into the destination colors, each into the one at the same index.
     /// </summary>
     /// <param name="mode">The mode to blend with.</param>
-    /// <param name="destination">The colors to blend into. They're replaced with the results.</param>
+    /// <param name="destination">The colors to blend into. They are replaced with the results.</param>
     /// <param name="source">The colors to blend.</param>
     /// <exception cref="ArgumentException"><paramref name="destination"/> is shorter than <paramref name="source"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is not a valid <see cref="BlendMode"/>.</exception>

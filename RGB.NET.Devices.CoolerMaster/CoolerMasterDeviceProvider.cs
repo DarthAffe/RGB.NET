@@ -21,7 +21,7 @@ namespace RGB.NET.Devices.CoolerMaster;
 /// </summary>
 /// <remarks>
 /// The SDK has no device events, so the devices are enumerated after the USB-devices of the system changed and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>.
-/// It's loaded once per process, so only one provider can be started at a time.
+/// It is loaded once per process, so only one provider can be started at a time.
 /// </remarks>
 public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerMasterDeviceProviderOptions, CoolerMasterDeviceDescriptor>
 {
@@ -101,7 +101,7 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
 
     private ValueTask<ImmutableArray<CoolerMasterDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        _CoolerMasterSDK sdk = _sdk ?? throw new InvalidOperationException("The Cooler Master SDK isn't loaded.");
+        _CoolerMasterSDK sdk = _sdk ?? throw new InvalidOperationException("The Cooler Master SDK is not loaded.");
 
         ImmutableArray<CoolerMasterDeviceDescriptor>.Builder descriptors = ImmutableArray.CreateBuilder<CoolerMasterDeviceDescriptor>();
         foreach (CoolerMasterDevicesIndexes index in CoolerMasterDeviceDescriptor.SupportedDevices)
@@ -125,12 +125,12 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(CoolerMasterDeviceDescriptor descriptor)
     {
-        _CoolerMasterSDK sdk = _sdk ?? throw new InvalidOperationException("The Cooler Master SDK isn't loaded.");
+        _CoolerMasterSDK sdk = _sdk ?? throw new InvalidOperationException("The Cooler Master SDK is not loaded.");
 
         LedMapping<(int row, int column)> ledMapping = descriptor.LedMapping
                                                     ?? throw new RGBDeviceException($"There is no LED mapping for the {descriptor.Model} with the physical layout {descriptor.PhysicalLayout}.");
 
-        if (!TakeControl(sdk, descriptor.DeviceIndex, true)) throw new RGBDeviceException($"The Cooler Master SDK couldn't take the control over the LEDs of the {descriptor.Model}.");
+        if (!TakeControl(sdk, descriptor.DeviceIndex, true)) throw new RGBDeviceException($"The Cooler Master SDK could not take the control over the LEDs of the {descriptor.Model}.");
 
         return new CoolerMasterRGBDevice(descriptor, GetDeviceName(descriptor), ledMapping, new CoolerMasterUpdateQueue(GetUpdateLoop(), this, sdk, descriptor.DeviceIndex));
     }
@@ -160,11 +160,11 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
     }
 
     /// <summary>
-    /// Takes the control over the LEDs of the specified device. While the control is released it's only taken when it's resumed.
+    /// Takes the control over the LEDs of the specified device. While the control is released it is only taken when it is resumed.
     /// </summary>
     /// <param name="sdk">The SDK.</param>
     /// <param name="deviceIndex">The index of the device.</param>
-    /// <param name="isNewDevice"><c>true</c> if it's taken for a new device; <c>false</c> if it's taken again for an existing one.</param>
+    /// <param name="isNewDevice"><c>true</c> if it is taken for a new device; <c>false</c> if it is taken again for an existing one.</param>
     /// <returns><c>true</c> if the control was taken or is released; otherwise, <c>false</c>.</returns>
     private bool TakeControl(_CoolerMasterSDK sdk, CoolerMasterDevicesIndexes deviceIndex, bool isNewDevice)
     {
@@ -181,7 +181,7 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
 
     /// <summary>
     /// Gives the control over the LEDs of the specified device back to the device, once no other device of the provider uses its index.
-    /// Called by the queue of the device when it's disposed.
+    /// Called by the queue of the device when it is disposed.
     /// </summary>
     /// <param name="sdk">The SDK.</param>
     /// <param name="deviceIndex">The index of the device.</param>

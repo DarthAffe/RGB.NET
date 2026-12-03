@@ -4,7 +4,7 @@ using RGB.NET.Devices.CoolerMaster;
 namespace RGB.NET.Devices.Tests.CoolerMaster;
 
 /// <summary>
-/// The fake of the Cooler Master SDK. The devices are known by their index, a device only shows the colors written while it's controlled.
+/// The fake of the Cooler Master SDK. The devices are known by their index, a device only shows the colors written while it is controlled.
 /// </summary>
 internal sealed unsafe class FakeCMSDK : NativeFake
 {
@@ -25,7 +25,7 @@ internal sealed unsafe class FakeCMSDK : NativeFake
     public int Version { set => _setVersion(value); }
 
     /// <summary>
-    /// Gets the number of writes to devices that weren't controlled.
+    /// Gets the number of writes to devices that were not controlled.
     /// </summary>
     public int UncontrolledWrites => _getUncontrolledWrites();
 

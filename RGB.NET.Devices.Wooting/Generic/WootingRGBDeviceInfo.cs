@@ -28,7 +28,7 @@ public class WootingRGBDeviceInfo : IRGBDeviceInfo
     public WootingDeviceType WootingDeviceType { get; }
 
     /// <summary>
-    /// Gets the serial number of the device, <c>null</c> if it isn't known. Only the gRPC-service reports it.
+    /// Gets the serial number of the device, <c>null</c> if it is not known. Only the gRPC-service reports it.
     /// </summary>
     public string? SerialNumber { get; }
 

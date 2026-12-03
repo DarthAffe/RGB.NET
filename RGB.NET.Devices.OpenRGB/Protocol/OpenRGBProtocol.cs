@@ -22,7 +22,7 @@ internal static class OpenRGBProtocol
     public const int HEADER_SIZE = 16;
 
     /// <summary>
-    /// The highest protocol version the provider speaks. Version 5 only adds data the provider doesn't use, every server answers in the version requested.
+    /// The highest protocol version the provider speaks. Version 5 only adds data the provider does not use, every server answers in the version requested.
     /// </summary>
     public const uint MAX_PROTOCOL_VERSION = 4;
 
@@ -71,10 +71,10 @@ internal static class OpenRGBProtocol
     /// <param name="header">The header, <see cref="HEADER_SIZE"/> bytes.</param>
     /// <param name="command">The id of the packet.</param>
     /// <param name="size">The size of the data following the header.</param>
-    /// <exception cref="InvalidDataException">The header isn't the one of an OpenRGB packet or announces too much data.</exception>
+    /// <exception cref="InvalidDataException">The header is not the one of an OpenRGB packet or announces too much data.</exception>
     public static void ReadHeader(ReadOnlySpan<byte> header, out OpenRGBCommand command, out int size)
     {
-        if (!header[..4].SequenceEqual(Magic)) throw new InvalidDataException("The server sent a packet that isn't an OpenRGB packet.");
+        if (!header[..4].SequenceEqual(Magic)) throw new InvalidDataException("The server sent a packet that is not an OpenRGB packet.");
 
         command = (OpenRGBCommand)BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
         uint dataSize = BinaryPrimitives.ReadUInt32LittleEndian(header[12..]);
@@ -136,7 +136,7 @@ internal static class OpenRGBProtocol
     }
 
     /// <summary>
-    /// Creates a complete UpdateLeds packet with all LEDs black. The device index is set before it's sent.
+    /// Creates a complete UpdateLeds packet with all LEDs black. The device index is set before it is sent.
     /// </summary>
     /// <param name="ledCount">The number of LEDs of the controller.</param>
     /// <returns>The packet.</returns>

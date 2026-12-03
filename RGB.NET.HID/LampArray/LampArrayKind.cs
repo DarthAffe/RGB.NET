@@ -6,7 +6,7 @@
 public enum LampArrayKind
 {
     /// <summary>
-    /// The kind isn't reported.
+    /// The kind is not reported.
     /// </summary>
     Undefined = 0,
 

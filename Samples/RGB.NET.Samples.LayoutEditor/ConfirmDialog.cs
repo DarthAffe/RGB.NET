@@ -6,7 +6,7 @@ namespace RGB.NET.Samples.LayoutEditor;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a dialog asking to confirm an action. It returns <c>true</c> if it's confirmed.
+/// Represents a dialog asking to confirm an action. It returns <c>true</c> if it is confirmed.
 /// </summary>
 internal sealed class ConfirmDialog : Window
 {

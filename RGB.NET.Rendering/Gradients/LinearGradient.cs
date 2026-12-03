@@ -26,14 +26,14 @@ public sealed class LinearGradient : Gradient
     private float _shift;
 
     /// <summary>
-    /// Gets the stops of this gradient. They don't need to be sorted.
+    /// Gets the stops of this gradient. They do not need to be sorted.
     /// </summary>
     public ObservableCollection<GradientStop> GradientStops { get; } = [];
 
     /// <summary>
-    /// Gets or sets a bool indicating whether the gradient wraps around if there isn't a second stop to take.
+    /// Gets or sets a bool indicating whether the gradient wraps around if there is not a second stop to take.
     /// Example: There are stops at offset 0.0, 0.5 and 0.75.
-    /// Without wrapping offset 1.0 is calculated the same as 0.75; with wrapping it's the same as 0.0.
+    /// Without wrapping offset 1.0 is calculated the same as 0.75; with wrapping it is the same as 0.0.
     /// </summary>
     public bool WrapGradient
     {
@@ -89,7 +89,7 @@ public sealed class LinearGradient : Gradient
 
     /// <inheritdoc />
     /// <remarks>
-    /// All colors are taken from the same state of the gradient, even if it's changed meanwhile.
+    /// All colors are taken from the same state of the gradient, even if it is changed meanwhile.
     /// </remarks>
     public override void GetColors(ReadOnlySpan<float> offsets, Span<Color> results)
     {
@@ -137,7 +137,7 @@ public sealed class LinearGradient : Gradient
 
     /// <inheritdoc />
     /// <remarks>
-    /// 360 units move the gradient by an offset of 1. The stops themselves don't change.
+    /// 360 units move the gradient by an offset of 1. The stops themselves do not change.
     /// </remarks>
     public override void Move(float offset)
     {

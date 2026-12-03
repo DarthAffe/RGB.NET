@@ -52,7 +52,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// <inheritdoc />
     public IRGBDeviceProvider Provider
     {
-        get => _provider ?? throw new InvalidOperationException($"The device '{Id}' isn't owned by a provider yet.");
+        get => _provider ?? throw new InvalidOperationException($"The device '{Id}' is not owned by a provider yet.");
         internal set => _provider = value;
     }
 
@@ -80,7 +80,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         get => UpdateQueue.MinUpdateInterval;
         set
         {
-            if (value < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(value), "The interval can't be negative.");
+            if (value < TimeSpan.Zero) throw new ArgumentOutOfRangeException(nameof(value), "The interval cannot be negative.");
 
             UpdateQueue.MinUpdateInterval = value;
         }
@@ -99,7 +99,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     private Size _size;
     /// <inheritdoc />
     /// <remarks>
-    /// Until it's set, the size follows the bounds of the LEDs.
+    /// Until it is set, the size follows the bounds of the LEDs.
     /// </remarks>
     public Size Size
     {
@@ -219,7 +219,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         lock (LayoutLock)
         {
             // The lock is reentrant, an inner call would be overwritten by the outer one
-            if (_isConfiguringLeds) throw new InvalidOperationException($"The LEDs of the device '{Id}' can't be configured from inside ConfigureLeds.");
+            if (_isConfiguringLeds) throw new InvalidOperationException($"The LEDs of the device '{Id}' cannot be configured from inside ConfigureLeds.");
 
             _isConfiguringLeds = true;
             try
@@ -327,7 +327,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// Applies the color corrections to the requested colors and hands the slots whose output changed to the update queue.
     /// </summary>
     /// <remarks>
-    /// The colors are composited over black and rounded to the resolution of the queue first, so changes the device can't show aren't sent.
+    /// The colors are composited over black and rounded to the resolution of the queue first, so changes the device cannot show are not sent.
     /// A transparent color turns the LED off.
     /// </remarks>
     /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
@@ -373,7 +373,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// <param name="state">The new state.</param>
     /// <param name="reason">The reason of the change.</param>
     /// <param name="exception">The exception that caused the change, if there is one.</param>
-    /// <returns>The args to raise <see cref="ConnectionChanged"/> with, <c>null</c> if the state didn't change.</returns>
+    /// <returns>The args to raise <see cref="ConnectionChanged"/> with, <c>null</c> if the state did not change.</returns>
     internal DeviceConnectionChangedEventArgs? ChangeConnectionState(DeviceConnectionState state, ConnectionChangeReason reason, Exception? exception = null)
     {
         DeviceConnectionState oldState;
@@ -399,7 +399,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// Raises <see cref="ConnectionChanged"/>.
     /// </summary>
     /// <param name="args">The args of the change.</param>
-    /// <param name="onHandlerFailed">Called for every handler that throws. If <c>null</c> the exception isn't caught.</param>
+    /// <param name="onHandlerFailed">Called for every handler that throws. If <c>null</c> the exception is not caught.</param>
     internal void RaiseConnectionChanged(DeviceConnectionChangedEventArgs args, Action<Exception>? onHandlerFailed = null)
     {
         EventHandler<DeviceConnectionChangedEventArgs>? handler = ConnectionChanged;
@@ -426,7 +426,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     }
 
     /// <summary>
-    /// Changes the <see cref="Surface"/> if it's still the expected one.
+    /// Changes the <see cref="Surface"/> if it is still the expected one.
     /// </summary>
     /// <param name="expected">The surface the device is expected to be attached to.</param>
     /// <param name="surface">The new surface.</param>
@@ -449,7 +449,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     }
 
     /// <summary>
-    /// Sets the <see cref="Size"/>. A size that isn't explicit is the one of the LEDs and is ignored once the size was set.
+    /// Sets the <see cref="Size"/>. A size that is not explicit is the one of the LEDs and is ignored once the size was set.
     /// </summary>
     /// <param name="size">The new size.</param>
     /// <param name="isExplicit">A value indicating whether the size was set, not derived from the LEDs.</param>

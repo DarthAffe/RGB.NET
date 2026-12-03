@@ -59,7 +59,7 @@ internal unsafe struct _WootingDeviceInfo
     internal byte usesSmallPackets;
 
     /// <summary>
-    /// Wooting-SDK: 1 if the device uses multiple reports per update (newer SDKs only, it's padding in older ones)
+    /// Wooting-SDK: 1 if the device uses multiple reports per update (newer SDKs only, it is padding in older ones)
     /// </summary>
     internal byte usesMultiReport;
 

@@ -11,8 +11,8 @@
 public abstract record DeviceDescriptor(DeviceId Id, RGBDeviceType DeviceType, string Manufacturer, string Model)
 {
     /// <summary>
-    /// Gets the signature of the LEDs of the device, if it's known before the device is created.
-    /// If a known device returns with a different signature it's replaced instead of being reused. If it's <c>null</c> the device is always reused.
+    /// Gets the signature of the LEDs of the device, if it is known before the device is created.
+    /// If a known device returns with a different signature it is replaced instead of being reused. If it is <c>null</c> the device is always reused.
     /// </summary>
     public LedSetSignature? LedSignature { get; init; }
 }

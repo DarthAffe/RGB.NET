@@ -25,7 +25,7 @@ internal abstract unsafe class NativeFake : IDisposable
     private nint _library;
 
     /// <summary>
-    /// Gets the full path of the fake, it's passed to the provider as search path.
+    /// Gets the full path of the fake, it is passed to the provider as search path.
     /// </summary>
     public string Path { get; }
 
@@ -37,12 +37,12 @@ internal abstract unsafe class NativeFake : IDisposable
     /// Loads the specified fake.
     /// </summary>
     /// <param name="name">The file name of the fake without extension.</param>
-    /// <exception cref="AssertInconclusiveException">The fake isn't built.</exception>
+    /// <exception cref="AssertInconclusiveException">The fake is not built.</exception>
     protected NativeFake(string name)
     {
         string extension = OperatingSystem.IsWindows() ? ".dll" : OperatingSystem.IsMacOS() ? ".dylib" : ".so";
         Path = System.IO.Path.Combine(AppContext.BaseDirectory, "NativeFakes", name + extension);
-        if (!File.Exists(Path)) Assert.Inconclusive($"The fake '{name}' isn't built, it needs cmake and a C++ compiler.");
+        if (!File.Exists(Path)) Assert.Inconclusive($"The fake '{name}' is not built, it needs cmake and a C++ compiler.");
 
         _library = NativeLibrary.Load(Path);
     }
@@ -57,13 +57,13 @@ internal abstract unsafe class NativeFake : IDisposable
     protected nint GetExport(string name) => NativeLibrary.GetExport(_library, name);
 
     /// <summary>
-    /// Makes the fake forget everything. It's called while no provider uses it.
+    /// Makes the fake forget everything. It is called while no provider uses it.
     /// </summary>
     protected abstract void Reset();
 
     /// <summary>
     /// Frees the handle of the tests and checks whether the fake is unloaded, so nobody else holds it anymore.
-    /// It's for SDKs without a disconnect, where freeing the library is the only release. The fake can't be controlled afterwards.
+    /// It is for SDKs without a disconnect, where freeing the library is the only release. The fake cannot be controlled afterwards.
     /// </summary>
     public bool FreeAndCheckUnloaded()
     {

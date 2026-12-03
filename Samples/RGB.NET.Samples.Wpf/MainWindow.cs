@@ -49,7 +49,7 @@ internal sealed class MainWindow : Window
     /// Initializes a new instance of the <see cref="MainWindow"/> class.
     /// </summary>
     /// <param name="surface">The surface from the container.</param>
-    /// <param name="providers">The providers from the container. They aren't started yet.</param>
+    /// <param name="providers">The providers from the container. They are not started yet.</param>
     public MainWindow(RGBSurface surface, IEnumerable<IRGBDeviceProvider> providers)
     {
         this._surface = surface;

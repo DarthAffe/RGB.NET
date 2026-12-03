@@ -11,7 +11,7 @@ namespace RGB.NET.Rendering;
 /// Represents a sampler averaging colors.
 /// </summary>
 /// <remarks>
-/// Averages all components (A, R, G, B) separately, which isn't ideal in cases where very different colors are combined.
+/// Averages all components (A, R, G, B) separately, which is not ideal in cases where very different colors are combined.
 /// </remarks>
 public sealed class AverageColorSampler : ISampler<Color>
 {

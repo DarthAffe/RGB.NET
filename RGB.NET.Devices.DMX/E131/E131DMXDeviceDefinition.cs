@@ -12,7 +12,7 @@ namespace RGB.NET.Devices.DMX.E131;
 /// Represents the configuration of a device controlled through E1.31 (sACN).
 /// </summary>
 /// <remarks>
-/// Several devices can share a universe, as long as they don't share channels. A universe is sent as one packet with all its devices.
+/// Several devices can share a universe, as long as they do not share channels. A universe is sent as one packet with all its devices.
 /// </remarks>
 /// <param name="hostname">The host name or IP address of the receiver.</param>
 public sealed class E131DMXDeviceDefinition(string hostname)
@@ -92,7 +92,7 @@ public sealed class E131DMXDeviceDefinition(string hostname)
         foreach ((int channel, Func<Color, byte> getValue) in channels)
         {
             if ((channel < 0) || (channel >= E131Packet.CHANNEL_COUNT)) throw new ArgumentOutOfRangeException(nameof(channels), channel, $"Channels need to be between 0 and {E131Packet.CHANNEL_COUNT - 1}.");
-            if (getValue == null) throw new ArgumentException("The function getting the value of a channel can't be null.", nameof(channels));
+            if (getValue == null) throw new ArgumentException("The function getting the value of a channel cannot be null.", nameof(channels));
 
             mappings.Add(new E131Channel(channel, getValue));
         }
@@ -122,11 +122,11 @@ public sealed class E131DMXDeviceDefinition(string hostname)
     /// <exception cref="ArgumentException">The configuration is invalid.</exception>
     internal void Validate()
     {
-        if (string.IsNullOrWhiteSpace(Hostname) || (Uri.CheckHostName(Hostname) == UriHostNameType.Unknown)) throw Invalid($"'{Hostname}' isn't a host name or IP address.");
+        if (string.IsNullOrWhiteSpace(Hostname) || (Uri.CheckHostName(Hostname) == UriHostNameType.Unknown)) throw Invalid($"'{Hostname}' is not a host name or IP address.");
         if ((Port <= 0) || (Port > ushort.MaxValue)) throw Invalid($"The port {Port} of '{Hostname}' is invalid.");
         if ((Universe < 1) || (Universe > MAX_UNIVERSE)) throw Invalid($"The universe {Universe} of '{Hostname}' needs to be between 1 and {MAX_UNIVERSE}.");
-        if (Manufacturer == null) throw Invalid($"{nameof(Manufacturer)} can't be null.");
-        if (Model == null) throw Invalid($"{nameof(Model)} can't be null.");
+        if (Manufacturer == null) throw Invalid($"{nameof(Manufacturer)} cannot be null.");
+        if (Model == null) throw Invalid($"{nameof(Model)} cannot be null.");
         if (_leds.Count == 0) throw Invalid($"The device '{Model}' at '{Hostname}' has no LEDs.");
     }
 

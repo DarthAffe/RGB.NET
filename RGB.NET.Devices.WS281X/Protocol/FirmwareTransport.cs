@@ -52,7 +52,7 @@ internal sealed class StreamFirmwareTransport : FirmwareTransport
     /// <summary>
     /// Initializes a new instance of the <see cref="StreamFirmwareTransport"/> class.
     /// </summary>
-    /// <param name="stream">The open stream, its timeouts bound the reads and writes. It's owned by the transport.</param>
+    /// <param name="stream">The open stream, its timeouts bound the reads and writes. It is owned by the transport.</param>
     internal StreamFirmwareTransport(Stream stream)
     {
         this._stream = stream;
@@ -83,7 +83,7 @@ internal sealed class StreamFirmwareTransport : FirmwareTransport
 /// Represents a transport carrying the stream in HID reports: the number of bytes, then the bytes.
 /// </summary>
 /// <remarks>
-/// v1 firmware answers the version request with a report holding its version 1. It's passed on as the prompt of the v1 sketch,
+/// v1 firmware answers the version request with a report holding its version 1. It is passed on as the prompt of the v1 sketch,
 /// so the client recognizes v1 the same way on every transport.
 /// </remarks>
 internal sealed class HidFirmwareTransport : FirmwareTransport
@@ -101,7 +101,7 @@ internal sealed class HidFirmwareTransport : FirmwareTransport
     /// <summary>
     /// Initializes a new instance of the <see cref="HidFirmwareTransport"/> class.
     /// </summary>
-    /// <param name="stream">The open HID stream, its timeouts bound the reads and writes. It's owned by the transport.</param>
+    /// <param name="stream">The open HID stream, its timeouts bound the reads and writes. It is owned by the transport.</param>
     /// <param name="outputReportLength">The length of the output reports, including the report id.</param>
     /// <param name="inputReportLength">The length of the input reports, including the report id.</param>
     internal HidFirmwareTransport(Stream stream, int outputReportLength, int inputReportLength)

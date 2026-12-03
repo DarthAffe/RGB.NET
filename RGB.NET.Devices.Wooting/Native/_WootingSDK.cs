@@ -104,7 +104,7 @@ internal sealed unsafe class _WootingSDK
     /// Gets the connected devices. The SDK only looks for devices while none is connected, so devices plugged in later are only found in the next session
     /// or after a write failed.
     /// </summary>
-    /// <returns>The devices with RGB, the last known ones if the session isn't connected.</returns>
+    /// <returns>The devices with RGB, the last known ones if the session is not connected.</returns>
     internal ImmutableArray<WootingSdkDevice> GetDevices()
     {
         lock (_lock)
@@ -163,7 +163,7 @@ internal sealed unsafe class _WootingSDK
     }
 
     /// <summary>
-    /// Restores the colors the specified device had before it was written. Devices of another session or that the SDK doesn't know are skipped.
+    /// Restores the colors the specified device had before it was written. Devices of another session or that the SDK does not know are skipped.
     /// </summary>
     /// <param name="deviceIndex">The index of the device.</param>
     /// <param name="session">The session the index is from.</param>

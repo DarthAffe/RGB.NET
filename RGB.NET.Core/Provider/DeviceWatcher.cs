@@ -42,7 +42,7 @@ public abstract class DeviceWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
     /// <summary>
     /// Watches the devices. See <see cref="IDeviceWatcher{TDescriptor}.WatchAsync"/> for the events to report.
     /// </summary>
-    /// <param name="cancellationToken">The token that's cancelled if the enumeration is cancelled or the watcher is disposed.</param>
+    /// <param name="cancellationToken">The token that is cancelled if the enumeration is cancelled or the watcher is disposed.</param>
     /// <returns>The reported events.</returns>
     protected abstract IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync(CancellationToken cancellationToken);
 

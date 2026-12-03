@@ -84,7 +84,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     protected ILogger Logger { get; }
 
     /// <summary>
-    /// Gets the minimum time between two writes the SDK allows. It's used if <see cref="RGBDeviceProviderOptions.MinUpdateInterval"/> isn't set.
+    /// Gets the minimum time between two writes the SDK allows. It is used if <see cref="RGBDeviceProviderOptions.MinUpdateInterval"/> is not set.
     /// </summary>
     protected virtual TimeSpan DefaultMinUpdateInterval => TimeSpan.Zero;
 
@@ -112,7 +112,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// <summary>
     /// Initializes a new instance of the <see cref="RGBDeviceProvider{TOptions,TDescriptor}"/> class.
     /// </summary>
-    /// <param name="name">The name of the provider. It's also the <see cref="DeviceId.Provider"/> of its devices and can't contain ':'.</param>
+    /// <param name="name">The name of the provider. It is also the <see cref="DeviceId.Provider"/> of its devices and cannot contain ':'.</param>
     /// <param name="options">The options of the provider. They are copied, so later changes have no effect.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
     /// <exception cref="ArgumentException">The name or an option is invalid.</exception>
@@ -120,7 +120,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(options);
-        if (name.Contains(':')) throw new ArgumentException("The provider name can't contain ':'.", nameof(name));
+        if (name.Contains(':')) throw new ArgumentException("The provider name cannot contain ':'.", nameof(name));
 
         TOptions copy = (TOptions)options.Clone();
         copy.Validate();
@@ -139,26 +139,26 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// Loads the SDK and connects to its service.
     /// </summary>
     /// <remarks>
-    /// An exception means the session isn't available and the start is retried as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>. The provider has to clean up a failed connect itself,
+    /// An exception means the session is not available and the start is retried as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>. The provider has to clean up a failed connect itself,
     /// <see cref="DisconnectSessionAsync"/> is only called after a successful one.
     /// If <see cref="IsExclusivePerProcess"/> is <c>true</c> no other provider of this type is connected while it runs.
     /// </remarks>
     /// <param name="cancellationToken">
     /// The token of the stop. It cancels the connect and stays valid until <see cref="DisconnectSessionAsync"/> is done, so the session can keep it
-    /// to end work a stop shouldn't wait for, like a request to the service that <see cref="CreateDevice"/> blocks on.
+    /// to end work a stop should not wait for, like a request to the service that <see cref="CreateDevice"/> blocks on.
     /// </param>
     /// <returns>A task that completes when the session is connected.</returns>
     protected abstract ValueTask ConnectSessionAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Disconnects from the service and unloads the SDK. It's called after the session was lost and when the provider stops, after all devices are disposed.
+    /// Disconnects from the service and unloads the SDK. It is called after the session was lost and when the provider stops, after all devices are disposed.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the disconnect.</param>
     /// <returns>A task that completes when the session is disconnected.</returns>
     protected abstract ValueTask DisconnectSessionAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Creates the watcher reporting the devices. It's called after every connect of the session.
+    /// Creates the watcher reporting the devices. It is called after every connect of the session.
     /// </summary>
     /// <returns>The watcher.</returns>
     protected abstract IDeviceWatcher<TDescriptor> CreateWatcher();
@@ -197,11 +197,11 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     protected virtual ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <summary>
-    /// Gets the update loop of the specified group. It's created on first use and started with the first write.
+    /// Gets the update loop of the specified group. It is created on first use and started with the first write.
     /// </summary>
     /// <remarks>
-    /// By default all devices share one loop. Providers writing devices that don't depend on each other, like network devices, use one group per device,
-    /// so a slow device doesn't stall the others.
+    /// By default all devices share one loop. Providers writing devices that do not depend on each other, like network devices, use one group per device,
+    /// so a slow device does not stall the others.
     /// </remarks>
     /// <param name="group">The group of the loop.</param>
     /// <returns>The update loop.</returns>
@@ -258,7 +258,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     /// <summary>
     /// Reports that the session to the SDK or service was lost, for example from a callback of the SDK.
-    /// The provider disconnects and connects again. It's safe to call from any thread and never blocks.
+    /// The provider disconnects and connects again. It is safe to call from any thread and never blocks.
     /// </summary>
     /// <param name="reason">The exception that caused the loss, if there is one.</param>
     protected void ReportSessionLost(Exception? reason = null)
@@ -275,10 +275,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     /// <remarks>
     /// SDKs that buffer the colors of all devices and need an explicit flush call it here, once per pass instead of once per device.
-    /// The loop waits for it before its next pass, so it shouldn't block.
+    /// The loop waits for it before its next pass, so it should not block.
     /// The result counts for every queue written in the pass: anything but <see cref="UpdateResult.Ok"/> sends their LEDs again after the retry delay
     /// and counts as a failed write, so <see cref="UpdateResult.SessionLost"/> and <see cref="UpdateResult.DeviceGone"/> work as they do for a queue.
-    /// Exceptions count as <see cref="UpdateResult.Retry"/> and don't stop the loop.
+    /// Exceptions count as <see cref="UpdateResult.Retry"/> and do not stop the loop.
     /// </remarks>
     /// <param name="group">The group of the loop, as passed to <see cref="GetUpdateLoop"/>.</param>
     /// <returns>The result of the flush.</returns>
@@ -347,7 +347,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         catch (TimeoutException)
         {
             Logger.ProviderStartTimedOut(Name, Options.StartTimeout);
-            AddStartProblem(new ProviderProblem(null, ProviderProblemKind.Timeout, $"The provider '{Name}' didn't find its devices within {Options.StartTimeout}."));
+            AddStartProblem(new ProviderProblem(null, ProviderProblemKind.Timeout, $"The provider '{Name}' did not find its devices within {Options.StartTimeout}."));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -401,7 +401,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     else
                     {
                         connectFailures++;
-                        SetUnavailable(new ProviderProblem(null, GetProblemKind(reason), $"The provider '{Name}' couldn't enumerate its devices.", reason));
+                        SetUnavailable(new ProviderProblem(null, GetProblemKind(reason), $"The provider '{Name}' could not enumerate its devices.", reason));
                     }
                 }
                 else
@@ -454,7 +454,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             else
                 Logger.SessionConnectFailedAgain(ex, Name, previousFailures + 1);
 
-            return new ProviderProblem(null, kind, $"The provider '{Name}' couldn't connect its session: {ex.Message}", ex);
+            return new ProviderProblem(null, kind, $"The provider '{Name}' could not connect its session: {ex.Message}", ex);
         }
         finally
         {
@@ -843,7 +843,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         RGBDevice? device = null;
         try
         {
-            if (descriptor.Id.Provider != Name) throw new InvalidOperationException($"The device id '{descriptor.Id}' doesn't belong to the provider '{Name}'.");
+            if (descriptor.Id.Provider != Name) throw new InvalidOperationException($"The device id '{descriptor.Id}' does not belong to the provider '{Name}'.");
             if (!IsLoaded(descriptor)) return null;
 
             device = CreateDevice(descriptor);
@@ -866,7 +866,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             else
                 Logger.DeviceCreateFailedAgain(ex, Name, descriptor.Id, failures);
 
-            AddStartProblem(new ProviderProblem(descriptor.Id, ProviderProblemKind.DeviceFailed, $"The device '{descriptor.Id}' couldn't be created: {ex.Message}", ex));
+            AddStartProblem(new ProviderProblem(descriptor.Id, ProviderProblemKind.DeviceFailed, $"The device '{descriptor.Id}' could not be created: {ex.Message}", ex));
 
             if (device != null)
                 DisposeDevice(device);
@@ -899,7 +899,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// <remarks>
     /// The watcher stops first, then the update loops. After that the devices are removed and disposed and the session is disconnected.
     /// The token only cancels waiting for a running start or stop, a stop that began always completes.
-    /// From a handler of an event of the provider or of its devices await it, don't wait for it, the stop waits for the thread raising the event.
+    /// From a handler of an event of the provider or of its devices await it, do not wait for it, the stop waits for the thread raising the event.
     /// </remarks>
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
@@ -982,7 +982,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </remarks>
     public async Task ReleaseControlAsync(CancellationToken cancellationToken = default)
     {
-        if (!SupportsControlHandoff) throw new NotSupportedException($"The provider '{Name}' can't hand over the control over its devices.");
+        if (!SupportsControlHandoff) throw new NotSupportedException($"The provider '{Name}' cannot hand over the control over its devices.");
 
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -1015,7 +1015,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </remarks>
     public async Task ResumeControlAsync(CancellationToken cancellationToken = default)
     {
-        if (!SupportsControlHandoff) throw new NotSupportedException($"The provider '{Name}' can't hand over the control over its devices.");
+        if (!SupportsControlHandoff) throw new NotSupportedException($"The provider '{Name}' cannot hand over the control over its devices.");
 
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -1040,7 +1040,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private void ThrowIfNotStarted()
     {
         ObjectDisposedException.ThrowIf(_isDisposed, this);
-        if (_sessionTask == null) throw new InvalidOperationException($"The provider '{Name}' isn't started.");
+        if (_sessionTask == null) throw new InvalidOperationException($"The provider '{Name}' is not started.");
     }
 
     /// <summary>
@@ -1174,7 +1174,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     /// <remarks>
     /// This is the one to use from a handler of <see cref="DevicesChanged"/>, <see cref="StateChanged"/> or <see cref="IRGBDevice.ConnectionChanged"/>.
-    /// Await it there, don't wait for it, the stop waits for the thread raising the event.
+    /// Await it there, do not wait for it, the stop waits for the thread raising the event.
     /// </remarks>
     /// <returns>A task that completes when the provider is disposed.</returns>
     public async ValueTask DisposeAsync()
@@ -1207,13 +1207,13 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// <summary>
     /// Stops the provider and waits up to five seconds for it.
     /// </summary>
-    /// <exception cref="InvalidOperationException">It's called from a handler of an event of a provider or of the connection of a device, await <see cref="DisposeAsync"/> there.</exception>
+    /// <exception cref="InvalidOperationException">It is called from a handler of an event of a provider or of the connection of a device, await <see cref="DisposeAsync"/> there.</exception>
     public void Dispose()
     {
         lock (_lock)
             if (_isDisposed) return;
 
-        ProviderEventScope.ThrowIfActive($"The provider '{Name}' can't be disposed", nameof(DisposeAsync));
+        ProviderEventScope.ThrowIfActive($"The provider '{Name}' cannot be disposed", nameof(DisposeAsync));
 
         // Runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
         Task.Run(async () => await DisposeAsync().ConfigureAwait(false)).GetAwaiter().GetResult();

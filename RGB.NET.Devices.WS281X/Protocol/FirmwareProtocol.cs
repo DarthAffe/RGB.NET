@@ -160,12 +160,12 @@ internal static class FirmwareProtocol
     /// </summary>
     /// <param name="data">The data of the answer, after its status.</param>
     /// <returns>The identity of the firmware.</returns>
-    /// <exception cref="InvalidDataException">The data isn't the identity of RGB.NET firmware.</exception>
+    /// <exception cref="InvalidDataException">The data is not the identity of RGB.NET firmware.</exception>
     internal static FirmwareIdentity ParseIdentity(ReadOnlySpan<byte> data)
     {
         Reader reader = new(data);
 
-        if (!reader.Read(MAGIC_LENGTH).SequenceEqual(Encoding.ASCII.GetBytes(MAGIC))) throw new InvalidDataException("The device isn't running RGB.NET firmware.");
+        if (!reader.Read(MAGIC_LENGTH).SequenceEqual(Encoding.ASCII.GetBytes(MAGIC))) throw new InvalidDataException("The device is not running RGB.NET firmware.");
 
         int protocolVersion = reader.ReadByte();
         int firmwareVersion = reader.ReadUInt16();
@@ -229,6 +229,6 @@ internal sealed record FirmwareIdentity(int ProtocolVersion, int FirmwareVersion
 /// <summary>
 /// Represents a channel of RGB.NET firmware.
 /// </summary>
-/// <param name="LedCount">The number of LEDs, 0 if the channel isn't used.</param>
+/// <param name="LedCount">The number of LEDs, 0 if the channel is not used.</param>
 /// <param name="Pin">The pin the LEDs are connected to.</param>
 internal readonly record struct FirmwareChannel(int LedCount, int Pin);

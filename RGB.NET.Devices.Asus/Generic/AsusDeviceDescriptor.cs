@@ -46,7 +46,7 @@ public sealed record AsusDeviceDescriptor : DeviceDescriptor
     internal Size LedSize { get; }
 
     /// <summary>
-    /// Gets the SDK-device the colors are written to, <c>null</c> if it wasn't read from the SDK.
+    /// Gets the SDK-device the colors are written to, <c>null</c> if it was not read from the SDK.
     /// </summary>
     internal IAuraSyncDevice? Device { get; }
 

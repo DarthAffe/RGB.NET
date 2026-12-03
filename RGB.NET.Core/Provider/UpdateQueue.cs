@@ -14,7 +14,7 @@ namespace RGB.NET.Core.Provider;
 /// The frame thread commits the colors and marks the changed LEDs, the update thread takes them and writes them without holding the lock,
 /// so a slow write never blocks a frame. If frames arrive faster than the device is written, the newest color per LED wins.
 /// Only LEDs with a key are part of the queue.
-/// The queue lives as long as its device. It's disposed after the device was removed from its provider.
+/// The queue lives as long as its device. It is disposed after the device was removed from its provider.
 /// </remarks>
 public abstract class UpdateQueue
 {
@@ -45,7 +45,7 @@ public abstract class UpdateQueue
     /// Gets the number of steps between 0 and 1 the device can show per channel, for example 255 for 8 bits per channel.
     /// </summary>
     /// <remarks>
-    /// Colors are rounded to these steps before they are compared with the last output, so changes the device can't show aren't sent.
+    /// Colors are rounded to these steps before they are compared with the last output, so changes the device cannot show are not sent.
     /// Multiplying a color handed to the device by this value and rounding it gives back the exact step.
     /// </remarks>
     public int ColorResolution { get; }
@@ -62,12 +62,12 @@ public abstract class UpdateQueue
 
     private volatile bool _isPaused;
     /// <summary>
-    /// Gets a value indicating whether the queue isn't written at the moment, for example because its device is disconnected. Commits still mark the changes.
+    /// Gets a value indicating whether the queue is not written at the moment, for example because its device is disconnected. Commits still mark the changes.
     /// </summary>
     internal bool IsPaused => _isPaused;
 
     /// <summary>
-    /// Gets or sets the device written by this queue, <c>null</c> if it isn't used by a device.
+    /// Gets or sets the device written by this queue, <c>null</c> if it is not used by a device.
     /// </summary>
     internal RGBDevice? Device { get; set; }
 
@@ -123,7 +123,7 @@ public abstract class UpdateQueue
     /// Takes the pending changes and writes them to the device.
     /// </summary>
     /// <remarks>
-    /// Must only be called by one thread at a time. Nothing is written if there are no changes and it's no heartbeat.
+    /// Must only be called by one thread at a time. Nothing is written if there are no changes and it is no heartbeat.
     /// If the write fails the changes are kept for the next call.
     /// </remarks>
     /// <param name="isHeartbeat">A value indicating whether the batch is a keep-alive.</param>
@@ -136,7 +136,7 @@ public abstract class UpdateQueue
     internal void Signal() => Loop.Signal();
 
     /// <summary>
-    /// Stops writing this queue. Waits for a running pass of the loop to finish, its completion included, so the SDK isn't used anymore once it returns.
+    /// Stops writing this queue. Waits for a running pass of the loop to finish, its completion included, so the SDK is not used anymore once it returns.
     /// </summary>
     internal void Pause()
     {
@@ -164,13 +164,13 @@ public abstract class UpdateQueue
     }
 
     /// <summary>
-    /// Called once after the queue was removed from its loop, so it's no longer written.
+    /// Called once after the queue was removed from its loop, so it is no longer written.
     /// Queues release what they hold here, for example a native buffer.
     /// </summary>
     protected virtual void OnDisposed() { }
 
     /// <summary>
-    /// Removes the queue from its loop and releases its resources. A running write is finished first. Called by the device when it's disposed.
+    /// Removes the queue from its loop and releases its resources. A running write is finished first. Called by the device when it is disposed.
     /// </summary>
     internal void Dispose()
     {
@@ -375,7 +375,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     /// Sends the latest colors of all LEDs again with the next write, without waiting for the next frame.
     /// </summary>
     /// <remarks>
-    /// For queues whose transport is ready only later, for example once the SDK handed the device over. A paused queue sends them once it's resumed.
+    /// For queues whose transport is ready only later, for example once the SDK handed the device over. A paused queue sends them once it is resumed.
     /// </remarks>
     protected void RequestResend()
     {

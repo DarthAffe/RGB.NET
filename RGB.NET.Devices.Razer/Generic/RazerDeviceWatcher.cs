@@ -26,7 +26,7 @@ internal sealed class RazerDeviceWatcher : DeviceWatcher<RazerDeviceDescriptor>
     /// <summary>
     /// Initializes a new instance of the <see cref="RazerDeviceWatcher"/> class.
     /// </summary>
-    /// <param name="hidWatcher">The watcher reporting the connected devices. It's disposed with this watcher.</param>
+    /// <param name="hidWatcher">The watcher reporting the connected devices. It is disposed with this watcher.</param>
     /// <param name="emulatorDevices">The devices reported if their endpoint has no connected device.</param>
     internal RazerDeviceWatcher(IDeviceWatcher<RazerDeviceDescriptor> hidWatcher, ImmutableArray<RazerDeviceDescriptor> emulatorDevices)
     {

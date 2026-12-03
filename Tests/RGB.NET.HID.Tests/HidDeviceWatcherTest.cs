@@ -71,7 +71,7 @@ public class HidDeviceWatcherTest
     /// <summary>
     /// Raises a change of the device list and lets the debounce pass.
     /// </summary>
-    /// <param name="reader">The reader, the watcher only waits for the change once it's asked for the next event.</param>
+    /// <param name="reader">The reader, the watcher only waits for the change once it is asked for the next event.</param>
     /// <param name="timers">The number of debounce timers started including this one.</param>
     private async Task ChangeAsync(WatchReader reader, int timers)
     {

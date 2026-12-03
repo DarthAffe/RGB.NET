@@ -16,7 +16,7 @@ namespace RGB.NET.Devices.WS281X.Arduino;
 /// </summary>
 /// <remarks>
 /// A pass posts the colors of the channels that changed and a SHOW, then waits for all answers.
-/// So nothing is sent while the Arduino shows, some can't receive then.
+/// So nothing is sent while the Arduino shows, some cannot receive then.
 /// </remarks>
 internal sealed class ArduinoController : WS281XController
 {

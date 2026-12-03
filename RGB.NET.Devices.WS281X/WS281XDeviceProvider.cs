@@ -20,8 +20,8 @@ namespace RGB.NET.Devices.WS281X;
 /// </summary>
 /// <remarks>
 /// The controllers are configured in <see cref="WS281XDeviceProviderOptions.DeviceDefinitions"/>.
-/// The ones that aren't connected are checked when devices are plugged in or out, after a controller lost its connection and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>.
-/// Every channel of a controller is a device. The devices of a controller share its update loop, the controllers don't hold up each other.
+/// The ones that are not connected are checked when devices are plugged in or out, after a controller lost its connection and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>.
+/// Every channel of a controller is a device. The devices of a controller share its update loop, the controllers do not hold up each other.
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProviderOptions, WS281XDeviceDescriptor>
@@ -83,7 +83,7 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
 
     /// <inheritdoc />
     /// <remarks>
-    /// The channels are only known once a controller answered, so the controllers are scanned in every snapshot. A connected one isn't asked again.
+    /// The channels are only known once a controller answered, so the controllers are scanned in every snapshot. A connected one is not asked again.
     /// A port that stays silent is only opened again when something changed, opening it restarts most Arduinos.
     /// </remarks>
     protected override IDeviceWatcher<WS281XDeviceDescriptor> CreateWatcher()

@@ -39,8 +39,8 @@ public static class DeviceLayoutSerializer
     /// </summary>
     /// <param name="path">The path to the layout file.</param>
     /// <returns>The loaded layout.</returns>
-    /// <exception cref="LayoutException">The file isn't a valid layout. The error contains the file, line and position.</exception>
-    /// <exception cref="IOException">The file can't be read.</exception>
+    /// <exception cref="LayoutException">The file is not a valid layout. The error contains the file, line and position.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
     public static DeviceLayout Load(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -55,7 +55,7 @@ public static class DeviceLayoutSerializer
     /// <param name="stream">The stream containing the layout.</param>
     /// <param name="sourceName">The file or source name used in errors.</param>
     /// <returns>The loaded layout.</returns>
-    /// <exception cref="LayoutException">The stream doesn't contain a valid layout. The error contains the line and position.</exception>
+    /// <exception cref="LayoutException">The stream does not contain a valid layout. The error contains the line and position.</exception>
     public static DeviceLayout Load(Stream stream, string? sourceName = null)
     {
         ArgumentNullException.ThrowIfNull(stream);

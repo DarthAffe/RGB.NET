@@ -78,7 +78,7 @@ internal sealed unsafe class _RazerSDK
             RazerEndpointType.Mousepad => _createMousepadEffect(_Defines.MOUSEPAD_EFFECT_ID, effect, effectId),
             RazerEndpointType.Keypad => _createKeypadEffect(_Defines.KEYPAD_EFFECT_ID, effect, effectId),
             RazerEndpointType.ChromaLink => _createChromaLinkEffect(_Defines.CHROMALINK_EFFECT_ID, effect, effectId),
-            _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, "The Razer SDK doesn't support this endpoint.")
+            _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, "The Razer SDK does not support this endpoint.")
         };
 
     internal RazerError SetEffect(Guid effectId) => _setEffect(effectId);

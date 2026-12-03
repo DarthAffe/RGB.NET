@@ -19,7 +19,7 @@ public class CoolerMasterDeviceProviderTest
     private static readonly CoolerMasterPhysicalKeyboardLayout[] LAYOUTS = [CoolerMasterPhysicalKeyboardLayout.US, CoolerMasterPhysicalKeyboardLayout.EU, CoolerMasterPhysicalKeyboardLayout.JP];
 
     private static CoolerMasterDeviceDescriptor Describe(CoolerMasterDevicesIndexes deviceIndex, CoolerMasterPhysicalKeyboardLayout layout = CoolerMasterPhysicalKeyboardLayout.UNINIT)
-        => CoolerMasterDeviceDescriptor.Describe("CoolerMaster", deviceIndex, layout) ?? throw new AssertFailedException($"{deviceIndex} isn't supported.");
+        => CoolerMasterDeviceDescriptor.Describe("CoolerMaster", deviceIndex, layout) ?? throw new AssertFailedException($"{deviceIndex} is not supported.");
 
     #endregion
 

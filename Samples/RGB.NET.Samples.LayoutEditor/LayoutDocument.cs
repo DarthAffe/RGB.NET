@@ -107,7 +107,7 @@ internal sealed class LayoutDocument
     }
 
     /// <summary>
-    /// Gets what's wrong with the LEDs: ids that name no <see cref="LedId"/> are skipped when the layout is applied,
+    /// Gets what is wrong with the LEDs: ids that name no <see cref="LedId"/> are skipped when the layout is applied,
     /// and a LED listed twice only gets the placement of its last entry.
     /// </summary>
     public Dictionary<EditableLed, string> GetProblems()
@@ -121,7 +121,7 @@ internal sealed class LayoutDocument
             else if (used.TryGetValue(id, out EditableLed? first))
                 problems[led] = problems[first] = $"{id} is listed twice, only the last entry is used.";
             else if ((led.Shape == Shape.Custom) && (LedShapes.Get(led.ShapeData) == null))
-                problems[led] = "The shape data isn't a valid path.";
+                problems[led] = "The shape data is not a valid path.";
             else if ((led.Width <= 0) || (led.Height <= 0))
                 problems[led] = "The LED has no size.";
 

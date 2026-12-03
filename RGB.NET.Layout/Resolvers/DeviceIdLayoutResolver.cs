@@ -40,7 +40,7 @@ public sealed class DeviceIdLayoutResolver : ILayoutResolver
     /// <param name="layout">The layout of the device.</param>
     public void Set(DeviceId id, DeviceLayout layout)
     {
-        if (id == default) throw new ArgumentException("The device id isn't valid.", nameof(id));
+        if (id == default) throw new ArgumentException("The device id is not valid.", nameof(id));
         ArgumentNullException.ThrowIfNull(layout);
 
         _layouts[id] = layout;

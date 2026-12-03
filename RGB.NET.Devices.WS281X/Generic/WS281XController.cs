@@ -21,7 +21,7 @@ internal abstract class WS281XController
     internal WS281XDeviceDefinition Definition { get; }
 
     /// <summary>
-    /// Gets the index of the definition, it's also the group of the update loop of the controller.
+    /// Gets the index of the definition, it is also the group of the update loop of the controller.
     /// </summary>
     internal int Index { get; }
 
@@ -46,11 +46,11 @@ internal abstract class WS281XController
     #region Methods
 
     /// <summary>
-    /// Gets the channels of the controller, connecting it first if it isn't connected.
+    /// Gets the channels of the controller, connecting it first if it is not connected.
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>The channels with at least one LED and if the controller was connected by this call.</returns>
-    /// <exception cref="Exception">The controller isn't reachable.</exception>
+    /// <exception cref="Exception">The controller is not reachable.</exception>
     internal abstract ValueTask<WS281XScan> ScanAsync(CancellationToken cancellationToken);
 
     /// <summary>
@@ -75,7 +75,7 @@ internal abstract class WS281XController
     internal virtual UpdateResult OnUpdatePassCompleted() => UpdateResult.Ok;
 
     /// <summary>
-    /// Closes the connection. It's called when the provider stops, after its devices are disposed.
+    /// Closes the connection. It is called when the provider stops, after its devices are disposed.
     /// </summary>
     internal abstract ValueTask DisconnectAsync();
 
@@ -113,6 +113,6 @@ internal delegate ISerialConnection SerialConnector(string port, int baudRate, T
 /// <param name="ConnectTimeout">The time a serial controller may take to answer after its port was opened.</param>
 /// <param name="RequestTimeout">The time a controller may take to answer a request.</param>
 /// <param name="SerialConnector">The function opening serial ports.</param>
-/// <param name="ConnectionLost">Called when a controller lost its connection, so it's scanned again. It must not block.</param>
+/// <param name="ConnectionLost">Called when a controller lost its connection, so it is scanned again. It must not block.</param>
 // ReSharper disable once InconsistentNaming
 internal sealed record WS281XControllerContext(string Provider, ILogger Logger, TimeSpan ConnectTimeout, TimeSpan RequestTimeout, SerialConnector SerialConnector, Action ConnectionLost);

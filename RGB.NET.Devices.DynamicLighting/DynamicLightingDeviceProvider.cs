@@ -114,7 +114,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
     private ValueTask<ImmutableArray<DynamicLightingDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        ProxyClient client = _client ?? throw new InvalidOperationException("The Dynamic Lighting proxy isn't connected.");
+        ProxyClient client = _client ?? throw new InvalidOperationException("The Dynamic Lighting proxy is not connected.");
 
         ImmutableArray<DynamicLightingDeviceDescriptor>.Builder descriptors = ImmutableArray.CreateBuilder<DynamicLightingDeviceDescriptor>();
         foreach (ProxyDevice device in client.GetDevices())
@@ -150,7 +150,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(DynamicLightingDeviceDescriptor descriptor)
     {
-        ProxyClient client = _client ?? throw new InvalidOperationException("The Dynamic Lighting proxy isn't connected.");
+        ProxyClient client = _client ?? throw new InvalidOperationException("The Dynamic Lighting proxy is not connected.");
         DynamicLightingBinding binding = Bind(descriptor);
 
         DynamicLightingUpdateQueue queue = new(GetUpdateLoop(), binding, descriptor.LampCount);
@@ -176,7 +176,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         // Windows names a new device generically until it read its strings
         if ((device is not DynamicLightingDevice dynamicLightingDevice) || (dynamicLightingDevice.DeviceInfo.Model != descriptor.Model)) return false;
 
-        ProxyClient client = _client ?? throw new InvalidOperationException("The Dynamic Lighting proxy isn't connected.");
+        ProxyClient client = _client ?? throw new InvalidOperationException("The Dynamic Lighting proxy is not connected.");
         DynamicLightingBinding binding = Bind(descriptor);
         binding.Claim = null;
 
@@ -267,7 +267,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
     /// <inheritdoc />
     /// <remarks>
     /// The proxy gives the devices back to Windows, which shows its own effect on them, or to another app that claims them.
-    /// The token isn't passed on to the proxy, a release that stopped halfway would leave devices without a claim. The requests time out after <see cref="DynamicLightingDeviceProviderOptions.RequestTimeout"/>.
+    /// The token is not passed on to the proxy, a release that stopped halfway would leave devices without a claim. The requests time out after <see cref="DynamicLightingDeviceProviderOptions.RequestTimeout"/>.
     /// </remarks>
     protected override async ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
     {
@@ -302,8 +302,8 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
     /// <inheritdoc />
     /// <remarks>
-    /// A device another app claimed in the meantime is disconnected until it's free again.
-    /// Like the release, the requests to the proxy aren't canceled by the token.
+    /// A device another app claimed in the meantime is disconnected until it is free again.
+    /// Like the release, the requests to the proxy are not canceled by the token.
     /// </remarks>
     protected override async ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken)
     {

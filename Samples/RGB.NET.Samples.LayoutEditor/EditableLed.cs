@@ -5,7 +5,7 @@ using RGB.NET.Layout;
 namespace RGB.NET.Samples.LayoutEditor;
 
 /// <summary>
-/// Represents a LED of the edited layout. <see cref="LedLayout"/> can't be changed, so the editor works on this and creates the layout on save.
+/// Represents a LED of the edited layout. <see cref="LedLayout"/> cannot be changed, so the editor works on this and creates the layout on save.
 /// </summary>
 internal sealed class EditableLed
 {

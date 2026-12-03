@@ -61,7 +61,7 @@ internal sealed unsafe class FakeRzChromaSDK : NativeFake
     public void ClearShown() => _clearShown();
 
     /// <summary>
-    /// Gets the colors shown on the specified endpoint, in the 0x00BBGGRR format of the SDK. It's empty if the endpoint never showed an effect.
+    /// Gets the colors shown on the specified endpoint, in the 0x00BBGGRR format of the SDK. It is empty if the endpoint never showed an effect.
     /// </summary>
     public uint[] GetShown(RazerEndpointType endpoint)
     {

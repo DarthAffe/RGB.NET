@@ -5,7 +5,7 @@ namespace RGB.NET.Core.Provider;
 
 /// <summary>
 /// Represents a compact fingerprint of the set of LEDs a device has, and optionally the keys the SDK addresses them with.
-/// If a device returns with a different signature it's replaced instead of being reused.
+/// If a device returns with a different signature it is replaced instead of being reused.
 /// </summary>
 /// <remarks>
 /// Signatures are only compared within a process. The hash of a key can differ between processes.
@@ -20,7 +20,7 @@ public readonly record struct LedSetSignature
     public int Count { get; }
 
     /// <summary>
-    /// Gets the hash of the LED ids and their keys. It doesn't depend on their order.
+    /// Gets the hash of the LED ids and their keys. It does not depend on their order.
     /// </summary>
     public ulong Hash { get; }
 
@@ -55,7 +55,7 @@ public readonly record struct LedSetSignature
 
     /// <summary>
     /// Creates the signature of the LEDs of the specified mapping, including the keys the SDK addresses them with.
-    /// A device whose LEDs got other keys gets another signature, so it's replaced instead of being written with the old keys.
+    /// A device whose LEDs got other keys gets another signature, so it is replaced instead of being written with the old keys.
     /// </summary>
     /// <typeparam name="TKey">The type of the keys.</typeparam>
     /// <param name="mapping">The LEDs and their keys.</param>

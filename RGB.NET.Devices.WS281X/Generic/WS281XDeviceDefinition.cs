@@ -56,7 +56,7 @@ public abstract class WS281XDeviceDefinition
     /// <summary>
     /// Creates the controller a provider uses to talk to the configured hardware.
     /// </summary>
-    /// <param name="index">The index of the definition, it's also the group of the update loop of the controller.</param>
+    /// <param name="index">The index of the definition, it is also the group of the update loop of the controller.</param>
     /// <param name="context">The settings and services of the provider.</param>
     /// <returns>The controller.</returns>
     internal abstract WS281XController CreateController(int index, WS281XControllerContext context);

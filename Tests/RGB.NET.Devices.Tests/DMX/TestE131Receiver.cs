@@ -30,12 +30,12 @@ internal sealed class TestE131Receiver : IDisposable
     public int Port => ((IPEndPoint)_udp.Client.LocalEndPoint!).Port;
 
     /// <summary>
-    /// Gets a value indicating whether a packet was received that wasn't read yet.
+    /// Gets a value indicating whether a packet was received that was not read yet.
     /// </summary>
     public bool HasPacket => _udp.Available > 0;
 
     /// <summary>
-    /// Reads all received packets that weren't read yet, without waiting.
+    /// Reads all received packets that were not read yet, without waiting.
     /// </summary>
     public byte[][] ReceiveAvailable()
     {
@@ -83,7 +83,7 @@ internal sealed class TestE131Receiver : IDisposable
     public static int Universe(byte[] packet) => (packet[113] << 8) | packet[114];
 
     /// <summary>
-    /// Gets a value indicating whether a packet tells that the universe isn't sent anymore.
+    /// Gets a value indicating whether a packet tells that the universe is not sent anymore.
     /// </summary>
     public static bool IsTerminated(byte[] packet) => (packet[112] & 0x40) != 0;
 

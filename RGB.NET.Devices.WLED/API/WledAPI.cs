@@ -66,7 +66,7 @@ internal static class WledAPI
     /// <param name="baseAddress">The base address of the API, see <see cref="TryGetBaseAddress"/>.</param>
     /// <param name="cancellationToken">The token to cancel the request.</param>
     /// <returns>The data returned by the device.</returns>
-    /// <exception cref="HttpRequestException">The device didn't answer or answered with an error.</exception>
+    /// <exception cref="HttpRequestException">The device did not answer or answered with an error.</exception>
     /// <exception cref="InvalidDataException">The answer is empty.</exception>
     internal static async Task<WledInfo> GetInfoAsync(HttpClient client, Uri baseAddress, CancellationToken cancellationToken)
     {

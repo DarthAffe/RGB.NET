@@ -11,7 +11,7 @@ internal static partial class Log
     [LoggerMessage(EventId = 3001, Level = LogLevel.Debug, Message = "Update loop '{Loop}' stopped.")]
     public static partial void UpdateLoopStopped(this ILogger logger, string loop);
 
-    [LoggerMessage(EventId = 3002, Level = LogLevel.Warning, Message = "Update loop '{Loop}' didn't stop within {Timeout}. Devices might still be written after dispose.")]
+    [LoggerMessage(EventId = 3002, Level = LogLevel.Warning, Message = "Update loop '{Loop}' did not stop within {Timeout}. Devices might still be written after dispose.")]
     public static partial void UpdateLoopStopTimedOut(this ILogger logger, string loop, TimeSpan timeout);
 
     [LoggerMessage(EventId = 3003, Level = LogLevel.Error, Message = "Update loop '{Loop}' failed unexpectedly and continues.")]

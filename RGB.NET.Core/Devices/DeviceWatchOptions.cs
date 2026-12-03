@@ -17,7 +17,7 @@ public sealed class DeviceWatchOptions
     public bool Enabled { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets the interval devices are enumerated in by providers that aren't notified about changes.
+    /// Gets or sets the interval devices are enumerated in by providers that are not notified about changes.
     /// </summary>
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(2);
 
@@ -33,7 +33,7 @@ public sealed class DeviceWatchOptions
     public TimeSpan Debounce { get; set; } = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
-    /// Gets or sets the time a disconnected device is kept before it's removed. By default disconnected devices are kept.
+    /// Gets or sets the time a disconnected device is kept before it is removed. By default disconnected devices are kept.
     /// </summary>
     public TimeSpan RemoveAfter { get; set; } = Timeout.InfiniteTimeSpan;
 

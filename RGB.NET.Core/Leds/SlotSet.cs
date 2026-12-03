@@ -6,7 +6,7 @@ namespace RGB.NET.Core;
 /// Represents one configuration of the LEDs of a device together with the arrays holding one entry per slot.
 /// </summary>
 /// <remarks>
-/// It's replaced as a whole by <see cref="IRGBDevice.ConfigureLeds"/>, so the frame reads it once per device and never sees half a reconfiguration.
+/// It is replaced as a whole by <see cref="IRGBDevice.ConfigureLeds"/>, so the frame reads it once per device and never sees half a reconfiguration.
 /// </remarks>
 internal sealed class SlotSet
 {
@@ -34,7 +34,7 @@ internal sealed class SlotSet
 
     /// <summary>
     /// Gets the last colors handed to the update queue, after the color corrections, composited over black and rounded to its resolution.
-    /// It's only written by the update queue under its lock, which reads the colors to send from it.
+    /// It is only written by the update queue under its lock, which reads the colors to send from it.
     /// New slots start as opaque black, so a flush before the first driven color sends black.
     /// </summary>
     public Color[] Output { get; }

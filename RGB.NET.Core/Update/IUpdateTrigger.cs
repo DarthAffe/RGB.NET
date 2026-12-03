@@ -20,7 +20,7 @@ public interface IUpdateTrigger : IAsyncDisposable, IDisposable
     event UpdateRequestedHandler? UpdateRequested;
 
     /// <summary>
-    /// Starts the trigger. Does nothing if it's already running.
+    /// Starts the trigger. Does nothing if it is already running.
     /// </summary>
     void Start();
 

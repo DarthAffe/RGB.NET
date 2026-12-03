@@ -33,7 +33,7 @@ internal sealed class E131Universe
     private bool _isTerminated;
 
     /// <summary>
-    /// Gets the index of the universe, it's also the group of its update loop.
+    /// Gets the index of the universe, it is also the group of its update loop.
     /// </summary>
     internal int Index { get; }
 
@@ -51,7 +51,7 @@ internal sealed class E131Universe
     /// Gets the channels of the packet.
     /// </summary>
     /// <remarks>
-    /// Only the queues of the universe write them, on the update loop of the universe. The devices don't share channels.
+    /// Only the queues of the universe write them, on the update loop of the universe. The devices do not share channels.
     /// </remarks>
     internal Span<byte> Channels => _packet.AsSpan(E131Packet.CHANNELS_OFFSET, E131Packet.CHANNEL_COUNT);
 
@@ -62,7 +62,7 @@ internal sealed class E131Universe
     /// <summary>
     /// Initializes a new instance of the <see cref="E131Universe"/> class.
     /// </summary>
-    /// <param name="index">The index of the universe, it's also the group of its update loop.</param>
+    /// <param name="index">The index of the universe, it is also the group of its update loop.</param>
     /// <param name="hostname">The host name or IP address of the receiver.</param>
     /// <param name="port">The port of the receiver.</param>
     /// <param name="packet">The packet of the universe, see <see cref="E131Packet.Create"/>.</param>
@@ -113,7 +113,7 @@ internal sealed class E131Universe
     }
 
     /// <summary>
-    /// Tells the receivers that the universe isn't sent anymore and stops sending it until <see cref="Resume"/>.
+    /// Tells the receivers that the universe is not sent anymore and stops sending it until <see cref="Resume"/>.
     /// </summary>
     internal void Terminate()
     {
@@ -148,7 +148,7 @@ internal sealed class E131Universe
     }
 
     /// <summary>
-    /// Terminates the universe and closes the socket. It's sent again once it got a new endpoint.
+    /// Terminates the universe and closes the socket. It is sent again once it got a new endpoint.
     /// </summary>
     internal void Disconnect()
     {

@@ -16,7 +16,7 @@ public class WootingContractTest : ProviderContractTest
 }
 
 /// <summary>
-/// A Wooting Two HE in the fake of the native SDK. The SDK doesn't tell about unplugged keyboards, they're noticed by a failed write.
+/// A Wooting Two HE in the fake of the native SDK. The SDK does not tell about unplugged keyboards, they are noticed by a failed write.
 /// Plugged keyboards are found after the USB-devices of the system changed.
 /// </summary>
 internal sealed class WootingFixture : ProviderFixture

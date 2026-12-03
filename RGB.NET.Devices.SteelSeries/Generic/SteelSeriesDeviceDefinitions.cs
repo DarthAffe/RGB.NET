@@ -73,8 +73,8 @@ public static class SteelSeriesDeviceDefinitions
     /// </summary>
     /// <param name="path">The path to the JSON file.</param>
     /// <returns>The definitions.</returns>
-    /// <exception cref="HidDefinitionException">The file isn't valid. The error contains the file, line and position.</exception>
-    /// <exception cref="IOException">The file can't be read.</exception>
+    /// <exception cref="HidDefinitionException">The file is not valid. The error contains the file, line and position.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
     public static HidDeviceDefinitions<SteelSeriesDeviceData> Load(string path) => HidDeviceDefinitionsLoader.Load(path, ReadData);
 
     /// <summary>
@@ -83,7 +83,7 @@ public static class SteelSeriesDeviceDefinitions
     /// <param name="stream">The stream containing the UTF-8 encoded JSON.</param>
     /// <param name="sourceName">The file or source name used in errors.</param>
     /// <returns>The definitions.</returns>
-    /// <exception cref="HidDefinitionException">The stream doesn't contain valid definitions. The error contains the line and position.</exception>
+    /// <exception cref="HidDefinitionException">The stream does not contain valid definitions. The error contains the line and position.</exception>
     public static HidDeviceDefinitions<SteelSeriesDeviceData> Load(Stream stream, string? sourceName = null) => HidDeviceDefinitionsLoader.Load(stream, ReadData, sourceName);
 
     private static HidDeviceDefinitions<SteelSeriesDeviceData> LoadDefault()

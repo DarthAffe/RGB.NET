@@ -128,7 +128,7 @@ internal sealed class MainWindow : Window
         // the error contains the file, line and position of the problem
         if (!DeviceLayoutSerializer.TryLoad(path, out DeviceLayout? layout, out LayoutError? error))
         {
-            _status.Text = $"Can't open the layout. {error}";
+            _status.Text = $"Cannot open the layout. {error}";
             return;
         }
 
@@ -159,7 +159,7 @@ internal sealed class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _status.Text = $"Can't save the layout. {ex.Message}";
+            _status.Text = $"Cannot save the layout. {ex.Message}";
             return;
         }
 

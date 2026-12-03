@@ -13,7 +13,7 @@ internal interface ISerialConnection : IDisposable
     TimeSpan ReadTimeout { get; set; }
 
     /// <summary>
-    /// Discards the received data that wasn't read yet.
+    /// Discards the received data that was not read yet.
     /// </summary>
     void DiscardInBuffer();
 

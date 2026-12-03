@@ -15,7 +15,7 @@ public sealed class DMXDeviceProviderOptions : RGBDeviceProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the devices the provider loads. DMX-devices aren't discovered, every device needs a definition.
+    /// Gets or sets the devices the provider loads. DMX-devices are not discovered, every device needs a definition.
     /// </summary>
     /// <remarks>
     /// The host names are resolved again every <see cref="DeviceWatchOptions.PollInterval"/>, so a receiver whose address changed is found again.
@@ -49,15 +49,15 @@ public sealed class DMXDeviceProviderOptions : RGBDeviceProviderOptions
     {
         base.Validate();
 
-        if (DeviceDefinitions == null) throw Invalid($"{nameof(DeviceDefinitions)} can't be null.");
-        if (SourceName == null) throw Invalid($"{nameof(SourceName)} can't be null.");
-        if (Encoding.UTF8.GetByteCount(SourceName) > E131Packet.MAX_SOURCE_NAME_BYTES) throw Invalid($"{nameof(SourceName)} can't be longer than {E131Packet.MAX_SOURCE_NAME_BYTES} UTF-8 bytes.");
+        if (DeviceDefinitions == null) throw Invalid($"{nameof(DeviceDefinitions)} cannot be null.");
+        if (SourceName == null) throw Invalid($"{nameof(SourceName)} cannot be null.");
+        if (Encoding.UTF8.GetByteCount(SourceName) > E131Packet.MAX_SOURCE_NAME_BYTES) throw Invalid($"{nameof(SourceName)} cannot be longer than {E131Packet.MAX_SOURCE_NAME_BYTES} UTF-8 bytes.");
 
         // The devices of a universe are sent in one packet, a channel used twice would show only one of them
         Dictionary<(string Hostname, int Port, int Universe), HashSet<int>> usedChannels = [];
         foreach (E131DMXDeviceDefinition definition in DeviceDefinitions)
         {
-            if (definition == null) throw Invalid($"{nameof(DeviceDefinitions)} can't contain null.");
+            if (definition == null) throw Invalid($"{nameof(DeviceDefinitions)} cannot contain null.");
 
             definition.Validate();
 

@@ -53,7 +53,7 @@ public static class HsvColorExtensions
         /// <summary>
         /// Creates a copy of this <see cref="Color"/> with the specified hue.
         /// </summary>
-        /// <param name="hue">The new hue as degree. It's wrapped into [0..360).</param>
+        /// <param name="hue">The new hue as degree. It is wrapped into [0..360).</param>
         /// <returns>The new color.</returns>
         public Color WithHue(float hue)
         {
@@ -119,7 +119,7 @@ public static class HsvColorExtensions
         /// <summary>
         /// Creates a new <see cref="Color"/> from HSV values.
         /// </summary>
-        /// <param name="hue">The hue as degree. It's wrapped into [0..360), NaN and infinity are taken as 0.</param>
+        /// <param name="hue">The hue as degree. It is wrapped into [0..360), NaN and infinity are taken as 0.</param>
         /// <param name="saturation">The saturation in the range [0..1].</param>
         /// <param name="value">The value in the range [0..1].</param>
         /// <param name="alpha">The alpha component value in the range [0..1].</param>

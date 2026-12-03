@@ -10,7 +10,7 @@ public static class LedMappings
     #region Constants
 
     /// <summary>
-    /// The highest number of LEDs of a channel that get an id, limited by the stripe <see cref="LedId"/>s. It's the most the firmware supports.
+    /// The highest number of LEDs of a channel that get an id, limited by the stripe <see cref="LedId"/>s. It is the most the firmware supports.
     /// </summary>
     public const int MAX_LEDS_PER_CHANNEL = (LedId.LedStripe2048 - LedId.LedStripe1) + 1;
 

@@ -65,7 +65,7 @@ internal sealed class WorkerThread
     #region Methods
 
     /// <summary>
-    /// Starts the thread if it isn't running.
+    /// Starts the thread if it is not running.
     /// </summary>
     /// <returns><c>true</c> if the thread was started; <c>false</c> if it was already running.</returns>
     public bool Start()
@@ -134,7 +134,7 @@ internal sealed class WorkerThread
     }
 
     /// <summary>
-    /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit. The thread can't be started again.
+    /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit. The thread cannot be started again.
     /// </summary>
     public void Dispose()
     {
@@ -147,7 +147,7 @@ internal sealed class WorkerThread
     }
 
     /// <summary>
-    /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit. The thread can't be started again.
+    /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit. The thread cannot be started again.
     /// </summary>
     /// <returns>A task that completes when the thread is disposed.</returns>
     public async ValueTask DisposeAsync()

@@ -12,7 +12,7 @@ namespace RGB.NET.Core;
 /// </summary>
 /// <remarks>
 /// Updates are requested on a dedicated thread. Requests made while an update is running are merged into one,
-/// with the flags of all of them. Requests made while the trigger isn't running are kept until it's started.
+/// with the flags of all of them. Requests made while the trigger is not running are kept until it is started.
 /// </remarks>
 public sealed class ManualUpdateTrigger : IUpdateTrigger
 {

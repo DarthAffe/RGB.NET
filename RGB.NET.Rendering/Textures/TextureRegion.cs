@@ -11,7 +11,7 @@ internal static class TextureRegion
     #region Methods
 
     /// <summary>
-    /// Gets the pixel region of a normalized area. It's clamped to the texture and covers at least one pixel.
+    /// Gets the pixel region of a normalized area. It is clamped to the texture and covers at least one pixel.
     /// </summary>
     public static (int x, int y, int width, int height) Get(in Rectangle normalizedArea, int textureWidth, int textureHeight)
     {

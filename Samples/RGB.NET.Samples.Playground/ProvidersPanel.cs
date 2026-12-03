@@ -37,7 +37,7 @@ internal sealed class ProvidersPanel : UserControl
     #region Events
 
     /// <summary>
-    /// Occurs when a provider was created, right before it's added to the surface.
+    /// Occurs when a provider was created, right before it is added to the surface.
     /// </summary>
     public event Action<IRGBDeviceProvider>? ProviderCreated;
 
@@ -57,7 +57,7 @@ internal sealed class ProvidersPanel : UserControl
 
         StackPanel panel = new() { Spacing = 6 };
         panel.Children.Add(Ui.Header("Providers"));
-        panel.Children.Add(Ui.Hint("Each provider is created when it's checked and disposed when it's unchecked."));
+        panel.Children.Add(Ui.Hint("Each provider is created when it is checked and disposed when it is unchecked."));
         foreach ((string name, Func<IRGBDeviceProvider> factory) in providers)
         {
             ProviderRow row = new(this, name, factory);

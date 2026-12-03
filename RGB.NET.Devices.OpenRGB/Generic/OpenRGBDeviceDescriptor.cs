@@ -43,7 +43,7 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
     public string Version { get; }
 
     /// <summary>
-    /// Gets the serial of the controller as reported by OpenRGB. It's empty for many devices.
+    /// Gets the serial of the controller as reported by OpenRGB. It is empty for many devices.
     /// </summary>
     public string Serial { get; }
 
@@ -190,7 +190,7 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
     }
 
     /// <summary>
-    /// Gets the key the specified controller is known by. It's made of its location and serial, or its name if it has neither.
+    /// Gets the key the specified controller is known by. It is made of its location and serial, or its name if it has neither.
     /// </summary>
     /// <remarks>
     /// Controllers with the same key on one server get "#2", "#3" … appended by the provider in the order the server reports them.

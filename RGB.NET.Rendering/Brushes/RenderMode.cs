@@ -8,7 +8,7 @@ namespace RGB.NET.Rendering;
 public enum RenderMode
 {
     /// <summary>
-    /// The brush is rendered in the bounds of the LEDs it's rendered for, moved to the origin.
+    /// The brush is rendered in the bounds of the LEDs it is rendered for, moved to the origin.
     /// </summary>
     Relative,
 

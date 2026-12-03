@@ -465,7 +465,7 @@ internal static class WootingLedMappings
     /// Gets the positions of the LEDs of the specified type of device in the color matrix.
     /// </summary>
     /// <param name="deviceType">The type of the device.</param>
-    /// <returns>The frozen mapping, <c>null</c> if the type isn't supported.</returns>
+    /// <returns>The frozen mapping, <c>null</c> if the type is not supported.</returns>
     internal static LedMapping<(int row, int column)>? Get(WootingDeviceType deviceType) => MAPPINGS.GetValueOrDefault(deviceType);
 
     /// <summary>

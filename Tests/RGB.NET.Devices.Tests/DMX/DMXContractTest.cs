@@ -18,7 +18,7 @@ public class DMXContractTest : ProviderContractTest
 
 /// <summary>
 /// A receiver with two RGB-LEDs, found by its host name.
-/// Receivers don't answer, so the provider only notices a host name that stops resolving. The name resolution of the machine can't be made to do that, so the device can't be unplugged.
+/// Receivers do not answer, so the provider only notices a host name that stops resolving. The name resolution of the machine cannot be made to do that, so the device cannot be unplugged.
 /// </summary>
 internal sealed class DMXFixture : ProviderFixture
 {

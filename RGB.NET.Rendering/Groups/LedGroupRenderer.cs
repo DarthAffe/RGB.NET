@@ -14,7 +14,7 @@ namespace RGB.NET.Rendering;
 /// </summary>
 /// <remarks>
 /// The groups are drawn in ascending <see cref="LedGroup.ZIndex"/>.
-/// The targets of a group and their rectangles normalized to the area are cached until its LEDs, the layout of the surface or the <see cref="IBrush.Mode"/> changed, so a frame that changes nothing doesn't allocate.
+/// The targets of a group and their rectangles normalized to the area are cached until its LEDs, the layout of the surface or the <see cref="IBrush.Mode"/> changed, so a frame that changes nothing does not allocate.
 /// </remarks>
 public sealed class LedGroupRenderer : ISurfaceRenderer
 {
@@ -56,7 +56,7 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
 
     /// <inheritdoc />
     /// <remarks>
-    /// A group that throws doesn't stop the others. The first exception is rethrown after all groups are drawn.
+    /// A group that throws does not stop the others. The first exception is rethrown after all groups are drawn.
     /// </remarks>
     public void Render(in FrameContext context)
     {

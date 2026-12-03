@@ -182,7 +182,7 @@ internal sealed record OpenRGBControllerData(int Type, string Name, string Vendo
 /// </summary>
 /// <param name="Name">The name of the mode.</param>
 /// <param name="Flags">The capabilities of the mode.</param>
-/// <param name="Data">The data of the mode as the server sent it, it's sent back to activate it.</param>
+/// <param name="Data">The data of the mode as the server sent it, it is sent back to activate it.</param>
 internal sealed record OpenRGBModeData(string Name, uint Flags, ImmutableArray<byte> Data);
 
 /// <summary>

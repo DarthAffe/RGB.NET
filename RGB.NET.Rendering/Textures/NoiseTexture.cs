@@ -62,7 +62,7 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
     /// Gets or sets the number of noise cells across the texture, horizontally and vertically. (default: 4)
     /// </summary>
     /// <remarks>
-    /// The texture is stretched over the area it's drawn on, so set it to the shape of the area to keep the noise round, for example (11, 3) for a keyboard.
+    /// The texture is stretched over the area it is drawn on, so set it to the shape of the area to keep the noise round, for example (11, 3) for a keyboard.
     /// </remarks>
     public Scale Scale
     {

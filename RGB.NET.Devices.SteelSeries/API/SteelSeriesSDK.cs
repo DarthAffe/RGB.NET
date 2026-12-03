@@ -112,7 +112,7 @@ internal sealed class SteelSeriesSDK
     /// Gets the default location of the coreProps.json telling the address of the GameSense API.
     /// </summary>
     /// <returns>The path of the coreProps.json.</returns>
-    /// <exception cref="PlatformNotSupportedException">SteelSeries GG doesn't exist on this platform.</exception>
+    /// <exception cref="PlatformNotSupportedException">SteelSeries GG does not exist on this platform.</exception>
     internal static string GetDefaultCorePropsPath()
     {
         if (OperatingSystem.IsWindows()) return Environment.ExpandEnvironmentVariables(CORE_PROPS_WINDOWS);
@@ -129,7 +129,7 @@ internal sealed class SteelSeriesSDK
     /// <exception cref="RGBDeviceException">The address is missing or the API refused the registration.</exception>
     internal async ValueTask ConnectAsync(string corePropsPath, CancellationToken cancellationToken)
     {
-        if (!File.Exists(corePropsPath)) throw new RGBDeviceException($"The GameSense address '{corePropsPath}' doesn't exist. SteelSeries GG needs to be running.");
+        if (!File.Exists(corePropsPath)) throw new RGBDeviceException($"The GameSense address '{corePropsPath}' does not exist. SteelSeries GG needs to be running.");
 
         byte[] coreProps = await File.ReadAllBytesAsync(corePropsPath, cancellationToken).ConfigureAwait(false);
         Uri address = GetAddress(coreProps);
@@ -184,7 +184,7 @@ internal sealed class SteelSeriesSDK
     internal UpdateResult TriggerEvent(ReadOnlyMemory<byte> json) => Send(GAME_EVENT, json);
 
     /// <summary>
-    /// Keeps the game active. SteelSeries GG falls back to its own lighting if it doesn't hear from the game for a while.
+    /// Keeps the game active. SteelSeries GG falls back to its own lighting if it does not hear from the game for a while.
     /// </summary>
     /// <returns>The result of the request.</returns>
     internal UpdateResult SendHeartbeat() => Send(GAME_HEARTBEAT, GAME_JSON);

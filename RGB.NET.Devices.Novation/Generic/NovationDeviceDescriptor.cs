@@ -11,8 +11,8 @@ namespace RGB.NET.Devices.Novation;
 /// Represents the description of a Novation-device found by its MIDI output port.
 /// </summary>
 /// <remarks>
-/// MIDI reports no serial numbers. The hardware key is the device interface of the port, like "path:\\?\usb#vid_1235&amp;pid_0069…/0", so a device keeps it as long as it's plugged into the same USB port.
-/// If the driver doesn't report the interface it's the name of the port, like "model:Launchpad S/0".
+/// MIDI reports no serial numbers. The hardware key is the device interface of the port, like "path:\\?\usb#vid_1235&amp;pid_0069…/0", so a device keeps it as long as it is plugged into the same USB port.
+/// If the driver does not report the interface it is the name of the port, like "model:Launchpad S/0".
 /// The number is the position among the supported ports with the same key.
 /// </remarks>
 public sealed record NovationDeviceDescriptor : DeviceDescriptor

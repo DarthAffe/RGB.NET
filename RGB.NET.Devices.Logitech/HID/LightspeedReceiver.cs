@@ -56,9 +56,9 @@ internal static class LightspeedReceiver
     /// Gets the product ids of the wireless devices connected to the receiver.
     /// </summary>
     /// <param name="device">The control interface of the receiver.</param>
-    /// <returns>The product ids, empty if the interface can't be opened.</returns>
-    /// <exception cref="IOException">The receiver didn't answer.</exception>
-    /// <exception cref="TimeoutException">The receiver didn't answer in time.</exception>
+    /// <returns>The product ids, empty if the interface cannot be opened.</returns>
+    /// <exception cref="IOException">The receiver did not answer.</exception>
+    /// <exception cref="TimeoutException">The receiver did not answer in time.</exception>
     internal static List<int> GetWirelessProductIds(HidDevice device)
     {
         if (!device.TryOpen(out HidStream stream)) return [];
@@ -124,7 +124,7 @@ internal static class LightspeedReceiver
     private static void Read(Stream stream, byte[] report)
     {
         if (stream.Read(report, 0, report.Length) < SHORT_MESSAGE_LENGTH)
-            throw new IOException("The receiver sent a report that's too short.");
+            throw new IOException("The receiver sent a report that is too short.");
     }
 
     #endregion

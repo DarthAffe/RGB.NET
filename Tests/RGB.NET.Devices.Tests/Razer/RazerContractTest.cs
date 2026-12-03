@@ -16,7 +16,7 @@ public class RazerContractTest : ProviderContractTest
 }
 
 /// <summary>
-/// A BlackWidow on the keyboard endpoint of the fake of the Chroma SDK. It's found in the device list, a stopped Chroma service is noticed by a failed write.
+/// A BlackWidow on the keyboard endpoint of the fake of the Chroma SDK. It is found in the device list, a stopped Chroma service is noticed by a failed write.
 /// </summary>
 internal sealed class RazerFixture : ProviderFixture
 {

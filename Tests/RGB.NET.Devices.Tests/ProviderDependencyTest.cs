@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace RGB.NET.Devices.Tests;
 
 /// <summary>
-/// Checks the dependency rule of the providers by reading the references of the built assemblies. It's the provider part of the DependencyTest in RGB.NET.Core.Tests, which can't reference vendor providers.
+/// Checks the dependency rule of the providers by reading the references of the built assemblies. It is the provider part of the DependencyTest in RGB.NET.Core.Tests, which cannot reference vendor providers.
 /// </summary>
 [TestClass]
 public class ProviderDependencyTest
@@ -61,7 +61,7 @@ public class ProviderDependencyTest
     public void ProvidersReferenceCore()
     {
         foreach (string provider in GetProviders())
-            Assert.Contains(CORE, GetReferences(provider), $"{provider} doesn't reference {CORE}");
+            Assert.Contains(CORE, GetReferences(provider), $"{provider} does not reference {CORE}");
     }
 
     #endregion

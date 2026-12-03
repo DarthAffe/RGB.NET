@@ -66,7 +66,7 @@ public class RazerDeviceDefinitionsTest
 
         HidDefinitionError error = Assert.ThrowsExactly<HidDefinitionException>(() => Load(json)).Error;
 
-        Assert.AreEqual($"A device needs exactly one endpoint, '{endpoint}' isn't one.", error.Message);
+        Assert.AreEqual($"A device needs exactly one endpoint, '{endpoint}' is not one.", error.Message);
         Assert.AreEqual((1, json.IndexOf($"\"{endpoint}\"", StringComparison.Ordinal) + 1), (error.Line, error.Position));
     }
 
@@ -75,7 +75,7 @@ public class RazerDeviceDefinitionsTest
     {
         HidDefinitionError error = Assert.ThrowsExactly<HidDefinitionException>(() => Load("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "ledMapping": "Mice", "endpoint": "Mouse" } ] }""")).Error;
 
-        Assert.AreEqual("'Mice' isn't a known value of 'ledMapping'. Known values are: Blade, ChromaLink, Headset, Keyboard, Keypad, Mouse, Mousepad.", error.Message);
+        Assert.AreEqual("'Mice' is not a known value of 'ledMapping'. Known values are: Blade, ChromaLink, Headset, Keyboard, Keypad, Mouse, Mousepad.", error.Message);
     }
 
     [TestMethod]

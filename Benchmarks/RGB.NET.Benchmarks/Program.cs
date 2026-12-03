@@ -46,7 +46,7 @@ public static class Program
                 BenchmarkReport? report = summary[benchmarkCase];
                 if ((report == null) || !report.Success)
                 {
-                    failures.Add($"{name}: didn't run");
+                    failures.Add($"{name}: did not run");
                     continue;
                 }
 

@@ -7,14 +7,14 @@ namespace RGB.NET.Devices.DynamicLighting;
 /// Represents a device as the proxy describes it in 'welcome' and 'deviceAdded'.
 /// </summary>
 /// <remarks>
-/// Lengths are millimeters, durations milliseconds. Fields the provider doesn't know are ignored, like the protocol asks for.
+/// Lengths are millimeters, durations milliseconds. Fields the provider does not know are ignored, like the protocol asks for.
 /// </remarks>
 internal class ProxyDevice
 {
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the handle of the device. It's unique while the proxy runs and never used again.
+    /// Gets or sets the handle of the device. It is unique while the proxy runs and never used again.
     /// </summary>
     public int Device { get; set; }
 
@@ -108,7 +108,7 @@ internal class ProxyDevice
 /// Represents any message the proxy sends. The fields of the type it has are set, the others keep their defaults.
 /// </summary>
 /// <remarks>
-/// A 'deviceAdded' carries the fields of the device it describes, so it's a <see cref="ProxyDevice"/> itself.
+/// A 'deviceAdded' carries the fields of the device it describes, so it is a <see cref="ProxyDevice"/> itself.
 /// </remarks>
 internal sealed class ProxyMessage : ProxyDevice
 {
@@ -145,7 +145,7 @@ internal sealed class ProxyMessage : ProxyDevice
     public string Message { get; set; } = "";
 
     /// <summary>
-    /// Gets or sets the type of the request an 'error' answers, if it's known.
+    /// Gets or sets the type of the request an 'error' answers, if it is known.
     /// </summary>
     public string? Request { get; set; }
 
@@ -180,7 +180,7 @@ internal sealed class ProxyOwner
     public string Client { get; set; } = "";
 
     /// <summary>
-    /// Gets or sets whether it's the session that receives the message.
+    /// Gets or sets whether it is the session that receives the message.
     /// </summary>
     public bool You { get; set; }
 }

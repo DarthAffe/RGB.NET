@@ -78,7 +78,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// </summary>
     /// <remarks>
     /// Renderers compare it once per frame to know when to rebuild their caches.
-    /// It's increased after a change is applied, so a frame that races a change might see it partly, but the next frame sees a newer version.
+    /// It is increased after a change is applied, so a frame that races a change might see it partly, but the next frame sees a newer version.
     /// </remarks>
     public long LayoutVersion => Interlocked.Read(ref _layoutVersion);
 
@@ -118,7 +118,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Occurs when a device was attached or detached.
     /// </summary>
     /// <remarks>
-    /// It's raised on the thread that made the change, or posted to the <see cref="SurfaceOptions.EventContext"/>, but never inside a frame.
+    /// It is raised on the thread that made the change, or posted to the <see cref="SurfaceOptions.EventContext"/>, but never inside a frame.
     /// </remarks>
     public event EventHandler<DevicesChangedEventArgs>? DevicesChanged;
 
@@ -126,7 +126,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Occurs when a device was attached or detached, or a device or one of its LEDs was placed differently or reconfigured.
     /// </summary>
     /// <remarks>
-    /// It's raised on the thread that made the change, or posted to the <see cref="SurfaceOptions.EventContext"/>, but never inside a frame.
+    /// It is raised on the thread that made the change, or posted to the <see cref="SurfaceOptions.EventContext"/>, but never inside a frame.
     /// </remarks>
     public event EventHandler<SurfaceLayoutChangedEventArgs>? LayoutChanged;
 
@@ -173,7 +173,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
 
     private void RunFrame(IUpdateTrigger? trigger, UpdateFlags flags)
     {
-        if (_frameLock.IsHeldByCurrentThread) throw new InvalidOperationException("A frame can't be started from inside a frame.");
+        if (_frameLock.IsHeldByCurrentThread) throw new InvalidOperationException("A frame cannot be started from inside a frame.");
 
         List<Action>? deferredEvents;
         lock (_frameLock)
@@ -317,7 +317,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Detaches the specified device from this surface.
     /// </summary>
     /// <param name="device">The device to detach.</param>
-    /// <returns><c>true</c> if the device was detached; <c>false</c> if it wasn't attached to this surface.</returns>
+    /// <returns><c>true</c> if the device was detached; <c>false</c> if it was not attached to this surface.</returns>
     public bool Detach(IRGBDevice device)
     {
         ArgumentNullException.ThrowIfNull(device);
@@ -326,7 +326,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Attaches the devices that aren't attached to a surface yet and raises one event for all of them.
+    /// Attaches the devices that are not attached to a surface yet and raises one event for all of them.
     /// </summary>
     /// <param name="devices">The devices to attach.</param>
     /// <param name="attachment">The provider attachment the devices come from. Nothing is attached if it was removed in the meantime.</param>
@@ -385,7 +385,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Adds the specified provider and attaches its present and future devices. The provider is started if it isn't yet.
+    /// Adds the specified provider and attaches its present and future devices. The provider is started if it is not yet.
     /// </summary>
     /// <remarks>
     /// Removed devices are detached. Disconnected devices stay attached and are written again once they return.
@@ -436,7 +436,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Adds the specified provider and attaches its present and future devices. The provider is started if it isn't yet, this blocks until its first enumeration of devices is done.
+    /// Adds the specified provider and attaches its present and future devices. The provider is started if it is not yet, this blocks until its first enumeration of devices is done.
     /// </summary>
     /// <remarks>
     /// Removed devices are detached. Disconnected devices stay attached and are written again once they return.
@@ -445,11 +445,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// <param name="provider">The provider to add.</param>
     /// <param name="configure">The action configuring how the provider is added.</param>
     /// <returns>The result of the start, or the current state and devices if the provider was already started.</returns>
-    /// <exception cref="InvalidOperationException">The provider is already added, or it's called from a handler of an event of a provider or of the connection of a device, await <see cref="AddProviderAsync"/> there.</exception>
+    /// <exception cref="InvalidOperationException">The provider is already added, or it is called from a handler of an event of a provider or of the connection of a device, await <see cref="AddProviderAsync"/> there.</exception>
     public ProviderStartResult AddProvider(IRGBDeviceProvider provider, Action<ProviderAttachOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(provider);
-        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' can't be added", nameof(AddProviderAsync));
+        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' cannot be added", nameof(AddProviderAsync));
 
         // Runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
         return Task.Run(() => AddProviderAsync(provider, configure)).GetAwaiter().GetResult();
@@ -473,14 +473,14 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Removes the specified provider and detaches its devices. The provider is disposed if the surface owns it, this blocks until it's done.
+    /// Removes the specified provider and detaches its devices. The provider is disposed if the surface owns it, this blocks until it is done.
     /// </summary>
     /// <param name="provider">The provider to remove.</param>
-    /// <exception cref="InvalidOperationException">It's called from a handler of an event of a provider or of the connection of a device, await <see cref="RemoveProviderAsync"/> there.</exception>
+    /// <exception cref="InvalidOperationException">It is called from a handler of an event of a provider or of the connection of a device, await <see cref="RemoveProviderAsync"/> there.</exception>
     public void RemoveProvider(IRGBDeviceProvider provider)
     {
         ArgumentNullException.ThrowIfNull(provider);
-        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' can't be removed", nameof(RemoveProviderAsync));
+        ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' cannot be removed", nameof(RemoveProviderAsync));
 
         ProviderAttachment? attachment = FindAttachment(provider);
         if ((attachment == null) || !RemoveAttachment(attachment)) return;
@@ -605,7 +605,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Adds the specified renderer. Does nothing if it's already added.
+    /// Adds the specified renderer. Does nothing if it is already added.
     /// </summary>
     /// <param name="renderer">The renderer to add.</param>
     public void AddRenderer(ISurfaceRenderer renderer)
@@ -625,7 +625,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Removes the specified renderer.
     /// </summary>
     /// <param name="renderer">The renderer to remove.</param>
-    /// <returns><c>true</c> if the renderer was removed; <c>false</c> if it wasn't added.</returns>
+    /// <returns><c>true</c> if the renderer was removed; <c>false</c> if it was not added.</returns>
     public bool RemoveRenderer(ISurfaceRenderer renderer)
     {
         ArgumentNullException.ThrowIfNull(renderer);
@@ -662,7 +662,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
                 if (renderer is T existing)
                     return existing;
 
-            T created = factory(this) ?? throw new InvalidOperationException("The factory didn't create a renderer.");
+            T created = factory(this) ?? throw new InvalidOperationException("The factory did not create a renderer.");
             InsertRenderer(created);
             return created;
         }
@@ -680,10 +680,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Adds the specified trigger and starts it if it isn't running. Does nothing if it's already added.
+    /// Adds the specified trigger and starts it if it is not running. Does nothing if it is already added.
     /// </summary>
     /// <remarks>
-    /// The trigger is still owned by the caller, the surface doesn't stop or dispose it.
+    /// The trigger is still owned by the caller, the surface does not stop or dispose it.
     /// </remarks>
     /// <param name="trigger">The trigger to add.</param>
     public void AddUpdateTrigger(IUpdateTrigger trigger)
@@ -715,7 +715,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Removes the specified trigger. The trigger keeps running unless it was created by <see cref="StartUpdating"/>.
     /// </summary>
     /// <param name="trigger">The trigger to remove.</param>
-    /// <returns><c>true</c> if the trigger was removed; <c>false</c> if it wasn't added.</returns>
+    /// <returns><c>true</c> if the trigger was removed; <c>false</c> if it was not added.</returns>
     public bool RemoveUpdateTrigger(IUpdateTrigger trigger)
     {
         ArgumentNullException.ThrowIfNull(trigger);
@@ -743,7 +743,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Starts updating this surface with a timer owned by the surface. If the timer already exists, only its rate is changed.
     /// </summary>
     /// <remarks>
-    /// The timer is disposed together with the surface or when it's removed with <see cref="RemoveUpdateTrigger"/>.
+    /// The timer is disposed together with the surface or when it is removed with <see cref="RemoveUpdateTrigger"/>.
     /// </remarks>
     /// <param name="updatesPerSecond">The number of frames per second.</param>
     /// <returns>The timer.</returns>
@@ -775,13 +775,13 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Stops the timer created by <see cref="StartUpdating"/>, detaches all devices and disposes the providers the surface owns.
     /// Other triggers and providers are not stopped.
     /// </summary>
-    /// <exception cref="InvalidOperationException">It's called from a handler of an event of a provider or of the connection of a device, await <see cref="DisposeAsync"/> there.</exception>
+    /// <exception cref="InvalidOperationException">It is called from a handler of an event of a provider or of the connection of a device, await <see cref="DisposeAsync"/> there.</exception>
     public void Dispose()
     {
         lock (_collectionLock)
             if (_isDisposed) return;
 
-        ProviderEventScope.ThrowIfActive("The surface can't be disposed", nameof(DisposeAsync));
+        ProviderEventScope.ThrowIfActive("The surface cannot be disposed", nameof(DisposeAsync));
 
         if (!BeginDispose(out TimerUpdateTrigger? ownedTrigger, out ImmutableArray<ProviderAttachment> attachments)) return;
 
@@ -799,7 +799,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// </summary>
     /// <remarks>
     /// This is the one to use from a handler of an event of a provider or of the connection of a device.
-    /// Await it there, don't wait for it, stopping a provider waits for the thread raising its events.
+    /// Await it there, do not wait for it, stopping a provider waits for the thread raising its events.
     /// </remarks>
     /// <returns>A task that completes when the surface is disposed.</returns>
     public async ValueTask DisposeAsync()

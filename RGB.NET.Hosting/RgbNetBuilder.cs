@@ -9,7 +9,7 @@ using RGB.NET.Core;
 namespace RGB.NET.Hosting;
 
 /// <summary>
-/// Represents the builder configuring RGB.NET in a service collection. It's passed to <see cref="RgbNetServiceCollectionExtensions.AddRgbNet"/>.
+/// Represents the builder configuring RGB.NET in a service collection. It is passed to <see cref="RgbNetServiceCollectionExtensions.AddRgbNet"/>.
 /// </summary>
 public sealed class RgbNetBuilder
 {
@@ -43,7 +43,7 @@ public sealed class RgbNetBuilder
     #region Methods
 
     /// <summary>
-    /// Adds a provider. It's created with the specified options when the host starts and is a singleton in the container.
+    /// Adds a provider. It is created with the specified options when the host starts and is a singleton in the container.
     /// </summary>
     /// <remarks>
     /// The provider is created with <see cref="ActivatorUtilities"/>. The options are passed to its constructor, other parameters like the <c>ILoggerFactory</c> are taken from the container.
@@ -64,7 +64,7 @@ public sealed class RgbNetBuilder
         });
 
     /// <summary>
-    /// Adds a provider. It's created with options bound to the specified configuration when the host starts and is a singleton in the container.
+    /// Adds a provider. It is created with options bound to the specified configuration when the host starts and is a singleton in the container.
     /// </summary>
     /// <remarks>
     /// The configuration is bound first, the action runs after that.
@@ -161,7 +161,7 @@ public sealed class RgbNetBuilder
     /// </summary>
     /// <param name="rate">The number of frames per second.</param>
     /// <returns>This builder.</returns>
-    /// <exception cref="ArgumentOutOfRangeException">The rate isn't positive.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The rate is not positive.</exception>
     public RgbNetBuilder UpdatesPerSecond(double rate)
     {
         if (!double.IsFinite(rate) || (rate <= 0)) throw new ArgumentOutOfRangeException(nameof(rate), "The number of updates per second needs to be positive.");
@@ -171,7 +171,7 @@ public sealed class RgbNetBuilder
     }
 
     /// <summary>
-    /// Doesn't start the timer of the surface. The app updates the surface itself or adds its own <see cref="IUpdateTrigger"/>.
+    /// Does not start the timer of the surface. The app updates the surface itself or adds its own <see cref="IUpdateTrigger"/>.
     /// </summary>
     /// <returns>This builder.</returns>
     public RgbNetBuilder UseManualUpdates()

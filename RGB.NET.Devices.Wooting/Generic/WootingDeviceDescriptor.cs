@@ -29,7 +29,7 @@ public abstract record WootingDeviceDescriptor : DeviceDescriptor
     public WootingLayoutType PhysicalLayout { get; }
 
     /// <summary>
-    /// Gets the positions of the LEDs in the color matrix, <c>null</c> if the type of the device isn't supported.
+    /// Gets the positions of the LEDs in the color matrix, <c>null</c> if the type of the device is not supported.
     /// </summary>
     internal LedMapping<(int row, int column)>? LedMapping { get; }
 
@@ -68,7 +68,7 @@ public abstract record WootingDeviceDescriptor : DeviceDescriptor
         => wootingDeviceType == WootingDeviceType.Keypad3Keys ? RGBDeviceType.Keypad : RGBDeviceType.Keyboard;
 
     /// <summary>
-    /// Gets the model without the "Wooting" every model starts with. It's used for the name of the device.
+    /// Gets the model without the "Wooting" every model starts with. It is used for the name of the device.
     /// </summary>
     /// <returns>The short model.</returns>
     internal string GetShortModel()

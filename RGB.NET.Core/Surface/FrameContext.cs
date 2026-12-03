@@ -6,7 +6,7 @@ namespace RGB.NET.Core;
 /// Represents the frame an <see cref="ISurfaceRenderer"/> renders.
 /// </summary>
 /// <remarks>
-/// It's only valid during <see cref="ISurfaceRenderer.Render"/>.
+/// It is only valid during <see cref="ISurfaceRenderer.Render"/>.
 /// </remarks>
 public readonly ref struct FrameContext
 {

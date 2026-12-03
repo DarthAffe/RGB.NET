@@ -40,7 +40,7 @@ public readonly record struct DeviceId
     /// <summary>
     /// Initializes a new instance of the <see cref="DeviceId"/> struct.
     /// </summary>
-    /// <param name="provider">The name of the provider the device belongs to. It can't contain ':'.</param>
+    /// <param name="provider">The name of the provider the device belongs to. It cannot contain ':'.</param>
     /// <param name="hardwareKey">The key identifying the device inside its provider.</param>
     /// <exception cref="ArgumentNullException"><paramref name="provider"/> or <paramref name="hardwareKey"/> is <c>null</c>.</exception>
     /// <exception cref="ArgumentException"><paramref name="provider"/> or <paramref name="hardwareKey"/> is empty, or <paramref name="provider"/> contains ':'.</exception>
@@ -48,7 +48,7 @@ public readonly record struct DeviceId
     {
         ArgumentException.ThrowIfNullOrEmpty(provider);
         ArgumentException.ThrowIfNullOrEmpty(hardwareKey);
-        if (provider.Contains(SEPARATOR)) throw new ArgumentException($"The provider name can't contain '{SEPARATOR}'.", nameof(provider));
+        if (provider.Contains(SEPARATOR)) throw new ArgumentException($"The provider name cannot contain '{SEPARATOR}'.", nameof(provider));
 
         this.Provider = provider;
         this.HardwareKey = hardwareKey;

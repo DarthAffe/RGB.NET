@@ -17,7 +17,7 @@ internal sealed class TestQueue(DeviceUpdateLoop loop) : UpdateQueue<int>(loop)
 }
 
 /// <summary>
-/// A device whose queue sits on a stopped loop, it's never written.
+/// A device whose queue sits on a stopped loop, it is never written.
 /// </summary>
 internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
 {

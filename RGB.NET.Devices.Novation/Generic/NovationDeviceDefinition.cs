@@ -34,7 +34,7 @@ internal sealed record NovationDeviceDefinition(NovationDevices Device, string P
     /// Finds the definition of the device with the specified MIDI port.
     /// </summary>
     /// <param name="portName">The name of the MIDI port.</param>
-    /// <returns>The definition, <c>null</c> if the device isn't supported.</returns>
+    /// <returns>The definition, <c>null</c> if the device is not supported.</returns>
     internal static NovationDeviceDefinition? Find(string portName)
     {
         foreach (NovationDeviceDefinition definition in DEFINITIONS)

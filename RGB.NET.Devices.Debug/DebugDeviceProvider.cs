@@ -15,7 +15,7 @@ namespace RGB.NET.Devices.Debug;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider simulating devices built from layouts. It's meant for tests and as the template of new providers.
+/// Represents a device provider simulating devices built from layouts. It is meant for tests and as the template of new providers.
 /// </summary>
 /// <remarks>
 /// Simulated devices go through the watcher like real hardware, so arriving, departing and returning devices are reconciled the same way.
@@ -95,7 +95,7 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
 
     /// <summary>
     /// Simulates losing the session to the SDK. All devices are disconnected and connecting fails until <see cref="SimulateSessionRestored"/> is called.
-    /// If it's called before the start, the provider starts as unavailable.
+    /// If it is called before the start, the provider starts as unavailable.
     /// </summary>
     public void SimulateSessionLost()
     {
@@ -124,13 +124,13 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     public void FailNextWrites(DeviceId id, int count, UpdateResult result = UpdateResult.Retry)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(count);
-        if (result == UpdateResult.Ok) throw new ArgumentException("A failed write can't be Ok.", nameof(result));
+        if (result == UpdateResult.Ok) throw new ArgumentException("A failed write cannot be Ok.", nameof(result));
 
         GetState(id).FailNextWrites(count, result);
     }
 
     /// <summary>
-    /// Gets the LEDs written to the specified device in the order they were written. Failed writes aren't recorded.
+    /// Gets the LEDs written to the specified device in the order they were written. Failed writes are not recorded.
     /// </summary>
     /// <param name="id">The id of the device.</param>
     /// <returns>The written LEDs. Empty if nothing was written or <see cref="DebugProviderOptions.RecordWrites"/> is off.</returns>

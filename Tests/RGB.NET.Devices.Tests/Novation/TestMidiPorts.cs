@@ -43,7 +43,7 @@ internal sealed class TestMidiPorts : IMidiOutputPorts
     public IMidiOutput Open(int index, string name)
     {
         TestMidiPort[] ports = GetPluggedIn();
-        if ((index >= ports.Length) || (ports[index].Name != name)) throw new RGBDeviceException($"The MIDI port '{name}' isn't at index {index} anymore.");
+        if ((index >= ports.Length) || (ports[index].Name != name)) throw new RGBDeviceException($"The MIDI port '{name}' is not at index {index} anymore.");
 
         return ports[index].Open();
     }
@@ -105,7 +105,7 @@ internal sealed class TestMidiPort(string name, string interfacePath)
     {
         lock (_lock)
         {
-            if (IsUsed || (_openOutputs > 0)) throw new RGBDeviceException($"The MIDI port '{Name}' couldn't be opened: The specified device is already in use.");
+            if (IsUsed || (_openOutputs > 0)) throw new RGBDeviceException($"The MIDI port '{Name}' could not be opened: The specified device is already in use.");
 
             _openOutputs++;
             OpenCount++;

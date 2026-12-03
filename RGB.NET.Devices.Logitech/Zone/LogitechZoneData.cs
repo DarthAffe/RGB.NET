@@ -10,7 +10,7 @@ namespace RGB.NET.Devices.Logitech;
 /// <param name="LedMapping">The mapping of the leds to the zones of the SDK.</param>
 /// <param name="ZoneType">The device type the SDK addresses the zones with.</param>
 /// <param name="Zones">The number of zones of the device.</param>
-/// <param name="ZoneOffset">The first zone of the device, the zones before it aren't used.</param>
+/// <param name="ZoneOffset">The first zone of the device, the zones before it are not used.</param>
 public sealed record LogitechZoneData(LedMapping<int> LedMapping, LogitechDeviceType ZoneType, int Zones, int ZoneOffset = 0) : LogitechDeviceData
 {
     #region Methods

@@ -88,7 +88,7 @@ public class ColorSpanExtensionsTest
         for (int i = 0; i <= byte.MaxValue; i++)
         {
             Core.Color color = Core.Color.FromArgb((byte)i, (byte)(255 - i), (byte)(i / 2), (byte)((i * 7) % 256));
-            Assert.AreEqual(color, Core.Color.FromColor(color.ToColorBGRA()), $"{color} doesn't round-trip");
+            Assert.AreEqual(color, Core.Color.FromColor(color.ToColorBGRA()), $"{color} does not round-trip");
         }
     }
 

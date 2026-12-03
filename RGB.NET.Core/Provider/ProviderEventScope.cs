@@ -37,7 +37,7 @@ internal static class ProviderEventScope
     /// <summary>
     /// Throws if the current thread is raising an event of a provider or one of its devices.
     /// </summary>
-    /// <param name="operation">What can't be done, used in the message, e.g. "The surface can't be disposed".</param>
+    /// <param name="operation">What cannot be done, used in the message, e.g. "The surface cannot be disposed".</param>
     /// <param name="asyncMethod">The name of the method to await instead.</param>
     /// <exception cref="InvalidOperationException">The current thread is raising an event of a provider or one of its devices.</exception>
     public static void ThrowIfActive(string operation, string asyncMethod)

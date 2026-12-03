@@ -105,7 +105,7 @@ public class DependencyTest
     public void ProvidersReferenceCore()
     {
         foreach (string provider in GetProviders())
-            Assert.Contains(CORE, GetReferences(provider), $"{provider} doesn't reference {CORE}");
+            Assert.Contains(CORE, GetReferences(provider), $"{provider} does not reference {CORE}");
     }
 
     [TestMethod]
@@ -121,7 +121,7 @@ public class DependencyTest
     {
         string[] missing = [.. PACKAGE_REFERENCES.Keys.Except(GetRGBNETAssemblies())];
 
-        Assert.IsEmpty(missing, $"The test project doesn't reference {string.Join(", ", missing)}");
+        Assert.IsEmpty(missing, $"The test project does not reference {string.Join(", ", missing)}");
     }
 
     #endregion

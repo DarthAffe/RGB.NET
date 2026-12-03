@@ -11,7 +11,7 @@ using RGB.NET.Devices.PicoPi.Protocol;
 namespace RGB.NET.Devices.PicoPi;
 
 /// <summary>
-/// Represents the connection the channels of a Pico are written through. It's opened by the first channel using it and closed with the last one.
+/// Represents the connection the channels of a Pico are written through. It is opened by the first channel using it and closed with the last one.
 /// </summary>
 /// <remarks>
 /// Every snapshot of the watcher creates a new connection, so devices created or rebound after a replug never use a stream from before it.
@@ -60,7 +60,7 @@ internal sealed class PicoPiConnection
     internal PicoPiBoard Board { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the colors are sent through the bulk-interface. It's set when the connection is opened.
+    /// Gets a value indicating whether the colors are sent through the bulk-interface. It is set when the connection is opened.
     /// </summary>
     internal bool UsesBulk { get; private set; }
 
@@ -139,7 +139,7 @@ internal sealed class PicoPiConnection
             }
             catch (Exception ex)
             {
-                throw new RGBDeviceException("The bulk-interface of the Pico can't be opened. Make sure it runs firmware v2 and libusb is available.", ex);
+                throw new RGBDeviceException("The bulk-interface of the Pico cannot be opened. Make sure it runs firmware v2 and libusb is available.", ex);
             }
         }
 
@@ -148,9 +148,9 @@ internal sealed class PicoPiConnection
     }
 
     /// <summary>
-    /// Adds a user to the connection and opens it if it's the first one.
+    /// Adds a user to the connection and opens it if it is the first one.
     /// </summary>
-    /// <exception cref="RGBDeviceException">The bulk-interface is required, but can't be opened.</exception>
+    /// <exception cref="RGBDeviceException">The bulk-interface is required, but cannot be opened.</exception>
     internal void Acquire()
     {
         lock (_lock)

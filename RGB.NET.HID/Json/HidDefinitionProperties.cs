@@ -9,7 +9,7 @@ namespace RGB.NET.HID;
 /// Represents the provider-specific properties of a device in a JSON definitions file. They are everything besides the vendor id, product id, type and model.
 /// </summary>
 /// <remarks>
-/// Every property has to be read by the provider, a property it doesn't read is an error. That way a typo doesn't silently fall back to a default.
+/// Every property has to be read by the provider, a property it does not read is an error. That way a typo does not silently fall back to a default.
 /// Errors thrown by the getters contain the line and position of the property.
 /// </remarks>
 public sealed class HidDefinitionProperties
@@ -47,7 +47,7 @@ public sealed class HidDefinitionProperties
     /// </summary>
     /// <param name="name">The name of the property.</param>
     /// <returns>The value.</returns>
-    /// <exception cref="HidDefinitionException">The property is missing or isn't a string.</exception>
+    /// <exception cref="HidDefinitionException">The property is missing or is not a string.</exception>
     public string GetString(string name)
     {
         Property property = Get(name);
@@ -57,11 +57,11 @@ public sealed class HidDefinitionProperties
     }
 
     /// <summary>
-    /// Gets the specified integer property. It's either a number or a hex string like "0x1F".
+    /// Gets the specified integer property. It is either a number or a hex string like "0x1F".
     /// </summary>
     /// <param name="name">The name of the property.</param>
     /// <returns>The value.</returns>
-    /// <exception cref="HidDefinitionException">The property is missing or isn't an integer.</exception>
+    /// <exception cref="HidDefinitionException">The property is missing or is not an integer.</exception>
     public int GetInt32(string name)
     {
         Property property = Get(name);
@@ -72,28 +72,28 @@ public sealed class HidDefinitionProperties
     }
 
     /// <summary>
-    /// Gets the specified integer property or the default value if the device doesn't have it. It's either a number or a hex string like "0x1F".
+    /// Gets the specified integer property or the default value if the device does not have it. It is either a number or a hex string like "0x1F".
     /// </summary>
     /// <param name="name">The name of the property.</param>
     /// <param name="defaultValue">The value used if the property is missing.</param>
     /// <returns>The value.</returns>
-    /// <exception cref="HidDefinitionException">The property isn't an integer.</exception>
+    /// <exception cref="HidDefinitionException">The property is not an integer.</exception>
     public int GetInt32(string name, int defaultValue) => Contains(name) ? GetInt32(name) : defaultValue;
 
     /// <summary>
-    /// Gets the specified enum property. The value is the name of a member of the enum, numbers and combined flags aren't allowed.
+    /// Gets the specified enum property. The value is the name of a member of the enum, numbers and combined flags are not allowed.
     /// </summary>
     /// <typeparam name="TEnum">The type of the enum.</typeparam>
     /// <param name="name">The name of the property.</param>
     /// <returns>The value.</returns>
-    /// <exception cref="HidDefinitionException">The property is missing or isn't the name of a member of the enum.</exception>
+    /// <exception cref="HidDefinitionException">The property is missing or is not the name of a member of the enum.</exception>
     public TEnum GetEnum<TEnum>(string name)
         where TEnum : struct, Enum
     {
         string text = GetString(name);
         if (HidDeviceDefinitionsReader.TryParseEnum(text, out TEnum value)) return value;
 
-        throw _reader.CreateError($"'{text}' isn't a valid value of '{name}'. Valid values are: {string.Join(", ", Enum.GetNames<TEnum>())}.", _properties[name].ValueOffset);
+        throw _reader.CreateError($"'{text}' is not a valid value of '{name}'. Valid values are: {string.Join(", ", Enum.GetNames<TEnum>())}.", _properties[name].ValueOffset);
     }
 
     /// <summary>
@@ -103,7 +103,7 @@ public sealed class HidDefinitionProperties
     /// <param name="name">The name of the property.</param>
     /// <param name="namedValues">The values by their names.</param>
     /// <returns>The value.</returns>
-    /// <exception cref="HidDefinitionException">The property is missing or doesn't name one of the values.</exception>
+    /// <exception cref="HidDefinitionException">The property is missing or does not name one of the values.</exception>
     public T GetValue<T>(string name, IReadOnlyDictionary<string, T> namedValues)
     {
         ArgumentNullException.ThrowIfNull(namedValues);
@@ -111,12 +111,12 @@ public sealed class HidDefinitionProperties
         string text = GetString(name);
         if (namedValues.TryGetValue(text, out T? value)) return value;
 
-        throw _reader.CreateError($"'{text}' isn't a known value of '{name}'. Known values are: {string.Join(", ", namedValues.Keys.Order(StringComparer.Ordinal))}.",
+        throw _reader.CreateError($"'{text}' is not a known value of '{name}'. Known values are: {string.Join(", ", namedValues.Keys.Order(StringComparer.Ordinal))}.",
                                   _properties[name].ValueOffset);
     }
 
     /// <summary>
-    /// Creates an error at the specified property, for example if it doesn't fit to another one. If the device doesn't have it, the error is at the device.
+    /// Creates an error at the specified property, for example if it does not fit to another one. If the device does not have it, the error is at the device.
     /// </summary>
     /// <param name="name">The name of the property.</param>
     /// <param name="message">The description of the error.</param>
@@ -130,7 +130,7 @@ public sealed class HidDefinitionProperties
     }
 
     /// <summary>
-    /// Throws if a property wasn't read by the provider.
+    /// Throws if a property was not read by the provider.
     /// </summary>
     internal void ThrowIfNotRead()
     {
@@ -151,7 +151,7 @@ public sealed class HidDefinitionProperties
     #endregion
 
     /// <summary>
-    /// Represents a property as it's written in the file.
+    /// Represents a property as it is written in the file.
     /// </summary>
     /// <param name="name">The name of the property.</param>
     /// <param name="nameOffset">The byte offset of the name.</param>

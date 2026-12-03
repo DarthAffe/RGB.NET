@@ -112,7 +112,7 @@ internal sealed class AsusUpdateQueue : UpdateQueue<AsusLedKey>
 
         public static Target Create(AsusDeviceDescriptor descriptor)
         {
-            IAuraSyncDevice device = descriptor.Device ?? throw new InvalidOperationException("The descriptor isn't backed by a device of the ASUS SDK.");
+            IAuraSyncDevice device = descriptor.Device ?? throw new InvalidOperationException("The descriptor is not backed by a device of the ASUS SDK.");
             IAuraRgbLightCollection lights = device.get_Lights();
             IAuraSyncKeyboard? keyboard = null;
 

@@ -7,7 +7,7 @@ namespace RGB.NET.Devices.Tests.PicoPi;
 
 /// <summary>
 /// A Pico running firmware v2, its firmware is the protocol core of the Pico. It answers on its HID-interface and records the colors it shows.
-/// It restarts with all LEDs black when it's plugged in again.
+/// It restarts with all LEDs black when it is plugged in again.
 /// </summary>
 internal sealed class TestPico : ScriptedHidDevice, IDisposable
 {
@@ -29,7 +29,7 @@ internal sealed class TestPico : ScriptedHidDevice, IDisposable
     private bool _breaksNextSet;
 
     /// <summary>
-    /// Gets or sets the LED count and pin of every channel, as configured on the Pico. It's used when the Pico restarts.
+    /// Gets or sets the LED count and pin of every channel, as configured on the Pico. It is used when the Pico restarts.
     /// </summary>
     public (int ledCount, int pin)[] Channels
     {
@@ -38,7 +38,7 @@ internal sealed class TestPico : ScriptedHidDevice, IDisposable
     }
 
     /// <summary>
-    /// Gets or sets a value indicating whether a color of the next SET arrives broken, so its CRC doesn't fit.
+    /// Gets or sets a value indicating whether a color of the next SET arrives broken, so its CRC does not fit.
     /// </summary>
     public bool BreaksNextSet
     {

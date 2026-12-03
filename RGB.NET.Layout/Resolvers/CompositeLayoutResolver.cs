@@ -31,7 +31,7 @@ public sealed class CompositeLayoutResolver : ILayoutResolver
     public CompositeLayoutResolver(params ILayoutResolver[] resolvers)
     {
         ArgumentNullException.ThrowIfNull(resolvers);
-        if (Array.IndexOf(resolvers, null) >= 0) throw new ArgumentException("The resolvers can't contain null.", nameof(resolvers));
+        if (Array.IndexOf(resolvers, null) >= 0) throw new ArgumentException("The resolvers cannot contain null.", nameof(resolvers));
 
         this.Resolvers = [.. resolvers];
     }

@@ -9,7 +9,7 @@ namespace RGB.NET.Core.Provider;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a watcher that enumerates the devices in a fixed interval. It's meant for SDKs that don't report changes.
+/// Represents a watcher that enumerates the devices in a fixed interval. It is meant for SDKs that do not report changes.
 /// </summary>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
 public sealed class PollingWatcher<TDescriptor> : DeviceWatcher<TDescriptor>

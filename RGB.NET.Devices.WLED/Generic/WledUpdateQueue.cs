@@ -13,7 +13,7 @@ namespace RGB.NET.Devices.WLED;
 /// Represents the update-queue sending the LEDs of a WLED-device as DDP packets.
 /// </summary>
 /// <remarks>
-/// A frame is split into packets of up to 480 LEDs. The last one has the push flag, so WLED shows the frame once it's complete.
+/// A frame is split into packets of up to 480 LEDs. The last one has the push flag, so WLED shows the frame once it is complete.
 /// </remarks>
 [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The queue is disposed by its device, the socket is released in OnDisposed.")]
 internal sealed class WledUpdateQueue : UpdateQueue<int>

@@ -20,7 +20,7 @@ public abstract class Decoratable<T> : AbstractBindable, IDecoratable<T>
 
     /// <inheritdoc />
     /// <remarks>
-    /// It's sorted by <see cref="IDecorator.Order"/>. If an order changed it's re-sorted the next time it's read.
+    /// It is sorted by <see cref="IDecorator.Order"/>. If an order changed it is re-sorted the next time it is read.
     /// </remarks>
     public ImmutableArray<T> Decorators
     {

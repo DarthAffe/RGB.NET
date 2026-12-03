@@ -20,7 +20,7 @@ internal sealed class SerialFirmwareTransport : FirmwareTransport
     /// <summary>
     /// Initializes a new instance of the <see cref="SerialFirmwareTransport"/> class.
     /// </summary>
-    /// <param name="connection">The open connection, its timeouts bound the reads and writes. It's owned by the transport.</param>
+    /// <param name="connection">The open connection, its timeouts bound the reads and writes. It is owned by the transport.</param>
     internal SerialFirmwareTransport(ISerialConnection connection)
     {
         this._connection = connection;

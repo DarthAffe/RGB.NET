@@ -34,7 +34,7 @@ internal sealed unsafe class FakeAuraSdk : NativeFake
     public bool IsControlled => _isControlled() != 0;
 
     /// <summary>
-    /// Gets the number of applies while the SDK didn't have the control.
+    /// Gets the number of applies while the SDK did not have the control.
     /// </summary>
     public int UncontrolledApplies => _getUncontrolledApplies();
 
@@ -64,7 +64,7 @@ internal sealed unsafe class FakeAuraSdk : NativeFake
         Reset();
 
         int result = _register();
-        if (result < 0) Assert.Inconclusive($"The fake of the Aura SDK couldn't be registered (0x{result:X8}).");
+        if (result < 0) Assert.Inconclusive($"The fake of the Aura SDK could not be registered (0x{result:X8}).");
     }
 
     #endregion
