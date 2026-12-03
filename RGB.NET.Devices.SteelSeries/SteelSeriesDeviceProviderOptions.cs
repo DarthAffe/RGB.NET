@@ -19,6 +19,7 @@ public sealed class SteelSeriesDeviceProviderOptions : RGBDeviceProviderOptions
     /// </summary>
     /// <example>
     /// <code>
+    /// options.DeviceDefinitions = SteelSeriesDeviceDefinitions.Default.With(SteelSeriesDeviceDefinitions.Load("my-devices.json"));
     /// options.DeviceDefinitions = SteelSeriesDeviceDefinitions.Default.With([new(SteelSeriesDeviceDefinitions.VENDOR_ID, 0x1234, RGBDeviceType.Mouse, "New Mouse", new(LedMappings.MouseThreeZone, SteelSeriesDeviceType.ThreeZone))]);
     /// </code>
     /// </example>

@@ -12,6 +12,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Generic\SteelSeriesDeviceDefinitions.json" LogicalName="RGB.NET.Devices.SteelSeries.SteelSeriesDeviceDefinitions.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="RGB.NET.Devices.Tests" />
   </ItemGroup>
 </Project>

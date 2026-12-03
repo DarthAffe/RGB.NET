@@ -8,18 +8,29 @@ await surface.AddProviderAsync(new SteelSeriesDeviceProvider());
 ```
 
 Since the Steel Series SDK does not provide device information, devices are found by their HID-definitions.  
-You can add detection for additional devices by adding definitions for them:
+You can add detection for additional devices by adding definitions for them.  
+The definitions are JSON files, the known devices are embedded into the provider. Additional ones are loaded from a file of your own:
+
+```json
+{
+  "vendorId": "0x1038",
+  "devices": [
+    { "productId": "0x1234", "type": "Mouse", "model": "New Mouse", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" }
+  ]
+}
+```
 
 ```csharp
-SteelSeriesDeviceProviderOptions options = new()
-{
-    DeviceDefinitions = SteelSeriesDeviceDefinitions.Default.With(
-    [
-        new(SteelSeriesDeviceDefinitions.VENDOR_ID, 0x1234, RGBDeviceType.Mouse, "New Mouse", new(LedMappings.MouseThreeZone, SteelSeriesDeviceType.ThreeZone))
-    ])
-};
+SteelSeriesDeviceProviderOptions options = new() { DeviceDefinitions = SteelSeriesDeviceDefinitions.Default.With(SteelSeriesDeviceDefinitions.Load("my-devices.json")) };
 
 await surface.AddProviderAsync(new SteelSeriesDeviceProvider(options));
+```
+
+`ledMapping` is the name of one of the `LedMappings`, `deviceType` is the `SteelSeriesDeviceType` the GameSense API addresses the device with.  
+Invalid files throw a `HidDefinitionException` with the line and position of the problem. Definitions can also be added in code:
+
+```csharp
+SteelSeriesDeviceDefinitions.Default.With([new(SteelSeriesDeviceDefinitions.VENDOR_ID, 0x1234, RGBDeviceType.Mouse, "New Mouse", new(LedMappings.MouseThreeZone, SteelSeriesDeviceType.ThreeZone))]);
 ```
 
 The SDK can't control multiple devices of the same `SteelSeriesDeviceType` separately, so only the first device of each type is loaded.
