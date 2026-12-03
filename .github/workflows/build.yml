@@ -40,13 +40,6 @@ jobs:
         name: RGB.NET-NET10
         path: bin/net10.0/RGB.NET.*.dll
         if-no-files-found: error
-    - name: Upload a Build Artifact NET11
-      if: ${{ inputs.pack }}
-      uses: actions/upload-artifact@v7
-      with:
-        name: RGB.NET-NET11
-        path: bin/net11.0/RGB.NET.*.dll
-        if-no-files-found: error
     - name: Upload Nuget Build Artifact
       if: ${{ inputs.pack }}
       uses: actions/upload-artifact@v7
