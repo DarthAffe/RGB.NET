@@ -3,7 +3,6 @@ using System.Linq;
 using System.Net;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
-using RGB.NET.Devices.WLED.API;
 
 namespace RGB.NET.Devices.WLED;
 

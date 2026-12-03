@@ -67,8 +67,6 @@ internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>
 
     #endregion
 
-    #region Types
-
     internal sealed class Info : IRGBDeviceInfo
     {
         public RGBDeviceType DeviceType => RGBDeviceType.Unknown;
@@ -114,6 +112,4 @@ internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>
     {
         protected override UpdateResult Update(in UpdateBatch<int> batch) => UpdateResult.Ok;
     }
-
-    #endregion
 }

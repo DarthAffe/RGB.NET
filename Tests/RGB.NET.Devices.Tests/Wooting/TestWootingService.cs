@@ -151,9 +151,5 @@ internal sealed class TestWootingService : IAsyncDisposable
 
     #endregion
 
-    #region Types
-
     public sealed record Call(string Method, ulong Id, byte[] Colors);
-
-    #endregion
 }

@@ -116,8 +116,6 @@ public class MetricsBenchmark
 
     #endregion
 
-    #region Types
-
     private sealed class AlternatingRenderer : ISurfaceRenderer
     {
         private static readonly Color COLOR_A = Color.FromRgb(255, 0, 0);
@@ -132,6 +130,4 @@ public class MetricsBenchmark
                 context.GetColors(device).Fill(color);
         }
     }
-
-    #endregion
 }

@@ -173,8 +173,6 @@ public readonly record struct Rectangle(Point Location, Size Size)
 
     #endregion
 
-    #region Bounds
-
     private struct Bounds()
     {
         private bool _hasPoint;
@@ -204,6 +202,4 @@ public readonly record struct Rectangle(Point Location, Size Size)
         public readonly (Point location, Size size) ToBounds()
             => _hasPoint ? InitializeFromPoints(new Point(_left, _top), new Point(_right, _bottom)) : InitializeFromPoints(new Point(0, 0), new Point(0, 0));
     }
-
-    #endregion
 }

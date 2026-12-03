@@ -683,8 +683,6 @@ public class RGBDeviceProviderTest
 
     #endregion
 
-    #region Types
-
     private sealed class NamedProvider(string name) : RGBDeviceProvider<RGBDeviceProviderOptions, TestDescriptor>(name, new RGBDeviceProviderOptions())
     {
         protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
@@ -701,6 +699,4 @@ public class RGBDeviceProviderTest
         protected override IDeviceWatcher<TestDescriptor> CreateWatcher() => new ChannelWatcher<TestDescriptor>(_ => ValueTask.FromResult(ImmutableArray<TestDescriptor>.Empty));
         protected override RGBDevice CreateDevice(TestDescriptor descriptor) => throw new NotSupportedException();
     }
-
-    #endregion
 }

@@ -208,14 +208,10 @@ internal sealed class OpenRGBBinding
 
     #endregion
 
-    #region Types
-
     /// <summary>
     /// Represents the controller of a device and the index of the first LED of the device in it.
     /// </summary>
     /// <param name="Controller">The controller.</param>
     /// <param name="LedOffset">The index of the first LED of the device in the controller.</param>
     public sealed record Target(OpenRGBController Controller, int LedOffset);
-
-    #endregion
 }

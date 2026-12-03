@@ -171,8 +171,6 @@ public class NativeSdkDeviceProviderTest
 
     #endregion
 
-    #region Types
-
     private sealed class TestNativeProvider(NativeSdkProviderOptions options, NativeLibraryCandidates candidates, string export)
         : NativeSdkDeviceProvider<NativeSdkProviderOptions, TestDescriptor>("Test", options)
     {
@@ -215,6 +213,4 @@ public class NativeSdkDeviceProviderTest
 
         public void LoseSession() => ReportSessionLost();
     }
-
-    #endregion
 }

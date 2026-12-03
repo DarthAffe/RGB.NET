@@ -61,14 +61,10 @@ internal sealed class DynamicLightingBinding(int handle)
 
     #endregion
 
-    #region Types
-
     /// <summary>
     /// Represents a claimed device.
     /// </summary>
     /// <param name="Client">The session that claimed it.</param>
     /// <param name="Handle">The handle of the device in the session.</param>
     public sealed record Target(ProxyClient Client, int Handle);
-
-    #endregion
 }

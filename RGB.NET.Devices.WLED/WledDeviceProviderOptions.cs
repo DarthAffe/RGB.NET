@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Threading;
 using RGB.NET.Core;
-using RGB.NET.Devices.WLED.API;
 
 namespace RGB.NET.Devices.WLED;
 

@@ -257,8 +257,6 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
 
     #endregion
 
-    #region Types
-
     public sealed record Packet(uint DeviceIndex, uint Command, byte[] Data)
     {
         public byte[] GetColor(int led) => Data.AsSpan(6 + (led * 4), 4).ToArray();
@@ -268,8 +266,6 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     {
         public SemaphoreSlim WriteLock { get; } = new(1, 1);
     }
-
-    #endregion
 }
 
 /// <summary>

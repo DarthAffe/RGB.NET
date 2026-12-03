@@ -200,8 +200,6 @@ internal static class FirmwareProtocol
 
     #endregion
 
-    #region Types
-
     private ref struct Reader(ReadOnlySpan<byte> data)
     {
         private readonly ReadOnlySpan<byte> _data = data;
@@ -222,8 +220,6 @@ internal static class FirmwareProtocol
 
         public ushort ReadUInt16() => BinaryPrimitives.ReadUInt16LittleEndian(Read(2));
     }
-
-    #endregion
 }
 
 /// <summary>

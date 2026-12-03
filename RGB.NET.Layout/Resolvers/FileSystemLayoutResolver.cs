@@ -142,9 +142,5 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
 
     #endregion
 
-    #region Data
-
     private sealed record CacheEntry(DateTime LastWriteTime, DeviceLayout? Layout);
-
-    #endregion
 }

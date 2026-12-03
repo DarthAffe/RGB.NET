@@ -128,8 +128,6 @@ internal sealed record OpenRGBControllerData(int Type, string Name, string Vendo
 
     #endregion
 
-    #region Types
-
     private ref struct Reader(ReadOnlySpan<byte> data)
     {
         private readonly ReadOnlySpan<byte> _data = data;
@@ -173,8 +171,6 @@ internal sealed record OpenRGBControllerData(int Type, string Name, string Vendo
             return Encoding.UTF8.GetString(end >= 0 ? value[..end] : value);
         }
     }
-
-    #endregion
 }
 
 /// <summary>

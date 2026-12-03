@@ -150,8 +150,6 @@ public class DeviceProviderExtensionsTest
 
     #endregion
 
-    #region Types
-
     /// <summary>
     /// Like a blocked UI thread: posted continuations never run.
     /// </summary>
@@ -159,6 +157,4 @@ public class DeviceProviderExtensionsTest
     {
         public override void Post(SendOrPostCallback d, object state) { }
     }
-
-    #endregion
 }

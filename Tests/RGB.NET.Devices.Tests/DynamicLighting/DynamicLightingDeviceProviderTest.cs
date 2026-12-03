@@ -604,8 +604,6 @@ public class DynamicLightingDeviceProviderTest
 
     #endregion
 
-    #region Types
-
     private sealed class NullHandler : IProxyClientHandler
     {
         public void OnDeviceAdded(ProxyClient client, ProxyDevice device) { }
@@ -618,6 +616,4 @@ public class DynamicLightingDeviceProviderTest
 
         public void OnClosed(ProxyClient client, Exception reason) { }
     }
-
-    #endregion
 }

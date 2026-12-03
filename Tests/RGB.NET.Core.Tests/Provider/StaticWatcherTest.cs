@@ -105,8 +105,6 @@ public class StaticWatcherTest
 
     #endregion
 
-    #region Types
-
     private sealed class Probe : ConcurrentDictionary<string, bool>
     {
         private int _calls;
@@ -118,6 +116,4 @@ public class StaticWatcherTest
             return ValueTask.FromResult(this[descriptor.Key]);
         }
     }
-
-    #endregion
 }

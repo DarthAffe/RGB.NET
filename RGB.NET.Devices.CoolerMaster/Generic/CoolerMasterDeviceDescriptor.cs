@@ -115,14 +115,10 @@ public sealed record CoolerMasterDeviceDescriptor : DeviceDescriptor
 
     #endregion
 
-    #region Types
-
     /// <summary>
     /// Represents a kind of device the SDK supports.
     /// </summary>
     /// <param name="DeviceType">The type of the device.</param>
     /// <param name="Model">The model of the device.</param>
     private sealed record DeviceKind(RGBDeviceType DeviceType, string Model);
-
-    #endregion
 }

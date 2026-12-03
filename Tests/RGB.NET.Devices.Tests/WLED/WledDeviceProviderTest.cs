@@ -6,7 +6,6 @@ using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Devices.WLED;
-using RGB.NET.Devices.WLED.API;
 
 namespace RGB.NET.Devices.Tests.WLED;
 

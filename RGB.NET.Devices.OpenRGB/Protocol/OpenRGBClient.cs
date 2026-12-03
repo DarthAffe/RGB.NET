@@ -340,14 +340,10 @@ internal sealed class OpenRGBClient : IAsyncDisposable
 
     #endregion
 
-    #region Types
-
     private sealed class PendingRequest(OpenRGBCommand command)
     {
         public OpenRGBCommand Command { get; } = command;
 
         public TaskCompletionSource<byte[]> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
-
-    #endregion
 }

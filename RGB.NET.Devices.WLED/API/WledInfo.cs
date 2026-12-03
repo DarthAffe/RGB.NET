@@ -1,6 +1,6 @@
 ﻿using System.Text.Json.Serialization;
 
-namespace RGB.NET.Devices.WLED.API;
+namespace RGB.NET.Devices.WLED;
 
 /// <summary>
 /// Represents the part of the data returned by the 'info' endpoint of a WLED-device the provider uses.
@@ -41,8 +41,6 @@ internal sealed class WledInfo
 
     #endregion
 
-    #region Types
-
     /// <summary>
     /// Represents the information about the LEDs of a WLED-device.
     /// </summary>
@@ -54,8 +52,6 @@ internal sealed class WledInfo
         [JsonPropertyName("count")]
         public int Count { get; set; }
     }
-
-    #endregion
 }
 
 /// <summary>

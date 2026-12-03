@@ -279,8 +279,6 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
 
     #endregion
 
-    #region Types
-
     private sealed class LayoutBuilder(LedId initialId)
     {
         private readonly HashSet<LedId> _usedIds = [];
@@ -329,8 +327,6 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
 
         public ImmutableArray<OpenRGBLed> Build() => _leds.ToImmutable();
     }
-
-    #endregion
 }
 
 /// <summary>

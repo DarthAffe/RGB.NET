@@ -326,8 +326,6 @@ public class FirmwareProtocolTest
 
     #endregion
 
-    #region Types
-
     /// <summary>
     /// A transport answering with the bytes it is given.
     /// </summary>
@@ -383,6 +381,4 @@ public class FirmwareProtocolTest
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
     }
-
-    #endregion
 }

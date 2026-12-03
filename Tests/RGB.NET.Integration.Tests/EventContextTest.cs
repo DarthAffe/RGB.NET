@@ -90,8 +90,6 @@ public class EventContextTest
 
     #endregion
 
-    #region Types
-
     /// <summary>
     /// A context that collects the posted callbacks until <see cref="RunPending"/> runs them on the calling thread, like a UI dispatcher.
     /// </summary>
@@ -111,6 +109,4 @@ public class EventContextTest
                 item.Callback(item.State);
         }
     }
-
-    #endregion
 }

@@ -118,8 +118,6 @@ public class FrameBenchmark
 
     #endregion
 
-    #region Types
-
     private sealed class SolidRenderer : ISurfaceRenderer
     {
         private static readonly Color COLOR = Color.FromRgb(255, 0, 0);
@@ -147,6 +145,4 @@ public class FrameBenchmark
                 context.GetColors(device).Fill(color);
         }
     }
-
-    #endregion
 }

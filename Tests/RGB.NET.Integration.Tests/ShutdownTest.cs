@@ -119,8 +119,6 @@ public class ShutdownTest
 
     #endregion
 
-    #region Types
-
     private sealed class AlternatingRenderer : ISurfaceRenderer
     {
         public int Order => 0;
@@ -133,6 +131,4 @@ public class ShutdownTest
                 context.GetColors(device).Fill(color);
         }
     }
-
-    #endregion
 }

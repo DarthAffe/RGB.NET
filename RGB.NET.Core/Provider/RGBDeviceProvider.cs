@@ -1263,8 +1263,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     #endregion
 
-    #region Types
-
     private sealed class DeviceEntry(RGBDevice device, TDescriptor descriptor)
     {
         public RGBDevice Device { get; } = device;
@@ -1304,6 +1302,4 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private sealed record WriteFailedItem(RGBDevice Device, UpdateResult Result) : ReconcileItem;
 
     private sealed record RemoveDueItem(DeviceEntry Entry, int Generation) : ReconcileItem;
-
-    #endregion
 }

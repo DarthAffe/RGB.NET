@@ -111,9 +111,5 @@ internal sealed class WootingGrpcUpdateQueue : UpdateQueue<int>
 
     #endregion
 
-    #region Types
-
     private sealed record Binding(ulong ServiceId, int Session);
-
-    #endregion
 }

@@ -46,8 +46,6 @@ public class ProxyClientTest
 
     #endregion
 
-    #region Types
-
     private sealed class Handler : IProxyClientHandler
     {
         public TaskCompletionSource<Exception> Closed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -62,6 +60,4 @@ public class ProxyClientTest
 
         public void OnClosed(ProxyClient client, Exception reason) => Closed.TrySetResult(reason);
     }
-
-    #endregion
 }

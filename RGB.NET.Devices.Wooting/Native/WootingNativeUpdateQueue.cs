@@ -81,9 +81,5 @@ internal sealed class WootingNativeUpdateQueue : UpdateQueue<int>
 
     #endregion
 
-    #region Types
-
     private sealed record Binding(byte DeviceIndex, int Session);
-
-    #endregion
 }

@@ -408,14 +408,10 @@ internal sealed class ProxyClient : IAsyncDisposable
 
     #endregion
 
-    #region Types
-
     private sealed class PendingRequest(string replyType)
     {
         public string ReplyType { get; } = replyType;
 
         public TaskCompletionSource<ProxyMessage> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
-
-    #endregion
 }

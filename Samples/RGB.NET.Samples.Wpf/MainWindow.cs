@@ -167,8 +167,6 @@ internal sealed class MainWindow : Window
 
     #endregion
 
-    #region Types
-
     private sealed record ProviderRow(IRGBDeviceProvider Provider, ProviderState State)
     {
         public string Name => Provider.Name;
@@ -180,6 +178,4 @@ internal sealed class MainWindow : Window
         public RGBDeviceType Type => Device.DeviceInfo.DeviceType;
         public int LedCount => Device.Leds.Count;
     }
-
-    #endregion
 }

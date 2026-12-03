@@ -317,8 +317,6 @@ internal sealed class DeviceLayoutReader
 
     #endregion
 
-    #region Data
-
     private readonly record struct LayoutValue(string Text, int Line, int Position);
 
     private sealed class LedData(string id, int line, int position)
@@ -331,6 +329,4 @@ internal sealed class DeviceLayoutReader
         public LayoutValue Height { get; set; } = new(LayoutValues.DEFAULT_SIZE, line, position);
         public XElement? CustomData { get; set; }
     }
-
-    #endregion
 }

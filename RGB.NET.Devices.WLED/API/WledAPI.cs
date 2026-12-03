@@ -5,7 +5,7 @@ using System.Net.Http.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace RGB.NET.Devices.WLED.API;
+namespace RGB.NET.Devices.WLED;
 
 /// <summary>
 /// Represents the part of the WLED-JSON-API the provider uses.

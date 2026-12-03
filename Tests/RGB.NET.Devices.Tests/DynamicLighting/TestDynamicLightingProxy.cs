@@ -424,8 +424,6 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
 
     #endregion
 
-    #region Types
-
     private sealed class Session(NamedPipeServerStream pipe)
     {
         private readonly SemaphoreSlim _writeLock = new(1, 1);
@@ -464,8 +462,6 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
 
         public bool IsAvailable { get; set; } = true;
     }
-
-    #endregion
 }
 
 /// <summary>

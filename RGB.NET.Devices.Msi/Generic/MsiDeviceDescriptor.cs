@@ -116,8 +116,6 @@ public sealed record MsiDeviceDescriptor : DeviceDescriptor
 
     #endregion
 
-    #region Types
-
     /// <summary>
     /// Represents a kind of device the SDK reports.
     /// </summary>
@@ -126,6 +124,4 @@ public sealed record MsiDeviceDescriptor : DeviceDescriptor
     /// <param name="FirstLed">The id of the first LED.</param>
     /// <param name="LedSize">The size of a single LED.</param>
     internal sealed record DeviceKind(RGBDeviceType DeviceType, string Model, LedId FirstLed, Size LedSize);
-
-    #endregion
 }

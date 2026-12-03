@@ -15,8 +15,6 @@ public abstract record DeviceEvent<TDescriptor>
 
     #endregion
 
-    #region Types
-
     /// <inheritdoc />
     /// <summary>
     /// Represents a device that was found.
@@ -40,6 +38,4 @@ public abstract record DeviceEvent<TDescriptor>
     /// </remarks>
     /// <param name="Present">The descriptions of all present devices.</param>
     public sealed record Snapshot(ImmutableArray<TDescriptor> Present) : DeviceEvent<TDescriptor>;
-
-    #endregion
 }

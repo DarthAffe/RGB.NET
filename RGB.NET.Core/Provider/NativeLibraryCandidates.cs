@@ -81,9 +81,5 @@ public sealed class NativeLibraryCandidates
 
     #endregion
 
-    #region Types
-
     private readonly record struct Candidate(OSPlatform? Platform, Architecture? Architecture, string Path);
-
-    #endregion
 }

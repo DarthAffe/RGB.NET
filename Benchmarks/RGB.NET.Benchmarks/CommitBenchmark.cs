@@ -67,12 +67,8 @@ public class CommitBenchmark
 
     #endregion
 
-    #region Types
-
     private sealed class HalfBrightness : IColorCorrection
     {
         public void Apply(Span<Color> colors) => colors.Multiply(0.5f);
     }
-
-    #endregion
 }
