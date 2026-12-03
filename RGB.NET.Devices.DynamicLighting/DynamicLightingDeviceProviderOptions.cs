@@ -6,6 +6,7 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Devices.DynamicLighting;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="DynamicLightingDeviceProvider"/>.
 /// </summary>

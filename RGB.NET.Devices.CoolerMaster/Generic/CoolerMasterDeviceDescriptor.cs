@@ -6,6 +6,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.CoolerMaster;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a Cooler Master-device.
 /// </summary>

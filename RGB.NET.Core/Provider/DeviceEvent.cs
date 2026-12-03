@@ -17,18 +17,21 @@ public abstract record DeviceEvent<TDescriptor>
 
     #region Types
 
+    /// <inheritdoc />
     /// <summary>
     /// Represents a device that was found.
     /// </summary>
     /// <param name="Descriptor">The description of the device.</param>
     public sealed record Arrived(TDescriptor Descriptor) : DeviceEvent<TDescriptor>;
 
+    /// <inheritdoc />
     /// <summary>
     /// Represents a device that is gone.
     /// </summary>
     /// <param name="Id">The id of the device.</param>
     public sealed record Departed(DeviceId Id) : DeviceEvent<TDescriptor>;
 
+    /// <inheritdoc />
     /// <summary>
     /// Represents the full list of present devices. Known devices that are missing in it are gone.
     /// </summary>

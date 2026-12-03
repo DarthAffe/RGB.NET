@@ -36,7 +36,7 @@ public sealed class HidDefinitionProperties
     #region Methods
 
     /// <summary>
-    /// Checks if the device has the specified property.
+    /// Checks whether the device has the specified property.
     /// </summary>
     /// <param name="name">The name of the property.</param>
     /// <returns><c>true</c> if the property exists; otherwise, <c>false</c>.</returns>

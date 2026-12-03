@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace RGB.NET.Core;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents an update trigger that requests an update every time <see cref="Request"/> is called.
 /// </summary>

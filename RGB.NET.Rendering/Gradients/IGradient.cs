@@ -5,6 +5,7 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Rendering;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a basic gradient.
 /// </summary>

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 
 namespace RGB.NET.Core.Provider;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the base of a watcher. It handles the disposal and the cancellation of the enumerations.
 /// </summary>

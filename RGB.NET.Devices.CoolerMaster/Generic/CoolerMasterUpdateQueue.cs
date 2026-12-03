@@ -4,6 +4,7 @@ using RGB.NET.Devices.CoolerMaster.Native;
 
 namespace RGB.NET.Devices.CoolerMaster;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue performing updates for cooler master devices.
 /// </summary>

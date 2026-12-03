@@ -1,5 +1,6 @@
 ﻿namespace RGB.NET.Devices.Wooting;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the device information of a Wooting keypad.
 /// </summary>

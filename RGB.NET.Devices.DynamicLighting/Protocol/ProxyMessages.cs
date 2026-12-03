@@ -103,6 +103,7 @@ internal class ProxyDevice
     #endregion
 }
 
+/// <inheritdoc />
 /// <summary>
 /// Represents any message the proxy sends. The fields of the type it has are set, the others keep their defaults.
 /// </summary>

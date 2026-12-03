@@ -6,6 +6,7 @@ using RGB.NET.Devices.WLED.API;
 
 namespace RGB.NET.Devices.WLED;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="WledDeviceProvider"/>.
 /// </summary>

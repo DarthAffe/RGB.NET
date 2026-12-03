@@ -7,6 +7,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.DynamicLighting;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a Dynamic Lighting device the proxy offers.
 /// </summary>

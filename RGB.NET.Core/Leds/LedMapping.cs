@@ -31,7 +31,7 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     private FrozenDictionary<T, LedId>? _frozenReverseMapping;
 
     /// <summary>
-    /// Gets a bool indicating if this mapping is frozen and can't be changed anymore.
+    /// Gets a bool indicating whether this mapping is frozen and can't be changed anymore.
     /// </summary>
     [MemberNotNullWhen(true, nameof(_frozenMapping), nameof(_frozenReverseMapping))]
     [MemberNotNullWhen(false, nameof(_mapping), nameof(_reverseMapping))]
@@ -117,14 +117,14 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     }
 
     /// <summary>
-    /// Checks if the specified <see cref="LedId"/> is mapped.
+    /// Checks whether the specified <see cref="LedId"/> is mapped.
     /// </summary>
     /// <param name="ledId">The led id to check.</param>
     /// <returns><c>true</c> if the led id is mapped; otherwise <c>false</c>.</returns>
     public bool Contains(LedId ledId) => IsFrozen ? _frozenMapping.ContainsKey(ledId) : _mapping.ContainsKey(ledId);
 
     /// <summary>
-    /// Checks if the specified custom identifier is mapped.
+    /// Checks whether the specified custom identifier is mapped.
     /// </summary>
     /// <param name="mapping">The custom identifier to check.</param>
     /// <returns><c>true</c> if the custom identifier is mapped; otherwise <c>false</c>.</returns>

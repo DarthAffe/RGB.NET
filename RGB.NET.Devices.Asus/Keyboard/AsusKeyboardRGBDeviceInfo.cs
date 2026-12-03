@@ -2,6 +2,8 @@
 
 namespace RGB.NET.Devices.Asus;
 
+/// <inheritdoc cref="AsusRGBDeviceInfo" />
+/// <inheritdoc cref="IKeyboardDeviceInfo" />
 /// <summary>
 /// Represents the device information of an Asus keyboard.
 /// </summary>

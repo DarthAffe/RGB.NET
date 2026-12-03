@@ -6,6 +6,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Novation;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a Novation-device found by its MIDI output port.
 /// </summary>

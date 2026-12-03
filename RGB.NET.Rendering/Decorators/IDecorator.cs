@@ -10,7 +10,7 @@ public interface IDecorator
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets a bool indicating if the decorator is enabled and applied.
+    /// Gets or sets a bool indicating whether the decorator is enabled and applied.
     /// </summary>
     bool IsEnabled { get; set; }
 

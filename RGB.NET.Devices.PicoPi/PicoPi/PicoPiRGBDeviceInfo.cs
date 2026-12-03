@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Devices.PicoPi;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a generic information for a <see cref="PicoPiRGBDevice" />.
 /// </summary>

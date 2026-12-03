@@ -4,6 +4,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of providers using the native library of a vendor SDK.
 /// </summary>

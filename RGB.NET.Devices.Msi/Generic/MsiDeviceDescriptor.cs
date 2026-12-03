@@ -6,6 +6,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Msi;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a MSI-device.
 /// </summary>

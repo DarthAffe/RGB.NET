@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 
 namespace RGB.NET.Core.Provider;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a watcher that reports the changes pushed into it, for example from the device callbacks of an SDK.
 /// </summary>

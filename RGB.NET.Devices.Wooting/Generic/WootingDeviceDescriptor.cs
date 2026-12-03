@@ -4,6 +4,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Wooting;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a Wooting-device, as reported by the native SDK or the gRPC-service.
 /// </summary>

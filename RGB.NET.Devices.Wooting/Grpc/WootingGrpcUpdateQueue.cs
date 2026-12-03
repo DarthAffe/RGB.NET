@@ -7,6 +7,7 @@ using WootingRgbSdk;
 
 namespace RGB.NET.Devices.Wooting;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue performing updates for Wooting devices through the Wooting RGB gRPC-service.
 /// </summary>

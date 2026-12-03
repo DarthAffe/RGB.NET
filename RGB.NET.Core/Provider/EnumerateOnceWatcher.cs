@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 
 namespace RGB.NET.Core.Provider;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a watcher that enumerates the devices once per enumeration and doesn't report any changes after that.
 /// </summary>

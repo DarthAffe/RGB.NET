@@ -6,6 +6,7 @@ using RGB.NET.HID;
 
 namespace RGB.NET.Devices.SteelSeries;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="SteelSeriesDeviceProvider"/>.
 /// </summary>

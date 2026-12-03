@@ -4,6 +4,7 @@ using RGB.NET.HID;
 
 namespace RGB.NET.Devices.PicoPi;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="PicoPiDeviceProvider"/>.
 /// </summary>

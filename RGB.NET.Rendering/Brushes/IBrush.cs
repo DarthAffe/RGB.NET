@@ -6,13 +6,14 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Rendering;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a basic brush.
 /// </summary>
 public interface IBrush : IDecoratable<IBrushDecorator>
 {
     /// <summary>
-    /// Gets or sets a bool indicating if the brush is enabled and rendered.
+    /// Gets or sets a bool indicating whether the brush is enabled and rendered.
     /// </summary>
     bool IsEnabled { get; set; }
 

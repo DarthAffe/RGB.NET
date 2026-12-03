@@ -2,6 +2,7 @@
 
 namespace RGB.NET.HID;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents an exception thrown if <see cref="HidDeviceDefinitions{TData}"/> can't be loaded from JSON.
 /// </summary>

@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 
 namespace RGB.NET.Core;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the information supplied with an <see cref="IRGBDevice.LedsChanged"/>-event.
 /// </summary>

@@ -77,7 +77,7 @@ public class RGBDeviceProviderOptions
     }
 
     /// <summary>
-    /// Checks if these options are valid. Called by the provider when it's created.
+    /// Checks whether these options are valid. Called by the provider when it's created.
     /// </summary>
     /// <exception cref="ArgumentException">An option has an invalid value.</exception>
     protected internal virtual void Validate()

@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Core;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the information supplied with an <see cref="IRGBDevice.ConnectionChanged"/>-event.
 /// </summary>

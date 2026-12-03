@@ -4,6 +4,7 @@ using RGB.NET.HID;
 
 namespace RGB.NET.Devices.SteelSeries;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a SteelSeries-device.
 /// </summary>

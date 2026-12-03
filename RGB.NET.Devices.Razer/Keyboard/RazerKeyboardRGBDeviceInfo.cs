@@ -5,6 +5,8 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Devices.Razer;
 
+/// <inheritdoc cref="RazerRGBDeviceInfo" />
+/// <inheritdoc cref="IKeyboardDeviceInfo" />
 /// <summary>
 /// Represents a generic information for a <see cref="RazerKeyboardRGBDevice" />.
 /// </summary>

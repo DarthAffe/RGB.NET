@@ -5,6 +5,8 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Devices.Corsair;
 
+/// <inheritdoc cref="CorsairRGBDeviceInfo" />
+/// <inheritdoc cref="IKeyboardDeviceInfo" />
 /// <summary>
 /// Represents the device information of a Corsair keyboard.
 /// </summary>

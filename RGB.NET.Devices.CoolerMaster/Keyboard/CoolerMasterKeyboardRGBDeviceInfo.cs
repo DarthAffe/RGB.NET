@@ -2,6 +2,8 @@
 
 namespace RGB.NET.Devices.CoolerMaster;
 
+/// <inheritdoc cref="CoolerMasterRGBDeviceInfo" />
+/// <inheritdoc cref="IKeyboardDeviceInfo" />
 /// <summary>
 /// Represents the device information of a CoolerMaster keyboard.
 /// </summary>

@@ -8,6 +8,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Razer;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a watcher adding the emulator devices to the snapshots of the HID-watcher, for every endpoint no device was found for.
 /// </summary>

@@ -10,7 +10,7 @@ public sealed class RetryOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets a bool indicating if it's retried at all.
+    /// Gets or sets a bool indicating whether it's retried at all.
     /// </summary>
     public bool Enabled { get; set; } = true;
 

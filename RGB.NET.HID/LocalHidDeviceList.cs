@@ -4,6 +4,7 @@ using HidSharp;
 
 namespace RGB.NET.HID;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the HID-devices connected to this machine, as reported by <see cref="DeviceList.Local"/>.
 /// </summary>

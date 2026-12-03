@@ -8,6 +8,7 @@ using RGB.NET.Devices.PicoPi.Protocol;
 
 namespace RGB.NET.Devices.PicoPi;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the bulk-interface of a Pico, accessed through libusb. It carries the frames as they are.
 /// </summary>

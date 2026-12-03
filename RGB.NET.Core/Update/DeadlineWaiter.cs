@@ -36,7 +36,7 @@ internal sealed partial class DeadlineWaiter : IDisposable
     private int _isWakePending;
 
     /// <summary>
-    /// Gets a bool indicating if a high resolution waitable timer is used.
+    /// Gets a bool indicating whether a high resolution waitable timer is used.
     /// </summary>
     public bool IsHighResolution => _waitableTimer != null;
 

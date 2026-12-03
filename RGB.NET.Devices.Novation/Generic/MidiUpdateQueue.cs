@@ -6,6 +6,7 @@ using RGB.NET.Devices.Novation.Native;
 
 namespace RGB.NET.Devices.Novation;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue performing updates for midi devices.
 /// </summary>

@@ -15,6 +15,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.HID;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a watcher for the connected HID-devices matching a set of <see cref="HidDeviceDefinitions{TData}"/>.
 /// It reports a snapshot of all matching devices whenever the device list of the system changes.
@@ -252,7 +253,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     }
 
     /// <summary>
-    /// Checks if the specified HID-interface was created by software through the Windows Virtual HID Framework.
+    /// Checks whether the specified HID-interface was created by software through the Windows Virtual HID Framework.
     /// </summary>
     /// <remarks>
     /// Vendor tools use it to offer their devices to Dynamic Lighting. They take the vendor id, but not the product id of the hardware, so they can't be matched to it.

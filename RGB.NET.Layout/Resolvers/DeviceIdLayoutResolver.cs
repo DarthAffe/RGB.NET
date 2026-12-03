@@ -8,6 +8,7 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Layout;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a resolver holding layouts for specific devices, for example layouts adjusted by the user.
 /// </summary>

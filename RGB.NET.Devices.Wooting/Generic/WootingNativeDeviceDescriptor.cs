@@ -6,6 +6,7 @@ using RGB.NET.Devices.Wooting.Native;
 
 namespace RGB.NET.Devices.Wooting;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a Wooting-device found by the native SDK.
 /// </summary>

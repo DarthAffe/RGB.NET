@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 
 namespace RGB.NET.Core.Provider;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the base of device providers using the native library of a vendor SDK.
 /// The library is loaded before the first connect of the session and freed after the provider stopped, so it stays loaded while the session reconnects.

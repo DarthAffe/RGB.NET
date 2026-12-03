@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Devices.CorsairLegacy;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="CorsairLegacyDeviceProvider"/>.
 /// </summary>

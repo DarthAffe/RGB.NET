@@ -5,6 +5,7 @@ using RGB.NET.HID;
 
 namespace RGB.NET.Devices.PicoPi;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of one channel of a Pico.
 /// </summary>

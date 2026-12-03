@@ -7,6 +7,7 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Layout;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a resolver asking other resolvers in order. The first layout found wins.
 /// </summary>

@@ -6,6 +6,7 @@ using RGB.NET.HID;
 
 namespace RGB.NET.Devices.Logitech;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="LogitechDeviceProvider"/>.
 /// </summary>

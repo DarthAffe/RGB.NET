@@ -1,5 +1,6 @@
 ﻿namespace RGB.NET.Core;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the device information of a keyboard.
 /// </summary>

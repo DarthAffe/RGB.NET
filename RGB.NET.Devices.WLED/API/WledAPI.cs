@@ -24,7 +24,7 @@ internal static class WledAPI
     #region Methods
 
     /// <summary>
-    /// Checks if the firmware with the specified version receives DDP.
+    /// Checks whether the firmware with the specified version receives DDP.
     /// </summary>
     /// <param name="version">The version the device reported.</param>
     /// <returns><c>false</c> if the version is older than <see cref="DDP_VERSION"/>; otherwise, <c>true</c>.</returns>

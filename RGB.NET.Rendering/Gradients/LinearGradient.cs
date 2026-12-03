@@ -31,7 +31,7 @@ public sealed class LinearGradient : Gradient
     public ObservableCollection<GradientStop> GradientStops { get; } = [];
 
     /// <summary>
-    /// Gets or sets a bool indicating if the gradient wraps around if there isn't a second stop to take.
+    /// Gets or sets a bool indicating whether the gradient wraps around if there isn't a second stop to take.
     /// Example: There are stops at offset 0.0, 0.5 and 0.75.
     /// Without wrapping offset 1.0 is calculated the same as 0.75; with wrapping it's the same as 0.0.
     /// </summary>
@@ -60,7 +60,7 @@ public sealed class LinearGradient : Gradient
     /// <summary>
     /// Initializes a new instance of the <see cref="LinearGradient"/> class.
     /// </summary>
-    /// <param name="wrapGradient">A bool indicating if the gradient wraps around (see <see cref="WrapGradient"/>).</param>
+    /// <param name="wrapGradient">A bool indicating whether the gradient wraps around (see <see cref="WrapGradient"/>).</param>
     /// <param name="gradientStops">The stops of the gradient.</param>
     public LinearGradient(bool wrapGradient, params GradientStop[] gradientStops)
     {

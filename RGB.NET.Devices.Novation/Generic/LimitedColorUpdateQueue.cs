@@ -4,6 +4,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Novation;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue performing updates for a limited-color novation device.
 /// </summary>

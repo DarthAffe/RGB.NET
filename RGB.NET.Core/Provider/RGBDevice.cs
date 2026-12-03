@@ -6,6 +6,8 @@ using System.Threading;
 
 namespace RGB.NET.Core.Provider;
 
+/// <inheritdoc cref="AbstractBindable" />
+/// <inheritdoc cref="IRGBDevice" />
 /// <summary>
 /// Represents the non-generic base of all devices. Devices derive from <see cref="RGBDevice{TDeviceInfo,TKey}"/>.
 /// </summary>

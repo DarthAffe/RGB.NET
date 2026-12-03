@@ -8,6 +8,7 @@ using RGB.NET.Devices.Asus.Native;
 
 namespace RGB.NET.Devices.Asus;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue performing updates for asus devices.
 /// </summary>

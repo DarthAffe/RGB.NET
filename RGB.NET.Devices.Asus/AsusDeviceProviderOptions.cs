@@ -5,6 +5,7 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Devices.Asus;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="AsusDeviceProvider"/>.
 /// </summary>

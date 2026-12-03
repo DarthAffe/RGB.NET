@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Devices.CoolerMaster;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="CoolerMasterDeviceProvider"/>.
 /// </summary>

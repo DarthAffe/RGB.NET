@@ -22,7 +22,7 @@ public abstract class AbstractBindable : IBindable
     #region Methods
 
     /// <summary>
-    /// Checks if the property already matches the desired value or needs to be updated.
+    /// Checks whether the property already matches the desired value or needs to be updated.
     /// </summary>
     /// <typeparam name="T">Type of the property.</typeparam>
     /// <param name="storage">Reference to the backing-filed.</param>
@@ -34,7 +34,7 @@ public abstract class AbstractBindable : IBindable
 #pragma warning restore CA1822
 
     /// <summary>
-    /// Checks if the property already matches the desired value and updates it if not.
+    /// Checks whether the property already matches the desired value and updates it if not.
     /// </summary>
     /// <typeparam name="T">Type of the property.</typeparam>
     /// <param name="storage">Reference to the backing-filed.</param>

@@ -5,6 +5,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.DMX.E131;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a device controlled through E1.31.
 /// </summary>

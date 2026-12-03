@@ -6,6 +6,7 @@ using RGB.NET.Devices.Razer.Native;
 
 namespace RGB.NET.Devices.Razer;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue writing a Razer SDK endpoint with custom effects.
 /// </summary>

@@ -11,7 +11,7 @@ public sealed class DeviceWatchOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets a bool indicating if devices are watched after the start.
+    /// Gets or sets a bool indicating whether devices are watched after the start.
     /// If <c>false</c> the devices are enumerated once per session and again only to bring back a device disconnected by failed writes. Whether a failed or lost session is connected again is set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
     /// </summary>
     public bool Enabled { get; set; } = true;

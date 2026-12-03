@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Core;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the information supplied with a <see cref="IRGBDeviceProvider.StateChanged"/>-event.
 /// </summary>

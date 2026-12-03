@@ -3,6 +3,7 @@ using RGB.NET.Devices.Logitech.Native;
 
 namespace RGB.NET.Devices.Logitech;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue writing the single-color devices of the SDK.
 /// </summary>

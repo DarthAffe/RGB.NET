@@ -6,6 +6,7 @@ using WootingRgbSdk;
 
 namespace RGB.NET.Devices.Wooting;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a Wooting-device reported by the Wooting RGB gRPC-service.
 /// </summary>

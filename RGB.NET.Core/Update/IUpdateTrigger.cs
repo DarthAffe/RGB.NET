@@ -10,7 +10,7 @@ namespace RGB.NET.Core;
 public interface IUpdateTrigger : IAsyncDisposable, IDisposable
 {
     /// <summary>
-    /// Gets a bool indicating if the trigger is started.
+    /// Gets a bool indicating whether the trigger is started.
     /// </summary>
     bool IsRunning { get; }
 

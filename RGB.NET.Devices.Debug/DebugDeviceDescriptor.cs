@@ -5,6 +5,7 @@ using RGB.NET.Layout;
 
 namespace RGB.NET.Devices.Debug;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a simulated device.
 /// </summary>

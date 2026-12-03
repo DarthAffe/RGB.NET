@@ -5,6 +5,7 @@ using RGB.NET.Devices.Msi.Native;
 
 namespace RGB.NET.Devices.Msi;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue performing updates for MSI devices.
 /// </summary>

@@ -2,6 +2,8 @@
 
 namespace RGB.NET.Devices.Wooting;
 
+/// <inheritdoc cref="WootingRGBDeviceInfo" />
+/// <inheritdoc cref="IKeyboardDeviceInfo" />
 /// <summary>
 /// Represents the device information of a Wooting keyboard.
 /// </summary>

@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Core;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents an exception thrown by an <see cref="IRGBDevice" />.
 /// </summary>

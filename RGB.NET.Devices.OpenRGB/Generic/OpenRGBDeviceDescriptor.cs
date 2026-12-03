@@ -6,6 +6,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.OpenRGB;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of an OpenRGB-device.
 /// </summary>

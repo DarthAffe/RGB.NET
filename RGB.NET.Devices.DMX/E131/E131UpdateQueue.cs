@@ -4,6 +4,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.DMX.E131;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue writing the channels of a E1.31-device into the packet of its universe.
 /// </summary>

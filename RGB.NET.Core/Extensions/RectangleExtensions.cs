@@ -44,7 +44,7 @@ public static class RectangleExtensions
     }
 
     /// <summary>
-    /// Determines if the specified <see cref="Point"/> is contained within this <see cref="Rectangle"/>.
+    /// Determines whether the specified <see cref="Point"/> is contained within this <see cref="Rectangle"/>.
     /// </summary>
     /// <param name="rect">The containing rectangle.</param>
     /// <param name="point">The <see cref="Point"/> to test.</param>
@@ -52,7 +52,7 @@ public static class RectangleExtensions
     public static bool Contains(this Rectangle rect, Point point) => rect.Contains(point.X, point.Y);
 
     /// <summary>
-    /// Determines if the specified location is contained within this <see cref="Rectangle"/>.
+    /// Determines whether the specified location is contained within this <see cref="Rectangle"/>.
     /// </summary>
     /// <param name="rect">The containing rectangle.</param>
     /// <param name="x">The X-location to test.</param>
@@ -62,7 +62,7 @@ public static class RectangleExtensions
                                                                           && (rect.Location.Y <= y) && (y < (rect.Location.Y + rect.Size.Height));
 
     /// <summary>
-    /// Determines if the specified <see cref="Rectangle"/> is contained within this <see cref="Rectangle"/>.
+    /// Determines whether the specified <see cref="Rectangle"/> is contained within this <see cref="Rectangle"/>.
     /// </summary>
     /// <param name="rect">The containing rectangle.</param>
     /// <param name="rect2">The <see cref="Rectangle"/> to test.</param>

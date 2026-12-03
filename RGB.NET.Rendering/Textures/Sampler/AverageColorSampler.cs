@@ -6,6 +6,7 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Rendering;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a sampler averaging colors.
 /// </summary>

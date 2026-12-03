@@ -3,6 +3,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Razer;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a Razer-device.
 /// </summary>

@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Core;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the information supplied with the <see cref="RGBSurface.LayoutChanged"/>-event.
 /// </summary>

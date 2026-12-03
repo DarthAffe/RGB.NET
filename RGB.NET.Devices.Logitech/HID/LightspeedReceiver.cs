@@ -33,7 +33,7 @@ internal static class LightspeedReceiver
     #region Methods
 
     /// <summary>
-    /// Checks if the specified HID-interface of a receiver is the one taking the short HID++ messages.
+    /// Checks whether the specified HID-interface of a receiver is the one taking the short HID++ messages.
     /// </summary>
     /// <param name="device">The HID-interface to check.</param>
     /// <returns><c>true</c> if the receiver is asked through this interface; otherwise, <c>false</c>.</returns>

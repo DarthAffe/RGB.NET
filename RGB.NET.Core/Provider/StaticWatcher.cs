@@ -7,9 +7,10 @@ using System.Threading.Tasks;
 
 namespace RGB.NET.Core.Provider;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a watcher for a fixed list of configured devices, for example network devices set up by address.
-/// An optional probe checks if the devices are reachable.
+/// An optional probe checks whether the devices are reachable.
 /// </summary>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
 public sealed class StaticWatcher<TDescriptor> : DeviceWatcher<TDescriptor>

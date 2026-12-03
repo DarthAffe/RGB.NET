@@ -4,6 +4,7 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Devices.OpenRGB;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="OpenRGBDeviceProvider"/>.
 /// </summary>

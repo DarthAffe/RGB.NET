@@ -20,7 +20,7 @@ internal static class FloatExtensions
     #region Methods
 
     /// <summary>
-    /// Checks if two values are equal respecting the <see cref="TOLERANCE"/>.
+    /// Checks whether two values are equal respecting the <see cref="TOLERANCE"/>.
     /// </summary>
     /// <param name="value1">The first value to compare.</param>
     /// <param name="value2">The first value to compare.</param>

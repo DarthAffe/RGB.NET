@@ -39,7 +39,7 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     ImmutableArray<IRGBDevice> Devices { get; }
 
     /// <summary>
-    /// Gets a bool indicating if this provider can hand the control over its devices to another application.
+    /// Gets a bool indicating whether this provider can hand the control over its devices to another application.
     /// </summary>
     bool SupportsControlHandoff { get; }
 

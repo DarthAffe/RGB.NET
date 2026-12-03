@@ -30,7 +30,7 @@ public abstract class Decorator : AbstractBindable, IDecorator
     }
 
     /// <summary>
-    /// Gets or sets a bool indicating if <see cref="AdvanceCore"/> is called while the decorator is disabled.
+    /// Gets or sets a bool indicating whether <see cref="AdvanceCore"/> is called while the decorator is disabled.
     /// </summary>
     protected bool AdvanceIfDisabled { get; set; }
 

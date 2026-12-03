@@ -25,7 +25,7 @@ internal static class Bitset
     public static void Set(Span<ulong> bits, int index) => bits[index >> 6] |= 1UL << index;
 
     /// <summary>
-    /// Checks if the specified bit is set.
+    /// Checks whether the specified bit is set.
     /// </summary>
     /// <param name="bits">The bitset.</param>
     /// <param name="index">The index of the bit.</param>
@@ -60,7 +60,7 @@ internal static class Bitset
     }
 
     /// <summary>
-    /// Checks if any bit is set.
+    /// Checks whether any bit is set.
     /// </summary>
     /// <param name="bits">The bitset.</param>
     /// <returns><c>true</c> if at least one bit is set; otherwise, <c>false</c>.</returns>

@@ -35,6 +35,7 @@ internal abstract class FirmwareTransport : IDisposable
     #endregion
 }
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a transport carrying the frames as they are, like a serial port or a bulk endpoint.
 /// </summary>
@@ -77,6 +78,7 @@ internal sealed class StreamFirmwareTransport : FirmwareTransport
     #endregion
 }
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a transport carrying the stream in HID reports: the number of bytes, then the bytes.
 /// </summary>

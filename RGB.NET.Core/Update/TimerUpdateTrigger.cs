@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace RGB.NET.Core;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents an update trigger that requests updates in a set interval.
 /// </summary>
@@ -57,7 +58,7 @@ public sealed class TimerUpdateTrigger : IUpdateTrigger
     public bool IsRunning => _worker.IsRunning;
 
     /// <summary>
-    /// Gets a bool indicating if the trigger waits on a high resolution timer.
+    /// Gets a bool indicating whether the trigger waits on a high resolution timer.
     /// </summary>
     internal bool IsHighResolution => _worker.Waiter.IsHighResolution;
 

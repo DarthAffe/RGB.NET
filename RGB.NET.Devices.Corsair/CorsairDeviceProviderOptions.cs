@@ -4,6 +4,7 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Devices.Corsair;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="CorsairDeviceProvider"/>.
 /// </summary>

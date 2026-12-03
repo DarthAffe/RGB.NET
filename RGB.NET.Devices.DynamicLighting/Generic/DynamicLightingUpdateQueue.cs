@@ -5,6 +5,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.DynamicLighting;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue writing the lamps of a Dynamic-Lighting-device.
 /// </summary>

@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Devices.WS281X;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the error thrown if a controller runs a sketch that speaks an older protocol than the provider.
 /// </summary>

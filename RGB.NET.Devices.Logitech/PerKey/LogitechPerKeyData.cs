@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Devices.Logitech;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the data of a device the SDK drives key by key.
 /// </summary>

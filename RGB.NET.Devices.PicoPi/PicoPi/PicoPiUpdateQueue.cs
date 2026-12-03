@@ -5,6 +5,7 @@ using RGB.NET.Devices.PicoPi.Protocol;
 
 namespace RGB.NET.Devices.PicoPi;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue writing one channel of a Pico.
 /// </summary>

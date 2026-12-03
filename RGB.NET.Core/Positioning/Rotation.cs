@@ -34,7 +34,7 @@ public readonly record struct Rotation
     public float Radians => Degrees * DEGREES_RADIANS_CONVERSION;
 
     /// <summary>
-    /// Gets a bool indicating if the rotation is > 0.
+    /// Gets a bool indicating whether the rotation is > 0.
     /// </summary>
     public bool IsRotated => !Degrees.EqualsInTolerance(0);
 

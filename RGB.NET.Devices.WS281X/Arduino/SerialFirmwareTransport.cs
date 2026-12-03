@@ -3,6 +3,7 @@ using RGB.NET.Devices.WS281X.Protocol;
 
 namespace RGB.NET.Devices.WS281X.Arduino;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the transport carrying the frames over a serial port as they are.
 /// </summary>

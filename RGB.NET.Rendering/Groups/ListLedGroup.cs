@@ -154,7 +154,7 @@ public sealed class ListLedGroup : LedGroup
     }
 
     /// <summary>
-    /// Checks if the specified LED is part of this group.
+    /// Checks whether the specified LED is part of this group.
     /// </summary>
     /// <param name="led">The LED to check.</param>
     /// <returns><c>true</c> if the LED is part of this group; otherwise, <c>false</c>.</returns>

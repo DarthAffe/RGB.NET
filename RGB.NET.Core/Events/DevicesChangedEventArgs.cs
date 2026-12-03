@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 
 namespace RGB.NET.Core;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the information supplied with a <see cref="IRGBDeviceProvider.DevicesChanged"/>- or <see cref="RGBSurface.DevicesChanged"/>-event.
 /// </summary>

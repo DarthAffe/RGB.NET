@@ -11,6 +11,7 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Layout;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a resolver loading layouts from files named after the device.
 /// </summary>

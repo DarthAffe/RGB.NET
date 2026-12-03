@@ -11,7 +11,7 @@ public sealed class SurfaceOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets a bool indicating if every LED is set to <see cref="Color.Transparent"/> once a frame committed its colors, so a LED nothing draws on in the next frame is off.
+    /// Gets or sets a bool indicating whether every LED is set to <see cref="Color.Transparent"/> once a frame committed its colors, so a LED nothing draws on in the next frame is off.
     /// Colors set between frames, for example with <see cref="IRGBDevice.Submit"/>, are used by the next frame. Set it to <c>false</c> to keep the colors between frames. Default is <c>true</c>.
     /// </summary>
     public bool ClearBeforeRender { get; set; } = true;

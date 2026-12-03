@@ -4,6 +4,7 @@ using RGB.NET.HID;
 
 namespace RGB.NET.Devices.Razer;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="RazerDeviceProvider"/>.
 /// </summary>

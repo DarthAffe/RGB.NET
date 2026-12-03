@@ -10,6 +10,7 @@ using RGB.NET.Devices.WS281X.Protocol;
 
 namespace RGB.NET.Devices.WS281X.Arduino;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents an Arduino running the 'RGB.NET_Arduino' sketch, talked to with protocol v2 over its serial port.
 /// </summary>

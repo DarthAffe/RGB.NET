@@ -4,6 +4,7 @@ using RGB.NET.Devices.CorsairLegacy.Native;
 
 namespace RGB.NET.Devices.CorsairLegacy;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue writing the LEDs of a Corsair-device into the buffer of the SDK.
 /// </summary>

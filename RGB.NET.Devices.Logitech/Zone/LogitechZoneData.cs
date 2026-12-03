@@ -3,6 +3,7 @@ using RGB.NET.Core;
 
 namespace RGB.NET.Devices.Logitech;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the data of a device the SDK drives zone by zone.
 /// </summary>
@@ -15,7 +16,7 @@ public sealed record LogitechZoneData(LedMapping<int> LedMapping, LogitechDevice
     #region Methods
 
     /// <summary>
-    /// Checks if the specified zone is one of the zones of the device.
+    /// Checks whether the specified zone is one of the zones of the device.
     /// </summary>
     /// <param name="zone">The zone to check.</param>
     /// <returns><c>true</c> if the zone is used by the device; otherwise, <c>false</c>.</returns>

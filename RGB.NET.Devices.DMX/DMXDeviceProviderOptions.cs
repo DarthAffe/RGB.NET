@@ -6,6 +6,7 @@ using RGB.NET.Devices.DMX.E131;
 
 namespace RGB.NET.Devices.DMX;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the options of the <see cref="DMXDeviceProvider"/>.
 /// </summary>

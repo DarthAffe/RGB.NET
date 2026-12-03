@@ -112,7 +112,7 @@ public sealed class FlashDecorator : Decorator, IBrushDecorator
     /// <summary>
     /// Initializes a new instance of the <see cref="FlashDecorator"/> class.
     /// </summary>
-    /// <param name="advanceIfDisabled">A bool indicating if the decorator keeps flashing while it's disabled.</param>
+    /// <param name="advanceIfDisabled">A bool indicating whether the decorator keeps flashing while it's disabled.</param>
     public FlashDecorator(bool advanceIfDisabled = false)
     {
         this.AdvanceIfDisabled = advanceIfDisabled;

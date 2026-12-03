@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Devices.DynamicLighting;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents an error the Dynamic Lighting proxy answered a request with.
 /// </summary>

@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Devices.OpenRGB;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue writing the LEDs of an OpenRGB-device.
 /// </summary>

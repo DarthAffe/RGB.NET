@@ -10,7 +10,7 @@ public sealed class ProviderAttachOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets a bool indicating if the present and future devices of the provider are attached to the surface. The default is <c>true</c>.
+    /// Gets or sets a bool indicating whether the present and future devices of the provider are attached to the surface. The default is <c>true</c>.
     /// </summary>
     public bool AttachDevices { get; set; } = true;
 
@@ -33,7 +33,7 @@ public sealed class ProviderAttachOptions
     public Action<IRGBDevice>? DeviceAdding { get; set; }
 
     /// <summary>
-    /// Gets or sets a bool indicating if the surface owns the provider and disposes it when the provider is removed or the surface is disposed.
+    /// Gets or sets a bool indicating whether the surface owns the provider and disposes it when the provider is removed or the surface is disposed.
     /// </summary>
     public bool OwnsProvider { get; set; }
 

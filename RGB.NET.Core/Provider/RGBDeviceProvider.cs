@@ -11,6 +11,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace RGB.NET.Core.Provider;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the base of all device providers. It owns the session, watching, the update loops, device naming and logging,
 /// so a provider only connects its SDK, creates its watcher and creates its devices.

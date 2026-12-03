@@ -10,6 +10,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.HID;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a watcher that enumerates the devices whenever the USB, HID or serial devices of the system change.
 /// It's meant for SDKs and services that find the devices themselves but don't report changes, or not reliably.

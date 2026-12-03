@@ -181,6 +181,7 @@ internal sealed class FirmwareClient : IDisposable
     #endregion
 }
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the error thrown if RGB.NET firmware refused a request.
 /// </summary>

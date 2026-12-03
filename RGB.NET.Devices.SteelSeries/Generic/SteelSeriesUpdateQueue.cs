@@ -6,6 +6,7 @@ using RGB.NET.Devices.SteelSeries.API;
 
 namespace RGB.NET.Devices.SteelSeries;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue writing the zones of one device type with GameSense events.
 /// </summary>

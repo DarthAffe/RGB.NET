@@ -8,6 +8,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Corsair;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the description of a Corsair-device.
 /// </summary>

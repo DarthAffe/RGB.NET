@@ -64,7 +64,7 @@ public abstract class LedGroup : AbstractBindable
     } = 1.0f;
 
     /// <summary>
-    /// Gets or sets a bool indicating if this group is drawn.
+    /// Gets or sets a bool indicating whether this group is drawn.
     /// </summary>
     public bool IsEnabled
     {

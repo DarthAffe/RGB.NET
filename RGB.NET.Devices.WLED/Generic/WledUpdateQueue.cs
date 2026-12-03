@@ -8,6 +8,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.WLED;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue sending the LEDs of a WLED-device as DDP packets.
 /// </summary>

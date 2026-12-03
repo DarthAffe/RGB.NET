@@ -5,6 +5,7 @@ using RGB.NET.Devices.WS281X.Protocol;
 
 namespace RGB.NET.Devices.WS281X.Arduino;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the update-queue sending the colors of a channel of an Arduino.
 /// </summary>
