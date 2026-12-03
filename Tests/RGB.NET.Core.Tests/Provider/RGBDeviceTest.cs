@@ -188,6 +188,110 @@ public class RGBDeviceTest
     }
 
     [TestMethod]
+    public void DefaultPlacement()
+    {
+        TestDevice device = TestDevice.Create(_ => { });
+
+        Assert.AreEqual(new Point(0, 0), device.Location);
+        Assert.AreEqual(new Size(0, 0), device.Size);
+        Assert.AreEqual(new Scale(1), device.Scale);
+        Assert.AreEqual(new Rotation(0), device.Rotation);
+        Assert.AreEqual(new Rectangle(0, 0, 0, 0), device.Boundary);
+    }
+
+    [TestMethod]
+    public void BoundaryFollowsPlacement()
+    {
+        TestDevice device = TestDevice.Create(_ => { });
+
+        device.Location = new Point(10, 20);
+        device.Size = new Size(4, 2);
+        device.Scale = new Scale(2, 3);
+
+        Assert.AreEqual(new Size(8, 6), device.ActualSize);
+        Assert.AreEqual(new Rectangle(10, 20, 8, 6), device.Boundary);
+    }
+
+    [TestMethod]
+    public void RotationChangesOnlyTheBoundary()
+    {
+        TestDevice device = TestDevice.Create(_ => { });
+
+        device.Location = new Point(10, 20);
+        device.Size = new Size(20, 10);
+        device.Rotation = new Rotation(90);
+
+        Assert.AreEqual(new Point(10, 20), device.ActualLocation);
+        Assert.AreEqual(new Size(20, 10), device.ActualSize);
+        Assert.IsTrue(device.Boundary.IsCloseTo(new Rectangle(10, 20, 10, 20), 0.0001f));
+    }
+
+    [TestMethod]
+    public void BoundaryIsNotifiedOnlyOnChange()
+    {
+        TestDevice device = TestDevice.Create(_ => { });
+        device.Size = new Size(10, 10);
+        int count = 0;
+        device.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(IRGBDevice.Boundary)) count++; };
+
+        device.Location = new Point(5, 5);
+        device.Location = new Point(5, 5);
+        device.Size = new Size(10, 10);
+
+        Assert.AreEqual(1, count);
+    }
+
+    [TestMethod]
+    public void PropertyChangedIsRaisedForChangedProperties()
+    {
+        TestDevice device = TestDevice.Create(_ => { });
+        device.Size = new Size(10, 10);
+        List<string> properties = [];
+        device.PropertyChanged += (_, args) => properties.Add(args.PropertyName);
+
+        device.Location = new Point(5, 5);
+
+        CollectionAssert.AreEquivalent(new[] { nameof(IRGBDevice.Location), nameof(IRGBDevice.ActualLocation), nameof(IRGBDevice.Boundary) }, properties);
+    }
+
+    [TestMethod]
+    public void PlacementNotificationsAreRaisedOutsideTheLock()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(1);
+        surface.Attach(device);
+        List<bool> lockHeld = [];
+        device.PropertyChanged += (_, _) => lockHeld.Add(device.LayoutLock.IsHeldByCurrentThread);
+        device.Leds[0].PropertyChanged += (_, _) => lockHeld.Add(device.LayoutLock.IsHeldByCurrentThread);
+        surface.LayoutChanged += (_, _) => lockHeld.Add(device.LayoutLock.IsHeldByCurrentThread);
+
+        device.Location = new Point(5, 5);
+
+        Assert.IsNotEmpty(lockHeld);
+        Assert.IsFalse(lockHeld.Any(x => x));
+    }
+
+    [TestMethod]
+    public void PlacementSetInsideConfigureLedsIsReportedOnceItCompletes()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(1);
+        surface.Attach(device);
+        List<bool> layoutChanged = [];
+        surface.LayoutChanged += (_, _) => layoutChanged.Add(device.LayoutLock.IsHeldByCurrentThread);
+
+        device.ConfigureLeds(leds =>
+        {
+            leds.Device.Size = new Size(50, 50);
+            leds.Place(leds[LedId.Keyboard_Escape]!, new Point(5, 5), new Size(10, 10));
+            Assert.IsEmpty(layoutChanged);
+        });
+
+        CollectionAssert.AreEqual(new[] { false }, layoutChanged);
+        Assert.AreEqual(new Size(50, 50), device.Size);
+    }
+
+    [TestMethod]
     public void SubmitSetsAllColors()
     {
         TestDevice device = TestDevice.CreateRow(2);

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.ComponentModel;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
@@ -10,7 +11,7 @@ namespace RGB.NET.Core;
 /// The interface has internal members, so it's only implemented by devices derived from <see cref="RGBDevice{TDeviceInfo,TKey}"/>.
 /// Devices are owned and disposed by their provider.
 /// </remarks>
-public interface IRGBDevice : IPlaceable
+public interface IRGBDevice : INotifyPropertyChanged
 {
     #region Properties
 
@@ -64,6 +65,44 @@ public interface IRGBDevice : IPlaceable
     /// Gets or sets some custom metadata of this device, for example set by a layout.
     /// </summary>
     object? LayoutMetadata { get; set; }
+
+    /// <summary>
+    /// Gets or sets the location of the device on the surface.
+    /// </summary>
+    Point Location { get; set; }
+
+    /// <summary>
+    /// Gets or sets the size of the device.
+    /// </summary>
+    Size Size { get; set; }
+
+    /// <summary>
+    /// Gets or sets the scale of the device.
+    /// </summary>
+    Scale Scale { get; set; }
+
+    /// <summary>
+    /// Gets or sets the rotation of the device.
+    /// </summary>
+    Rotation Rotation { get; set; }
+
+    /// <summary>
+    /// Gets the actual location of the device.
+    /// It's the same as the <see cref="Location"/>: <see cref="Scale"/> and <see cref="Rotation"/> don't move it, they only change the <see cref="ActualSize"/> and the <see cref="Boundary"/>.
+    /// </summary>
+    Point ActualLocation { get; }
+
+    /// <summary>
+    /// Gets the actual <see cref="Size"/> of the device.
+    /// This includes the <see cref="Scale"/>.
+    /// </summary>
+    Size ActualSize { get; }
+
+    /// <summary>
+    /// Gets a rectangle containing the whole device.
+    /// This includes <see cref="Location"/>, <see cref="Size"/>, <see cref="Scale"/> and <see cref="Rotation"/>.
+    /// </summary>
+    Rectangle Boundary { get; }
 
     #endregion
 

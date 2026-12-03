@@ -1,4 +1,5 @@
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core.Tests.TestDevices;
 
 namespace RGB.NET.Core.Tests.Positioning;
 
@@ -23,7 +24,7 @@ public class ScaleTest
     }
 
     [TestMethod]
-    public void PlaceableStartsUnscaled() => Assert.AreEqual(new Scale(1), new Placeable().Scale);
+    public void DeviceStartsUnscaled() => Assert.AreEqual(new Scale(1), TestDevice.Create(_ => { }).Scale);
 
     [TestMethod]
     public void EqualsIsExact()

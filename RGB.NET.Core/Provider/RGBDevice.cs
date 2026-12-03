@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using System.Threading;
 
 namespace RGB.NET.Core.Provider;
@@ -8,16 +9,25 @@ namespace RGB.NET.Core.Provider;
 /// <summary>
 /// Represents the non-generic base of all devices. Devices derive from <see cref="RGBDevice{TDeviceInfo,TKey}"/>.
 /// </summary>
-public abstract class RGBDevice : Placeable, IRGBDevice
+/// <remarks>
+/// The placement can be set from any thread. Changes are applied under the layout lock, notifications are raised after it is released.
+/// </remarks>
+public abstract class RGBDevice : AbstractBindable, IRGBDevice
 {
     #region Properties & Fields
 
     private SlotSet _slots = SlotSet.Empty;
+    private bool _isSizeSet;
     private IRGBDeviceProvider? _provider;
     private int _isFlushRequested;
     private int _isDisposed;
     private bool _isInitialized;
     private bool _isConfiguringLeds;
+
+    /// <summary>
+    /// Gets the lock guarding the placement and the LEDs of this device.
+    /// </summary>
+    internal Lock LayoutLock { get; } = new();
 
     /// <summary>
     /// Gets the current LEDs and their per-slot arrays.
@@ -76,6 +86,47 @@ public abstract class RGBDevice : Placeable, IRGBDevice
 
     /// <inheritdoc />
     public object? LayoutMetadata { get; set; }
+
+    /// <inheritdoc />
+    public Point Location
+    {
+        get;
+        set => SetPlacement(ref field, value);
+    }
+
+    private Size _size;
+    /// <inheritdoc />
+    /// <remarks>
+    /// Until it's set, the size follows the bounds of the LEDs.
+    /// </remarks>
+    public Size Size
+    {
+        get => _size;
+        set => SetSize(value, true);
+    }
+
+    /// <inheritdoc />
+    public Scale Scale
+    {
+        get;
+        set => SetPlacement(ref field, value);
+    } = new(1);
+
+    /// <inheritdoc />
+    public Rotation Rotation
+    {
+        get;
+        set => SetPlacement(ref field, value);
+    }
+
+    /// <inheritdoc />
+    public Point ActualLocation { get; private set; }
+
+    /// <inheritdoc />
+    public Size ActualSize { get; private set; }
+
+    /// <inheritdoc />
+    public Rectangle Boundary { get; private set; }
 
     #endregion
 
@@ -197,7 +248,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
                     args = new LedsChangedEventArgs(this, builder.Added, builder.Removed);
                 }
 
-                OnLayoutChanged();
+                Surface?.OnDeviceLayoutChanged();
                 ledBounds = GetLedBounds(leds);
             }
             finally
@@ -207,7 +258,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
         }
 
         // a new size already reported the change and the placement of the LEDs
-        bool isSizeChanged = SetImplicitSize(ledBounds);
+        bool isSizeChanged = SetSize(ledBounds, false);
         foreach (Led led in leds)
             led.RaiseGeometryChanged();
 
@@ -215,7 +266,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
             LedsChanged?.Invoke(this, args);
 
         if (!isSizeChanged)
-            OnLayoutApplied();
+            Surface?.OnDeviceLayoutApplied();
     }
 
     private SlotSet ReplaceSlots(SlotSet oldSlots, LedCollection leds, ImmutableArray<Led> removed)
@@ -383,43 +434,87 @@ public abstract class RGBDevice : Placeable, IRGBDevice
     internal bool TrySetSurface(RGBSurface? expected, RGBSurface? surface)
         => Interlocked.CompareExchange(ref _surface, surface, expected) == expected;
 
-    /// <inheritdoc />
-    /// <remarks>
-    /// The LEDs are updated in the same lock, so the <see cref="RGBSurface.LayoutVersion"/> is only increased once they are placed.
-    /// </remarks>
-    protected override void UpdateActualPlaceableData()
+    private void SetPlacement<T>(ref T storage, T value, [CallerMemberName] string? propertyName = null)
     {
-        base.UpdateActualPlaceableData();
+        (Point actualLocation, Size actualSize, Rectangle boundary) old;
+        lock (LayoutLock)
+        {
+            if (!RequiresUpdate(ref storage, value)) return;
+
+            storage = value;
+            old = ApplyPlacementChange();
+        }
+
+        RaisePlacementChanged(propertyName, old);
+    }
+
+    /// <summary>
+    /// Sets the <see cref="Size"/>. A size that isn't explicit is the one of the LEDs and is ignored once the size was set.
+    /// </summary>
+    /// <param name="size">The new size.</param>
+    /// <param name="isExplicit">A value indicating whether the size was set, not derived from the LEDs.</param>
+    /// <returns><c>true</c> if the size was changed; otherwise, <c>false</c>.</returns>
+    private bool SetSize(Size size, bool isExplicit)
+    {
+        (Point actualLocation, Size actualSize, Rectangle boundary) old;
+        lock (LayoutLock)
+        {
+            if (isExplicit) _isSizeSet = true;
+            else if (_isSizeSet) return false;
+
+            if (!RequiresUpdate(ref _size, size)) return false;
+
+            _size = size;
+            old = ApplyPlacementChange();
+        }
+
+        RaisePlacementChanged(nameof(Size), old);
+        return true;
+    }
+
+    /// <summary>
+    /// Updates the actual placement and the LEDs. Called inside the <see cref="LayoutLock"/>.
+    /// </summary>
+    /// <remarks>
+    /// The LEDs are placed in the same lock, so the <see cref="RGBSurface.LayoutVersion"/> is only increased once they are.
+    /// </remarks>
+    /// <returns>The placement before the change.</returns>
+    private (Point actualLocation, Size actualSize, Rectangle boundary) ApplyPlacementChange()
+    {
+        (Point, Size, Rectangle) old = (ActualLocation, ActualSize, Boundary);
+
+        ActualLocation = Location;
+        ActualSize = Size * Scale;
+        Boundary = new Rectangle(Location, new Rectangle(Location, ActualSize).GetRotatedBounds(Rotation).Size);
 
         foreach (Led led in _slots.Leds)
             led.ApplyDevicePlacement();
+
+        Surface?.OnDeviceLayoutChanged();
+        return old;
     }
 
-    private protected override void RaisePlacementChanged((Point actualLocation, Size actualSize, Rectangle boundary) old)
+    /// <summary>
+    /// Raises the notifications of a placement change after the <see cref="LayoutLock"/> was released.
+    /// </summary>
+    /// <remarks>
+    /// Compares against the current values, another thread may cause a duplicate notification but none is lost.
+    /// </remarks>
+    /// <param name="propertyName">The name of the property that was set.</param>
+    /// <param name="old">The placement before the change.</param>
+    private void RaisePlacementChanged(string? propertyName, (Point actualLocation, Size actualSize, Rectangle boundary) old)
     {
-        base.RaisePlacementChanged(old);
+        OnPropertyChanged(propertyName);
+        if (ActualLocation != old.actualLocation) OnPropertyChanged(nameof(ActualLocation));
+        if (ActualSize != old.actualSize) OnPropertyChanged(nameof(ActualSize));
+        if (Boundary != old.boundary) OnPropertyChanged(nameof(Boundary));
 
-        // inside ConfigureLeds the LEDs are reported once it completes
+        // a placement set inside ConfigureLeds is reported to the LEDs and the surface once it completes
         if (LayoutLock.IsHeldByCurrentThread) return;
 
         foreach (Led led in Slots.Leds)
             led.RaiseGeometryChanged();
-    }
 
-    /// <inheritdoc />
-    protected override void OnLayoutChanged()
-    {
-        base.OnLayoutChanged();
-        Surface?.OnDeviceLayoutChanged();
-    }
-
-    /// <inheritdoc />
-    protected override void OnLayoutApplied()
-    {
-        // a placement changed inside ConfigureLeds is reported once it completes
-        if (LayoutLock.IsHeldByCurrentThread) return;
-
-        base.OnLayoutApplied();
         Surface?.OnDeviceLayoutApplied();
     }
 
