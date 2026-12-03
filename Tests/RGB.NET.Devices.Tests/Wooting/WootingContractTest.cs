@@ -31,10 +31,10 @@ internal sealed class WootingFixture : ProviderFixture
 
     private readonly FakeTimeProvider _time = new();
     private readonly TestHidDeviceList _devices = new();
-    private readonly WootingDeviceProvider _provider;
 
     public FakeWootingRgbSdk Sdk { get; } = new();
 
+    private readonly WootingDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
 
     // Closing the SDK gives the keyboards their own colors back

@@ -38,6 +38,7 @@ internal sealed class SurfacePreview : Control
 
     private readonly RGBSurface _surface;
     private readonly Dictionary<IRGBDevice, DeviceFrame> _frames = [];
+
     private readonly Action _redraw;
     private int _isRedrawPending;
 
@@ -243,6 +244,7 @@ internal sealed class SurfacePreview : Control
         private readonly Lock _lock = new();
         private readonly IRGBDevice _device;
         private readonly Action _committed;
+
         private LedCollection _leds = LedCollection.Empty;
         private ColorBGRA[] _colors = [];
 

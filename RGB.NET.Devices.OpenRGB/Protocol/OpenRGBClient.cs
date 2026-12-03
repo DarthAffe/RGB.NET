@@ -17,19 +17,22 @@ internal sealed class OpenRGBClient : IAsyncDisposable
 {
     #region Properties & Fields
 
-    private readonly Stream _stream;
-    private readonly TimeSpan _requestTimeout;
-    private readonly TimeProvider _timeProvider;
-    private readonly Action<OpenRGBClient> _onDeviceListUpdated;
-    private readonly Action<OpenRGBClient, Exception> _onClosed;
-    private readonly Lock _writeLock = new();
-    private readonly SemaphoreSlim _requestLock = new(1, 1);
-    private readonly CancellationTokenSource _readCts = new();
-
-    private volatile PendingRequest? _pending;
-    private Task? _readTask;
     private int _isClosed;
     private volatile bool _isDisposing;
+
+    private readonly Stream _stream;
+    private readonly Lock _writeLock = new();
+
+    private readonly TimeProvider _timeProvider;
+    private readonly TimeSpan _requestTimeout;
+    private readonly SemaphoreSlim _requestLock = new(1, 1);
+    private volatile PendingRequest? _pending;
+
+    private readonly CancellationTokenSource _readCts = new();
+    private Task? _readTask;
+
+    private readonly Action<OpenRGBClient> _onDeviceListUpdated;
+    private readonly Action<OpenRGBClient, Exception> _onClosed;
 
     /// <summary>
     /// Gets the protocol version both sides speak.

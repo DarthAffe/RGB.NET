@@ -10,6 +10,7 @@ public class CommitBenchmark
     #region Properties & Fields
 
     private BenchmarkDevice _device = null!;
+
     private Color[] _colorsA = [];
     private Color[] _colorsB = [];
     private bool _toggle;

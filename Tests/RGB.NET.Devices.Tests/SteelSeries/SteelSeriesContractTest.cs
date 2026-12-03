@@ -27,9 +27,9 @@ internal sealed class SteelSeriesFixture : ProviderFixture
     private readonly TestHidDeviceList _devices = new();
     private readonly TestHidDevice _apex7 = new(SteelSeriesDeviceDefinitions.VENDOR_ID, 0x1612);
     private readonly TestGameSense _gameSense = new();
-    private readonly SteelSeriesDeviceProvider _provider;
     private int _seenRequests;
 
+    private readonly SteelSeriesDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanLoseSession => true;
     public override bool CanChangeLeds => true;

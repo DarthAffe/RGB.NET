@@ -27,8 +27,6 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
 
     private readonly Lock _lock = new();
     private GrpcChannel? _channel;
-    private volatile RgbSdkService.RgbSdkServiceClient? _client;
-    private volatile int _session;
 
     private readonly Lock _controlLock = new();
     private bool _isControlReleased;
@@ -42,8 +40,13 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
     /// <remarks>
     /// The ids of the devices are only valid in the session they were reported in.
     /// </remarks>
-    internal int Session => _session;
+    internal int Session
+    {
+        get => Volatile.Read(ref field);
+        private set => Volatile.Write(ref field, value);
+    }
 
+    private volatile RgbSdkService.RgbSdkServiceClient? _client;
     /// <summary>
     /// Gets the client of the current session.
     /// </summary>
@@ -78,7 +81,7 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
             old = _channel;
             _channel = channel;
             _client = new RgbSdkService.RgbSdkServiceClient(channel);
-            _session++;
+            Session++;
         }
 
         old?.Dispose();

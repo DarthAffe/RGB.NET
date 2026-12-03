@@ -17,8 +17,8 @@ internal sealed class TestHidDeviceList : IHidDeviceList, IDisposable
     private readonly Lock _lock = new();
     private readonly List<HidDevice> _devices = [];
     private readonly IDisposable _scope;
-    private int _enumerations;
 
+    private int _enumerations;
     /// <summary>
     /// Gets the number of times the devices were listed, every snapshot of a watcher lists them.
     /// </summary>
@@ -93,8 +93,6 @@ internal abstract class ScriptedHidDevice(int vendorId, int productId, string pa
     #region Properties & Fields
 
     private readonly Lock _lock = new();
-    private int _openStreams;
-    private int _openCount;
 
     /// <summary>
     /// Gets or sets a value indicating whether the device is plugged in. Unplugged it cannot be opened and its open streams fail.
@@ -105,11 +103,13 @@ internal abstract class ScriptedHidDevice(int vendorId, int productId, string pa
         set { lock (_lock) field = value; }
     } = true;
 
+    private int _openStreams;
     /// <summary>
     /// Gets the number of streams that are not closed yet.
     /// </summary>
     public int OpenStreams { get { lock (_lock) return _openStreams; } }
 
+    private int _openCount;
     /// <summary>
     /// Gets the number of times the device was opened.
     /// </summary>

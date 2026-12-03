@@ -26,11 +26,12 @@ internal sealed class E131Universe
     #region Properties & Fields
 
     private readonly Lock _lock = new();
-    private readonly byte[] _packet;
 
     private Socket? _socket;
     private IPEndPoint? _endPoint;
     private SocketAddress? _address;
+
+    private readonly byte[] _packet;
     private byte _sequenceNumber;
     private bool _hasSent;
     private bool _isTerminated;

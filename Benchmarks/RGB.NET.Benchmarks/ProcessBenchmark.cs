@@ -12,6 +12,7 @@ public class ProcessBenchmark
     #region Properties & Fields
 
     private BenchmarkDevice _device = null!;
+
     private Color[] _colorsA = [];
     private Color[] _colorsB = [];
     private Color[] _colorsOneChanged = [];

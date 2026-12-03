@@ -27,6 +27,7 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
 
     private Dictionary<LedId, T>? _mapping = [];
     private Dictionary<T, LedId>? _reverseMapping = [];
+
     private FrozenDictionary<LedId, T>? _frozenMapping;
     private FrozenDictionary<T, LedId>? _frozenReverseMapping;
 

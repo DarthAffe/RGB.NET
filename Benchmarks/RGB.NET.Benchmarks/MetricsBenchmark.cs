@@ -31,8 +31,10 @@ public class MetricsBenchmark
     #region Properties & Fields
 
     private MeterListener? _listener;
+
     private RGBSurface _surface = null!;
     private BenchmarkDevice _device = null!;
+
     private Color[] _colorsA = [];
     private Color[] _colorsB = [];
     private bool _toggle;

@@ -33,6 +33,7 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
 
     private readonly IHidDeviceList _deviceList;
     private readonly Func<CancellationToken, ValueTask<ImmutableArray<TDescriptor>>> _enumerate;
+
     private readonly TimeSpan _fallbackInterval;
     private readonly TimeSpan _debounce;
     private readonly TimeProvider _timeProvider;

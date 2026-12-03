@@ -117,9 +117,11 @@ internal sealed class ProvidersPanel : UserControl
         private readonly ProvidersPanel _owner;
         private readonly string _name;
         private readonly Func<IRGBDeviceProvider> _factory;
+
         private readonly CheckBox _toggle;
         private readonly TextBlock _state;
         private readonly TextBlock _problems;
+
         private IRGBDeviceProvider? _provider;
         private bool _isReverting;
 

@@ -37,8 +37,6 @@ public sealed class E131DMXDeviceDefinition(string hostname)
 
     #region Properties & Fields
 
-    private readonly List<E131Led> _leds = [];
-
     /// <summary>
     /// Gets the host name or IP address of the receiver.
     /// </summary>
@@ -69,6 +67,7 @@ public sealed class E131DMXDeviceDefinition(string hostname)
     /// </summary>
     public string Model { get; init; } = "Generic DMX-Device";
 
+    private readonly List<E131Led> _leds = [];
     /// <summary>
     /// Gets the LEDs of the device in the order they were added.
     /// </summary>

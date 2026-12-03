@@ -18,16 +18,14 @@ public sealed class TimerUpdateTrigger : IUpdateTrigger
 {
     #region Properties & Fields
 
-    private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
-    private readonly double _timestampTicksPerTimeSpanTick;
     private readonly WorkerThread _worker;
+
+    private readonly TimeProvider _timeProvider;
+    private readonly double _timestampTicksPerTimeSpanTick;
 
     private long _intervalTicks;
     private int _isIntervalChanged;
-    private long _lastFrameDurationTicks;
-    private long _skippedFrames;
-
     /// <summary>
     /// Gets or sets the time between two updates.
     /// </summary>
@@ -44,11 +42,13 @@ public sealed class TimerUpdateTrigger : IUpdateTrigger
         }
     }
 
+    private long _lastFrameDurationTicks;
     /// <summary>
     /// Gets the time the last update took.
     /// </summary>
     public TimeSpan LastFrameDuration => TimeSpan.FromTicks(Volatile.Read(ref _lastFrameDurationTicks));
 
+    private long _skippedFrames;
     /// <summary>
     /// Gets the number of updates that were skipped because the trigger fell behind.
     /// </summary>

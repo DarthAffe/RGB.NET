@@ -40,11 +40,11 @@ internal sealed class LayoutCanvas : Control
 
     #region Properties & Fields
 
-    private LayoutDocument _document = LayoutDocument.CreateNew();
     private View? _dragView;
     private float _dragOffsetX;
     private float _dragOffsetY;
 
+    private LayoutDocument _document = LayoutDocument.CreateNew();
     public LayoutDocument Document
     {
         get => _document;

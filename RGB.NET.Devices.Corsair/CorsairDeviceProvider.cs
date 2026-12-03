@@ -47,6 +47,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
     private volatile _CUESDK? _sdk;
     private volatile TaskCompletionSource? _connecting;
     private volatile bool _isConnected;
+
     private volatile DeviceChangeWatcher<CorsairDeviceDescriptor>? _watcher;
 
     /// <inheritdoc />

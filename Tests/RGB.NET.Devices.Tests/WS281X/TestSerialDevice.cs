@@ -231,12 +231,9 @@ internal sealed class TestArduino : TestSerialDevice
     #region Properties & Fields
 
     private readonly FakeFirmware _firmware = new();
-    private readonly List<byte[][]> _shows = [];
     private int _seenShows;
     private int _ignoredWrites;
     private bool _isShowing;
-    private int _writesWhileShowing;
-    private volatile bool _breaksNextSet;
 
     /// <summary>
     /// Gets or sets the number of LEDs of every channel, as configured in the sketch. It is used when the Arduino restarts.
@@ -248,6 +245,7 @@ internal sealed class TestArduino : TestSerialDevice
     /// </summary>
     public int WritesMissedWhileBooting { get; set; }
 
+    private volatile bool _breaksNextSet;
     /// <summary>
     /// Gets or sets a value indicating whether a color of the next SET arrives broken, so its CRC does not fit.
     /// </summary>
@@ -257,11 +255,13 @@ internal sealed class TestArduino : TestSerialDevice
         set => _breaksNextSet = value;
     }
 
+    private readonly List<byte[][]> _shows = [];
     /// <summary>
     /// Gets the colors of all channels every time they were shown.
     /// </summary>
     public byte[][][] Shows => Read(() => _shows.ToArray());
 
+    private int _writesWhileShowing;
     /// <summary>
     /// Gets the number of writes that arrived while the Arduino showed, before the host read the answer of SHOW.
     /// The sketch cannot receive then.

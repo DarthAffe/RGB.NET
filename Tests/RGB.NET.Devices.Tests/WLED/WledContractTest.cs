@@ -24,9 +24,9 @@ internal sealed class WledFixture : ProviderFixture
 
     private readonly FakeTimeProvider _time = new();
     private readonly TestWled _wled = new();
-    private readonly WledDeviceProvider _provider;
     private bool _hasReceived;
 
+    private readonly WledDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanChangeLeds => true;
 

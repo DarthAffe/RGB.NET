@@ -32,9 +32,9 @@ internal sealed class WS281XFixture : ProviderFixture
     private readonly FakeTimeProvider _time = new();
     private readonly TestHidDeviceList _devices = new();
     private readonly TestArduino _arduino = new(3);
-    private readonly WS281XDeviceProvider _provider;
     private int _seenShows;
 
+    private readonly WS281XDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanChangeLeds => true;
     public override bool IsReleased => !_arduino.IsOpen;

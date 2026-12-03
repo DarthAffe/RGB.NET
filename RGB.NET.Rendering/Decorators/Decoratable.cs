@@ -16,8 +16,8 @@ public abstract class Decoratable<T> : AbstractBindable, IDecoratable<T>
     #region Properties & Fields
 
     private readonly Lock _lock = new();
-    private ImmutableArray<T> _decorators = [];
 
+    private ImmutableArray<T> _decorators = [];
     /// <inheritdoc />
     /// <remarks>
     /// It is sorted by <see cref="IDecorator.Order"/>. If an order changed it is re-sorted the next time it is read.

@@ -29,10 +29,10 @@ internal sealed class MsiFixture : ProviderFixture
     #region Properties & Fields
 
     private readonly FakeTimeProvider _time = new();
-    private readonly MsiDeviceProvider _provider;
 
     public FakeMysticLightSdk Sdk { get; } = new();
 
+    private readonly MsiDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanReplug => false;
     public override bool CanLoseSession => true;

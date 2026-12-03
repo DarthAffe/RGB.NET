@@ -18,9 +18,11 @@ internal sealed class DebugDeviceState
     #region Properties & Fields
 
     private readonly Lock _lock = new();
+
     private readonly bool _recordWrites;
     private readonly List<RecordedWrite> _writes = [];
     private int _writeNumber;
+
     private int _failures;
     private UpdateResult _failureResult;
 

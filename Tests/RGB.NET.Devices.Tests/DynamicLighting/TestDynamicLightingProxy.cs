@@ -30,9 +30,10 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
 
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
     private readonly CancellationTokenSource _cts = new();
     private readonly Task _acceptTask;
+
+    private readonly Lock _lock = new();
     private readonly List<Session> _sessions = [];
     private readonly List<Task> _serveTasks = [];
     private readonly Dictionary<int, Device> _devices = [];

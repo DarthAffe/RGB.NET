@@ -119,14 +119,16 @@ public sealed class LedCollection : IReadOnlyList<Led>
     {
         #region Properties & Fields
 
-        private readonly RGBDevice _device;
         private readonly List<Led> _leds;
         private readonly Dictionary<LedId, Led> _ledsById;
+
         private readonly List<Led> _added = [];
         private readonly List<Led> _removed = [];
         private readonly Dictionary<Led, (Point location, Size size)> _originalPlacements = [];
+
         private bool _isCompleted;
 
+        private readonly RGBDevice _device;
         /// <summary>
         /// Gets the device whose LEDs are configured.
         /// </summary>

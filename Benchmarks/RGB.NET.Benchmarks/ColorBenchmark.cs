@@ -18,6 +18,7 @@ public class ColorBenchmark
     private readonly Color[] _background = new Color[COUNT];
     private readonly Color[] _foreground = new Color[COUNT];
     private readonly Color[] _result = new Color[COUNT];
+
     private readonly ColorBGRA[] _bgra = new ColorBGRA[COUNT];
     private readonly ColorRGB[] _rgb = new ColorRGB[COUNT];
 

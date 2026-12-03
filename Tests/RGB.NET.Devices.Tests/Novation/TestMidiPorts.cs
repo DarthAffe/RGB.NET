@@ -66,7 +66,6 @@ internal sealed class TestMidiPort(string name, string interfacePath)
     #region Properties & Fields
 
     private readonly Lock _lock = new();
-    private readonly List<uint> _messages = [];
     private int _openOutputs;
 
     public string Name { get; } = name;
@@ -88,6 +87,7 @@ internal sealed class TestMidiPort(string name, string interfacePath)
         }
     }
 
+    private readonly List<uint> _messages = [];
     public uint[] Messages
     {
         get

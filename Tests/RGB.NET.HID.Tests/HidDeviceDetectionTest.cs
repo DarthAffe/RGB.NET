@@ -29,6 +29,7 @@ public class HidDeviceDetectionTest
 
     private TestHidDeviceList _deviceList;
     private CountingTimeProvider _time;
+
     private TestLogger _logger;
     private List<string> _calls;
 

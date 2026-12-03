@@ -30,10 +30,10 @@ internal sealed class CorsairFixture : ProviderFixture
 
     private readonly FakeTimeProvider _time = new();
     private readonly TestHidDeviceList _devices;
-    private readonly CorsairDeviceProvider _provider;
 
     public FakeICUESDK Sdk { get; } = new();
 
+    private readonly CorsairDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanLoseSession => true;
     public override bool CanChangeLeds => true;

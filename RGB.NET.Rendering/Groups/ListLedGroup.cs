@@ -20,8 +20,8 @@ public sealed class ListLedGroup : LedGroup
     private readonly Lock _lock = new();
     private readonly HashSet<Led> _ledSet = [];
     private readonly List<Led> _ledList = [];
-    private ImmutableArray<Led> _leds = [];
 
+    private ImmutableArray<Led> _leds = [];
     /// <inheritdoc />
     /// <remarks>
     /// The LEDs are in the order they were added.

@@ -42,10 +42,12 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     private readonly IHidDeviceList _deviceList;
     private readonly HidDeviceDefinitions<TData> _definitions;
     private readonly Func<HidDevice, HidDeviceDefinition<TData>, IEnumerable<TDescriptor>> _describe;
+    private readonly HidDeviceDetection<TData>? _detection;
+
     private readonly TimeSpan _debounce;
     private readonly TimeProvider _timeProvider;
+
     private readonly ILogger _logger;
-    private readonly HidDeviceDetection<TData>? _detection;
 
     // Detected once per vendor and product id, since reading a LampArray opens the device, only final answers are kept
     private readonly Lock _detectedLock = new();

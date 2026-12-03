@@ -29,10 +29,10 @@ internal sealed class WootingGrpcFixture : ProviderFixture
     #region Properties & Fields
 
     private readonly TestWootingService _service = new();
-    private readonly WootingGrpcDeviceProvider _provider;
     private ulong _id = 1;
     private int _seenCalls;
 
+    private readonly WootingGrpcDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanLoseSession => true;
     public override bool CanChangeLeds => true;

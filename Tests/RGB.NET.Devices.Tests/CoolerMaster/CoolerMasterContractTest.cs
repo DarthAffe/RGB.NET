@@ -28,11 +28,11 @@ internal sealed class CoolerMasterFixture : ProviderFixture
     #region Properties & Fields
 
     private readonly FakeTimeProvider _time = new();
-    private readonly CoolerMasterDeviceProvider _provider;
 
     public FakeCMSDK Sdk { get; } = new();
     public TestHidDeviceList Devices { get; } = new();
 
+    private readonly CoolerMasterDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanChangeLeds => true;
 

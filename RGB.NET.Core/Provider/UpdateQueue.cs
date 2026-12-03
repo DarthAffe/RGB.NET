@@ -62,14 +62,17 @@ public abstract class UpdateQueue
     /// </summary>
     internal TimeSpan? MinUpdateInterval { get; set; }
 
-    private volatile bool _isPaused;
     /// <summary>
     /// Gets a bool indicating whether the queue is not written at the moment.
     /// </summary>
     /// <remarks>
     /// Commits still mark the changes.
     /// </remarks>
-    internal bool IsPaused => _isPaused;
+    internal bool IsPaused
+    {
+        get => Volatile.Read(ref field);
+        private set => Volatile.Write(ref field, value);
+    }
 
     /// <summary>
     /// Gets or sets the device written by this queue, <c>null</c> if it is not used by a device.
@@ -152,7 +155,7 @@ public abstract class UpdateQueue
     /// </remarks>
     internal void Pause()
     {
-        _isPaused = true;
+        IsPaused = true;
         Loop.WaitForPass();
     }
 
@@ -162,7 +165,7 @@ public abstract class UpdateQueue
     internal void Resume()
     {
         Loop.ResetFailures(this);
-        _isPaused = false;
+        IsPaused = false;
         Signal();
     }
 

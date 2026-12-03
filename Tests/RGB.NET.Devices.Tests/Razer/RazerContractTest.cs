@@ -32,10 +32,10 @@ internal sealed class RazerFixture : ProviderFixture
     private readonly FakeTimeProvider _time = new();
     private readonly TestHidDeviceList _devices = new();
     private readonly TestHidDevice _blackWidow = new(RazerDeviceDefinitions.VENDOR_ID, 0x010D);
-    private readonly RazerDeviceProvider _provider;
 
     public FakeRzChromaSDK Sdk { get; } = new();
 
+    private readonly RazerDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanLoseSession => true;
     public override bool CanChangeLeds => true;

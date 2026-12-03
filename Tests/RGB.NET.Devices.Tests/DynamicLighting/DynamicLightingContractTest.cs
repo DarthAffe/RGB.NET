@@ -22,10 +22,10 @@ internal sealed class DynamicLightingFixture : ProviderFixture
     #region Properties & Fields
 
     private readonly TestDynamicLightingProxy _proxy = new();
-    private readonly DynamicLightingDeviceProvider _provider;
     private volatile int _handle;
     private int _seenLines;
 
+    private readonly DynamicLightingDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanLoseSession => true;
     public override bool CanChangeLeds => true;

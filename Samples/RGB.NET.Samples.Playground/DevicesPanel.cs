@@ -17,17 +17,22 @@ internal sealed class DevicesPanel : UserControl
     private readonly RGBSurface _surface;
     private readonly Dictionary<IRGBDevice, TextBlock> _items = [];
     private readonly ListBox _list;
+
     private readonly StackPanel _properties;
     private readonly TextBlock _details;
+
     private readonly NumericUpDown _x;
     private readonly NumericUpDown _y;
     private readonly NumericUpDown _rotation;
     private readonly NumericUpDown _scale;
     private readonly NumericUpDown _minUpdateInterval;
+
     private readonly Slider _red;
     private readonly Slider _green;
     private readonly Slider _blue;
+
     private readonly Button _remove;
+
     private bool _isRefreshing;
 
     /// <summary>

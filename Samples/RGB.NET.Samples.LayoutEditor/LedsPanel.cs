@@ -15,20 +15,25 @@ internal sealed class LedsPanel : UserControl
     #region Properties & Fields
 
     private readonly ListBox _list;
+
     private readonly StackPanel _properties;
     private readonly AutoCompleteBox _id;
+
     private readonly NumericUpDown _x;
     private readonly NumericUpDown _y;
     private readonly NumericUpDown _width;
     private readonly NumericUpDown _height;
+
     private readonly ComboBox _shape;
     private readonly TextBox _shapeData;
     private readonly Control _shapeDataRow;
+
     private readonly TextBlock _problem;
     private readonly TextBlock _details;
-    private LayoutDocument _document = LayoutDocument.CreateNew();
+
     private bool _isRefreshing;
 
+    private LayoutDocument _document = LayoutDocument.CreateNew();
     public LayoutDocument Document
     {
         get => _document;

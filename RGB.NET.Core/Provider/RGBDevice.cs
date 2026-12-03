@@ -19,13 +19,12 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
 {
     #region Properties & Fields
 
-    private SlotSet _slots = SlotSet.Empty;
-    private bool _isSizeSet;
-    private IRGBDeviceProvider? _provider;
-    private int _isFlushRequested;
     private int _isDisposed;
+
     private bool _isInitialized;
     private bool _isConfiguringLeds;
+
+    private int _isFlushRequested;
 
     /// <summary>
     /// Gets the lock guarding the placement and the LEDs of this device.
@@ -35,7 +34,11 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// <summary>
     /// Gets the current LEDs and their per-slot arrays.
     /// </summary>
-    internal SlotSet Slots => Volatile.Read(ref _slots);
+    internal SlotSet Slots
+    {
+        get => Volatile.Read(ref field);
+        private set => Volatile.Write(ref field, value);
+    } = SlotSet.Empty;
 
     RGBDevice IRGBDevice.Implementation => this;
 
@@ -50,6 +53,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// <inheritdoc />
     public IRGBDeviceInfo DeviceInfo { get; }
 
+    private IRGBDeviceProvider? _provider;
     /// <inheritdoc />
     public IRGBDeviceProvider Provider
     {
@@ -98,6 +102,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     }
 
     private Size _size;
+    private bool _isSizeSet;
     /// <inheritdoc />
     /// <remarks>
     /// Until it is set, the size follows the bounds of the LEDs.
@@ -233,7 +238,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
             _isConfiguringLeds = true;
             try
             {
-                SlotSet oldSlots = _slots;
+                SlotSet oldSlots = Slots;
                 LedCollection.Builder builder = new(this, oldSlots.Leds);
                 try
                 {
@@ -299,9 +304,10 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         foreach (Led led in removed)
             led.Index = -1;
 
-        Volatile.Write(ref _slots, slots);
+        Slots = slots;
         OnLedsConfigured(slots);
         RequestFlush();
+
         return slots;
     }
 
@@ -503,7 +509,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         ActualSize = Size * Scale;
         Boundary = new Rectangle(Location, new Rectangle(Location, ActualSize).GetRotatedBounds(Rotation).Size);
 
-        foreach (Led led in _slots.Leds)
+        foreach (Led led in Slots.Leds)
             led.ApplyDevicePlacement();
 
         Surface?.OnDeviceLayoutChanged();

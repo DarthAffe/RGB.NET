@@ -27,25 +27,26 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
 
     #region Properties & Fields
 
-    private readonly Lock _collectionLock = new();
-    private readonly Lock _frameLock = new();
+    private volatile bool _isDisposed;
+
     private readonly ILoggerFactory _loggerFactory;
     private readonly ILogger _logger;
-    private readonly TimeProvider _timeProvider;
     private readonly LogThrottle _logThrottle;
+
+    private readonly TimeProvider _timeProvider;
     private readonly SynchronizationContext? _eventContext;
     private readonly bool _clearBeforeRender;
 
+    private readonly Lock _collectionLock = new();
     private ImmutableArray<int> _rendererOrders = [];
     private ImmutableArray<ProviderAttachment> _attachments = [];
     private TimerUpdateTrigger? _ownedTrigger;
-    private BoundaryCache? _boundary;
-    private long _layoutVersion;
+
+    private readonly Lock _frameLock = new();
     private long _frameNumber;
     private long _firstFrameTimestamp;
     private long _lastFrameTimestamp;
     private List<Action>? _deferredEvents;
-    private volatile bool _isDisposed;
 
     /// <summary>
     /// Gets the attached devices.
@@ -72,6 +73,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// </summary>
     public SurfaceLeds Leds => new(Devices);
 
+    private long _layoutVersion;
     /// <summary>
     /// Gets a number that is increased every time the layout of this surface changes.
     /// </summary>
@@ -82,6 +84,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// </remarks>
     public long LayoutVersion => Interlocked.Read(ref _layoutVersion);
 
+    private BoundaryCache? _boundary;
     /// <summary>
     /// Gets the smallest rectangle containing all attached devices.
     /// </summary>

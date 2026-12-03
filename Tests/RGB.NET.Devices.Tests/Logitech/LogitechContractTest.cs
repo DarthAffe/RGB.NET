@@ -30,11 +30,11 @@ internal sealed class LogitechFixture : ProviderFixture
 
     private readonly FakeTimeProvider _time = new();
     private readonly TestHidDevice _g213 = new(LogitechDeviceDefinitions.VENDOR_ID, 0xC336);
-    private readonly LogitechDeviceProvider _provider;
 
     public FakeLogitechLedSdk Sdk { get; } = new();
     public TestHidDeviceList Devices { get; } = new();
 
+    private readonly LogitechDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanLoseSession => true;
 

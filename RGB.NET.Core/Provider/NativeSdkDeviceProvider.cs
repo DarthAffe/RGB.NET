@@ -19,8 +19,6 @@ public abstract class NativeSdkDeviceProvider<TOptions, TDescriptor> : RGBDevice
 {
     #region Properties & Fields
 
-    private volatile NativeLibraryHandle? _library;
-
     /// <summary>
     /// Gets the default locations of the native library.
     /// </summary>
@@ -29,6 +27,7 @@ public abstract class NativeSdkDeviceProvider<TOptions, TDescriptor> : RGBDevice
     /// </remarks>
     protected abstract NativeLibraryCandidates LibraryCandidates { get; }
 
+    private volatile NativeLibraryHandle? _library;
     /// <summary>
     /// Gets the loaded native library.
     /// </summary>

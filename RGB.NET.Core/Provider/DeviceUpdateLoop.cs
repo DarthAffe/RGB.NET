@@ -19,18 +19,18 @@ public sealed class DeviceUpdateLoop
 {
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
-
-    // Held for the whole pass (writes and completion), so nothing is released while it is used
-    private readonly Lock _passLock = new();
-    private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
-    private readonly double _timestampTicksPerTimeSpanTick;
     private readonly WorkerThread _worker;
 
+    private readonly double _timestampTicksPerTimeSpanTick;
+
+    private readonly Lock _lock = new();
     private ImmutableArray<Entry> _entries = [];
     private volatile bool _isStopRequested;
     private bool _isDisposed;
+
+    // Held for the whole pass (writes and completion), so nothing is released while it is used
+    private readonly Lock _passLock = new();
     private int _passCompletedFailures;
 
     /// <summary>
@@ -93,7 +93,7 @@ public sealed class DeviceUpdateLoop
     /// <summary>
     /// Gets the time provider used for all deadlines.
     /// </summary>
-    internal TimeProvider TimeProvider => _timeProvider;
+    internal TimeProvider TimeProvider { get; }
 
     /// <summary>
     /// Gets a bool indicating whether the thread of this loop is running.
@@ -150,11 +150,11 @@ public sealed class DeviceUpdateLoop
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
         this.Name = name;
-        this._timeProvider = timeProvider ?? TimeProvider.System;
+        this.TimeProvider = timeProvider ?? TimeProvider.System;
         this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<DeviceUpdateLoop>();
-        this._timestampTicksPerTimeSpanTick = (double)_timeProvider.TimestampFrequency / TimeSpan.TicksPerSecond;
+        this._timestampTicksPerTimeSpanTick = (double)TimeProvider.TimestampFrequency / TimeSpan.TicksPerSecond;
 
-        _worker = new WorkerThread(this, $"RGB.NET update loop ({name})", _timeProvider, Run, timeout => _logger.UpdateLoopStopTimedOut(Name, timeout));
+        _worker = new WorkerThread(this, $"RGB.NET update loop ({name})", TimeProvider, Run, timeout => _logger.UpdateLoopStopTimedOut(Name, timeout));
     }
 
     #endregion
@@ -338,15 +338,15 @@ public sealed class DeviceUpdateLoop
         if (_isStopRequested || !nextDue.HasValue) return null;
 
         // After the completion, so a slow completion does not shorten the interval
-        long now = _timeProvider.GetTimestamp();
-        return nextDue.Value <= now ? TimeSpan.Zero : _timeProvider.GetElapsedTime(now, nextDue.Value);
+        long now = TimeProvider.GetTimestamp();
+        return nextDue.Value <= now ? TimeSpan.Zero : TimeProvider.GetElapsedTime(now, nextDue.Value);
     }
 
     private long? ProcessEntry(Entry entry, ref bool hasWritten)
     {
         if (entry.IsRemoved) return null;
 
-        long now = _timeProvider.GetTimestamp();
+        long now = TimeProvider.GetTimestamp();
         (long? due, bool isHeartbeat) = GetNextWrite(entry, now);
         if (!due.HasValue || (due.Value > now)) return due;
 

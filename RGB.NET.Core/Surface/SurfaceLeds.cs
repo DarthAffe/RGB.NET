@@ -73,6 +73,7 @@ public readonly struct SurfaceLeds : IEnumerable<Led>
 
         private readonly ImmutableArray<IRGBDevice> _devices;
         private int _deviceIndex;
+
         private LedCollection? _leds;
         private int _ledIndex;
 

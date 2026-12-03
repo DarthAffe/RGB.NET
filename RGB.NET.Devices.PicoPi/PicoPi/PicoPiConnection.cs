@@ -34,11 +34,13 @@ internal sealed class PicoPiConnection
 
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
     private readonly HidDevice _device;
     private readonly UpdateMode _updateMode;
+
     private readonly ILogger _logger;
     private readonly string _provider;
+
+    private readonly Lock _lock = new();
     private FirmwareClient? _client;
     private int _users;
     private bool _isPosted;

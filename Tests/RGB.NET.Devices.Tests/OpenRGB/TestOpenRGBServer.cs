@@ -37,10 +37,8 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     private readonly CancellationTokenSource _cts = new();
     private readonly TcpListener _listener = new(IPAddress.Loopback, 0);
     private readonly Task _acceptTask;
-    private readonly ConcurrentQueue<Packet> _packets = new();
     private readonly List<Connection> _connections = [];
     private readonly List<Task> _serveTasks = [];
-    private int _connectionCount;
 
     /// <summary>
     /// Gets the port the server listens on.
@@ -59,6 +57,7 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
 
     public List<TestController> Controllers { get; set; } = [];
 
+    private readonly ConcurrentQueue<Packet> _packets = new();
     public IEnumerable<Packet> Packets => _packets;
 
     /// <summary>
@@ -66,6 +65,7 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     /// </summary>
     public ConcurrentQueue<string> Violations { get; } = new();
 
+    private int _connectionCount;
     public int ConnectionCount => Volatile.Read(ref _connectionCount);
 
     /// <summary>

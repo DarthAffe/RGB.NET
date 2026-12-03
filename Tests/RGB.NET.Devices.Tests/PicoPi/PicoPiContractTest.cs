@@ -25,9 +25,9 @@ internal sealed class PicoPiFixture : ProviderFixture
     private readonly FakeTimeProvider _time = new();
     private readonly TestHidDeviceList _devices = new();
     private readonly TestPico _pico = new(@"\\?\hid#vid_1209&pid_2812#pico", [0xE6, 0x60, 0x58, 0x38, 0x83, 0x3A, 0x2B, 0x2F], (3, 2));
-    private readonly PicoPiDeviceProvider _provider;
     private int _seenShows;
 
+    private readonly PicoPiDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanChangeLeds => true;
     public override bool IsReleased => _pico.OpenStreams == 0;

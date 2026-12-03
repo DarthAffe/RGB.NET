@@ -29,6 +29,7 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     private readonly Lock _lock = new();
     private readonly OrderedDictionary<DeviceId, DebugDeviceDescriptor> _present = [];
     private readonly Dictionary<DeviceId, DebugDeviceState> _states = [];
+
     private ChannelWatcher<DebugDeviceDescriptor>? _watcher;
     private bool _isSessionLost;
 

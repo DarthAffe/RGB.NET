@@ -20,6 +20,7 @@ public class DeviceChangeWatcherTest
 
     private TestHidDeviceList _deviceList;
     private CountingTimeProvider _time;
+
     private ImmutableArray<TestDescriptor> _present;
     private int _enumerations;
 

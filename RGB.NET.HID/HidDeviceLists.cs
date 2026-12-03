@@ -14,7 +14,6 @@ internal static class HidDeviceLists
     #region Properties & Fields
 
     private static IHidDeviceList _current = LocalHidDeviceList.Instance;
-
     /// <summary>
     /// Gets the device list new watchers use.
     /// </summary>

@@ -19,9 +19,9 @@ public sealed class Led : AbstractBindable
 {
     #region Properties & Fields
 
-    private readonly RGBDevice _device;
     private Geometry _reported;
 
+    private readonly RGBDevice _device;
     /// <summary>
     /// Gets the <see cref="IRGBDevice"/> this <see cref="Led"/> is associated with.
     /// </summary>

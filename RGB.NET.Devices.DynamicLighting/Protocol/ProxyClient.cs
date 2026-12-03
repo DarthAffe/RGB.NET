@@ -55,21 +55,23 @@ internal sealed class ProxyClient : IAsyncDisposable
 
     #region Properties & Fields
 
+    private int _isClosed;
+    private volatile bool _isDisposing;
+
     private readonly ProxyPipe _pipe;
+    private readonly IProxyClientHandler _handler;
+
+    private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _requestTimeout;
     private readonly TimeSpan _claimTimeout;
-    private readonly TimeProvider _timeProvider;
-    private readonly IProxyClientHandler _handler;
     private readonly SemaphoreSlim _requestLock = new(1, 1);
+    private volatile PendingRequest? _pending;
+
     private readonly TaskCompletionSource _readCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private volatile bool _isReading;
 
     private readonly Lock _devicesLock = new();
     private readonly Dictionary<int, ProxyDevice> _devices = [];
-
-    private volatile PendingRequest? _pending;
-    private int _isClosed;
-    private volatile bool _isReading;
-    private volatile bool _isDisposing;
 
     /// <summary>
     /// Gets the version of the proxy.

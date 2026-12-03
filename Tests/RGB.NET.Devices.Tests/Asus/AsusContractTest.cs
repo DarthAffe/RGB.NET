@@ -29,10 +29,10 @@ internal sealed class AsusFixture : ProviderFixture
     #region Properties & Fields
 
     private readonly FakeTimeProvider _time = new();
-    private readonly AsusDeviceProvider _provider;
 
     public FakeAuraSdk Sdk { get; } = new();
 
+    private readonly AsusDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanReplug => false;
     public override bool CanLoseSession => true;

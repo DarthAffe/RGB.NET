@@ -17,10 +17,11 @@ internal sealed unsafe class CorsairUpdateQueue : UpdateQueue<CorsairLedId>
 
     private readonly _CUESDK _sdk;
     private readonly CorsairControl _control;
-    private readonly string _sdkDeviceId;
-    private readonly _CorsairLedColor[] _colors;
 
+    private readonly string _sdkDeviceId;
     private _CorsairString _deviceId;
+
+    private readonly _CorsairLedColor[] _colors;
 
     #endregion
 

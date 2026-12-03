@@ -14,14 +14,15 @@ internal sealed class WorkerThread
 {
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
+    private bool _isDisposed;
+
     private readonly object _owner;
     private readonly string _name;
     private readonly Action<Run> _run;
     private readonly Action<TimeSpan> _onStopTimedOut;
 
+    private readonly Lock _lock = new();
     private volatile Run? _current;
-    private bool _isDisposed;
 
     /// <summary>
     /// Gets the waiter the thread waits on.
@@ -190,15 +191,13 @@ internal sealed class WorkerThread
     {
         #region Properties & Fields
 
-        private volatile bool _isStopRequested;
-
         /// <summary>
         /// Gets a bool indicating whether the run has to return.
         /// </summary>
         public bool IsStopRequested
         {
-            get => _isStopRequested;
-            internal set => _isStopRequested = value;
+            get => Volatile.Read(ref field);
+            internal set => Volatile.Write(ref field, value);
         }
 
         internal Thread? Thread { get; set; }

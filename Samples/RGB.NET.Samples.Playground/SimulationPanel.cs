@@ -21,6 +21,7 @@ internal sealed class SimulationPanel : UserControl
     private readonly EventLog _log;
     private readonly ListBox _devices;
     private readonly Button _plug;
+
     private DebugDeviceProvider? _provider;
     private int _nextNumber;
 

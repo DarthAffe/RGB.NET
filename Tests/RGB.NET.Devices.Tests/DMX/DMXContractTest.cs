@@ -32,10 +32,9 @@ internal sealed class DMXFixture : ProviderFixture
 
     private readonly FakeTimeProvider _time = new();
     private readonly TestE131Receiver _receiver = new();
-    private readonly DMXDeviceProvider _provider;
     private bool _hasReceived;
-    private bool _isTerminated;
 
+    private readonly DMXDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanUnplug => false;
 
@@ -44,8 +43,8 @@ internal sealed class DMXFixture : ProviderFixture
     {
         get
         {
-            _isTerminated |= _receiver.ReceiveAvailable().Any(TestE131Receiver.IsTerminated);
-            return _isTerminated;
+            field |= _receiver.ReceiveAvailable().Any(TestE131Receiver.IsTerminated);
+            return field;
         }
     }
 

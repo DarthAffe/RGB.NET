@@ -35,8 +35,8 @@ internal sealed class NovationFixture : ProviderFixture
     private readonly FakeTimeProvider _time = new();
     private readonly TestMidiPorts _ports = new();
     private readonly TestMidiPort _mk2;
-    private readonly NovationDeviceProvider _provider;
 
+    private readonly NovationDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool IsReleased => !_mk2.IsOpen;
 

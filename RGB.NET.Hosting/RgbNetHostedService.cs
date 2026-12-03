@@ -18,9 +18,9 @@ internal sealed class RgbNetHostedService : IHostedService
 
     private readonly IServiceProvider _serviceProvider;
     private readonly RgbNetConfiguration _configuration;
-    private readonly RGBSurface _surface;
     private readonly ILogger _logger;
 
+    private readonly RGBSurface _surface;
     private ImmutableArray<IRGBDeviceProvider> _providers = [];
     private TimerUpdateTrigger? _trigger;
 

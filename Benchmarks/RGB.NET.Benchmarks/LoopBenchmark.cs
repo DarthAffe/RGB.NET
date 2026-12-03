@@ -24,6 +24,7 @@ public class LoopBenchmark
 
     private DeviceUpdateLoop _loop = null!;
     private BenchmarkDevice[] _devices = [];
+
     private Color[] _colorsA = [];
     private Color[] _colorsB = [];
     private bool _toggle;

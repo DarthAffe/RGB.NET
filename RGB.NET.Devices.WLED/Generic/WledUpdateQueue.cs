@@ -40,6 +40,7 @@ internal sealed class WledUpdateQueue : UpdateQueue<int>
 
     private readonly WledTarget _target;
     private readonly Socket _socket;
+
     private readonly byte[][] _packets;
     private byte _sequence;
 

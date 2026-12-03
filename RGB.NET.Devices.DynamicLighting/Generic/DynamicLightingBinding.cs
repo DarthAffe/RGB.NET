@@ -13,17 +13,15 @@ internal sealed class DynamicLightingBinding(int handle)
 {
     #region Properties & Fields
 
-    private volatile int _handle = handle;
     /// <summary>
     /// Gets or sets the handle of the device in the current session of the proxy.
     /// </summary>
     public int Handle
     {
-        get => _handle;
-        set => _handle = value;
-    }
+        get => Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
+    } = handle;
 
-    private volatile Target? _claim;
     /// <summary>
     /// Gets or sets the session and handle the colors are sent to.
     /// </summary>
@@ -32,8 +30,8 @@ internal sealed class DynamicLightingBinding(int handle)
     /// </remarks>
     public Target? Claim
     {
-        get => _claim;
-        set => _claim = value;
+        get => Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
     }
 
     /// <summary>

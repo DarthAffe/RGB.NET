@@ -106,8 +106,8 @@ internal sealed class Pipeline : IAsyncDisposable
 
 internal sealed class PatternRenderer : ISurfaceRenderer
 {
-    private volatile Color[] _pattern = [Pipeline.RED];
 
+    private volatile Color[] _pattern = [Pipeline.RED];
     public Color[] Pattern
     {
         get => _pattern;

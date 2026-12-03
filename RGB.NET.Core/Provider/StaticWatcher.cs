@@ -21,6 +21,7 @@ public sealed class StaticWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     #region Properties & Fields
 
     private readonly ImmutableArray<TDescriptor> _configured;
+
     private readonly Func<TDescriptor, CancellationToken, ValueTask<bool>>? _probe;
     private readonly TimeSpan _probeInterval;
     private readonly TimeProvider _timeProvider = TimeProvider.System;

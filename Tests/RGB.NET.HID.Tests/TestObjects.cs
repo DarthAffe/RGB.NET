@@ -17,12 +17,12 @@ internal sealed record TestDescriptor(string Key) : DeviceDescriptor(new DeviceI
 /// </summary>
 internal sealed class TestHidDevice(int vendorId, int productId, string path, string productName = "Test", byte[] reportDescriptor = null, byte[] feature = null) : HidDevice
 {
-    private int _openCount;
-    private int _failingOpens;
 
+    private int _openCount;
     public int OpenCount => Volatile.Read(ref _openCount);
 
     // The next opens throw like an interface another program holds for a moment
+    private int _failingOpens;
     public int FailingOpens { set => Volatile.Write(ref _failingOpens, value); }
 
     public override string DevicePath => path;
@@ -156,8 +156,8 @@ internal sealed class TestHidDeviceList : IHidDeviceList, IDisposable
 /// </summary>
 internal sealed class CountingTimeProvider : FakeTimeProvider
 {
-    private int _timers;
 
+    private int _timers;
     public int Timers => Volatile.Read(ref _timers);
 
     public override ITimer CreateTimer(TimerCallback callback, object state, TimeSpan dueTime, TimeSpan period)

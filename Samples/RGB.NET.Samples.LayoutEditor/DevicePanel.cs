@@ -23,16 +23,20 @@ internal sealed class DevicePanel : UserControl
     private readonly TextBox _author;
     private readonly TextBox _vendor;
     private readonly TextBox _model;
+
     private readonly ComboBox _type;
     private readonly ComboBox _shape;
+
     private readonly NumericUpDown _width;
     private readonly NumericUpDown _height;
     private readonly NumericUpDown _ledUnitWidth;
     private readonly NumericUpDown _ledUnitHeight;
+
     private readonly TextBlock _customData;
-    private LayoutDocument _document = LayoutDocument.CreateNew();
+
     private bool _isRefreshing;
 
+    private LayoutDocument _document = LayoutDocument.CreateNew();
     public LayoutDocument Document
     {
         get => _document;

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Immutable;
+using System.Threading;
 using RGB.NET.Core;
 
 namespace RGB.NET.Devices.OpenRGB;
@@ -23,12 +24,11 @@ internal sealed class OpenRGBController
     #region Properties & Fields
 
     private readonly byte[] _packet;
+    private bool _isDirty;
+
     private readonly int _directModeIndex;
     private readonly ImmutableArray<byte> _directModeData;
-
-    private volatile int _index;
     private volatile bool _isDirectModeActive;
-    private bool _isDirty;
 
     /// <summary>
     /// Gets the key the controller is known by on the server.
@@ -50,8 +50,8 @@ internal sealed class OpenRGBController
     /// </summary>
     public int Index
     {
-        get => _index;
-        set => _index = value;
+        get => Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
     }
 
     #endregion
@@ -67,7 +67,7 @@ internal sealed class OpenRGBController
     public OpenRGBController(string key, int index, OpenRGBControllerData data)
     {
         this.Key = key;
-        this._index = index;
+        this.Index = index;
         this.LedCount = data.LedNames.Length;
 
         _packet = OpenRGBProtocol.CreateUpdateLedsPacket(LedCount);
@@ -132,7 +132,7 @@ internal sealed class OpenRGBController
     /// <param name="client">The client connected to the server.</param>
     public void Flush(OpenRGBClient client)
     {
-        int index = _index;
+        int index = Index;
         if (!_isDirty || (index < 0)) return;
 
         OpenRGBProtocol.SetDeviceIndex(_packet, (uint)index);
@@ -146,7 +146,7 @@ internal sealed class OpenRGBController
     /// <param name="client">The client connected to the server.</param>
     public void ActivateDirectMode(OpenRGBClient client)
     {
-        int index = _index;
+        int index = Index;
         if (_isDirectModeActive || !HasDirectMode || (index < 0)) return;
 
         client.Send((uint)index, OpenRGBCommand.UpdateMode, OpenRGBProtocol.CreateUpdateModeData(_directModeIndex, _directModeData.AsSpan()));

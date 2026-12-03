@@ -33,13 +33,16 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     #region Properties & Fields
 
+    private bool _isDisposed;
+
     private readonly Lock _lock = new();
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
+
     private readonly ILoggerFactory _loggerFactory;
     private readonly Dictionary<int, DeviceUpdateLoop> _updateLoops = [];
+
     private readonly Dictionary<DeviceId, (string BaseName, string Name)> _deviceNames = [];
     private readonly HashSet<string> _usedDeviceNames = [];
-    private readonly List<ProviderProblem> _startProblems = [];
 
     // All changes to the devices happen one after another (reconciler and Remove)
     private readonly Lock _reconcileLock = new();
@@ -47,23 +50,26 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private readonly Dictionary<DeviceId, int> _createFailures = [];
 
+    private TaskCompletionSource? _startSignal;
+    private readonly List<ProviderProblem> _startProblems = [];
+
     private CancellationTokenSource? _stopCts;
     private Task? _sessionTask;
     private Task? _reconcileTask;
     private volatile Channel<ReconcileItem>? _reconcileChannel;
-    private CancellationTokenSource? _watchEnumeration;
-    private TaskCompletionSource? _startSignal;
+
     private TaskCompletionSource<Exception?>? _sessionEnded;
-    private volatile ProviderState _state;
+    private CancellationTokenSource? _watchEnumeration;
     private volatile bool _isSessionConnected;
+
     private bool _isControlReleased;
-    private bool _isDisposed;
 
     bool IRGBDeviceProvider.IsCoreImplementation => true;
 
     /// <inheritdoc />
     public string Name { get; }
 
+    private volatile ProviderState _state;
     /// <inheritdoc />
     public ProviderState State => _state;
 

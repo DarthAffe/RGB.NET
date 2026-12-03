@@ -29,10 +29,10 @@ internal sealed class CorsairLegacyFixture : ProviderFixture
     #region Properties & Fields
 
     private readonly FakeTimeProvider _time = new();
-    private readonly CorsairLegacyDeviceProvider _provider;
 
     public FakeCUESDK Sdk { get; } = new();
 
+    private readonly CorsairLegacyDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanReplug => false;
     public override bool CanLoseSession => true;

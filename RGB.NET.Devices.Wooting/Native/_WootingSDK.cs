@@ -45,13 +45,13 @@ internal sealed unsafe class _WootingSDK
     private bool _isConnected;
     private bool _areDevicesClosed;
     private ImmutableArray<WootingSdkDevice> _devices = [];
-    private volatile int _session;
 
     /// <summary>
     /// Gets the library the functions are loaded from.
     /// </summary>
     internal NativeLibraryHandle Library { get; }
 
+    private volatile int _session;
     /// <summary>
     /// Gets the number of the current session. The indexes of the devices are only valid in the session they were found in, the SDK gives new ones when it looks for the devices again.
     /// </summary>

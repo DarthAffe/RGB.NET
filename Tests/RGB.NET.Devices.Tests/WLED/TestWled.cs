@@ -31,8 +31,10 @@ internal sealed class TestWled : IAsyncDisposable
     private static UdpClient _receiver;
     private static int _receiverUsers;
 
-    private readonly UdpClient _udp;
     private bool _isDisposed;
+
+    private readonly UdpClient _udp;
+
     private LocalHttpServer _server;
     private readonly int _httpPort;
 
@@ -61,11 +63,11 @@ internal sealed class TestWled : IAsyncDisposable
     /// </summary>
     public string Version { get; set; } = "0.15.0";
 
+    private int _requestCount;
     /// <summary>
     /// Gets the number of info requests.
     /// </summary>
     public int RequestCount => _requestCount;
-    private int _requestCount;
 
     #endregion
 

@@ -22,9 +22,9 @@ internal sealed class OpenRGBFixture : ProviderFixture
     #region Properties & Fields
 
     private readonly TestOpenRGBServer _server = new() { Controllers = [Keyboard(3)] };
-    private readonly OpenRGBDeviceProvider _provider;
     private int _seenPackets;
 
+    private readonly OpenRGBDeviceProvider _provider;
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanLoseSession => true;
     public override bool CanChangeLeds => true;

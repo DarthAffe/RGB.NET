@@ -144,7 +144,6 @@ public sealed class PixelTexture : PixelTexture<Color>
     #region Properties & Fields
 
     private readonly Color[] _data;
-
     /// <inheritdoc />
     protected override ReadOnlySpan<Color> Data => _data;
 

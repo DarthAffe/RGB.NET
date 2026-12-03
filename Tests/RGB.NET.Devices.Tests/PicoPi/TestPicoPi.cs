@@ -22,11 +22,9 @@ internal sealed class TestPico : ScriptedHidDevice, IDisposable
 
     private readonly FakeFirmware _firmware = new();
     private readonly byte[] _id;
-    private readonly List<byte[][]> _shows = [];
     private (int ledCount, int pin)[] _channels;
     private (int ledCount, int pin)[] _bootedChannels;
     private int _seenShows;
-    private bool _breaksNextSet;
 
     /// <summary>
     /// Gets or sets the LED count and pin of every channel, as configured on the Pico. It is used when the Pico restarts.
@@ -37,6 +35,7 @@ internal sealed class TestPico : ScriptedHidDevice, IDisposable
         set => Read(() => _channels = value);
     }
 
+    private bool _breaksNextSet;
     /// <summary>
     /// Gets or sets a value indicating whether a color of the next SET arrives broken, so its CRC does not fit.
     /// </summary>
@@ -46,6 +45,7 @@ internal sealed class TestPico : ScriptedHidDevice, IDisposable
         set => Read(() => _breaksNextSet = value);
     }
 
+    private readonly List<byte[][]> _shows = [];
     /// <summary>
     /// Gets the colors of all channels every time they were shown.
     /// </summary>

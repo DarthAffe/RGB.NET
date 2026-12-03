@@ -25,6 +25,7 @@ internal sealed class EventLog : UserControl
 
     private readonly ObservableCollection<string> _entries = [];
     private readonly ListBox _list;
+
     private string? _lastGroup;
     private int _repeats;
 

@@ -22,14 +22,17 @@ internal sealed class EffectPanel : UserControl
 
     private readonly RGBSurface _surface;
     private readonly SurfaceLedGroup _group;
+    private TimerUpdateTrigger _trigger;
+
     private readonly ComboBox _effect;
     private readonly Slider _hue;
     private readonly Slider _brightness;
+
     private readonly Slider _rate;
     private readonly TextBlock _rateText;
     private readonly Button _pause;
+
     private readonly TextBlock _stats;
-    private TimerUpdateTrigger _trigger;
 
     #endregion
 
