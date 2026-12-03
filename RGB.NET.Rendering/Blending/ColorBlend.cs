@@ -55,7 +55,6 @@ public static class ColorBlend
 
         switch (mode)
         {
-            // opaque colors simply replace what's below
             case BlendMode.Normal when IsOpaque(source): source.CopyTo(destination); break;
             case BlendMode.Normal: Apply<Normal>(destination, source); break;
             case BlendMode.Replace: source.CopyTo(destination); break;
@@ -121,7 +120,7 @@ public static class ColorBlend
         int i = 0;
         if (Vector256.IsHardwareAccelerated)
         {
-            // two colors per vector, the alphas are element 0 and 4
+            // Two colors per vector, the alphas are element 0 and 4
             for (; i <= (colors.Length - 2); i += 2)
                 if ((Vector256.GreaterThanOrEqual(Vector256.LoadUnsafe(ref data, (nuint)(i * 4)), Vector256<float>.One).ExtractMostSignificantBits() & 0x11) != 0x11)
                     return false;
@@ -176,7 +175,6 @@ public static class ColorBlend
             float backgroundAlpha = destination.A;
             Vector128<float> color = (foreground * (1.0f - backgroundAlpha)) + (mixed * backgroundAlpha);
 
-            // source-over with the mixed color
             float backgroundWeight = backgroundAlpha * (1.0f - alpha);
             float resultAlpha = alpha + backgroundWeight;
             Vector128<float> blended = ((color * alpha) + (background * backgroundWeight)) * (1.0f / resultAlpha);

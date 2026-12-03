@@ -83,7 +83,7 @@ public sealed class RainbowGradient : Gradient
     /// </remarks>
     public override void Move(float offset)
     {
-        // the hues move the other way, so a positive offset moves the colors to higher offsets
+        // The hues move the other way, so a positive offset moves the colors to higher offsets
         float startHue = StartHue - offset;
         float endHue = EndHue - offset;
 

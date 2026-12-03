@@ -32,7 +32,7 @@ internal struct _CorsairString
         _CorsairString result = default;
         Span<byte> buffer = result;
 
-        // the last byte stays 0 as the terminator
+        // The last byte stays 0 as terminator
         if (Encoding.UTF8.GetByteCount(value) >= buffer.Length) throw new ArgumentException($"'{value}' is longer than {buffer.Length - 1} bytes.", nameof(value));
         Encoding.UTF8.GetBytes(value, buffer);
 

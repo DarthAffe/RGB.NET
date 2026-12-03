@@ -110,7 +110,7 @@ public static class HclColorExtensions
             h = MathF.Atan2(b, a) * RADIANS_DEGREES_CONVERSION;
             if (h < 0) h += 360;
 
-            // tiny negative angles round to 360
+            // Tiny negative angles round to 360
             if (h >= 360) h = 0;
 
             c = MathF.Sqrt((a * a) + (b * b));

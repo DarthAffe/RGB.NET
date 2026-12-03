@@ -100,7 +100,6 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
             mapping.Add(led.Id, led.Index);
         LedMapping = mapping.Freeze();
 
-        // a resized zone or LEDs with other indices get a new device
         LedSignature = LedSetSignature.From(LedMapping);
     }
 
@@ -148,7 +147,6 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
             int zoneOffset = 0;
             foreach (OpenRGBZoneData zone in data.Zones)
             {
-                // every zone gets its own row
                 y += layout.AddZone(data, zone, zoneOffset, zoneOffset, y) + LED_SPACING;
                 zoneOffset += zone.LedCount;
             }
@@ -234,7 +232,7 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
             10 => RGBDeviceType.GameController,
             12 => RGBDeviceType.Speaker,
 
-            // only known by servers of OpenRGB 1.0 and later, older ones end at 14 (unknown)
+            // Only known by OpenRGB 1.0 and later, older servers end at 14 (unknown)
             15 => RGBDeviceType.Chassis,
             18 => RGBDeviceType.Keypad,
             20 => RGBDeviceType.Monitor,
@@ -309,7 +307,7 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
             return matrix.Height * LED_SPACING;
         }
 
-        // names can map to the same id, like the ANSI and ISO enter, the others get the next free id
+        // Names can map to the same id (like the ANSI and ISO enter), the others get the next free id
         public void Add(LedId? id, int index, float x, float y)
         {
             LedId ledId = id ?? _nextId++;

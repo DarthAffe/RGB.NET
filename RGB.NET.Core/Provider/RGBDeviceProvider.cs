@@ -38,11 +38,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private readonly HashSet<string> _usedDeviceNames = [];
     private readonly List<ProviderProblem> _startProblems = [];
 
-    // taken by the reconciler and Remove, so all changes to the devices happen one after another
+    // All changes to the devices happen one after another (reconciler and Remove)
     private readonly Lock _reconcileLock = new();
     private readonly Dictionary<DeviceId, DeviceEntry> _entries = [];
 
-    // the failures in a row of devices that couldn't be created, cleared once they are created, depart or the session restarts
     private readonly Dictionary<DeviceId, int> _createFailures = [];
 
     private CancellationTokenSource? _stopCts;
@@ -244,7 +243,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             {
                 if (known.BaseName == baseName) return known.Name;
 
-                // a device that was named generically before its strings were read, for example
+                // A device named generically before its strings were read
                 _usedDeviceNames.Remove(known.Name);
             }
 
@@ -314,11 +313,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             ObjectDisposedException.ThrowIf(_isDisposed, this);
             if (_sessionTask != null)
             {
-                // without retries a failed or lost session ends by itself, it might still be on its way out
+                // Without retries a failed or lost session ends by itself
                 bool hasSessionEnded = _sessionTask.IsCompleted || (!Options.SessionRetry.Enabled && (State is ProviderState.Unavailable or ProviderState.Lost));
                 if (!hasSessionEnded) throw new InvalidOperationException($"The provider '{Name}' is already started.");
 
-                // its devices, loops and session are cleaned up like after a stop
                 await StopCoreAsync().ConfigureAwait(false);
             }
 
@@ -385,7 +383,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     (Exception? reason, bool hasSnapshot) = await WatchSessionAsync(stopToken).ConfigureAwait(false);
                     if (hasSnapshot)
                     {
-                        // the devices are paused first, so no write uses the SDK while it's disconnected
+                        // Paused first, so no write uses the SDK while it's disconnected
                         SessionLostItem sessionLost = new(reason);
                         if (Post(sessionLost))
                             await sessionLost.Handled.Task.WaitAsync(stopToken).ConfigureAwait(false);
@@ -402,7 +400,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     }
                     else
                     {
-                        // the session never delivered its devices, so it counts as a failed connect
                         connectFailures++;
                         SetUnavailable(new ProviderProblem(null, GetProblemKind(reason), $"The provider '{Name}' couldn't enumerate its devices.", reason));
                     }
@@ -435,7 +432,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         try
         {
-            // taken before the SDK is loaded, the other provider might be using it
+            // Before the SDK is loaded, another provider might be using it
             if (IsExclusivePerProcess && !ExclusiveSessions.TryAcquire(this))
                 throw new RGBDeviceException($"Another {GetType().Name} is connected. Its SDK supports only one session per process.");
 
@@ -519,11 +516,11 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
                         Post(new WatcherItem(deviceEvent, isFirst));
 
-                        // without watching every snapshot ends the enumeration, a requested one enumerates once more
+                        // Without watching every snapshot ends the enumeration
                         if (!Options.Watch.Enabled && (deviceEvent is DeviceEvent<TDescriptor>.Snapshot)) break;
                     }
 
-                    // the watcher won't report anything else until it's asked for a fresh snapshot
+                    // The watcher won't report anything else until it's asked for a fresh snapshot
                     await Task.Delay(Timeout.InfiniteTimeSpan, enumeration.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (enumeration.IsCancellationRequested && !cancellationToken.IsCancellationRequested) { }
@@ -533,7 +530,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                         if (_watchEnumeration == enumeration)
                             _watchEnumeration = null;
 
-                    // RequestSnapshot only cancels it under the lock, so nothing uses it anymore
                     enumeration.Dispose();
                 }
             }
@@ -565,8 +561,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     private void RequestSnapshot()
     {
-        // under the lock, so the watcher can't dispose it in between
-        // the watcher continues on the thread pool, not on the caller
+        // Under the lock, so the watcher can't dispose it in between
         lock (_lock)
             _ = _watchEnumeration?.CancelAsync();
     }
@@ -583,7 +578,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             {
                 if (!reader.TryRead(out ReconcileItem? first)) continue;
 
-                // a replug reports a burst of changes, the first snapshot of a session is applied right away
+                // A replug reports a burst of changes, the first snapshot of a session is applied right away
                 if ((first is WatcherItem { IsFirst: false }) && (Options.Watch.Debounce > TimeSpan.Zero))
                     await Task.Delay(Options.Watch.Debounce, Options.TimeProvider, stopToken).ConfigureAwait(false);
 
@@ -602,7 +597,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         }
         finally
         {
-            // nothing is handled anymore, a session waiting for its loss can't hang on it
             channel.Writer.TryComplete();
             while (reader.TryRead(out ReconcileItem? item))
                 Complete(item);
@@ -657,7 +651,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         switch (item)
         {
             case WatcherItem { Event: DeviceEvent<TDescriptor>.Snapshot snapshot } snapshotItem:
-                // a new session starts a new streak of failures
                 if (snapshotItem.IsFirst)
                     _createFailures.Clear();
 
@@ -763,7 +756,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         RGBDevice? device = TryCreateDevice(descriptor);
         if (device == null) return;
 
-        // it isn't published yet, so it starts suspended without an event
+        // Not published yet, so it starts suspended without an event
         if (_isControlReleased)
             device.ChangeConnectionState(DeviceConnectionState.Suspended, ConnectionChangeReason.ControlReleased);
 
@@ -818,7 +811,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private void PublishDevices(Changes changes)
     {
-        // a device created and replaced in the same batch was never visible
+        // Created and replaced in the same batch, it was never visible
         foreach (RGBDevice device in changes.Added.Intersect(changes.Removed).ToArray())
         {
             changes.Added.Remove(device);
@@ -865,7 +858,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         }
         catch (Exception ex)
         {
-            // a polling watcher reports it every few seconds, only the first failure in a row is worth an error
+            // Polling watchers report it every few seconds, only the first failure in a row is an error
             int failures = _createFailures.GetValueOrDefault(descriptor.Id) + 1;
             _createFailures[descriptor.Id] = failures;
             if (failures == 1)
@@ -1222,7 +1215,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
         ProviderEventScope.ThrowIfActive($"The provider '{Name}' can't be disposed", nameof(DisposeAsync));
 
-        // runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
+        // Runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
         Task.Run(async () => await DisposeAsync().ConfigureAwait(false)).GetAwaiter().GetResult();
         GC.SuppressFinalize(this);
     }
@@ -1264,7 +1257,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private sealed record SessionLostItem(Exception? Reason) : ReconcileItem
     {
-        // completed once its devices are paused and their changes raised
         public TaskCompletionSource Handled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 

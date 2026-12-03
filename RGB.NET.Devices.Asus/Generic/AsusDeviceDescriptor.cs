@@ -67,7 +67,6 @@ public sealed record AsusDeviceDescriptor : DeviceDescriptor
             mapping.Add(id, key);
         this.LedMapping = mapping.Freeze();
 
-        // a keyboard with other keys or a strip with another LED count gets a new device
         LedSignature = LedSetSignature.From([.. Leds.Select(x => x.id)]);
     }
 
@@ -84,7 +83,7 @@ public sealed record AsusDeviceDescriptor : DeviceDescriptor
     /// <returns>The descriptions.</returns>
     internal static IEnumerable<AsusDeviceDescriptor> Describe(string provider, IEnumerable<AsusSdkDevice> devices, IReadOnlyList<AsusKeyboardExtraMapping> extraMappings)
     {
-        // devices with the same name are told apart by their order
+        // Devices with the same name are told apart by their order
         Dictionary<string, int> ordinals = new(StringComparer.Ordinal);
         foreach (AsusSdkDevice device in devices)
         {
@@ -162,7 +161,7 @@ public sealed record AsusDeviceDescriptor : DeviceDescriptor
                 leds.Add((id, new AsusLedKey(AsusLedType.Key, code)));
         }
 
-        // notebooks have extra lights, like the ones under wide keys, that aren't keys
+        // Notebooks have extra lights (like the ones under wide keys) that aren't keys
         AsusKeyboardExtraMapping? extraMapping = extraMappings.FirstOrDefault(x => x.Regex.IsMatch(model));
         if (extraMapping != null)
             foreach ((LedId id, int lightIndex) in extraMapping.LedMapping)

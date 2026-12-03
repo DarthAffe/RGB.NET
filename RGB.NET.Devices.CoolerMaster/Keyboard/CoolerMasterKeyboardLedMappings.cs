@@ -3625,7 +3625,6 @@ internal static class CoolerMasterKeyboardLedMappings
 
     #endregion
 
-    // the keyboards sharing a table share its mapping
     private static readonly FrozenDictionary<(CoolerMasterDevicesIndexes, CoolerMasterPhysicalKeyboardLayout), LedMapping<(int row, int column)>> MAPPINGS =
         LedMappingHelper.Create<(CoolerMasterDevicesIndexes, CoolerMasterPhysicalKeyboardLayout)>(
         [

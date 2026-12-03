@@ -26,7 +26,7 @@ internal sealed class LocalHidDeviceList : IHidDeviceList
     {
         add
         {
-            // the wrapping delegates compare equal for the same handler, so removing works
+            // The wrapping delegates compare equal for the same handler, so removing works
             if (value != null)
                 DeviceList.Local.Changed += value.Invoke;
         }

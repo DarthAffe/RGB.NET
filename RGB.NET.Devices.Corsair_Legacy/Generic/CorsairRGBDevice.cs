@@ -31,7 +31,6 @@ public sealed class CorsairRGBDevice : RGBDevice<CorsairRGBDeviceInfo, CorsairLe
 
     #region Methods
 
-    // DIY-devices and the devices connected to their channels have the type of the controller
     private static CorsairRGBDeviceInfo CreateDeviceInfo(CorsairDeviceDescriptor descriptor, string deviceName)
         => descriptor.CorsairDeviceType switch
         {

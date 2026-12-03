@@ -37,7 +37,7 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
 
     private volatile _CoolerMasterSDK? _sdk;
 
-    // the SDK switches the control per device index; a device replaced by a new one is disposed after the new one took the control, so the devices are counted
+    // The SDK switches the control per device index and a replaced device is disposed after the new one took it, so the devices are counted
     private readonly Lock _controlLock = new();
     private readonly Dictionary<CoolerMasterDevicesIndexes, int> _controlledDevices = [];
     private bool _isControlReleased;
@@ -71,7 +71,7 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+        // Reused, the functions stay valid as long as the library is loaded
         _CoolerMasterSDK? sdk = _sdk;
         if (sdk?.Library != Library)
             sdk = new _CoolerMasterSDK(Library);
@@ -88,7 +88,7 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
     /// </remarks>
     protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
     {
-        // a released control is released again after the next connect
+        // A released control is released again after the next connect
         lock (_controlLock)
             _isControlReleased = false;
 
@@ -202,7 +202,6 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
         }
     }
 
-    // unplugged devices fail, they are taken over again when they are rebound
     private void SetControlReleased(bool isReleased)
     {
         _CoolerMasterSDK? sdk = _sdk;

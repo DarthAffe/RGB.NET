@@ -15,7 +15,7 @@ internal sealed record NovationDeviceDefinition(NovationDevices Device, string P
 {
     #region Constants
 
-    // the first one whose name is part of the port name is used, so the order matters
+    // The first one whose name is part of the port name is used, so the order matters
     internal static readonly ImmutableArray<NovationDeviceDefinition> DEFINITIONS =
     [
         new(NovationDevices.LaunchpadS, "Launchpad S", "Launchpad S", NovationColorCapabilities.LimitedRG, LaunchpadIdMapping.LEGACY),

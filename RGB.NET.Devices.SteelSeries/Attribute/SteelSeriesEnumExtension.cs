@@ -9,7 +9,7 @@ internal static class SteelSeriesEnumExtension
 {
     #region Properties & Fields
 
-    // the values have no gaps, so they index the names
+    // The values have no gaps, so they index the names
     private static readonly string[] DEVICE_TYPE_NAMES = GetAPINames<SteelSeriesDeviceType>();
     private static readonly string[] LED_ID_NAMES = GetAPINames<SteelSeriesLedId>();
 

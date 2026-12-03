@@ -28,10 +28,9 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
     private readonly Lock _lock = new();
     private readonly SemaphoreSlim _enumerationLock = new(1, 1);
 
-    // they outlive the session, so rebound devices write to the controllers of the new one
+    // They outlive the session, so rebound devices write to the controllers of the new one
     private readonly Dictionary<DeviceId, OpenRGBBinding> _bindings = [];
 
-    // only used under the enumeration lock
     private readonly HashSet<int> _failedControllers = [];
     private Dictionary<string, OpenRGBController> _controllersByKey = new(StringComparer.Ordinal);
 
@@ -103,7 +102,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
     {
         if (client != _client) return;
 
-        // the server addresses controllers by their index in the list, they are unknown until it's read again
+        // The server addresses controllers by their index, they are unknown until the list is read again
         foreach (OpenRGBController controller in _controllers)
             controller.Index = -1;
 
@@ -113,7 +112,6 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
             _ = Task.Run(() => RefreshAsync(client));
     }
 
-    // without watching the devices stay the same, but their indices still have to follow the server
     private async Task RefreshAsync(OpenRGBClient client)
     {
         try
@@ -166,7 +164,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
                 }
             }
 
-            // a reply from a connection that was replaced in between doesn't describe the current server
+            // A reply from a connection that was replaced in between doesn't describe the current server
             if (client != _client) throw new IOException("The connection to the OpenRGB server was replaced while its devices were read.");
 
             foreach (OpenRGBController controller in previous.Values)
@@ -176,7 +174,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
             _controllersByKey = controllers;
             _controllers = [.. controllers.Values];
 
-            // devices that write to another controller or offset now have to send all their LEDs again
+            // Devices writing to another controller or offset now have to send all their LEDs again
             if (moved.Count > 0)
                 foreach (IRGBDevice device in Devices)
                     if (moved.Contains(device.Id) && (device is OpenRGBDevice openRGBDevice))
@@ -199,7 +197,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
 
             if (!Options.IncludeDevicesWithoutDirectMode && (OpenRGBController.FindDirectMode(data) < 0)) return null;
 
-            // controllers sharing a location and serial are told apart by their order
+            // Controllers sharing a location and serial are told apart by their order
             string baseKey = OpenRGBDeviceDescriptor.GetControllerKey(data);
             string key = baseKey;
             for (int i = 2; controllers.ContainsKey(key); i++)
@@ -243,7 +241,6 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
 
         binding.Current.Controller.ActivateDirectMode(client);
 
-        // all devices are sent through the same connection, so they share the loop
         return new OpenRGBDevice(descriptor, GetDeviceName(descriptor), new OpenRGBUpdateQueue(GetUpdateLoop(), binding));
     }
 
@@ -258,7 +255,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
          || (openRGBDevice.DeviceInfo.Model != descriptor.Model))
             return false;
 
-        // a restarted server starts with the modes it saved
+        // A restarted server starts with the modes it saved
         OpenRGBClient client = _client ?? throw new InvalidOperationException("The OpenRGB server isn't connected.");
         GetBinding(descriptor.Id).Current.Controller.ActivateDirectMode(client);
 
@@ -271,7 +268,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
         OpenRGBClient? client = _client;
         if (client == null) return UpdateResult.Ok;
 
-        // a failed write closes the connection, which reports the session as lost
+        // A failed write closes the connection, which reports the lost session
         foreach (OpenRGBController controller in _controllers)
             controller.Flush(client);
 

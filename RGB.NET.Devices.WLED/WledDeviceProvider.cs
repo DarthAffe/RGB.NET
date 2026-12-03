@@ -31,7 +31,7 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
 {
     #region Constants
 
-    // shorter than the realtime timeout set in WLED, so it doesn't fall back to its own effects while the colors don't change. DDP has no timeout of its own.
+    // Shorter than the realtime timeout of WLED, DDP has no timeout of its own
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
 
     #endregion
@@ -41,11 +41,10 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
     private readonly Lock _lock = new();
     private readonly ImmutableArray<(WledDeviceDefinition Definition, Uri BaseAddress)> _definitions;
 
-    // they outlive the devices, so a rebound device is sent to the current address
+    // They outlive the devices, so a rebound device is sent to the current address
     private readonly Dictionary<DeviceId, WledTarget> _targets = [];
     private readonly Dictionary<DeviceId, int> _loopGroups = [];
 
-    // the addresses that are logged until they answer again, or for good
     private readonly HashSet<string> _unreachable = new(StringComparer.Ordinal);
     private readonly HashSet<string> _outdated = new(StringComparer.Ordinal);
     private readonly HashSet<string> _duplicates = new(StringComparer.Ordinal);
@@ -92,7 +91,7 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
 
     /// <inheritdoc />
     protected override IDeviceWatcher<WledDeviceDescriptor> CreateWatcher()
-        // the id, the LEDs and the port are only known once a device answered, so the devices are probed in every poll
+        // The id, the LEDs and the port are only known once a device answered, so the devices are probed in every poll
         => new PollingWatcher<WledDeviceDescriptor>(EnumerateAsync, Options.Watch.PollInterval, Options.TimeProvider);
 
     private async ValueTask<ImmutableArray<WledDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
@@ -105,7 +104,7 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
 
         WledDeviceDescriptor?[] found = await Task.WhenAll(probes).ConfigureAwait(false);
 
-        // the same device configured twice, for example by name and by IP, is only loaded once
+        // The same device configured twice (e.g. by name and by IP) is only loaded once
         Dictionary<DeviceId, WledDeviceDescriptor> present = [];
         ImmutableArray<WledDeviceDescriptor>.Builder descriptors = ImmutableArray.CreateBuilder<WledDeviceDescriptor>(found.Length);
         foreach (WledDeviceDescriptor? descriptor in found)
@@ -180,7 +179,6 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
         bool isNew;
         lock (_lock)
         {
-            // it answers, so it's logged again if it stops answering
             _unreachable.Remove(address);
             isNew = _outdated.Add(address);
         }
@@ -227,7 +225,6 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
         if (descriptor.ReportedLedCount > descriptor.LedCount)
             Logger.TooManyLeds(Name, descriptor.Address, descriptor.ReportedLedCount, WledDeviceDescriptor.MAX_LEDS);
 
-        // every device has its own loop, so a device that's gone doesn't hold up the others
         DeviceUpdateLoop loop = GetUpdateLoop(group);
         loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
 

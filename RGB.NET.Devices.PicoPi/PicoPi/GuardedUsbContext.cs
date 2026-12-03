@@ -26,7 +26,7 @@ internal sealed class GuardedUsbContext : UsbContext
     /// <exception cref="System.DllNotFoundException">libusb isn't available.</exception>
     public GuardedUsbContext()
     {
-        // only reached if the base constructor succeeded
+        // Only reached if the base constructor succeeded
         _isInitialized = true;
     }
 

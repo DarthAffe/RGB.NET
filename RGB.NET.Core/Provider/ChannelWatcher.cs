@@ -23,7 +23,7 @@ public sealed class ChannelWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
 
     private readonly Func<CancellationToken, ValueTask<ImmutableArray<TDescriptor>>> _enumerate;
 
-    // null is a request for a fresh snapshot
+    // null requests a fresh snapshot
     private Channel<DeviceEvent<TDescriptor>?>? _channel;
 
     #endregion
@@ -73,7 +73,7 @@ public sealed class ChannelWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     /// <inheritdoc />
     protected override async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        // opened before the enumeration, so nothing pushed while it runs is lost
+        // Opened before the enumeration, so nothing pushed meanwhile is lost
         Channel<DeviceEvent<TDescriptor>?> channel = Channel.CreateUnbounded<DeviceEvent<TDescriptor>?>(new UnboundedChannelOptions { SingleReader = true });
         Interlocked.Exchange(ref _channel, channel)?.Writer.TryComplete();
 

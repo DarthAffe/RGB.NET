@@ -23,7 +23,7 @@ internal sealed partial class DeadlineWaiter : IDisposable
 
     #region Properties & Fields
 
-    // never disposed, a late wake must not throw
+    // Never disposed, a late wake must not throw
     private readonly AutoResetEvent _wake = new(false);
 
     private readonly ITimer? _timer;
@@ -32,7 +32,7 @@ internal sealed partial class DeadlineWaiter : IDisposable
 
     private TimeSpan _timeout = Timeout.InfiniteTimeSpan;
 
-    // 1 while a wake isn't consumed yet, further wakes skip the event
+    // 1 while a wake isn't consumed, further wakes skip the event
     private int _isWakePending;
 
     /// <summary>
@@ -54,7 +54,7 @@ internal sealed partial class DeadlineWaiter : IDisposable
             _timer = timeProvider.CreateTimer(static state => ((AutoResetEvent)state!).Set(), _wake, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         else if (OperatingSystem.IsWindows())
         {
-            // the high resolution flag needs Windows 10 1803, older versions fall back to the regular wait
+            // The high resolution flag needs Windows 10 1803, older versions use the regular wait
             SafeWaitHandle handle = CreateWaitableTimerEx(0, 0, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
             if (handle.IsInvalid)
                 handle.Dispose();
@@ -84,7 +84,7 @@ internal sealed partial class DeadlineWaiter : IDisposable
                 CancelWaitableTimer(_waitableTimer.SafeWaitHandle);
             else
             {
-                // negative values are relative, in 100ns units like TimeSpan ticks
+                // Negative values are relative, in 100ns units like TimeSpan ticks
                 long dueTime = -timeout.Ticks;
                 SetWaitableTimer(_waitableTimer.SafeWaitHandle, dueTime, 0, 0, 0, false);
             }
@@ -109,7 +109,7 @@ internal sealed partial class DeadlineWaiter : IDisposable
         else
             _wake.WaitOne((int)Math.Min(int.MaxValue, Math.Ceiling(_timeout.TotalMilliseconds)));
 
-        // a full fence, so the check for work that follows can't miss a wake that skipped the event
+        // Full fence, so the following check for work can't miss a wake that skipped the event
         Interlocked.Exchange(ref _isWakePending, 0);
     }
 
@@ -127,7 +127,7 @@ internal sealed partial class DeadlineWaiter : IDisposable
     /// </summary>
     public void Reset()
     {
-        // the event first, a wake in between skips the event but is covered by the check
+        // Event first, a wake in between is covered by the check
         _wake.Reset();
         Interlocked.Exchange(ref _isWakePending, 0);
     }

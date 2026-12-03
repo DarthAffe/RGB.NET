@@ -273,7 +273,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         {
             SlotTable table = _table;
 
-            // a frame that raced a reconfiguration, the next one sends everything anyway
+            // A frame that raced a reconfiguration, the next one sends everything anyway
             if ((table.Output != output) || (colors.Length != output.Length)) return 0;
 
             ReadOnlySpan<Vector128<float>> next = MemoryMarshal.Cast<Color, Vector128<float>>(colors);
@@ -289,12 +289,12 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             {
                 Vector128<float> requested = next[slot];
 
-                // alpha is the first component, negative or NaN counts as 0
+                // Alpha is the first component, negative or NaN counts as 0
                 float alpha = requested.ToScalar();
                 alpha = alpha > 0 ? alpha : 0;
 
-                // over black, the alpha of 1 survives the rounding exactly
-                // dividing keeps 1 at exactly 1, so the queue gets the exact steps back by multiplying and rounding
+                // Over black, an alpha of 1 survives the rounding exactly
+                // Dividing keeps 1 at exactly 1, so multiplying and rounding gives the exact steps back
                 Vector128<float> color = Vector128.Round((requested * alpha).WithElement(0, 1.0f) * resolution) / resolution;
                 if (Vector128.EqualsAll(color, last[slot])) continue;
 
@@ -310,7 +310,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         }
     }
 
-    // two colors at once, the same math as the single colors in Commit
+    // Two colors at once, same math as Commit
     // Vector512 isn't faster here, the memory accesses are the limit
     private static int Commit256(SlotTable table, ReadOnlySpan<Vector128<float>> next, Span<Vector128<float>> last, float resolution, ref int slot)
     {
@@ -321,14 +321,14 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         ulong[] pendingDirty = table.PendingDirty;
         Vector256<float> resolutions = Vector256.Create(resolution);
 
-        // a local counter, the ref one would be read and written through memory every step
+        // Local counter, the ref one would go through memory every step
         int i = slot;
         int count = 0;
         for (; i <= (next.Length - 2); i += 2)
         {
             Vector256<float> requested = Vector256.LoadUnsafe(ref nextData, (nuint)i * 4);
             Vector256<float> alpha = Vector256.Shuffle(requested, Vector256.Create(0, 0, 0, 0, 4, 4, 4, 4));
-            alpha &= Vector256.GreaterThan(alpha, Vector256<float>.Zero); // negative or NaN counts as 0, NaN fails the comparison
+            alpha &= Vector256.GreaterThan(alpha, Vector256<float>.Zero); // Negative or NaN counts as 0
             Vector256<float> color = Vector256.Round(Vector256.ConditionalSelect(Vector256.Create(-1, 0, 0, 0, -1, 0, 0, 0).AsSingle(),
                                                                                  Vector256<float>.One, requested * alpha) * resolutions) / resolutions;
 
@@ -336,7 +336,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             uint changed = (~Vector256.Equals(color, Vector256.LoadUnsafe(ref lastData, (nuint)i * 4))).ExtractMostSignificantBits();
             if (changed == 0) continue;
 
-            // single colors are written straight from the register, a wider store often crosses a cache line
+            // Single colors are written from the register, a wider store often crosses a cache line
             if ((changed & 0x0F) != 0) count += Write(ref lastColors, entries, pendingDirty, i, color.GetLower());
             if ((changed & 0xF0) != 0) count += Write(ref lastColors, entries, pendingDirty, i + 1, color.GetUpper());
         }
@@ -345,7 +345,6 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         return count;
     }
 
-    // writes a changed color and marks its entry, returns 1 to count it
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int Write(ref Vector128<float> lastColors, int[] entries, ulong[] pendingDirty, int slot, Vector128<float> color)
     {
@@ -418,7 +417,6 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         }
         finally
         {
-            // failed writes count too, the loop counts their failures
             if (isMeasured)
                 RGBNetMetrics.RecordWrite(this, Loop.TimeProvider.GetElapsedTime(start));
 
@@ -433,7 +431,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         return result;
     }
 
-    // a full word is 64 entries in a row, mostly the case if everything changed
+    // A full word is 64 entries in a row, mostly the case if everything changed
     private static void CopyPendingColors(SlotTable table)
     {
         ReadOnlySpan<ulong> pending = table.PendingDirty;
@@ -514,7 +512,6 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     {
         lock (_lock)
         {
-            // a reconfigured queue starts over, the old changes don't apply anymore
             if (table == _table)
             {
                 Bitset.Or(table.PendingDirty, table.WritingDirty);
@@ -544,7 +541,6 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         public readonly Color[] Colors;
         public readonly LedUpdate<TKey>[] Changed;
 
-        // every slot has a key, so the entry is the slot
         public readonly bool IsIdentity;
 
         public ulong[] PendingDirty;
@@ -565,10 +561,10 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             this.PendingDirty = new ulong[Bitset.GetWordCount(slots.Length)];
             this.WritingDirty = new ulong[PendingDirty.Length];
 
-            // the slots are ascending without duplicates, so the last one tells if they are 0..n-1
+            // The slots are ascending without duplicates, so the last one tells whether they are 0..n-1
             this.IsIdentity = (Slots.Length == 0) || (Slots[^1] == (Slots.Length - 1));
 
-            // a heartbeat before the first flush sends the output the device started with
+            // A heartbeat before the first flush sends the output the device started with
             Entries.AsSpan().Fill(-1);
             for (int entry = 0; entry < Slots.Length; entry++)
             {

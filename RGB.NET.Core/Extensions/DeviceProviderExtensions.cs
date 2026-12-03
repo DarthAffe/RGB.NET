@@ -73,7 +73,7 @@ public static class DeviceProviderExtensions
         Wait(() => provider.ResumeControlAsync());
     }
 
-    // runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
+    // Runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
     private static void Wait(Func<Task> operation) => Task.Run(operation).GetAwaiter().GetResult();
 
     private static T Wait<T>(Func<Task<T>> operation) => Task.Run(operation).GetAwaiter().GetResult();

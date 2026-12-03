@@ -89,7 +89,6 @@ internal sealed class AsusUpdateQueue : UpdateQueue<AsusLedKey>
     internal static UpdateResult GetResult(int hResult)
         => hResult switch
         {
-            // the Aura service is gone or restarted, the SDK has to be created again
             RPC_E_DISCONNECTED => UpdateResult.SessionLost,
             RPC_S_SERVER_UNAVAILABLE => UpdateResult.SessionLost,
             RPC_S_CALL_FAILED => UpdateResult.SessionLost,
@@ -117,7 +116,7 @@ internal sealed class AsusUpdateQueue : UpdateQueue<AsusLedKey>
             IAuraRgbLightCollection lights = device.get_Lights();
             IAuraSyncKeyboard? keyboard = null;
 
-            // resolving a light is a call into the SDK, so it's only done once instead of every update
+            // Resolving a light is a call into the SDK, so it's only done once
             Dictionary<AsusLedKey, IAuraRgbLight> resolved = new(descriptor.Leds.Length);
             foreach ((_, AsusLedKey key) in descriptor.Leds)
             {

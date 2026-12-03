@@ -57,7 +57,6 @@ internal sealed class ProxyClient : IAsyncDisposable
     private readonly SemaphoreSlim _requestLock = new(1, 1);
     private readonly TaskCompletionSource _readCompleted = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    // by handle, changed by the reading thread in the order the proxy reports it, the devices themselves are never changed
     private readonly Lock _devicesLock = new();
     private readonly Dictionary<int, ProxyDevice> _devices = [];
 
@@ -105,7 +104,7 @@ internal sealed class ProxyClient : IAsyncDisposable
     public static async Task<ProxyClient> ConnectAsync(string pipeName, string clientName, TimeSpan connectTimeout, TimeSpan requestTimeout, TimeSpan claimTimeout,
                                                       TimeProvider timeProvider, IProxyClientHandler handler, CancellationToken cancellationToken)
     {
-        // waiting for a busy pipe blocks
+        // Waiting for a busy pipe blocks
         ProxyPipe pipe = await Task.Run(() => ProxyPipe.Connect(pipeName, connectTimeout, requestTimeout, cancellationToken), cancellationToken).ConfigureAwait(false);
 
         ProxyClient client = new(pipe, requestTimeout, claimTimeout, timeProvider, handler);
@@ -180,7 +179,7 @@ internal sealed class ProxyClient : IAsyncDisposable
             PendingRequest pending = new(replyType);
             _pending = pending;
 
-            // a close that happened before the request was set up wouldn't fail it
+            // A close that happened before the request was set up wouldn't fail it
             if (Volatile.Read(ref _isClosed) != 0) throw CreateClosedException();
 
             try
@@ -190,13 +189,12 @@ internal sealed class ProxyClient : IAsyncDisposable
             }
             catch (TimeoutException ex)
             {
-                // a late reply would be taken for the one of the next request
+                // A late reply would be taken for the one of the next request
                 Close(ex);
                 throw new TimeoutException($"The Dynamic Lighting proxy didn't answer the request '{request}' within {timeout}.", ex);
             }
             catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
             {
-                // the request was sent, so it's the same as for a timeout
                 Close(ex);
                 throw;
             }
@@ -257,7 +255,7 @@ internal sealed class ProxyClient : IAsyncDisposable
 
                 if (end == buffer.Length)
                 {
-                    // the line end may be \r\n
+                    // The line end may be \r\n
                     if (buffer.Length >= (ProxyProtocol.MAX_LINE_LENGTH + 2)) throw new InvalidDataException("The Dynamic Lighting proxy sent a line longer than 1 MiB.");
                     Array.Resize(ref buffer, Math.Min(buffer.Length * 2, ProxyProtocol.MAX_LINE_LENGTH + 2));
                 }
@@ -299,7 +297,7 @@ internal sealed class ProxyClient : IAsyncDisposable
         PendingRequest? pending = _pending;
         switch (message.Type)
         {
-            // the devices are there before the session starts, so no event before it is lost
+            // The devices are there before the session starts, so no event is lost
             case "welcome":
                 lock (_devicesLock)
                     foreach (ProxyDevice device in message.Devices)
@@ -314,7 +312,7 @@ internal sealed class ProxyClient : IAsyncDisposable
                     pending.Reply.TrySetResult(message);
                 break;
 
-            // a failed 'colors' has no reply to answer, all other errors answer the request that is waiting
+            // A failed 'colors' has no reply to answer, all other errors answer the waiting request
             case "error" when (message.Request != "colors") && (pending != null):
                 pending.Reply.TrySetResult(message);
                 break;
@@ -349,7 +347,7 @@ internal sealed class ProxyClient : IAsyncDisposable
                     Notify(() => _handler.OnDeviceChanged(this, changed));
                 break;
 
-            // types of newer proxies are skipped, like the protocol asks for
+            // Types of newer proxies are skipped, as the protocol asks for
         }
     }
 
@@ -384,7 +382,7 @@ internal sealed class ProxyClient : IAsyncDisposable
         _isDisposing = true;
         Close(new ObjectDisposedException(nameof(ProxyClient)));
 
-        // the pipe can only go once nothing reads it anymore
+        // The pipe can only go once nothing reads it anymore
         if (_isReading)
             await _readCompleted.Task.ConfigureAwait(false);
 

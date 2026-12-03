@@ -54,7 +54,6 @@ public sealed record WS281XDeviceDescriptor : DeviceDescriptor
         this.Channel = channel.Channel;
         this.LedCount = channel.LedCount;
 
-        // a stripe with another number of LEDs gets a new device
         LedSignature = LedSetSignature.From([.. Enumerable.Range(0, LedCount).Select(x => LedId.LedStripe1 + x)]);
     }
 

@@ -23,7 +23,7 @@ public sealed class AverageColorSampler : ISampler<Color>
         int count = info.Width * info.Height;
         if (count == 0) return Color.Transparent;
 
-        // rows are summed as floats, the total as doubles to keep big regions precise
+        // Rows are summed as floats, the total as doubles to keep big regions precise
         double a = 0, r = 0, g = 0, b = 0;
         for (int y = 0; y < info.Height; y++)
         {
@@ -52,7 +52,7 @@ public sealed class AverageColorSampler : ISampler<Color>
             sum = sum256.GetLower() + sum256.GetUpper();
         }
 
-        // a color is exactly one Vector128, so this is the tail and the fallback in one
+        // A color is exactly one Vector128, so this is the tail and the fallback in one
         for (; i < colors.Length; i++)
             sum += colors[i].AsVector128();
 

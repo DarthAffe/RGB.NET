@@ -80,7 +80,7 @@ public sealed record CoolerMasterDeviceDescriptor : DeviceDescriptor
                          ? CoolerMasterKeyboardLedMappings.Get(deviceIndex, physicalLayout)
                          : CoolerMasterMouseLedMappings.Get(deviceIndex);
 
-        // a keyboard reporting another layout gets a new device, an unknown layout doesn't replace a known one
+        // An unknown layout doesn't replace a known one
         if (LedMapping != null)
             LedSignature = LedSetSignature.From([.. LedMapping.LedIds]);
     }

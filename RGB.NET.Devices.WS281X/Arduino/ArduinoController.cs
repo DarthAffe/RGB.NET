@@ -22,10 +22,9 @@ internal sealed class ArduinoController : WS281XController
 {
     #region Constants
 
-    // most Arduinos restart when the port is opened and miss what's sent while they boot, so the version is asked again in this interval
+    // Most Arduinos restart when the port is opened and miss what's sent while they boot, so the version is asked again
     private static readonly TimeSpan HANDSHAKE_INTERVAL = TimeSpan.FromMilliseconds(250);
 
-    // notices an unplugged controller while the colors don't change
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
 
     private static readonly byte[] PING = FirmwareProtocol.CreateRequest(FirmwareProtocol.TYPE_VERSION);
@@ -46,7 +45,6 @@ internal sealed class ArduinoController : WS281XController
     private FirmwareClient? _client;
     private ImmutableArray<WS281XChannel> _channels = [];
 
-    // only used on the update loop
     private bool _isPosted;
     private bool _isShowPending;
 
@@ -71,7 +69,7 @@ internal sealed class ArduinoController : WS281XController
         lock (_lock)
             if (_client != null) return new WS281XScan(_channels, false);
 
-        // the serial port only reads synchronously, the handshake is bounded by the connect timeout
+        // The serial port only reads synchronously
         (FirmwareClient client, ImmutableArray<WS281XChannel> channels) = await Task.Run(Connect, CancellationToken.None).ConfigureAwait(false);
         if (cancellationToken.IsCancellationRequested)
         {
@@ -112,7 +110,6 @@ internal sealed class ArduinoController : WS281XController
         }
     }
 
-    // a device that never answers, or keeps sending something else, gives up after the connect timeout
     private int GetProtocolVersion(FirmwareClient client)
     {
         long start = Stopwatch.GetTimestamp();
@@ -126,7 +123,7 @@ internal sealed class ArduinoController : WS281XController
         }
     }
 
-    // the channels are numbered from 1 in the ids, like the sketch always did
+    // The channels are numbered from 1 in the ids, like the sketch always did
     private ImmutableArray<WS281XChannel> GetChannels(FirmwareIdentity identity)
     {
         ImmutableArray<WS281XChannel>.Builder channels = ImmutableArray.CreateBuilder<WS281XChannel>(identity.Channels.Length);
@@ -202,19 +199,18 @@ internal sealed class ArduinoController : WS281XController
 
             try
             {
-                // the controller shows all channels at once, so it's done once per pass
                 if (isShowPending)
                     _client.PostShow();
 
                 _client.WaitForAnswers();
                 return UpdateResult.Ok;
             }
-            // a frame that arrived broken is sent again
+            // A frame that arrived broken is sent again
             catch (FirmwareException)
             {
                 return UpdateResult.Retry;
             }
-            // after a timeout the answers can't be trusted anymore, a new connection starts over
+            // After a timeout the answers can't be trusted anymore, a new connection starts over
             catch (Exception ex)
             {
                 Lose(ex);
@@ -223,7 +219,7 @@ internal sealed class ArduinoController : WS281XController
         }
     }
 
-    // called under the lock
+    // Called under the lock
     private void Lose(Exception exception)
     {
         Context.Logger.ConnectionLost(exception, Context.Provider, Definition.Address);

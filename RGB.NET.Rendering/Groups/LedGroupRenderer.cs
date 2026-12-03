@@ -108,7 +108,7 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
         {
             Span<Color> colors = context.GetColors(run.Device, out LedCollection leds);
 
-            // the LEDs of the device were reconfigured after the targets were cached
+            // The LEDs of the device were reconfigured after the targets were cached
             if (leds != run.Leds)
             {
                 entry.Invalidate();
@@ -192,7 +192,6 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
 
         private void Rebuild(RGBSurface surface)
         {
-            // targets are grouped by device, so each device is resolved once per frame
             List<(IRGBDevice device, LedCollection leds, List<(Led led, int slot)> targets)> devices = [];
             Dictionary<IRGBDevice, int> deviceIndices = [];
             int count = 0;

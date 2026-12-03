@@ -36,7 +36,7 @@ internal sealed record OpenRGBControllerData(int Type, string Name, string Vendo
     {
         Reader reader = new(data);
 
-        reader.ReadUInt32(); // the size of the data
+        reader.ReadUInt32(); // Size of the data
         int type = reader.ReadInt32();
         string name = reader.ReadString();
         string vendor = protocolVersion >= 1 ? reader.ReadString() : string.Empty;
@@ -61,10 +61,10 @@ internal sealed record OpenRGBControllerData(int Type, string Name, string Vendo
         for (int i = 0; i < ledCount; i++)
         {
             ledNames.Add(reader.ReadString());
-            reader.ReadUInt32(); // the value of the LED, only used by the server
+            reader.ReadUInt32(); // Value of the LED, only used by the server
         }
 
-        // the current colors aren't needed, but they have to be there
+        // The current colors aren't needed, but they have to be skipped
         reader.Skip(reader.ReadUInt16() * 4);
 
         return new OpenRGBControllerData(type, name, vendor, description, version, serial, location, activeMode,
@@ -76,16 +76,16 @@ internal sealed record OpenRGBControllerData(int Type, string Name, string Vendo
         int start = reader.Position;
 
         string name = reader.ReadString();
-        reader.ReadInt32(); // value
+        reader.ReadInt32(); // Value
         uint flags = reader.ReadUInt32();
-        reader.Skip(2 * sizeof(uint)); // speed min and max
+        reader.Skip(2 * sizeof(uint)); // Speed min and max
         if (protocolVersion >= 3)
-            reader.Skip(2 * sizeof(uint)); // brightness min and max
-        reader.Skip(3 * sizeof(uint)); // colors min and max, speed
+            reader.Skip(2 * sizeof(uint)); // Brightness min and max
+        reader.Skip(3 * sizeof(uint)); // Colors min and max, speed
         if (protocolVersion >= 3)
-            reader.Skip(sizeof(uint)); // brightness
-        reader.Skip(2 * sizeof(uint)); // direction, color mode
-        reader.Skip(reader.ReadUInt16() * 4); // colors
+            reader.Skip(sizeof(uint)); // Brightness
+        reader.Skip(2 * sizeof(uint)); // Direction, color mode
+        reader.Skip(reader.ReadUInt16() * 4); // Colors
 
         return new OpenRGBModeData(name, flags, [.. reader.Slice(start)]);
     }
@@ -94,10 +94,10 @@ internal sealed record OpenRGBControllerData(int Type, string Name, string Vendo
     {
         string name = reader.ReadString();
         int type = reader.ReadInt32();
-        reader.Skip(2 * sizeof(uint)); // leds min and max
+        reader.Skip(2 * sizeof(uint)); // LEDs min and max
         int ledCount = reader.ReadCount();
 
-        // the length is a ushort and overflows for large matrices, it only tells if there is one
+        // The length is a ushort and overflows for large matrices, it only tells whether there is one
         OpenRGBMatrixMap? matrix = null;
         if (reader.ReadUInt16() > 0)
         {
@@ -165,7 +165,6 @@ internal sealed record OpenRGBControllerData(int Type, string Name, string Vendo
             return (int)value;
         }
 
-        // the length includes the null terminator
         public string ReadString()
         {
             ReadOnlySpan<byte> value = Take(ReadUInt16());

@@ -34,7 +34,6 @@ public sealed record RazerDeviceDescriptor : DeviceDescriptor
         this.Endpoint = data.Endpoint;
         this.LedMapping = data.LedMapping;
 
-        // a keyboard with another mapping, like a Blade, gets a new device
         if (data.LedMapping.Count > 0)
             LedSignature = LedSetSignature.From([.. data.LedMapping.LedIds]);
     }

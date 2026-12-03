@@ -178,7 +178,7 @@ internal sealed unsafe class _CUESDK
         }
         finally
         {
-            // the array is owned by the SDK
+            // The array is owned by the SDK
             _freeProperty(&property);
         }
     }

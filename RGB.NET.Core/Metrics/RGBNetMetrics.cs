@@ -33,7 +33,7 @@ public static class RGBNetMetrics
 
     #region Properties & Fields
 
-    // from 100 µs to 250 ms, frames and writes are mostly in the lower milliseconds
+    // 100 µs to 250 ms, frames and writes are mostly in the lower milliseconds
     private static readonly InstrumentAdvice<double> DURATION_ADVICE = new() { HistogramBucketBoundaries = [0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25] };
 
     internal static readonly Meter METER = new(METER_NAME, GetVersion());
@@ -60,7 +60,7 @@ public static class RGBNetMetrics
 
     #region Methods
 
-    // the package version with its prerelease label, without the commit the build appends after a '+'
+    // Package version without the commit the build appends after '+'
     private static string? GetVersion()
     {
         string? version = typeof(RGBNetMetrics).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
@@ -110,7 +110,7 @@ public static class RGBNetMetrics
         CONNECTION_CHANGES.Add(1, new KeyValuePair<string, object?>(TAG_PROVIDER, device.Provider), new KeyValuePair<string, object?>(TAG_REASON, GetName(reason)));
     }
 
-    // literals instead of ToString, which boxes the enum
+    // Literals, ToString would box the enum
     private static string GetName(UpdateResult result)
         => result switch
         {

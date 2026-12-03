@@ -73,7 +73,6 @@ public sealed record WledDeviceDescriptor : DeviceDescriptor
         this.LedCount = Math.Clamp(info.Leds.Count, 0, MAX_LEDS);
         this.EndPoint = endPoint;
 
-        // a device with another number of LEDs gets a new device
         LedSignature = LedSetSignature.From([.. Enumerable.Range(0, LedCount).Select(x => LedId.LedStripe1 + x)]);
     }
 
@@ -102,7 +101,7 @@ public sealed record WledDeviceDescriptor : DeviceDescriptor
         string normalized = macAddress.Replace(":", "").Replace("-", "").ToLowerInvariant();
         if ((normalized.Length != 12) || !normalized.All(char.IsAsciiHexDigit)) return null;
 
-        // a device without a network interface reports zeros
+        // A device without a network interface reports zeros
         return normalized.All(x => x == '0') ? null : normalized;
     }
 

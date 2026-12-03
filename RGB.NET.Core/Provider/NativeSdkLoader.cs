@@ -14,7 +14,6 @@ public static class NativeSdkLoader
 {
     #region Constants
 
-    // dependencies are searched next to the SDK first, then in the application and system directories
     private const DllImportSearchPath SEARCH_PATH = DllImportSearchPath.UseDllDirectoryForDependencies | DllImportSearchPath.SafeDirectories;
 
     #endregion

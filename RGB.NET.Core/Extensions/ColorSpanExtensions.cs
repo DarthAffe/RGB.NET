@@ -136,7 +136,7 @@ public static class ColorSpanExtensions
             }
         }
 
-        // a color is exactly one Vector128, so this is the tail and the fallback in one
+        // A color is exactly one Vector128, so this is the tail and the fallback in one
         for (; i < colors.Length; i++)
         {
             ref float color = ref Unsafe.Add(ref data, i * 4);
@@ -144,7 +144,7 @@ public static class ColorSpanExtensions
         }
     }
 
-    // NaN converts to 0, everything else is truncated like the scalar (byte)((p * 255) + 0.5)
+    // NaN becomes 0, everything else is truncated like the scalar (byte)((p * 255) + 0.5)
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector256<uint> ToByteRange(Vector256<float> values)
         => Vector256.Min(Vector256.Max(Vector256.ConvertToInt32((values * 255.0f) + Vector256.Create(0.5f)), Vector256<int>.Zero), Vector256.Create(255)).AsUInt32();

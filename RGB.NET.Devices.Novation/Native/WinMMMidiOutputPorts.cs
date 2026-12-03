@@ -32,7 +32,7 @@ internal sealed unsafe class WinMMMidiOutputPorts : IMidiOutputPorts
         uint size = 0;
         if ((_WinMM.midiOutMessage(index, _WinMM.DRV_QUERYDEVICEINTERFACESIZE, (nint)(&size), 0) != _WinMM.MMSYSERR_NOERROR) || (size < sizeof(char))) return null;
 
-        // the size is in bytes and contains the terminating null
+        // The size is in bytes and contains the terminating null
         char[] path = new char[size / sizeof(char)];
         fixed (char* pathPtr = path)
             if (_WinMM.midiOutMessage(index, _WinMM.DRV_QUERYDEVICEINTERFACE, (nint)pathPtr, (nint)size) != _WinMM.MMSYSERR_NOERROR)
@@ -78,7 +78,6 @@ internal sealed unsafe class WinMMMidiOutputPorts : IMidiOutputPorts
                    : $"MMRESULT {result}";
     }
 
-    // the buffers are null-terminated unless the string fills them
     private static string ReadString(ReadOnlySpan<char> buffer)
     {
         int length = buffer.IndexOf('\0');

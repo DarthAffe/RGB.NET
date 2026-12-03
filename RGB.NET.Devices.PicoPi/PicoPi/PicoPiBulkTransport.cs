@@ -21,7 +21,7 @@ internal sealed class PicoPiBulkTransport : FirmwareTransport
 
     private const int INTERFACE = 1;
 
-    // a read takes one packet, so it never waits for more after a full one
+    // A read takes one packet, so it never waits for more after a full one
     private const int PACKET_SIZE = 64;
 
     #endregion
@@ -117,7 +117,6 @@ internal sealed class PicoPiBulkTransport : FirmwareTransport
     {
         Error error = _reader.Read(buffer[..Math.Min(buffer.Length, PACKET_SIZE)], _timeout, out int read);
 
-        // what arrived before the timeout counts
         if (read > 0) return read;
 
         ThrowIfFailed(error, "read");

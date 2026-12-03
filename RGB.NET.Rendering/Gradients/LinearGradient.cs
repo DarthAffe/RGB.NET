@@ -114,14 +114,13 @@ public sealed class LinearGradient : Gradient
         float first = stops[0].Offset;
         if (wrapGradient)
         {
-            // into [first, first + 1)
             float remainder = (offset - first) % 1.0f;
             offset = first + (remainder < 0 ? remainder + 1.0f : remainder);
         }
         else
             offset = Math.Clamp(offset, first, stops[^1].Offset);
 
-        // offsets next to each other are usually close, so the search starts at the stop of the last one
+        // Offsets next to each other are usually close, so the search starts at the stop of the last one
         if (stops[beforeIndex].Offset > offset)
             beforeIndex = 0;
 
@@ -131,7 +130,7 @@ public sealed class LinearGradient : Gradient
         Stop before = stops[beforeIndex];
         if (before.Offset >= offset) return before.Color;
 
-        // past the last stop only with wrapping, the next one is the first stop of the next cycle
+        // Past the last stop only with wrapping, the next one is the first stop of the next cycle
         Stop after = (beforeIndex + 1) < stops.Length ? stops[beforeIndex + 1] : new Stop(first + 1.0f, stops[0].Color);
         return Color.Lerp(before.Color, after.Color, (offset - before.Offset) / (after.Offset - before.Offset));
     }
@@ -145,7 +144,7 @@ public sealed class LinearGradient : Gradient
         Stop[] stops = _stops;
         float shift = _shift + (offset / 360.0f);
 
-        // keeps the moved stops overlapping [0..1]
+        // Keeps the moved stops overlapping [0..1]
         if (stops.Length > 0)
         {
             float first = stops[0].Offset + shift;

@@ -26,10 +26,10 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
     /// </summary>
     public const int MAX_OCTAVES = 8;
 
-    // the areas are sampled in chunks, so the coordinates fit on the stack
+    // Sampled in chunks, so the coordinates fit on the stack
     private const int CHUNK_SIZE = 64;
 
-    // directions spread by the golden angle, so no two octaves drift alike
+    // Directions spread by the golden angle, so no two octaves drift alike
     private static readonly float[] DRIFT_X = CreateDrift(MathF.Cos);
     private static readonly float[] DRIFT_Y = CreateDrift(MathF.Sin);
 
@@ -228,7 +228,7 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
 
     private static float GetOffset(float sum, float amplitudeSum, float contrast) => 0.5f + (((sum / amplitudeSum) - 0.5f) * contrast);
 
-    // the vector loops do the same operations as the scalar ones, so both give the same bits
+    // The vector loops do the same operations as the scalar ones, so both give the same bits
 
     private static void MultiplyAdd(ReadOnlySpan<float> source, float factor, float addend, Span<float> target)
     {

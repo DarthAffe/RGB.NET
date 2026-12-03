@@ -95,7 +95,6 @@ internal sealed class WootingGrpcUpdateQueue : UpdateQueue<int>
         }
         catch (InvalidOperationException)
         {
-            // the provider isn't connected anymore
             return UpdateResult.SessionLost;
         }
     }

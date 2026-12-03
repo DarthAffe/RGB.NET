@@ -49,7 +49,6 @@ public sealed record MsiDeviceDescriptor : DeviceDescriptor
         this.FirstLed = kind.FirstLed;
         this.LedSize = kind.LedSize;
 
-        // a mainboard with another number of headers gets a new device
         LedSignature = LedSetSignature.From([.. Enumerable.Range(0, LedCount).Select(i => FirstLed + i)]);
     }
 

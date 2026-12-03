@@ -40,7 +40,7 @@ internal sealed class LogitechZoneUpdateQueue : UpdateQueue<int>
     {
         if (!_sdk.SetTargetDevice(LogitechDeviceCaps.All)) return UpdateResult.SessionLost;
 
-        // like the keys, a failed zone doesn't tell if the device is gone
+        // Like the keys, a failed zone doesn't tell whether the device is gone
         foreach (LedUpdate<int> update in batch.Changed)
             _sdk.SetLightingForTargetZone(_zoneType, update.Key, update.Color);
 

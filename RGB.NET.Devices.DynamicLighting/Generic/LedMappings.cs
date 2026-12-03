@@ -9,7 +9,7 @@ internal static class LedMappings
 {
     #region Constants
 
-    // the virtual keys of the media keys don't depend on the layout, the proxy has no usage for them
+    // The virtual keys of the media keys don't depend on the layout, the proxy has no usage for them
     private const int VK_VOLUME_MUTE = 0xAD;
     private const int VK_VOLUME_DOWN = 0xAE;
     private const int VK_VOLUME_UP = 0xAF;
@@ -40,7 +40,7 @@ internal static class LedMappings
             "headset" => (RGBDeviceType.Headset, new LedIdRange(LedId.Headset1, 128)),
             "speaker" => (RGBDeviceType.Speaker, new LedIdRange(LedId.Speaker1, 128)),
 
-            // undefined, peripheral, scene, notification and microphone
+            // Undefined, peripheral, scene, notification and microphone
             _ => (RGBDeviceType.Unknown, new LedIdRange(LedId.Unknown1, 1024))
         };
 
@@ -65,7 +65,7 @@ internal static class LedMappings
             _ => null
         };
 
-    // the keyboard page (0x07) of the HID usage tables, the LED ids are named like it
+    // Keyboard page (0x07) of the HID usage tables
     private static LedId? GetKeyOfUsage(int usage)
         => usage switch
         {
@@ -154,7 +154,6 @@ internal static class LedMappings
             _ => null
         };
 
-    // the letters are in the order of a keyboard in LedId
     private static LedId GetLetter(int letter)
         => letter switch
         {

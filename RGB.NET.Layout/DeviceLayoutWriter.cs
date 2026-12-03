@@ -32,7 +32,7 @@ internal static class DeviceLayoutWriter
         WriteString(writer, "Name", layout.Name);
         WriteString(writer, "Description", layout.Description);
         WriteString(writer, "Author", layout.Author);
-        // flags are written space-separated
+        // Flags are written space-separated
         writer.WriteElementString("Type", layout.Type.ToString().Replace(", ", " ", StringComparison.Ordinal));
         WriteString(writer, "Vendor", layout.Vendor);
         WriteString(writer, "Model", layout.Model);
@@ -53,7 +53,7 @@ internal static class DeviceLayoutWriter
         float lastHeight = 0;
         foreach (LedLayout led in layout.Leds)
         {
-            // the next LED is relative to the position the reader gets, not the one in the layout
+            // The next LED is relative to the position the reader gets, not the one in the layout
             (lastX, lastY) = WriteLed(writer, led, layout, lastX, lastY, lastWidth, lastHeight);
             lastWidth = led.Width;
             lastHeight = led.Height;
@@ -104,7 +104,7 @@ internal static class DeviceLayoutWriter
     {
         if (customData == null) return;
 
-        // the reader only knows 'CustomData', so an element with another name is written with its content renamed
+        // The reader only knows 'CustomData', so an element with another name is written with its content renamed
         if (customData.Name != CUSTOM_DATA)
             customData = new XElement(CUSTOM_DATA, customData.Attributes(), customData.Nodes());
 

@@ -97,7 +97,6 @@ public sealed record DynamicLightingDeviceDescriptor : DeviceDescriptor
             mapping.Add(led.Id, led.Index);
         LedMapping = mapping.Freeze();
 
-        // a device that comes back with other lamps or other lamp indices gets a new device
         LedSignature = LedSetSignature.From(LedMapping);
     }
 
@@ -129,7 +128,7 @@ public sealed record DynamicLightingDeviceDescriptor : DeviceDescriptor
 
     private static ImmutableArray<DynamicLightingLed> CreateLeds(List<ProxyLamp> lamps, bool isKeyboard, LedIdRange range)
     {
-        // the LEDs are centered on the lamps, a lamp at the edge would put its LED outside
+        // The LEDs are centered on the lamps, a lamp at the edge would put its LED outside
         float offsetX = (float)Math.Min(0, lamps.Min(x => x.X) - (LED_SIZE / 2));
         float offsetY = (float)Math.Min(0, lamps.Min(x => x.Y) - (LED_SIZE / 2));
 
@@ -140,7 +139,7 @@ public sealed record DynamicLightingDeviceDescriptor : DeviceDescriptor
         {
             ProxyLamp lamp = lamps[i];
 
-            // the first lamp under a key gets it, the others are numbered
+            // The first lamp under a key gets it, the others are numbered
             LedId id = isKeyboard && (LedMappings.GetKey(lamp.Usage, lamp.VirtualKey) is { } key) && keys.Add(key) ? key : range.Get(numbered++);
 
             Point location = new((float)lamp.X - (LED_SIZE / 2) - offsetX, (float)lamp.Y - (LED_SIZE / 2) - offsetY);

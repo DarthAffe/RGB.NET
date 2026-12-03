@@ -109,7 +109,7 @@ public sealed class Led : AbstractBindable
             SlotSet slots = _device.Slots;
             int index = Index;
 
-            // a write racing ConfigureLeds might be lost, the next one wins
+            // A write racing ConfigureLeds might be lost, the next one wins
             if (IsInSlots(slots, index))
                 slots.Requested[index] = value;
         }
@@ -156,7 +156,7 @@ public sealed class Led : AbstractBindable
 
         ApplyDevicePlacement();
 
-        // a new LED is reported by LedsChanged, not by its properties
+        // New LEDs are reported by LedsChanged, not by their properties
         _reported = GetGeometry();
     }
 
@@ -191,7 +191,7 @@ public sealed class Led : AbstractBindable
 
         if (rotation.IsRotated)
         {
-            // rotated around the center of the scaled device, then moved so the rotated device starts at its location
+            // Rotated around the center of the scaled device, then moved so it starts at its location
             Point center = new Rectangle(device.ActualSize).Center;
             Point rotatedCenter = new Rectangle(device.Boundary.Size).Center;
             Point centerOffset = new(rotatedCenter.X - center.X, rotatedCenter.Y - center.Y);

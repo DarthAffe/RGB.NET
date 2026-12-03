@@ -64,7 +64,7 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+        // Reused, the functions stay valid as long as the library is loaded
         _MsiSDK? sdk = _sdk;
         if (sdk?.Library != Library)
             sdk = new _MsiSDK(Library);

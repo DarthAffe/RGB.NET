@@ -37,7 +37,7 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
     private readonly TimeSpan _debounce;
     private readonly TimeProvider _timeProvider;
 
-    // true is a requested snapshot, false a change of the device list
+    // true requests a snapshot, false is a change of the device list
     private Channel<bool>? _signals;
 
     #endregion
@@ -82,11 +82,11 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
     /// <inheritdoc />
     protected override async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        // one pending signal is enough, every snapshot enumerates everything
+        // One pending signal is enough, every snapshot enumerates everything
         Channel<bool> signals = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
         EventHandler onChanged = (_, _) => signals.Writer.TryWrite(false);
 
-        // opened and subscribed before the enumeration, so nothing changing while it runs is lost
+        // Opened and subscribed before the enumeration, so nothing changing meanwhile is lost
         Interlocked.Exchange(ref _signals, signals);
         _deviceList.Changed += onChanged;
         try
@@ -97,7 +97,7 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
             {
                 bool? signal = await WaitForSignalAsync(signals.Reader, cancellationToken).ConfigureAwait(false);
 
-                // plugging in a device changes the list multiple times, so wait until it's quiet
+                // Plugging in a device changes the list multiple times, so wait until it's quiet
                 if (signal == false)
                     do await Task.Delay(_debounce, _timeProvider, cancellationToken).ConfigureAwait(false);
                     while (signals.Reader.TryRead(out _));

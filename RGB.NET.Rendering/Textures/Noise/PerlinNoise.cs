@@ -17,7 +17,7 @@ public sealed class PerlinNoise : INoise
 
     private const float DIAGONAL = 0.70710677f;
 
-    // the raw noise is in [-0.71..0.71], this gives it about the spread of ValueNoise
+    // The raw noise is in [-0.71..0.71], this gives it about the spread of ValueNoise
     private const float SPREAD = 1.0625f;
 
     #endregion
@@ -118,7 +118,7 @@ public sealed class PerlinNoise : INoise
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector256<float> Fade(Vector256<float> t) => t * t * t * ((t * ((t * Vector256.Create(6.0f)) - Vector256.Create(15.0f))) + Vector256.Create(10.0f));
 
-    // the distance to the corner projected on its direction: one of the 4 diagonals or the 4 axes
+    // Distance to the corner projected on its direction (one of the 4 diagonals or the 4 axes)
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private float GetCornerValue(int cellX, int cellY, float x, float y)
     {

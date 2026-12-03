@@ -40,7 +40,7 @@ internal sealed class LimitedColorUpdateQueue : MidiUpdateQueue
     /// <returns>The novation-representation of the <see cref="Color"/>.</returns>
     internal static byte ConvertColor(Color color)
     {
-        // the HSV value rounded up to 0..3
+        // The HSV value rounded up to 0..3
         int brightness = ((Math.Max(color.R8, Math.Max(color.G8, color.B8)) * 3) + 254) / 255;
 
         return color.Hue switch

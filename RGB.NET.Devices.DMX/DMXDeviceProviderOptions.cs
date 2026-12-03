@@ -53,7 +53,7 @@ public sealed class DMXDeviceProviderOptions : RGBDeviceProviderOptions
         if (SourceName == null) throw Invalid($"{nameof(SourceName)} can't be null.");
         if (Encoding.UTF8.GetByteCount(SourceName) > E131Packet.MAX_SOURCE_NAME_BYTES) throw Invalid($"{nameof(SourceName)} can't be longer than {E131Packet.MAX_SOURCE_NAME_BYTES} UTF-8 bytes.");
 
-        // the devices of a universe are sent in one packet, a channel used by two of them would show only one
+        // The devices of a universe are sent in one packet, a channel used twice would show only one of them
         Dictionary<(string Hostname, int Port, int Universe), HashSet<int>> usedChannels = [];
         foreach (E131DMXDeviceDefinition definition in DeviceDefinitions)
         {

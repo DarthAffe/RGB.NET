@@ -173,7 +173,6 @@ public readonly record struct Rectangle(Point Location, Size Size)
 
     #region Bounds
 
-    // collects the bounds of points and rectangles, [0, 0, 0, 0] if nothing is added
     private struct Bounds()
     {
         private bool _hasPoint;

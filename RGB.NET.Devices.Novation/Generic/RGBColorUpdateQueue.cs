@@ -12,7 +12,7 @@ internal sealed class RGBColorUpdateQueue : MidiUpdateQueue
 {
     #region Constants
 
-    // the colors the velocities show, source: http://www.launchpadfun.com/downloads_de/velocity-colors/
+    // Velocity colors, source: http://www.launchpadfun.com/downloads_de/velocity-colors/
     internal static readonly (byte r, byte g, byte b, byte velocity)[] COLOR_PALETTE =
     [
         (0, 0, 0, 0),
@@ -175,7 +175,7 @@ internal sealed class RGBColorUpdateQueue : MidiUpdateQueue
         long bestMatchDistance = long.MaxValue;
         foreach ((byte pr, byte pg, byte pb, byte velocity) in COLOR_PALETTE)
         {
-            // the redmean distance of ColorExtensions.DistanceTo, the root doesn't change the order
+            // Redmean distance like ColorExtensions.DistanceTo, the root doesn't change the order
             long rmean = (r + pr) / 2;
             long dr = r - pr;
             long dg = g - pg;

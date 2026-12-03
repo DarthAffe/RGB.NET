@@ -28,7 +28,7 @@ public abstract class AbstractBindable : IBindable
     /// <param name="storage">Reference to the backing-filed.</param>
     /// <param name="value">Value to apply.</param>
     /// <returns><c>true</c> if the value needs to be updated; otherwise <c>false</c>.</returns>
-#pragma warning disable CA1822 // part of the instance API of bindables
+#pragma warning disable CA1822 // Part of the instance API of bindables
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected bool RequiresUpdate<T>(ref T storage, T value) => !EqualityComparer<T>.Default.Equals(storage, value);
 #pragma warning restore CA1822

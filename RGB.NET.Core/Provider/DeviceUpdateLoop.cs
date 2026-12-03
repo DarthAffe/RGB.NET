@@ -21,7 +21,7 @@ public sealed class DeviceUpdateLoop
 
     private readonly Lock _lock = new();
 
-    // held for a whole pass, the writes and its completion, so nothing is released while it's used
+    // Held for the whole pass (writes and completion), so nothing is released while it's used
     private readonly Lock _passLock = new();
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
@@ -211,7 +211,7 @@ public sealed class DeviceUpdateLoop
     /// </summary>
     internal void WaitForPass()
     {
-        // nothing to do inside, entering is the wait
+        // Entering is the wait
         lock (_passLock) { }
     }
 
@@ -222,7 +222,6 @@ public sealed class DeviceUpdateLoop
     {
         if (_isStopRequested) return;
 
-        // the new thread scans all queues anyway, so the wake can come before
         _worker.Waiter.Wake();
         if (!_worker.IsRunning)
             StartThread();
@@ -307,14 +306,13 @@ public sealed class DeviceUpdateLoop
                     nextDue = due;
             }
 
-            // what was written in a pass interrupted by a stop still needs to be completed
-            // completing it can change the failures and with them the deadlines, they are taken again right away
+            // A pass interrupted by a stop still needs to be completed
             if (hasWritten && CompletePass() && !_isStopRequested) return TimeSpan.Zero;
         }
 
         if (_isStopRequested || !nextDue.HasValue) return null;
 
-        // taken after the pass completed, so a slow completion doesn't shorten the interval
+        // After the completion, so a slow completion doesn't shorten the interval
         long now = _timeProvider.GetTimestamp();
         return nextDue.Value <= now ? TimeSpan.Zero : _timeProvider.GetElapsedTime(now, nextDue.Value);
     }
@@ -356,7 +354,7 @@ public sealed class DeviceUpdateLoop
 
             _passCompletedFailures = 0;
         }
-        // only the first failure in a row is logged, the rest is counted
+        // Only the first failure in a row is logged
         else if (++_passCompletedFailures == 1)
         {
             if (exception != null)
@@ -378,14 +376,13 @@ public sealed class DeviceUpdateLoop
         return hasChanged;
     }
 
-    // a write only reached the device once its pass is completed, SDKs that buffer the colors send them there
+    // A write only reached the device once its pass is completed, SDKs that buffer the colors send them there
     private bool Settle(Entry entry, UpdateResult result, bool hasThrown)
     {
         if (result == UpdateResult.Ok)
         {
             if (entry.ConsecutiveFailures == 0) return false;
 
-            // failures of the pass were logged by it
             if (entry.IsWriteFailing)
                 _logger.QueueUpdateRecovered(Name, entry.Queue.Name, entry.ConsecutiveFailures);
 
@@ -394,7 +391,6 @@ public sealed class DeviceUpdateLoop
             return true;
         }
 
-        // the colors written in the pass are lost, so all of them are sent again
         entry.Queue.RequestFlush();
         entry.ConsecutiveFailures++;
         RGBNetMetrics.CountWriteFailure(entry.Queue, result, hasThrown);
@@ -443,7 +439,6 @@ public sealed class DeviceUpdateLoop
             exception = ex;
         }
 
-        // it counts as recovered once the pass is completed
         if (result == UpdateResult.Ok)
         {
             entry.IsWrittenInPass = true;
@@ -454,7 +449,6 @@ public sealed class DeviceUpdateLoop
         RGBNetMetrics.CountWriteFailure(queue, result, exception != null);
         WriteFailed?.Invoke(queue, result, entry.ConsecutiveFailures);
 
-        // only the first failure in a row is logged, the rest is counted
         if (entry.IsWriteFailing) return false;
         entry.IsWriteFailing = true;
 

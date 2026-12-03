@@ -52,7 +52,7 @@ internal sealed class CoolerMasterUpdateQueue : UpdateQueue<int>
 
         if (_sdk.SetAllLedColor(_matrix, _deviceIndex)) return UpdateResult.Ok;
 
-        // the SDK only reports that it failed, an unplugged device is told apart by asking for it
+        // The SDK only reports that it failed, an unplugged device is detected by asking for it
         return _sdk.IsDevicePlugged(_deviceIndex) ? UpdateResult.Retry : UpdateResult.DeviceGone;
     }
 

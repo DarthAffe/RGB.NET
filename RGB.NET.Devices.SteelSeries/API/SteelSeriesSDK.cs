@@ -71,7 +71,7 @@ internal sealed class SteelSeriesSDK
                                                (add-custom-zone '("power" 102))
                                                """; //HACK DarthAffe 07.10.2021: Custom zone to workaround a SDK-issue (https://github.com/SteelSeries/gamesense-sdk/issues/85)
 
-    // the bodies of heartbeat and stop are the metadata of the game as well
+    // The bodies of heartbeat and stop are the metadata of the game as well
     private static readonly byte[] GAME_JSON = CreateJson(writer =>
                                                           {
                                                               writer.WriteString(GAME_PROPERTY, GAME);
@@ -167,7 +167,7 @@ internal sealed class SteelSeriesSDK
         {
             using HttpResponseMessage response = await client.PostAsync(STOP_GAME, CreateContent(GAME_JSON), cancellationToken).ConfigureAwait(false);
         }
-        // a lost session has no API to stop the game at
+        // A lost session has no API to stop the game at
         catch (HttpRequestException) { }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested) { }
         finally
@@ -242,14 +242,14 @@ internal sealed class SteelSeriesSDK
         {
             return UpdateResult.SessionLost;
         }
-        // the request timed out
+        // Timed out
         catch (OperationCanceledException)
         {
             return UpdateResult.Retry;
         }
     }
 
-    // a connect that doesn't get through means SteelSeries GG isn't running, so it fails like a refused one and loses the session instead of timing out like a slow answer
+    // A connect that doesn't get through means SteelSeries GG isn't running, so it loses the session like a refused one instead of timing out like a slow answer
     private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
     {
         Socket socket = new(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };

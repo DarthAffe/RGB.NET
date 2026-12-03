@@ -20,7 +20,6 @@ internal sealed unsafe class CorsairUpdateQueue : UpdateQueue<CorsairLedId>
     private readonly string _sdkDeviceId;
     private readonly _CorsairLedColor[] _colors;
 
-    // converted once, the SDK takes it with every write
     private _CorsairString _deviceId;
 
     #endregion
@@ -80,7 +79,7 @@ internal sealed unsafe class CorsairUpdateQueue : UpdateQueue<CorsairLedId>
                 return UpdateResult.DeviceGone;
 
             case CorsairError.NoControl:
-                // another application took it, it's requested again when the device is rebound
+                // Another application took it, it's requested again when the device is rebound
                 _control.Invalidate(_sdkDeviceId);
                 return UpdateResult.Retry;
 

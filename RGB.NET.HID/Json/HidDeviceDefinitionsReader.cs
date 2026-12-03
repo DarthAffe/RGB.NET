@@ -115,7 +115,7 @@ internal sealed class HidDeviceDefinitionsReader
 
             if (devices == null) throw CreateError($"The definitions have no '{DEVICES}'.", 0);
 
-            // the reader throws if anything but comments follows
+            // The reader throws if anything but comments follows
             reader.Read();
 
             return (vendorId, devices);
@@ -174,7 +174,6 @@ internal sealed class HidDeviceDefinitionsReader
                     break;
 
                 default:
-                    // everything else belongs to the provider
                     if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.Number))
                         throw CreateError($"'{name}' has to be a string or a number.", reader.TokenStartIndex);
 
@@ -290,7 +289,7 @@ internal sealed class HidDeviceDefinitionsReader
 
     private HidDefinitionException CreateError(JsonException ex)
     {
-        // the message of the reader ends with its own zero-based location
+        // The message of the reader ends with its own zero-based location
         string message = ex.Message;
         int locationIndex = message.IndexOf(" LineNumber:", StringComparison.Ordinal);
         if (locationIndex > 0)
@@ -303,7 +302,7 @@ internal sealed class HidDeviceDefinitionsReader
         return new HidDefinitionException(new HidDefinitionError(message, _source, line, position), ex);
     }
 
-    // the position counts characters, not the bytes of their UTF-8 encoding
+    // The position counts characters, not UTF-8 bytes
     private (int line, int position) GetLocation(long offset)
     {
         ReadOnlySpan<byte> json = _json.Span;

@@ -71,7 +71,7 @@ internal sealed class WootingNativeUpdateQueue : UpdateQueue<int>
             _colors[offset + 2] = color.B8;
         }
 
-        // a failed write closes every device in the SDK, the provider looks for them again and this one is retried with its new index or departs
+        // A failed write closes every device in the SDK, this one is retried with its new index or departs
         Binding binding = _binding;
         return _sdk.Write(binding.DeviceIndex, binding.Session, _colors) ? UpdateResult.Ok : UpdateResult.Retry;
     }

@@ -24,7 +24,6 @@ internal sealed unsafe class ProxyPipe : IDisposable
 
     private const uint INFINITE = uint.MaxValue;
 
-    // how long a single wait for a busy pipe takes at most, so the connect can be canceled in between
     private const uint BUSY_WAIT_MS = 50;
 
     #endregion
@@ -39,7 +38,7 @@ internal sealed unsafe class ProxyPipe : IDisposable
     private readonly NativeOverlapped* _writeOverlapped;
     private readonly Lock _writeLock = new();
 
-    // taken to start an I/O and to cancel them, so nothing starts after the cancel
+    // Taken to start and to cancel I/O, so nothing starts after the cancel
     private readonly Lock _ioLock = new();
     private bool _isCanceled;
     private bool _isDisposed;
@@ -123,7 +122,7 @@ internal sealed unsafe class ProxyPipe : IDisposable
             if (error != _Kernel32.ERROR_PIPE_BUSY)
                 throw new IOException($"The pipe '{pipeName}' of the Dynamic Lighting proxy couldn't be opened.", new Win32Exception(error));
 
-            // all instances are taken, the proxy creates the next one right away
+            // All instances are taken, the proxy creates the next one right away
             TimeSpan remaining = connectTimeout - Stopwatch.GetElapsedTime(start);
             if ((connectTimeout != Timeout.InfiniteTimeSpan) && (remaining <= TimeSpan.Zero))
                 throw new IOException($"The Dynamic Lighting proxy didn't accept the connection within {connectTimeout}.", new Win32Exception(error));
@@ -133,7 +132,7 @@ internal sealed unsafe class ProxyPipe : IDisposable
         }
     }
 
-    // the name of the pipe isn't reserved, while the proxy doesn't run any process can create it; the proxy makes its user the owner
+    // The pipe name isn't reserved, any process can create it while the proxy doesn't run, the proxy makes its user the owner
     private static void CheckOwner(SafeFileHandle handle, string pipeName, SecurityIdentifier expected)
     {
         nint owner;
@@ -213,7 +212,7 @@ internal sealed unsafe class ProxyPipe : IDisposable
         int error = Marshal.GetLastPInvokeError();
         if (error != _Kernel32.WAIT_TIMEOUT) throw CreateException("Writing to the Dynamic Lighting proxy failed.", error);
 
-        // the buffer has to stay untouched until the canceled write is done
+        // The buffer has to stay untouched until the canceled write is done
         _Kernel32.CancelIoEx(_handle, _writeOverlapped);
         _Kernel32.GetOverlappedResult(_handle, _writeOverlapped, out _, true);
         throw new IOException($"The Dynamic Lighting proxy didn't take the data within {_writeTimeout} ms.");

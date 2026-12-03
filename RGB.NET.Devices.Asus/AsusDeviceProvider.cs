@@ -117,7 +117,7 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
     /// <inheritdoc />
     protected override ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken) => RunInMtaAsync(() => _sdk?.SwitchMode());
 
-    // these are called on the thread of the caller, which might be a UI-thread in a single-threaded apartment the SDK can't be used from
+    // The caller might be a UI-thread in a single-threaded apartment the SDK can't be used from
     private static ValueTask RunInMtaAsync(Action action)
     {
         if (Thread.CurrentThread.GetApartmentState() == ApartmentState.MTA)

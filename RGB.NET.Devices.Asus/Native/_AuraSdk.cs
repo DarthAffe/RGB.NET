@@ -19,7 +19,7 @@ internal static unsafe partial class _AuraSdk
 
     private const string LIBRARY = "ole32.dll";
 
-    private const uint CLSCTX_SERVER = 0x17; // in-process, local and remote servers like the built-in COM uses
+    private const uint CLSCTX_SERVER = 0x17; // In-process, local and remote servers
 
     private static readonly Guid CLSID_AURA_SDK = new("05921124-5057-483E-A037-E9497B523590");
     private static readonly Guid IID_IUNKNOWN = new("00000000-0000-0000-C000-000000000046");
@@ -40,7 +40,6 @@ internal static unsafe partial class _AuraSdk
 
         try
         {
-            // the cast asks the SDK for the interface, like the cast of the built-in COM did
             return (IAuraSdk2)ComInterfaceMarshaller<object>.ConvertToManaged((void*)instance)!;
         }
         finally

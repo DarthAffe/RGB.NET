@@ -80,7 +80,7 @@ internal static class FloatExtensions
         if (wrapped < 0) wrapped += range;
         wrapped += min;
 
-        // rounding can push values just below an edge onto max
+        // Rounding can push values just below an edge onto max
         return wrapped >= max ? min : wrapped;
     }
 

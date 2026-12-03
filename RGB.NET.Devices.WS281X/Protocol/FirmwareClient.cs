@@ -72,7 +72,7 @@ internal sealed class FirmwareClient : IDisposable
         Post(VERSION_REQUEST);
         FirmwareAnswer answer = Receive(true);
 
-        // only v1 answers with its prompt
+        // Only v1 answers with its prompt
         if (answer.Type != FirmwareProtocol.TYPE_VERSION) return 1;
 
         ThrowIfFailed(answer);
@@ -132,7 +132,6 @@ internal sealed class FirmwareClient : IDisposable
         if (refused != null) throw refused;
     }
 
-    // takes the answer of the oldest posted request
     private FirmwareAnswer Receive(bool acceptsV1Prompt)
     {
         long start = Stopwatch.GetTimestamp();
@@ -153,7 +152,6 @@ internal sealed class FirmwareClient : IDisposable
                     return new FirmwareAnswer(FirmwareProtocol.V1_PROMPT, FirmwareProtocol.STATUS_OK, []);
                 }
 
-                // a device that keeps sending something else doesn't hold the caller up
                 if (Stopwatch.GetElapsedTime(start) > Timeout) throw new TimeoutException("The firmware didn't answer in time.");
 
                 int read = _transport.Read(_readBuffer);
@@ -162,7 +160,7 @@ internal sealed class FirmwareClient : IDisposable
         }
         catch
         {
-            // what's still on its way can't be matched to its request anymore
+            // What's still on its way can't be matched to its request anymore
             _pending.Clear();
             _decoder.Reset();
             throw;

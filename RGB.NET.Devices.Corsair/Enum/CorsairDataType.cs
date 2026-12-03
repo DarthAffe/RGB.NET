@@ -1,4 +1,4 @@
-﻿#pragma warning disable CA1720 // Identifier contains type name - the names follow the SDK
+﻿#pragma warning disable CA1720 // The names follow the SDK
 
 namespace RGB.NET.Devices.Corsair;
 

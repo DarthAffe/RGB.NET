@@ -19,7 +19,6 @@ internal sealed class DynamicLightingUpdateQueue : UpdateQueue<int>
 
     private readonly DynamicLightingBinding _binding;
 
-    // red, green and blue of every lamp
     private readonly byte[] _frame;
     private readonly byte[] _line;
 
@@ -63,7 +62,7 @@ internal sealed class DynamicLightingUpdateQueue : UpdateQueue<int>
             _frame[offset + 2] = color.B8;
         }
 
-        // a device that isn't claimed keeps the colors, claiming it flushes them
+        // A device that isn't claimed keeps the colors, claiming it flushes them
         if (_binding.Claim is not { } claim) return UpdateResult.Ok;
 
         int length = ProxyProtocol.WriteColors(_line, claim.Handle, _frame);
@@ -72,7 +71,7 @@ internal sealed class DynamicLightingUpdateQueue : UpdateQueue<int>
             claim.Client.Send(_line.AsSpan(0, length));
             return UpdateResult.Ok;
         }
-        // the closed connection reports the lost session as well
+        // The closed connection reports the lost session as well
         catch (IOException)
         {
             return UpdateResult.SessionLost;

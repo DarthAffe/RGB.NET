@@ -17,7 +17,7 @@ internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
 {
     #region Constants
 
-    // control change 0 with the value 0 turns all LEDs off
+    // Control change 0 with the value 0 turns all LEDs off
     private const uint RESET_MESSAGE = 0xB0;
 
     #endregion
@@ -28,7 +28,6 @@ internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
     private readonly IMidiOutputPorts _ports;
     private readonly Action<MidiUpdateQueue> _disposed;
 
-    // the last velocity sent per key index, -1 if it isn't known
     private readonly short[] _velocities = new short[256];
 
     private IMidiOutput? _output;
@@ -107,7 +106,7 @@ internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
     {
         lock (_lock)
         {
-            // the port couldn't be opened again after the control was resumed
+            // The port couldn't be opened again after the control was resumed
             if (_output == null) return UpdateResult.DeviceGone;
 
             foreach (LedUpdate<NovationLedKey> update in batch.Changed)
@@ -134,7 +133,6 @@ internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
     internal static UpdateResult GetResult(uint result)
         => result switch
         {
-            // the device was unplugged
             _WinMM.MMSYSERR_BADDEVICEID => UpdateResult.DeviceGone,
             _WinMM.MMSYSERR_INVALHANDLE => UpdateResult.DeviceGone,
             _WinMM.MMSYSERR_NODRIVER => UpdateResult.DeviceGone,

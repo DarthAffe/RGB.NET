@@ -35,17 +35,15 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
     private readonly Lock _lock = new();
 
-    // they outlive the session, so rebound devices write to the handles of the new one
+    // They outlive the session, so rebound devices write to the handles of the new one
     private readonly Dictionary<DeviceId, DynamicLightingBinding> _bindings = [];
 
-    // the devices of the session that were logged as skipped or claimed by another app
     private readonly HashSet<int> _reportedHandles = [];
 
     private volatile ProxyClient? _client;
     private volatile ChannelWatcher<DynamicLightingDeviceDescriptor>? _watcher;
     private volatile bool _isControlReleased;
 
-    // the stop token the session was connected with, it ends a claim that waits for Windows
     private CancellationToken _stopToken;
 
     /// <inheritdoc />
@@ -78,7 +76,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         {
             _reportedHandles.Clear();
 
-            // a stop ends a released control, after a lost session it's released again before the devices are enumerated
+            // A stop ends a released control, after a lost session it's released again before the enumeration
             _isControlReleased = false;
         }
 
@@ -101,7 +99,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
                 ResetShown(binding);
             }
 
-        // the proxy releases the claims of a closed session
+        // The proxy releases the claims of a closed session
         if (client != null)
             await client.DisposeAsync().ConfigureAwait(false);
     }
@@ -126,7 +124,6 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         return ValueTask.FromResult(descriptors.DrainToImmutable());
     }
 
-    // null for devices that can't be loaded (now), the ones without lamps and the ones another app claimed
     private DynamicLightingDeviceDescriptor? Describe(ProxyDevice device)
     {
         if (device.Owner is { You: false } owner)
@@ -156,15 +153,13 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         ProxyClient client = _client ?? throw new InvalidOperationException("The Dynamic Lighting proxy isn't connected.");
         DynamicLightingBinding binding = Bind(descriptor);
 
-        // all devices are sent through the same pipe, so they share the loop
         DynamicLightingUpdateQueue queue = new(GetUpdateLoop(), binding, descriptor.LampCount);
         DynamicLightingDevice device = new(descriptor, GetDeviceName(descriptor), queue);
 
-        // the proxy doesn't write the device faster anyway
         if (descriptor.MinUpdateInterval > TimeSpan.Zero)
             device.MinUpdateInterval = descriptor.MinUpdateInterval;
 
-        // a device that arrives while the control is released is claimed when it's resumed
+        // Claimed when the control is resumed
         if (!_isControlReleased)
             StartClaim(client, descriptor.Id, binding, queue);
 
@@ -204,7 +199,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         }
     }
 
-    // the reconciler doesn't wait for the claim, the proxy answers once Windows handed the device over, which can take seconds
+    // Not awaited, the proxy only answers once Windows handed the device over, which can take seconds
     private void StartClaim(ProxyClient client, DeviceId id, DynamicLightingBinding binding, DynamicLightingUpdateQueue queue)
     {
         (int handle, int generation) = BeginClaim(binding);
@@ -218,17 +213,11 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         {
             await ClaimAsync(client, binding, queue, handle, generation, stopToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
-        {
-            // the provider stops, the devices are removed
-        }
-        catch (IOException ex) when (ex is not DynamicLightingProxyException)
-        {
-            // the connection is closed, it reports the lost session itself
-        }
+        catch (OperationCanceledException) when (stopToken.IsCancellationRequested) { /* The provider stops, the devices are removed */ }
+        catch (IOException ex) when (ex is not DynamicLightingProxyException) { /* The closed connection reports the lost session itself */ }
         catch (Exception ex)
         {
-            // like after a resume, the device is connected again once the proxy offers it
+            // Connected again once the proxy offers it, like after a resume
             Logger.DeviceNotClaimed(ex, Name, id);
             if (client == _client)
                 _watcher?.Depart(id);
@@ -249,7 +238,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         }
         catch (DynamicLightingProxyException ex) when (ex.Code == "unknownDevice")
         {
-            // unplugged right after it was added, the proxy reports the removal as well, so the device departs anyway
+            // Unplugged right after it was added, the proxy reports the removal as well
             Logger.DeviceGoneBeforeClaim(Name, handle);
             return;
         }
@@ -257,7 +246,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         bool isReleased;
         lock (_lock)
         {
-            // another session dropped the claim already, another handle means this one is gone, and a newer claim covers this one
+            // Another session dropped the claim already, the handle is gone, or a newer claim covers this one
             if ((client != _client) || (binding.Handle != handle) || (binding.ClaimGeneration != generation)) return;
 
             isReleased = _isControlReleased;
@@ -271,7 +260,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
             return;
         }
 
-        // the control was released while the proxy answered, the release didn't see this claim yet
+        // Released while the proxy answered, the release didn't see this claim yet
         await client.ReleaseAsync(handle, CancellationToken.None).ConfigureAwait(false);
     }
 
@@ -282,7 +271,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
     /// </remarks>
     protected override async ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
     {
-        // a claim that's answered from now on is released by the claim itself
+        // Claims answered from now on are released by the claim itself
         List<DynamicLightingBinding.Target> claims = [];
         lock (_lock)
         {
@@ -299,7 +288,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
         try
         {
-            // not canceled halfway, the released devices would be connected again without a claim; the requests time out anyway
+            // Not canceled halfway, the released devices would be connected again without a claim, the requests time out anyway
             foreach (DynamicLightingBinding.Target claim in claims)
                 if (claim.Client == _client)
                     await claim.Client.ReleaseAsync(claim.Handle, CancellationToken.None).ConfigureAwait(false);
@@ -334,7 +323,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
                 (int handle, int generation) = BeginClaim(binding);
                 try
                 {
-                    // not canceled halfway either, the claimed devices would stay suspended
+                    // Not canceled halfway either, the claimed devices would stay suspended
                     await ClaimAsync(client, binding, dynamicLightingDevice.DynamicLightingQueue, handle, generation, CancellationToken.None).ConfigureAwait(false);
                 }
                 catch (DynamicLightingProxyException ex)
@@ -374,7 +363,6 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         {
             if (_bindings.TryGetValue(id, out DynamicLightingBinding? binding) && (binding.Handle == device.Device))
             {
-                // a claim that's still answered is for a device that's gone
                 binding.ClaimGeneration++;
                 binding.Claim = null;
                 ResetShown(binding);
@@ -390,7 +378,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
         switch (device.Owner)
         {
-            // another app let go of it, or it's one of ours that was released, which is known already
+            // Another app let go of it, or it's one of ours that was released
             case null:
                 lock (_lock)
                     _reportedHandles.Remove(device.Device);
@@ -414,7 +402,6 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         {
             if (!_bindings.TryGetValue(id, out DynamicLightingBinding? binding) || (binding.Handle != device.Device) || (binding.IsShown == isShown)) return;
 
-            // the first report after a claim is only worth a line if the device isn't shown
             isLogged = (isShown != null) && ((binding.IsShown != null) || (isShown == false));
             binding.IsShown = isShown;
 
@@ -449,7 +436,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         Logger.DeviceNotShown(id, Name, NOT_SHOWN_DELAY.TotalSeconds);
     }
 
-    // under the lock
+    // Called under the lock
     private static void ResetShown(DynamicLightingBinding binding)
     {
         binding.IsShown = null;
@@ -461,7 +448,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
     {
         if (client != _client) return;
 
-        // colors that crossed a replug or a release
+        // Colors that crossed a replug or a release
         if (error.Code is "unknownDevice" or "notClaimed") return;
 
         Logger.ColorsRejected(Name, error.Device, error.Code, error.Message);

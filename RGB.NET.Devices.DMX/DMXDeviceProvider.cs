@@ -28,7 +28,7 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
 {
     #region Constants
 
-    // shorter than the 2.5 seconds after which the receivers count the source as lost
+    // Shorter than the 2.5 seconds after which the receivers count the source as lost
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
 
     #endregion
@@ -39,7 +39,6 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
     private readonly ImmutableArray<E131Universe> _universes;
     private readonly ImmutableArray<E131DeviceDescriptor> _descriptors;
 
-    // the host names that are logged until they resolve again
     private readonly HashSet<string> _unresolved = new(StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc />
@@ -136,7 +135,7 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
     {
         IPAddress[] addresses = await Dns.GetHostAddressesAsync(hostname, cancellationToken).ConfigureAwait(false);
 
-        // most receivers only listen on IPv4
+        // Most receivers only listen on IPv4
         return addresses.FirstOrDefault(x => x.AddressFamily == AddressFamily.InterNetwork)
             ?? addresses.FirstOrDefault()
             ?? throw new SocketException((int)SocketError.HostNotFound);
@@ -145,7 +144,6 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(E131DeviceDescriptor descriptor)
     {
-        // the devices of a universe share its packet, so they share a loop that sends it once per pass
         DeviceUpdateLoop loop = GetUpdateLoop(descriptor.Target.Index);
         loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
 

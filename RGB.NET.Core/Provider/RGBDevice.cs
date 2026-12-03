@@ -218,7 +218,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         Size ledBounds;
         lock (LayoutLock)
         {
-            // the lock is reentrant, an inner call would be overwritten by the outer one
+            // The lock is reentrant, an inner call would be overwritten by the outer one
             if (_isConfiguringLeds) throw new InvalidOperationException($"The LEDs of the device '{Id}' can't be configured from inside ConfigureLeds.");
 
             _isConfiguringLeds = true;
@@ -236,7 +236,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
                     throw;
                 }
 
-                // only moved LEDs keep the slots, the queue and its pending changes, the first configuration always sets up the queue
+                // Only moved LEDs keep slots, queue and pending changes
                 if (builder.IsPlacementOnly && (oldSlots != SlotSet.Empty))
                 {
                     builder.CompletePlacement();
@@ -259,7 +259,6 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
             }
         }
 
-        // a new size already reported the change and the placement of the LEDs
         bool isSizeChanged = SetSize(ledBounds, false);
         foreach (Led led in leds)
             led.RaiseGeometryChanged();
@@ -288,7 +287,6 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         for (int i = 0; i < slots.Count; i++)
             slots.Leds[i].Index = i;
 
-        // a removed LED is no longer placed with the device
         foreach (Led led in removed)
             led.Index = -1;
 
@@ -335,7 +333,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
     internal void Commit(bool flush)
     {
-        // the flag first, ConfigureLeds sets it after the slots, so a racing frame can't use up the flush of the new ones
+        // Flag first, ConfigureLeds sets it after the slots, so a racing frame can't use up the flush of the new ones
         if (Interlocked.Exchange(ref _isFlushRequested, 0) != 0)
             flush = true;
 
@@ -511,7 +509,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         if (ActualSize != old.actualSize) OnPropertyChanged(nameof(ActualSize));
         if (Boundary != old.boundary) OnPropertyChanged(nameof(Boundary));
 
-        // a placement set inside ConfigureLeds is reported to the LEDs and the surface once it completes
+        // Reported once ConfigureLeds completes
         if (LayoutLock.IsHeldByCurrentThread) return;
 
         foreach (Led led in Slots.Leds)

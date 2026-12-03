@@ -64,7 +64,7 @@ public sealed class WS281XDeviceProviderOptions : RGBDeviceProviderOptions
         }
     }
 
-    // the serial port takes its timeouts in milliseconds and a controller that never answers would block its update loop
+    // The serial port takes its timeouts in milliseconds and a controller that never answers would block its update loop
     private static void ValidateTimeout(TimeSpan timeout, string name)
     {
         if ((timeout <= TimeSpan.Zero) || (timeout.TotalMilliseconds > int.MaxValue)) throw new ArgumentException($"Invalid provider options: {name} needs to be positive and finite.");

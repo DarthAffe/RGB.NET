@@ -27,7 +27,7 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
     /// </summary>
     public const string DEFAULT_PATTERN = "{Manufacturer}/{DeviceType}/{Model}.xml";
 
-    // the characters Windows doesn't allow in file names, used on every OS so a device maps to the same file everywhere
+    // The characters Windows doesn't allow in file names, used on every OS so a device maps to the same file everywhere
     private const string INVALID_FILE_NAME_CHARS = "\"<>|:*?\\/";
 
     #endregion
@@ -126,7 +126,7 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
 
     private static string ToFileName(string value)
     {
-        // a value of only dots would point to a parent directory
+        // Only dots would point to a parent directory
         if (value.AsSpan().TrimStart('.').IsEmpty)
             return new string('-', value.Length);
 

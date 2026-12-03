@@ -31,7 +31,6 @@ public sealed record LogitechDeviceDescriptor : DeviceDescriptor
     {
         this.Data = definition.ProviderData;
 
-        // a device of the same kind with other leds, like a mouse with another zone count, gets a new device
         LedSignature = LedSetSignature.From([.. GetLedIds(definition.ProviderData)]);
     }
 

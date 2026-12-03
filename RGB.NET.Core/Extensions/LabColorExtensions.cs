@@ -19,7 +19,7 @@ public static class LabColorExtensions
     private const float EPSILON = 216.0f / 24389.0f;
     private const float KAPPA = 24389.0f / 27.0f;
 
-    // lane 0 is alpha and stays 0
+    // Lane 0 is alpha and stays 0
     private static readonly Vector128<float> WHITE = Vector128.Create(0, WHITE_X, WHITE_Y, WHITE_Z);
     private static readonly Vector128<float> INVERSE_WHITE = Vector128.Create(0, 1.0f / WHITE_X, 1.0f / WHITE_Y, 1.0f / WHITE_Z);
 
@@ -110,7 +110,7 @@ public static class LabColorExtensions
 
     #region Helper
 
-    // the components are in lanes 1 to 3 (r, g, b or l, a, b), lane 0 is ignored and returned as 0
+    // The components are in lanes 1 to 3, lane 0 is ignored and returned as 0
     internal static Vector128<float> LabFromRgb(Vector128<float> argb) => LabFromXyz(XyzColorExtensions.XyzFromRgb(argb));
 
     internal static Vector128<float> RgbFromLab(Vector128<float> lab) => XyzColorExtensions.RgbFromXyz(XyzFromLab(lab));

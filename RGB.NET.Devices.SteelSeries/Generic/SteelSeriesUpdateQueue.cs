@@ -49,7 +49,7 @@ internal sealed class SteelSeriesUpdateQueue : UpdateQueue<SteelSeriesLedId>
     /// <inheritdoc />
     protected override UpdateResult Update(in UpdateBatch<SteelSeriesLedId> batch)
     {
-        // any event keeps the game alive, the heartbeat is only needed if nothing changed
+        // Any event keeps the game alive, the heartbeat is only needed if nothing changed
         if (batch.Changed.IsEmpty)
             return batch.IsHeartbeat ? _sdk.SendHeartbeat() : UpdateResult.Ok;
 

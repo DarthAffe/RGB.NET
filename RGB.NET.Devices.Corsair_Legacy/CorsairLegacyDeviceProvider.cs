@@ -72,7 +72,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+        // Reused, the functions stay valid as long as the library is loaded
         _CUESDK? sdk = _sdk;
         if (sdk?.Library != Library)
             sdk = new _CUESDK(Library);
@@ -131,7 +131,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
         _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The CUE SDK isn't connected.");
         string deviceName = GetDeviceName(descriptor);
 
-        // the buffer of the SDK is flushed for all devices at once, so all queues share the loop
+        // The SDK flushes its buffer for all devices at once, so all queues share the loop
         CorsairUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor);
 
         return new CorsairRGBDevice(descriptor, deviceName, queue);

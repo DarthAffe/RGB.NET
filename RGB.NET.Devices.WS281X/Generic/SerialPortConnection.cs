@@ -67,7 +67,6 @@ internal sealed class SerialPortConnection : ISerialConnection
     /// <inheritdoc />
     public int Read(Span<byte> buffer)
     {
-        // the stream of the port waits with the timeouts of the port
         int read = _serialPort.BaseStream.Read(buffer);
         return read > 0 ? read : throw new EndOfStreamException("The serial port was closed.");
     }

@@ -1,5 +1,5 @@
 ﻿using System.Runtime.Versioning;
 
-// SteelSeries GG and its GameSense API only exist on Windows and macOS
+// SteelSeries GG only exists on Windows and macOS
 [assembly: SupportedOSPlatform("windows")]
 [assembly: SupportedOSPlatform("macos")]

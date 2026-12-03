@@ -32,7 +32,7 @@ public sealed class SteelSeriesRGBDevice : RGBDevice<SteelSeriesRGBDeviceInfo, S
     /// <inheritdoc />
     protected override void InitializeLeds(LedCollection.Builder leds)
     {
-        // a frozen mapping has no order, sorted the zones stay in order
+        // A frozen mapping has no order, so the zones are sorted
         int position = 0;
         foreach (LedId id in _ledMapping.LedIds.Order())
             leds.Add(id, new Point(position++ * 10, 0), new Size(10, 10));

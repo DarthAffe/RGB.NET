@@ -76,7 +76,7 @@ public abstract class NativeSdkDeviceProvider<TOptions, TDescriptor> : RGBDevice
         }
         else
         {
-            // the handle is closed without releasing it, so the module stays loaded
+            // Closed without releasing, so the module stays loaded
             library.SetHandleAsInvalid();
             Logger.NativeLibraryKeptLoaded(Name, library.Path);
         }

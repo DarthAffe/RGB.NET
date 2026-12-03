@@ -25,7 +25,6 @@ internal static class LightspeedReceiver
     private const byte NOTIFICATIONS_REGISTER = 0x00;
     private const byte CONNECTION_STATE_REGISTER = 0x02;
 
-    // a read returns one report, the buffer fits the long ones as well
     private const int REPORT_BUFFER_LENGTH = 64;
 
     #endregion
@@ -90,7 +89,7 @@ internal static class LightspeedReceiver
     {
         byte[] report = new byte[REPORT_BUFFER_LENGTH];
 
-        // the receiver only reports its devices with wireless notifications on
+        // The receiver only reports its devices with wireless notifications on
         Request(stream, report, GET_REGISTER, NOTIFICATIONS_REGISTER);
         if ((report[5] & 0x01) == 0)
             Request(stream, report, SET_REGISTER, NOTIFICATIONS_REGISTER, data1: 0x01);
@@ -99,7 +98,7 @@ internal static class LightspeedReceiver
         int deviceCount = report[5];
         if (deviceCount == 0) return [];
 
-        // the receiver reports every connected device as if it was just connected, and answers the request itself
+        // The receiver reports every connected device as if it was just connected
         Write(stream, SET_REGISTER, CONNECTION_STATE_REGISTER, data0: 0x02);
 
         List<int> productIds = [];

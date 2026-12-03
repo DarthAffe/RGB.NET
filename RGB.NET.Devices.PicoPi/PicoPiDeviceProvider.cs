@@ -79,13 +79,12 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
 
         PicoPiConnection connection = new(device, identity, GetBoard(PicoPiConnection.GetBoardId(device, identity)), Options.UpdateMode, Logger, Name);
 
-        // the ids number the channels from 1, like v1 did
+        // The ids number the channels from 1, like v1 did
         return [.. identity.Channels.Select((channel, index) => (channel, index))
                        .Where(x => x.channel.LedCount > 0)
                        .Select(x => new PicoPiDeviceDescriptor(Name, definition, connection, x.index + 1, x.channel.LedCount, x.channel.Pin))];
     }
 
-    // once per Pico, it's described again with every change of the device list
     private void ReportOutdated(HidDevice device, int protocolVersion)
     {
         lock (_boardsLock)
@@ -100,7 +99,7 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
         {
             if (!_boards.TryGetValue(id, out PicoPiBoard? board))
             {
-                // every Pico gets its own loop, group 0 isn't used
+                // Every Pico gets its own loop, group 0 isn't used
                 board = new PicoPiBoard(_boardsByGroup.Count + 1);
                 _boards.Add(id, board);
                 _boardsByGroup.Add(board);

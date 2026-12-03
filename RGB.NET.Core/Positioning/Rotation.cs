@@ -51,7 +51,7 @@ public readonly record struct Rotation
         float normalized = degrees % FULL_CIRCLE;
         if (normalized < 0) normalized += FULL_CIRCLE;
 
-        // tiny negative values round up to exactly 360 and -0 would print as "-0"
+        // Tiny negative values round to 360 and -0 would print as "-0"
         if ((normalized >= FULL_CIRCLE) || (normalized == 0)) normalized = 0;
 
         this.Degrees = normalized;

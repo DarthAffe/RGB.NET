@@ -59,7 +59,6 @@ public sealed record E131DeviceDescriptor : DeviceDescriptor
 
     #region Methods
 
-    // the devices of a universe don't share channels, so the first one tells them apart
     private static string GetHardwareKey(E131DMXDeviceDefinition definition)
         => $"address:{definition.Hostname.ToLowerInvariant()}:{definition.Port}:{definition.Universe}:{definition.Leds.SelectMany(x => x.Channels).Min(x => x.Channel)}";
 

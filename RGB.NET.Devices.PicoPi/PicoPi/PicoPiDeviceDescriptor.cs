@@ -60,7 +60,6 @@ public sealed record PicoPiDeviceDescriptor : DeviceDescriptor
         this.Pin = pin;
         this.Connection = connection;
 
-        // a channel configured with another led count gets a new device
         LedSignature = LedSetSignature.From([.. GetLedIds(ledCount)]);
     }
 

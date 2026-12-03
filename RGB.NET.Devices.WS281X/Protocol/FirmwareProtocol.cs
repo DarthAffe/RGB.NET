@@ -4,7 +4,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Text;
 
-// the protocol is shared with RGB.NET.Devices.PicoPi, which compiles these files as well
+// The protocol is shared with RGB.NET.Devices.PicoPi, which compiles these files as well
 #if RGBNET_PICOPI
 namespace RGB.NET.Devices.PicoPi.Protocol;
 #else
@@ -55,7 +55,7 @@ internal static class FirmwareProtocol
     internal const int HID_CHUNK_SIZE = 63;
     internal const int HID_MIN_REQUEST_CHUNK = 15;
 
-    // the longest answer is IDENTIFY with all channels and the longest id
+    // The longest answer is IDENTIFY with all channels and the longest id
     internal const int MAX_RESPONSE_SIZE = HEADER_SIZE + 1 + MAGIC_LENGTH + 1 + 2 + 1 + MAX_ID_LENGTH + 2 + 1 + (3 * MAX_CHANNELS) + CRC_SIZE;
 
     /// <summary>
@@ -68,7 +68,7 @@ internal static class FirmwareProtocol
     /// </summary>
     internal const byte V1_PROMPT = (byte)'>';
 
-    // the CRC of every nibble, like the firmware computes it
+    // CRC of every nibble, like the firmware computes it
     private static ReadOnlySpan<byte> CRC_TABLE => [0x00, 0x07, 0x0E, 0x09, 0x1C, 0x1B, 0x12, 0x15, 0x38, 0x3F, 0x36, 0x31, 0x24, 0x23, 0x2A, 0x2D];
 
     #endregion

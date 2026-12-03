@@ -11,7 +11,6 @@ internal static class LedMappings
 {
     #region Constants
 
-    // the known keys, a keyboard only gets the ones it reports
     private static readonly LedMapping<CorsairLedId> KEYBOARD_KEYS = new LedMapping<CorsairLedId>
     {
         { LedId.Keyboard_Escape, new CorsairLedId(CorsairLedGroup.Keyboard, CorsairLedIdKeyboard.Escape) },

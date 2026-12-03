@@ -18,7 +18,7 @@ internal sealed class FrameDecoder
 {
     #region Properties & Fields
 
-    // the firmware never answers with more, a longer frame is noise starting with a SYNC
+    // The firmware never answers with more, a longer frame is noise starting with a SYNC
     private readonly byte[] _frame = new byte[FirmwareProtocol.MAX_RESPONSE_SIZE];
     private int _count;
 
@@ -57,7 +57,6 @@ internal sealed class FrameDecoder
         _frame[_count++] = value;
         if (_count < FirmwareProtocol.HEADER_SIZE) return;
 
-        // every answer has at least its status
         int length = BinaryPrimitives.ReadUInt16LittleEndian(_frame.AsSpan(1));
         int size = FirmwareProtocol.GetFrameSize(length);
         if ((length == 0) || (size > _frame.Length))
@@ -78,7 +77,6 @@ internal sealed class FrameDecoder
         _count = 0;
     }
 
-    // the SYNC didn't start a frame, the bytes after it might start the next one
     private void Resync()
     {
         byte[] pending = _frame.AsSpan(1, _count - 1).ToArray();

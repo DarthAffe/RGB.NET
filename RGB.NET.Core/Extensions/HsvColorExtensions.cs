@@ -13,7 +13,7 @@ public static class HsvColorExtensions
 {
     #region Constants
 
-    // n per component in the order A, R, G, B, alpha is replaced afterwards
+    // n per component (A, R, G, B), alpha is replaced afterwards
     private static readonly Vector128<float> HSV_OFFSETS = Vector128.Create(0.0f, 5.0f, 3.0f, 1.0f);
 
     #endregion
@@ -157,7 +157,7 @@ public static class HsvColorExtensions
         float delta = max - min;
         if (delta < FloatExtensions.TOLERANCE) return (0, 0, max);
 
-        // max is exactly one of the components, so they can be compared exactly
+        // Max is exactly one of the components, so they can be compared exactly
         float hue;
         if (max == r)
             hue = (g - b) / delta;
@@ -169,7 +169,7 @@ public static class HsvColorExtensions
         hue *= 60.0f;
         if (hue < 0) hue += 360.0f;
 
-        // tiny negative hues round to 360
+        // Tiny negative hues round to 360
         if (hue >= 360.0f) hue = 0;
 
         return (hue, delta / max, max);

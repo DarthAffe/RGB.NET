@@ -36,7 +36,6 @@ public static class RazerDeviceDefinitions
     private const string LED_MAPPING = "ledMapping";
     private const string ENDPOINT = "endpoint";
 
-    // the names the definitions reference the led mappings by
     private static readonly FrozenDictionary<string, LedMapping<int>> LED_MAPPINGS = new Dictionary<string, LedMapping<int>>
     {
         [nameof(LedMappings.Keyboard)] = LedMappings.Keyboard,

@@ -13,7 +13,7 @@ public static class XyzColorExtensions
 {
     #region Constants
 
-    // the columns of the sRGB (D65) matrices, scaled to XYZ in [0..100]; lane 0 is alpha and stays 0
+    // Columns of the sRGB (D65) matrices, scaled to XYZ in [0..100], lane 0 is alpha and stays 0
     private static readonly Vector128<float> TO_XYZ_R = Vector128.Create(0, 41.23907993f, 21.26390059f, 1.933081872f);
     private static readonly Vector128<float> TO_XYZ_G = Vector128.Create(0, 35.75843394f, 71.51686788f, 11.91947798f);
     private static readonly Vector128<float> TO_XYZ_B = Vector128.Create(0, 18.04807884f, 7.219231536f, 95.05321522f);
@@ -110,7 +110,7 @@ public static class XyzColorExtensions
 
     #region Helper
 
-    // the components are in lanes 1 to 3 (r, g, b or x, y, z), lane 0 is ignored and returned as 0
+    // The components are in lanes 1 to 3, lane 0 is ignored and returned as 0
     internal static Vector128<float> XyzFromRgb(Vector128<float> argb)
     {
         Vector128<float> curved = Pow((argb + Vector128.Create(0.055f)) * (1.0f / 1.055f), 2.4f);
@@ -127,7 +127,7 @@ public static class XyzColorExtensions
         return Vector128.ConditionalSelect(Vector128.GreaterThan(linear, Vector128.Create(0.0031308f)), curved, linear * 12.92f);
     }
 
-    // only valid for positive values, the others need to be replaced by the caller
+    // Only valid for positive values, the caller replaces the others
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Vector128<float> Pow(Vector128<float> values, float exponent) => Vector128.Exp(Vector128.Log(values) * exponent);
 

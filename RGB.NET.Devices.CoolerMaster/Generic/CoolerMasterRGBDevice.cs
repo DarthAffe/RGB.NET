@@ -35,7 +35,6 @@ public sealed class CoolerMasterRGBDevice : RGBDevice<CoolerMasterRGBDeviceInfo,
 
     #region Methods
 
-    // the SDK only knows keyboards and mice
     private static CoolerMasterRGBDeviceInfo CreateDeviceInfo(CoolerMasterDeviceDescriptor descriptor, string deviceName)
         => descriptor.DeviceType == RGBDeviceType.Keyboard ? new CoolerMasterKeyboardRGBDeviceInfo(descriptor, deviceName) : new CoolerMasterMouseRGBDeviceInfo(descriptor, deviceName);
 

@@ -64,12 +64,12 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+        // Reused, the functions stay valid as long as the library is loaded
         _RazerSDK? sdk = _sdk;
         if (sdk?.Library != Library)
             sdk = new _RazerSDK(Library);
 
-        // the SDK is shared by the whole process, another provider might have left it initialized
+        // The SDK is shared by the whole process, another provider might have left it initialized
         sdk.UnInit();
 
         RazerError error = sdk.Init();
@@ -99,7 +99,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
                                                                    FromProductId = RazerDeviceDetection.FromProductId
                                                                };
 
-        // every device of an endpoint gets the same id, the watcher only reports the first of them
+        // Every device of an endpoint gets the same id, the watcher only reports the first of them
         HidDeviceWatcher<RazerDeviceDescriptor, RazerDeviceData> hidWatcher = new(Options.DeviceDefinitions,
                                                                                     (_, definition) => [new RazerDeviceDescriptor(Name, definition.DeviceType, definition.Model, definition.ProviderData)],
                                                                                     timeProvider: Options.TimeProvider, logger: Logger, detection: detection);

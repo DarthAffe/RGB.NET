@@ -106,7 +106,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
             {
                 stream = await ConnectTcpAsync(host, port, requestTimeout, connect.Token).ConfigureAwait(false);
             }
-            // nothing accepting the connection means the server can't be reached, like a refused one (Windows only refuses a closed port after seconds)
+            // Nothing accepting the connection counts as refused (Windows only refuses a closed port after seconds)
             catch (OperationCanceledException) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
             {
                 throw new SocketException((int)SocketError.TimedOut, $"The OpenRGB server at {host}:{port} didn't accept the connection within {connectTimeout}.");
@@ -137,7 +137,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
             byte[] reply = await RequestAsync(0, OpenRGBCommand.RequestProtocolVersion, OpenRGBProtocol.CreateUInt32Data(OpenRGBProtocol.MAX_PROTOCOL_VERSION), false, cancellationToken).ConfigureAwait(false);
             return Math.Min(OpenRGBProtocol.ReadUInt32Reply(reply), OpenRGBProtocol.MAX_PROTOCOL_VERSION);
         }
-        // servers of protocol version 0 don't answer it
+        // Servers of protocol version 0 don't answer it
         catch (TimeoutException)
         {
             return 0;
@@ -167,7 +167,6 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     /// <returns>The data of the reply, to be parsed with <see cref="OpenRGBControllerData.Parse"/> and the <see cref="ProtocolVersion"/>.</returns>
     public Task<byte[]> GetControllerDataAsync(int index, CancellationToken cancellationToken)
     {
-        // protocol version 0 has no version in the request
         byte[] data = ProtocolVersion == 0 ? [] : OpenRGBProtocol.CreateUInt32Data(ProtocolVersion);
         return RequestAsync((uint)index, OpenRGBCommand.RequestControllerData, data, true, cancellationToken);
     }
@@ -180,7 +179,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
             PendingRequest pending = new(command);
             _pending = pending;
 
-            // a close that happened before the request was set up wouldn't fail it
+            // A close that happened before the request was set up wouldn't fail it
             if (Volatile.Read(ref _isClosed) != 0) throw CreateClosedException();
 
             try
@@ -190,7 +189,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
             }
             catch (TimeoutException ex)
             {
-                // a late reply would be taken for the one of the next request
+                // A late reply would be taken for the one of the next request
                 if (closeOnTimeout)
                     Close(ex);
 

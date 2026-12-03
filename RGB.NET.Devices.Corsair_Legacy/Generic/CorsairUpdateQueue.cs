@@ -69,7 +69,6 @@ internal sealed unsafe class CorsairUpdateQueue : UpdateQueue<CorsairLedId>
         {
             CorsairError.Success => UpdateResult.Ok,
 
-            // CUE is gone or restarted, a new handshake is needed
             CorsairError.ServerNotFound => UpdateResult.SessionLost,
             CorsairError.ProtocolHandshakeMissing => UpdateResult.SessionLost,
 

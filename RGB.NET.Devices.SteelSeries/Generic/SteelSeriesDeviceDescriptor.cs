@@ -35,7 +35,6 @@ public sealed record SteelSeriesDeviceDescriptor : DeviceDescriptor
         this.SteelSeriesDeviceType = definition.ProviderData.DeviceType;
         this.LedMapping = definition.ProviderData.LedMapping;
 
-        // a device of the same device type with other leds, like a headset instead of a mouse, gets a new device
         LedSignature = LedSetSignature.From([.. LedMapping.LedIds]);
     }
 

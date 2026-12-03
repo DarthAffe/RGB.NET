@@ -241,7 +241,6 @@ public sealed class LedCollection : IReadOnlyList<Led>
             ThrowIfCompleted();
             if (!_ledsById.TryGetValue(led.Id, out Led? current) || (current != led)) throw new ArgumentException($"The LED '{led.Id}' isn't part of this builder.", nameof(led));
 
-            // added LEDs have no slot yet and are thrown away anyway if the configuration fails
             if (led.Index >= 0)
                 _originalPlacements.TryAdd(led, (led.Location, led.Size));
 

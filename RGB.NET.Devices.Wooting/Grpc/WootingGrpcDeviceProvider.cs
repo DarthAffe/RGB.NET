@@ -30,7 +30,6 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
     private volatile RgbSdkService.RgbSdkServiceClient? _client;
     private volatile int _session;
 
-    // the service takes the control per device, so it's taken and given back per device
     private readonly Lock _controlLock = new();
     private bool _isControlReleased;
 
@@ -94,7 +93,7 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
             _client = null;
         }
 
-        // a released control is released again after the next connect
+        // A released control is released again after the next connect
         lock (_controlLock)
             _isControlReleased = false;
 
@@ -208,7 +207,7 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
         {
             _client?.Close(new RgbCloseRequest { Id = serviceId }, CreateCallOptions());
         }
-        // a device or service that's gone has nothing to restore
+        // A device or service that's gone has nothing to restore
         catch (RpcException) { }
         catch (InvalidOperationException) { }
     }

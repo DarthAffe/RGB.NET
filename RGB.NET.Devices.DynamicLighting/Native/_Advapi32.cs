@@ -22,7 +22,7 @@ internal static unsafe partial class _Advapi32
 
     #region Methods
 
-    // returns the error code, 0 on success; the descriptor has to be freed with LocalFree
+    // Returns the error code (0 on success), the descriptor has to be freed with LocalFree
     [LibraryImport(LIBRARY)]
     internal static partial int GetSecurityInfo(SafeFileHandle handle, int objectType, uint securityInfo, nint* owner, nint* group, nint* dacl, nint* sacl, nint* securityDescriptor);
 

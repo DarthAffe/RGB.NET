@@ -24,7 +24,7 @@ public static class LedGroupExtensions
         {
             if (group is ListLedGroup listLedGroup) return listLedGroup;
 
-            // taken before detaching, groups following the surface are empty after
+            // Before detaching, groups following the surface are empty after
             RGBSurface? surface = group.Surface;
             ImmutableArray<Led> leds = group.Leds;
             group.Detach();

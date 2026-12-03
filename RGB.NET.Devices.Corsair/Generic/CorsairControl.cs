@@ -16,10 +16,8 @@ internal sealed class CorsairControl
     private readonly Lock _lock = new();
     private readonly CorsairAccessLevel _accessLevel;
 
-    // the number of devices using an iCUE device, by its SDK id
     private readonly Dictionary<string, int> _users = new(StringComparer.Ordinal);
 
-    // the iCUE devices controlled in the current session
     private readonly HashSet<string> _controlled = new(StringComparer.Ordinal);
 
     private _CUESDK? _sdk;

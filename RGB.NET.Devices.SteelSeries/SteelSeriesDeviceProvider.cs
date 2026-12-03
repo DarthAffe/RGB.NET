@@ -61,14 +61,13 @@ public sealed class SteelSeriesDeviceProvider : RGBDeviceProvider<SteelSeriesDev
 
     /// <inheritdoc />
     protected override IDeviceWatcher<SteelSeriesDeviceDescriptor> CreateWatcher()
-        // every device of a device type gets the same id, the watcher only reports the first of them
+        // Every device of a device type gets the same id, the watcher only reports the first of them
         => new HidDeviceWatcher<SteelSeriesDeviceDescriptor, SteelSeriesDeviceData>(Options.DeviceDefinitions, (_, definition) => [new SteelSeriesDeviceDescriptor(Name, definition)],
                                                                                     timeProvider: Options.TimeProvider, logger: Logger);
 
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(SteelSeriesDeviceDescriptor descriptor)
     {
-        // the requests go to the same local service, so all queues share the loop
         DeviceUpdateLoop loop = GetUpdateLoop();
         loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
 

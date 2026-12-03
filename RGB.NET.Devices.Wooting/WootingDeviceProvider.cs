@@ -69,7 +69,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        // the functions stay valid as long as the library is loaded, so devices rebound after a restart keep using theirs
+        // Reused, the functions stay valid as long as the library is loaded
         _WootingSDK? sdk = _sdk;
         if (sdk?.Library != Library)
             sdk = new _WootingSDK(Library, () => _watcher?.RequestSnapshot());
@@ -102,7 +102,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
         _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting SDK isn't loaded.");
         ImmutableArray<WootingNativeDeviceDescriptor> descriptors = WootingNativeDeviceDescriptor.Describe(Name, sdk.GetDevices());
 
-        // after a failed write the SDK gives new indexes, the connected devices aren't rebound so they take theirs here
+        // After a failed write the SDK gives new indexes, the connected devices aren't rebound so they take theirs here
         foreach (IRGBDevice device in Devices)
             if (device is WootingRGBDevice { DeviceQueue: WootingNativeUpdateQueue queue })
                 foreach (WootingNativeDeviceDescriptor descriptor in descriptors)

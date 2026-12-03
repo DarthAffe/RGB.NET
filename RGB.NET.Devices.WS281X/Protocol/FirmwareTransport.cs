@@ -106,7 +106,7 @@ internal sealed class HidFirmwareTransport : FirmwareTransport
     /// <param name="inputReportLength">The length of the input reports, including the report id.</param>
     internal HidFirmwareTransport(Stream stream, int outputReportLength, int inputReportLength)
     {
-        // the report id, the count and the bytes that make the version request a v1 command
+        // The report id, the count and the bytes that make the version request a v1 command
         ArgumentOutOfRangeException.ThrowIfLessThan(outputReportLength, 2 + FirmwareProtocol.HID_MIN_REQUEST_CHUNK);
         ArgumentOutOfRangeException.ThrowIfLessThan(inputReportLength, 3);
 
@@ -127,7 +127,7 @@ internal sealed class HidFirmwareTransport : FirmwareTransport
         {
             int count = Math.Min(chunkSize, data.Length);
 
-            // the zeros after the last frame are skipped by the firmware
+            // The firmware skips the zeros after the last frame
             _outputReport.AsSpan().Clear();
             _outputReport[1] = (byte)Math.Max(count, FirmwareProtocol.HID_MIN_REQUEST_CHUNK);
             data[..count].CopyTo(_outputReport.AsSpan(2));
@@ -145,7 +145,7 @@ internal sealed class HidFirmwareTransport : FirmwareTransport
 
         int count = Math.Min(_inputReport[1], read - 2);
 
-        // v1 answers the version request with its version and zeros, v2 never sends a single zero
+        // Firmware v1 answers the version request with its version and zeros, v2 never sends a single zero
         if ((count == 1) && (_inputReport[2] == 0))
         {
             buffer[0] = FirmwareProtocol.V1_PROMPT;

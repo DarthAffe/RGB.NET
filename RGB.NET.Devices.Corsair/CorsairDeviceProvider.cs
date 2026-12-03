@@ -37,12 +37,11 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
 
     #region Properties & Fields
 
-    // the provider holding the session of the process, the callbacks of the SDK go to it
+    // Owner of the process-wide session, the callbacks of the SDK go to it
     private static CorsairDeviceProvider? _sessionOwner;
 
     private readonly CorsairControl _control;
 
-    // the iCUE devices that failed to read, they are logged once per failure streak
     private readonly HashSet<string> _failedDevices = new(StringComparer.Ordinal);
 
     private volatile _CUESDK? _sdk;
@@ -89,7 +88,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
     /// <inheritdoc />
     protected override async ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+        // Reused, the functions stay valid as long as the library is loaded
         _CUESDK? current = _sdk;
         _CUESDK sdk = (current != null) && (current.Library == Library) ? current : new _CUESDK(Library);
         _sdk = sdk;
@@ -98,7 +97,6 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
         _connecting = connecting;
         _isConnected = false;
 
-        // no other provider is connected while this one connects, so the callbacks can go to it
         Volatile.Write(ref _sessionOwner, this);
         try
         {
@@ -149,7 +147,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
 
     private void Disconnect(_CUESDK sdk)
     {
-        // the SDK reports the closed session as well, it's no loss
+        // The SDK reports the closed session as well, it's no loss
         _isConnected = false;
 
         _watcher = null;
@@ -187,7 +185,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
             _isConnected = false;
             ReportSessionLost(new RGBDeviceException($"The iCUE session ended ({state})."));
         }
-        // while connecting the SDK tries again on its own, only a refused connection ends it
+        // While connecting the SDK retries on its own, only a refused connection ends it
         else if (state == CorsairSessionState.ConnectionRefused)
             _connecting?.TrySetException(new RGBDeviceException("iCUE refused the connection."));
     }
@@ -256,7 +254,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
 
             return device;
         }
-        // a lost session ends the enumeration, a single broken device doesn't
+        // A lost session ends the enumeration, a single broken device doesn't
         catch (CUEException ex) when (ex.Error != CorsairError.NotConnected)
         {
             bool isFirstFailure;
@@ -277,7 +275,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
         DeviceUpdateLoop loop = GetUpdateLoop();
         string deviceName = GetDeviceName(descriptor);
 
-        // released by the queue when the device is disposed
+        // Released by the queue when the device is disposed
         _control.Acquire(descriptor.SdkDeviceId);
         CorsairUpdateQueue queue = new(loop, sdk, _control, descriptor);
 
@@ -296,7 +294,6 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
          || (corsairDevice.DeviceInfo.DeviceId != descriptor.SdkDeviceId))
             return false;
 
-        // the control is gone with a lost session or another application taking it
         _control.Refresh(descriptor.SdkDeviceId);
         return true;
     }

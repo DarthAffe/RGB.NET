@@ -97,7 +97,7 @@ internal sealed class WledUpdateQueue : UpdateQueue<int>
         SocketAddress address = _target.Address;
         foreach (byte[] packet in _packets)
         {
-            // the sequence runs from 1 to 15, 0 would mean it isn't used
+            // The sequence runs from 1 to 15, 0 means it isn't used
             _sequence = (byte)((_sequence % 15) + 1);
             packet[1] = _sequence;
 

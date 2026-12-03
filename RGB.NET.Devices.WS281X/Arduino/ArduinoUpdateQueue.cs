@@ -15,7 +15,6 @@ internal sealed class ArduinoUpdateQueue : UpdateQueue<int>
 
     private readonly ArduinoController _controller;
 
-    // the SET of all LEDs of the channel, the colors are changed in place
     private readonly byte[] _frame;
 
     #endregion
@@ -44,7 +43,6 @@ internal sealed class ArduinoUpdateQueue : UpdateQueue<int>
     /// <inheritdoc />
     protected override UpdateResult Update(in UpdateBatch<int> batch)
     {
-        // only heartbeats come without changes
         if (batch.Changed.IsEmpty) return _controller.Ping();
 
         Span<byte> colors = FirmwareProtocol.GetColors(_frame);

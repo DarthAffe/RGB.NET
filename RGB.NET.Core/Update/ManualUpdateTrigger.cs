@@ -18,7 +18,7 @@ public sealed class ManualUpdateTrigger : IUpdateTrigger
 {
     #region Constants
 
-    // set together with the flags, so a request without flags is still pending
+    // Set together with the flags, so a request without flags is still pending
     private const long PENDING = 1L << 32;
 
     #endregion
@@ -61,7 +61,6 @@ public sealed class ManualUpdateTrigger : IUpdateTrigger
     {
         this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<ManualUpdateTrigger>();
 
-        // the waiter is never armed, it only waits for requests
         _worker = new WorkerThread(this, "RGB.NET manual update trigger", TimeProvider.System, Loop, timeout => _logger.UpdateTriggerStopTimedOut(nameof(ManualUpdateTrigger), timeout));
     }
 

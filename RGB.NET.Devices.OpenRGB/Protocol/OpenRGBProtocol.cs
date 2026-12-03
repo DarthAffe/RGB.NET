@@ -31,7 +31,6 @@ internal static class OpenRGBProtocol
     /// </summary>
     public const int UPDATE_LEDS_PREFIX_SIZE = sizeof(uint) + sizeof(ushort);
 
-    // nothing the server sends comes close, it's only there to not trust a broken header
     public const int MAX_PACKET_SIZE = 64 * 1024 * 1024;
 
     #endregion

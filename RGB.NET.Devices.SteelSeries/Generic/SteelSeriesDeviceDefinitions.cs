@@ -36,7 +36,6 @@ public static class SteelSeriesDeviceDefinitions
     private const string LED_MAPPING = "ledMapping";
     private const string DEVICE_TYPE = "deviceType";
 
-    // the names the definitions reference the led mappings by
     private static readonly FrozenDictionary<string, LedMapping<SteelSeriesLedId>> LED_MAPPINGS = new Dictionary<string, LedMapping<SteelSeriesLedId>>
     {
         [nameof(LedMappings.KeyboardMappingUk)] = LedMappings.KeyboardMappingUk,

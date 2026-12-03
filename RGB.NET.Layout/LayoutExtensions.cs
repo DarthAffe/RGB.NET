@@ -84,7 +84,7 @@ public static class LayoutExtensions
 
         if (layoutIds == null) return;
 
-        // collected first, removing changes the LEDs of the builder
+        // Collected first, removing changes the LEDs of the builder
         List<LedId>? excess = null;
         foreach (Led led in leds.Leds)
             if (!layoutIds.Contains(led.Id))

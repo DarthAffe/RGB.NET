@@ -223,12 +223,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             catch (Exception ex) { LogHandlerFailed(ex, nameof(Updated)); }
         }
 
-        // after the frame instead of before, so colors set between frames are still used by the next one
+        // After the frame, so colors set between frames are still used by the next one
         if (isCommitted && _clearBeforeRender)
             foreach (IRGBDevice device in devices)
                 device.Implementation.Slots.Requested.AsSpan().Fill(Color.Transparent);
 
-        // the frame started at the timestamp of its frame time
         if (RGBNetMetrics.FRAME_DURATION.Enabled)
             RGBNetMetrics.RecordFrame(_timeProvider.GetElapsedTime(_lastFrameTimestamp));
     }
@@ -259,7 +258,6 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             }
             catch (Exception ex)
             {
-                // counted every time, the log is throttled
                 RGBNetMetrics.CountRenderFailure(renderer);
                 if (_logThrottle.Hit(renderer, out int count))
                     _logger.RendererFailed(ex, renderer.GetType().Name, count);
@@ -288,7 +286,6 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
 
     private void LogHandlerFailed(Exception exception, string eventName)
     {
-        // throttled per event, the handlers behind it might change every frame
         if (_logThrottle.Hit(eventName, out int count))
             _logger.FrameHandlerFailed(exception, eventName, count);
     }
@@ -418,7 +415,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             Providers = Providers.Add(provider);
         }
 
-        // subscribed before the start, so no device is missed
+        // Subscribed before the start, so no device is missed
         provider.DevicesChanged += attachment.Handler;
 
         ProviderStartResult result;
@@ -454,7 +451,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         ArgumentNullException.ThrowIfNull(provider);
         ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' can't be added", nameof(AddProviderAsync));
 
-        // runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
+        // Runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
         return Task.Run(() => AddProviderAsync(provider, configure)).GetAwaiter().GetResult();
     }
 
@@ -577,7 +574,6 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     {
         if (handler == null) return;
 
-        // the frame lock is only held by this thread if the change was made from inside a frame
         if (_frameLock.IsHeldByCurrentThread)
             (_deferredEvents ??= []).Add(() => DispatchStructuralEvent(handler, args, eventName));
         else
@@ -851,7 +847,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         foreach (ProviderAttachment attachment in attachments)
             attachment.Provider.DevicesChanged -= attachment.Handler;
 
-        // waits for a frame that is still running
+        // Waits for a running frame
         lock (_frameLock) { }
 
         DetachRange(Devices);
@@ -873,7 +869,6 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         public ProviderAttachOptions Options { get; } = options;
         public EventHandler<DevicesChangedEventArgs>? Handler { get; set; }
 
-        // changed under the collection lock, so nothing is attached after the provider was removed
         public bool IsActive { get; set; } = true;
     }
 }

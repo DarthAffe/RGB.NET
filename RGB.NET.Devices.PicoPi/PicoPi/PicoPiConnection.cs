@@ -122,7 +122,6 @@ internal sealed class PicoPiConnection
         }
     }
 
-    // only the first opening reports that bulk is missing, reopening after a failure is quiet
     private FirmwareClient Open(bool isFirst)
     {
         if (_updateMode != UpdateMode.Hid)
@@ -183,7 +182,6 @@ internal sealed class PicoPiConnection
                 if (Board.OnClosed(this) && (_client != null))
                     TurnOff(_client);
             }
-            // the Pico might be gone already
             catch (Exception ex) when (ex is IOException or TimeoutException) { }
             finally
             {
@@ -193,7 +191,6 @@ internal sealed class PicoPiConnection
         }
     }
 
-    // all channels black, shown at once
     private void TurnOff(FirmwareClient client)
     {
         for (int i = 0; i < Channels.Length; i++)
@@ -217,7 +214,6 @@ internal sealed class PicoPiConnection
 
             try
             {
-                // a connection that failed starts over
                 _client ??= Open(false);
                 _client.Post(frame);
                 _isPosted = true;
@@ -243,22 +239,21 @@ internal sealed class PicoPiConnection
 
             _isPosted = false;
 
-            // a channel failed and closed the connection, the colors posted before are lost
+            // A channel failed and closed the connection, the colors posted before are lost
             if (_client == null) return UpdateResult.Retry;
 
             try
             {
-                // the Pico shows all channels at once
                 _client.PostShow();
                 _client.WaitForAnswers();
                 return UpdateResult.Ok;
             }
-            // a frame that arrived broken is sent again
+            // A frame that arrived broken is sent again
             catch (FirmwareException)
             {
                 return UpdateResult.Retry;
             }
-            // after a timeout the answers can't be trusted anymore, the next pass starts over
+            // After a timeout the answers can't be trusted anymore, the next pass starts over
             catch (Exception ex) when (ex is IOException or TimeoutException)
             {
                 Close();
@@ -267,7 +262,7 @@ internal sealed class PicoPiConnection
         }
     }
 
-    // called under the lock
+    // Called under the lock
     private void Close()
     {
         _client?.Dispose();

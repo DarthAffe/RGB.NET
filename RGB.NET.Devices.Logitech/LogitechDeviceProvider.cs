@@ -64,7 +64,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        // the functions stay valid as long as the library is loaded, so devices rebound after a lost session keep using theirs
+        // Reused, the functions stay valid as long as the library is loaded
         _LogitechGSDK? sdk = _sdk;
         if (sdk?.Library != Library)
             sdk = new _LogitechGSDK(Library);
@@ -92,7 +92,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
     /// <inheritdoc />
     protected override IDeviceWatcher<LogitechDeviceDescriptor> CreateWatcher()
     {
-        // receivers that aren't defined as a device only report their wireless devices
+        // Receivers that aren't defined as a device only report their wireless devices
         IEnumerable<HidDeviceDefinition<LogitechDeviceData>> receivers = Options.ReceiverProductIds
                                                                                 .Where(productId => !Options.DeviceDefinitions.TryGet(LogitechDeviceDefinitions.VENDOR_ID, productId, out _))
                                                                                 .Select(productId => new HidDeviceDefinition<LogitechDeviceData>(LogitechDeviceDefinitions.VENDOR_ID, productId, RGBDeviceType.Unknown,
@@ -103,7 +103,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
 
     private IEnumerable<LogitechDeviceDescriptor> Describe(HidDevice device, HidDeviceDefinition<LogitechDeviceData> definition)
     {
-        // every device of a kind gets the same id, the watcher only reports the first of them
+        // Every device of a kind gets the same id, the watcher only reports the first of them
         if (definition.ProviderData is not LogitechReceiverData)
             yield return new LogitechDeviceDescriptor(Name, definition);
 
@@ -121,7 +121,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
         _LogitechGSDK sdk = _sdk ?? throw new InvalidOperationException("The Logitech SDK isn't initialized.");
         string deviceName = GetDeviceName(descriptor);
 
-        // the SDK has one target device for all calls, so all queues share the loop
+        // The SDK has one target device for all calls, so all queues share the loop
         DeviceUpdateLoop loop = GetUpdateLoop();
 
         return descriptor.Data switch

@@ -28,7 +28,7 @@ public sealed class NovationDeviceProvider : RGBDeviceProvider<NovationDevicePro
     private readonly Lock _lock = new();
     private readonly IMidiOutputPorts _ports;
 
-    // the queues of all devices, so the ports of devices that aren't published yet are closed as well
+    // All queues, so the ports of devices that aren't published yet are closed as well
     private readonly HashSet<MidiUpdateQueue> _queues = [];
     private bool _isControlReleased;
 
@@ -67,7 +67,7 @@ public sealed class NovationDeviceProvider : RGBDeviceProvider<NovationDevicePro
     /// </remarks>
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        // a stop ends a released control, after a lost session it's released again before the devices are enumerated
+        // A stop ends a released control, after a lost session it's released again before the enumeration
         lock (_lock)
             _isControlReleased = false;
 
@@ -149,7 +149,7 @@ public sealed class NovationDeviceProvider : RGBDeviceProvider<NovationDevicePro
     /// </remarks>
     protected override ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken)
     {
-        // the ports can have other indexes by now
+        // The ports can have other indexes by now
         Dictionary<DeviceId, NovationDeviceDescriptor> present = NovationDeviceDescriptor.Describe(Name, _ports).ToDictionary(x => x.Id);
 
         lock (_lock)

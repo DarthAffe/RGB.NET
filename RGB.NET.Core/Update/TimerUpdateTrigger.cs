@@ -153,7 +153,6 @@ public sealed class TimerUpdateTrigger : IUpdateTrigger
     {
         DeadlineWaiter waiter = _worker.Waiter;
 
-        // a new run begins a new schedule
         Volatile.Write(ref _isIntervalChanged, 0);
         long? last = null;
         while (!run.IsStopRequested)
@@ -190,7 +189,6 @@ public sealed class TimerUpdateTrigger : IUpdateTrigger
         long interval = Math.Max(1, (long)(Interval.Ticks * _timestampTicksPerTimeSpanTick));
         long next = last + interval;
 
-        // a new interval starts a new schedule, nothing was missed
         if (Interlocked.Exchange(ref _isIntervalChanged, 0) == 1)
             return Math.Max(next, now);
 

@@ -42,12 +42,11 @@ internal sealed class RgbNetHostedService : IHostedService
 
     public async Task StartAsync(CancellationToken cancellationToken)
     {
-        // all are created first, so invalid options fail the start before a device is touched
+        // All are created first, so invalid options fail the start before a device is touched
         IRGBDeviceProvider[] providers = new IRGBDeviceProvider[_configuration.Providers.Count];
         for (int i = 0; i < providers.Length; i++)
             providers[i] = _configuration.Providers[i].Resolve(_serviceProvider);
 
-        // each start is bounded by the StartTimeout of its provider
         Task<ProviderStartResult>[] starts = new Task<ProviderStartResult>[providers.Length];
         for (int i = 0; i < providers.Length; i++)
             starts[i] = _surface.AddProviderAsync(providers[i], ConfigureAttach, cancellationToken);

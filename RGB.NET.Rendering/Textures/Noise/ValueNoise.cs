@@ -101,7 +101,7 @@ public sealed class ValueNoise : INoise
         return top + ((bottom - top) * sy);
     }
 
-    // the lower 24 bits of the hash as [0..1)
+    // Lower 24 bits of the hash as [0..1)
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private float GetCornerValue(int x, int y) => (NoiseHash.Get(x, y, _seedTerm) & 0xFFFFFF) * (1.0f / 16777216.0f);
 

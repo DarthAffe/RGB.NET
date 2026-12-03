@@ -106,7 +106,7 @@ internal sealed class DeviceLayoutReader
             Height = height,
             LedUnitWidth = ledUnitWidth,
             LedUnitHeight = ledUnitHeight,
-            // the units can be defined after the LEDs, so they are resolved at the end
+            // The units can be defined after the LEDs, so they are resolved at the end
             Leds = ResolveLeds(leds, ledUnitWidth, ledUnitHeight),
             CustomData = customData
         };
@@ -245,7 +245,7 @@ internal sealed class DeviceLayoutReader
         (int line, int position) = CurrentPosition;
         string value = _reader.ReadElementContentAsString();
 
-        // flags are written space-separated
+        // Flags are written space-separated
         RGBDeviceType type = RGBDeviceType.None;
         foreach (string part in value.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
         {
@@ -271,7 +271,6 @@ internal sealed class DeviceLayoutReader
 
     private XElement ReadCustomData() => (XElement)XNode.ReadFrom(_reader);
 
-    // false (and moved past the element) if the current element is empty
     private bool StartChildren()
     {
         if (_reader.IsEmptyElement)
@@ -284,7 +283,6 @@ internal sealed class DeviceLayoutReader
         return true;
     }
 
-    // moves to the next child element without a namespace and skips everything else, false at the end of the parent
     private bool MoveToNextChild()
     {
         while (true)

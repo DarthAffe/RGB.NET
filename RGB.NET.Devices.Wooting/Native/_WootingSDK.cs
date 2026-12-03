@@ -111,7 +111,7 @@ internal sealed unsafe class _WootingSDK
         {
             if (!_isConnected) return _devices;
 
-            // the SDK looks for the closed devices again and gives them new indexes
+            // The SDK looks for the closed devices again and gives them new indexes
             if (_areDevicesClosed)
             {
                 _areDevicesClosed = false;
@@ -123,7 +123,7 @@ internal sealed unsafe class _WootingSDK
             ImmutableArray<WootingSdkDevice>.Builder devices = ImmutableArray.CreateBuilder<WootingSdkDevice>(count);
             for (byte i = 0; i < count; i++)
             {
-                // the result isn't used, older SDKs return nothing
+                // The result isn't used, older SDKs return nothing
                 _selectDevice(i);
 
                 WootingSdkDevice? device = WootingSdkDevice.From(i, _getDeviceInfo());

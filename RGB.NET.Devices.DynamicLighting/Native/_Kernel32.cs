@@ -21,7 +21,7 @@ internal static unsafe partial class _Kernel32
     internal const uint OPEN_EXISTING = 3;
     internal const uint FILE_FLAG_OVERLAPPED = 0x40000000;
 
-    // the proxy may only identify the client, not act as it
+    // The proxy may only identify the client, not act as it
     internal const uint SECURITY_SQOS_PRESENT = 0x00100000;
     internal const uint SECURITY_IDENTIFICATION = 0x00010000;
 

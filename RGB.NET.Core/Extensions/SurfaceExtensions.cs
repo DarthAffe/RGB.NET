@@ -56,7 +56,7 @@ public static class SurfaceExtensions
         float x = 0;
         foreach (IRGBDevice device in surface.Devices)
         {
-            // the boundary starts at the location, rotation and scale only change its size
+            // Rotation and scale only change the size of the boundary, not where it starts
             device.Location = new Point(x, 0);
             x += device.Boundary.Size.Width + spacing;
         }

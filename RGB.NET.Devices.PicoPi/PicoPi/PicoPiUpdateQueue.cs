@@ -33,7 +33,7 @@ internal sealed class PicoPiUpdateQueue : UpdateQueue<int>
     internal PicoPiUpdateQueue(DeviceUpdateLoop loop, PicoPiConnection connection, int channel, int ledCount)
         : base(loop)
     {
-        // the firmware numbers the channels from 0
+        // The firmware numbers the channels from 0
         _frame = FirmwareProtocol.CreateSet(channel - 1, 0, ledCount);
 
         connection.Acquire();

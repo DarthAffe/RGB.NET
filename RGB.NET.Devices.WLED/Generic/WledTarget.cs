@@ -51,6 +51,5 @@ internal sealed class WledTarget
 
     #endregion
 
-    // replaced as a whole, so the queue never sees the address of one endpoint with another
     private sealed record Endpoint(IPEndPoint EndPoint, SocketAddress Address);
 }

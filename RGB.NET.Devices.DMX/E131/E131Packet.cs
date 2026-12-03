@@ -70,14 +70,14 @@ internal static class E131Packet
         byte[] packet = new byte[LENGTH];
         Span<byte> data = packet;
 
-        // root layer, the packet identifier is padded with zeros to 12 bytes
+        // Root layer, the packet identifier is padded with zeros to 12 bytes
         BinaryPrimitives.WriteUInt16BigEndian(data, PREAMBLE_SIZE);
         "ASC-E1.17"u8.CopyTo(data[4..]);
         WriteLength(data, ROOT_LAYER_OFFSET);
         BinaryPrimitives.WriteUInt32BigEndian(data[(ROOT_LAYER_OFFSET + 2)..], VECTOR_ROOT_E131_DATA);
         cid.TryWriteBytes(data.Slice(CID_OFFSET, CID_LENGTH), bigEndian: true, out _);
 
-        // framing layer
+        // Framing layer
         WriteLength(data, FRAMING_LAYER_OFFSET);
         BinaryPrimitives.WriteUInt32BigEndian(data[(FRAMING_LAYER_OFFSET + 2)..], VECTOR_E131_DATA_PACKET);
         Encoding.UTF8.GetBytes(sourceName, data.Slice(SOURCE_NAME_OFFSET, MAX_SOURCE_NAME_BYTES));
@@ -94,7 +94,7 @@ internal static class E131Packet
         return packet;
     }
 
-    // every layer starts with its length up to the end of the packet
+    // Every layer starts with its length up to the end of the packet
     private static void WriteLength(Span<byte> data, int offset) => BinaryPrimitives.WriteUInt16BigEndian(data[offset..], (ushort)(FLAGS | (LENGTH - offset)));
 
     #endregion

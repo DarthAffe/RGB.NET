@@ -37,7 +37,7 @@ internal sealed class SerialFirmwareTransport : FirmwareTransport
     internal override int Read(Span<byte> buffer) => _connection.Read(buffer);
 
     /// <inheritdoc />
-    // closing a port whose device is gone can throw as well
+    // Closing a port whose device is gone can throw as well
     public override void Dispose()
     {
         try

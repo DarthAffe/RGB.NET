@@ -47,7 +47,7 @@ internal static unsafe partial class _WinMM
     [LibraryImport(LIBRARY)]
     internal static partial uint midiOutClose(nint hmo);
 
-    // the device id can be used as handle to query the device interface
+    // The device id can be used as handle to query the device interface
     [LibraryImport(LIBRARY)]
     internal static partial uint midiOutMessage(nint hmo, uint uMsg, nint dw1, nint dw2);
 

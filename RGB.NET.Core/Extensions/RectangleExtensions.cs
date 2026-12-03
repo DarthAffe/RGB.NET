@@ -108,7 +108,7 @@ public static class RectangleExtensions
             rect.Location, // top left
             new(rect.Location.X + rect.Size.Width, rect.Location.Y), // top right
             new(rect.Location.X + rect.Size.Width, rect.Location.Y + rect.Size.Height), // bottom right
-            new(rect.Location.X, rect.Location.Y + rect.Size.Height), // bottom right
+            new(rect.Location.X, rect.Location.Y + rect.Size.Height), // bottom left
         ];
 
         float sin = MathF.Sin(rotation.Radians);
@@ -140,7 +140,7 @@ public static class RectangleExtensions
         float sin = MathF.Sin(rotation.Radians);
         float cos = MathF.Cos(rotation.Radians);
 
-        // the same operations as Rotate, so both give the same bits
+        // Same operations as Rotate, so both give the same bits
         float left = rect.Location.X - origin.X;
         float top = rect.Location.Y - origin.Y;
         float right = (rect.Location.X + rect.Size.Width) - origin.X;

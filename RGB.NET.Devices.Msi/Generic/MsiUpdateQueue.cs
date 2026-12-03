@@ -18,7 +18,6 @@ internal sealed class MsiUpdateQueue : UpdateQueue<int>
 
     private readonly _MsiSDK _sdk;
 
-    // the type is passed to every call as BSTR, so it's allocated once instead of per LED
     private readonly nint _deviceType;
 
     #endregion
@@ -66,10 +65,9 @@ internal sealed class MsiUpdateQueue : UpdateQueue<int>
         {
             _MsiSDK.MLAPI_OK => UpdateResult.Ok,
 
-            // the SDK has to be initialized again
             _MsiSDK.MLAPI_NOT_INITIALIZED => UpdateResult.SessionLost,
 
-            // an unplugged mouse is never read again, so it's retried until it's back
+            // An unplugged mouse is never read again, so it's retried until it's back
             _ => UpdateResult.Retry
         };
 

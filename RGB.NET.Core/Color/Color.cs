@@ -25,12 +25,12 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
 {
     #region Constants
 
-    // half a step of an 8-bit channel
+    // Half a step of an 8-bit channel
     private const float DEFAULT_TOLERANCE = 1.0f / 512.0f;
 
     private static readonly Color TRANSPARENT = new(0f, 0f, 0f, 0f);
 
-    // takes the low byte of the lanes A, R, G, B in the order B, G, R, A; 255 is out of range and becomes 0
+    // Takes the low byte of A, R, G, B in the order B, G, R, A, 255 is out of range and becomes 0
     private static readonly Vector128<byte> BGRA_SHUFFLE = Vector128.Create((byte)12, 8, 4, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255);
 
     #endregion
@@ -116,7 +116,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// <returns>The color created from the values.</returns>
     public static Color FromArgb(byte a, byte r, byte g, byte b)
     {
-        // the same division as GetPercentageFromByteValue, so the results are always in range
+        // Same division as GetPercentageFromByteValue, so the results stay in range
         return FromVector128Unclamped(Vector128.ConvertToSingle(Vector128.Create((int)a, r, g, b)) / Vector128.Create(255.0f));
     }
 
@@ -213,7 +213,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     public static Color FromVector128(Vector128<float> vector)
         => FromVector128Unclamped(Vector128.Min(Vector128.Max(vector, Vector128<float>.Zero), Vector128<float>.One));
 
-    // the components in the order A, R, G, B need to be in [0..1] already
+    // The components (A, R, G, B) need to be in [0..1] already
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal static Color FromVector128Unclamped(Vector128<float> vector) => Unsafe.BitCast<Vector128<float>, Color>(vector);
 

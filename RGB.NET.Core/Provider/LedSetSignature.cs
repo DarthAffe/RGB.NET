@@ -45,7 +45,7 @@ public readonly record struct LedSetSignature
     /// <returns>The signature of the LEDs.</returns>
     public static LedSetSignature From(params ReadOnlySpan<LedId> ids)
     {
-        // a sum of well mixed values doesn't depend on the order
+        // A sum of well mixed values doesn't depend on the order
         ulong hash = 0;
         foreach (LedId id in ids)
             hash += Mix((ulong)(uint)id);
@@ -65,7 +65,7 @@ public readonly record struct LedSetSignature
     {
         ArgumentNullException.ThrowIfNull(mapping);
 
-        // the key is mixed in with its id, so the same keys on other LEDs give another signature
+        // The key is mixed in with its id, so the same keys on other LEDs give another signature
         ulong hash = 0;
         foreach ((LedId id, TKey key) in mapping)
             hash += Mix(((ulong)(uint)id << 32) | (uint)EqualityComparer<TKey>.Default.GetHashCode(key));
@@ -73,7 +73,7 @@ public readonly record struct LedSetSignature
         return new LedSetSignature(mapping.Count, hash);
     }
 
-    // splitmix64 finalizer
+    // Splitmix64 finalizer
     private static ulong Mix(ulong value)
     {
         value += 0x9E3779B97F4A7C15;

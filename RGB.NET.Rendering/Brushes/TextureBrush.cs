@@ -13,7 +13,7 @@ public sealed class TextureBrush : Brush
 {
     #region Constants
 
-    // the targets are sampled in chunks, so the areas fit on the stack
+    // Sampled in chunks, so the areas fit on the stack
     private const int CHUNK_SIZE = 64;
 
     #endregion

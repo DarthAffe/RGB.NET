@@ -31,7 +31,6 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
     private readonly Lock _lock = new();
     private readonly ImmutableArray<WS281XController> _controllers;
 
-    // the controllers that are logged until they answer again
     private readonly HashSet<int> _unreachable = [];
     private readonly HashSet<int> _outdated = [];
 
@@ -132,7 +131,6 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
             bool isNew;
             lock (_lock)
             {
-                // it answers, so it's logged again if it stops answering
                 _unreachable.Remove(controller.Index);
                 isNew = _outdated.Add(controller.Index);
             }
@@ -155,7 +153,7 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
         }
     }
 
-    // a controller that was connected again lost its colors, devices that weren't disconnected in between send them again
+    // A controller that was connected again lost its colors, devices that weren't disconnected in between send them again
     private void FlushDevices(WS281XController controller)
     {
         foreach (IRGBDevice device in Devices)
@@ -168,7 +166,6 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
     {
         WS281XController controller = descriptor.Controller;
 
-        // the devices of a controller share its connection, so they share a loop that writes them one after another
         DeviceUpdateLoop loop = GetUpdateLoop(controller.Index);
         controller.ConfigureLoop(loop);
 

@@ -47,7 +47,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     private readonly ILogger _logger;
     private readonly HidDeviceDetection<TData>? _detection;
 
-    // detected once per vendor and product id, since reading a LampArray opens the device. Only final answers are kept.
+    // Detected once per vendor and product id, since reading a LampArray opens the device, only final answers are kept
     private readonly Lock _detectedLock = new();
     private readonly Dictionary<(int VendorId, int ProductId), HidDeviceDefinition<TData>?> _detected = [];
 
@@ -96,10 +96,10 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         Channel<bool> changed = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
         EventHandler onChanged = (_, _) => changed.Writer.TryWrite(true);
 
-        // describing usually opens the device, so it's done once per enumeration and a fresh one describes everything again
+        // Describing usually opens the device, so it's done once per enumeration
         DescribedDevices described = new();
 
-        // subscribed before the enumeration, so nothing changing while it runs is lost
+        // Subscribed before the enumeration, so nothing changing meanwhile is lost
         _deviceList.Changed += onChanged;
         try
         {
@@ -109,7 +109,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
             {
                 await changed.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
 
-                // plugging in a device changes the list multiple times, so wait until it's quiet
+                // Plugging in a device changes the list multiple times, so wait until it's quiet
                 do await Task.Delay(_debounce, _timeProvider, cancellationToken).ConfigureAwait(false);
                 while (changed.Reader.TryRead(out _));
 
@@ -144,7 +144,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
             }
         }
 
-        // after the defined devices, so they win if a detected device gets the same id
+        // After the defined devices, so they win if a detected device gets the same id
         if (unknown != null)
             foreach (List<HidDevice> interfaces in unknown.Values)
                 if (GetDetectedDefinition(interfaces) is { } definition)
@@ -170,7 +170,6 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
                 return;
             }
 
-            // failures aren't kept, so the device is tried again on the next change
             described.Add(device.DevicePath, definition, descriptors);
         }
 
@@ -198,7 +197,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
             return null;
         }
 
-        // a failed LampArray read is tried again on the next change, the product id only stands in until then
+        // A failed LampArray read is tried again on the next change, the product id only stands in until then
         if (isFinal)
             lock (_detectedLock)
                 _detected[(vendorId, productId)] = definition;
@@ -217,7 +216,6 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
             {
                 if (!HidLampArray.HasLampArray(device)) continue;
 
-                // a device has one LampArray, if it can't be read or doesn't tell enough the product id decides
                 HidLampArrayAttributes? attributes = TryReadLampArray(device);
                 if ((attributes is { } read) && (detection.FromLampArray!(new HidUnknownDevice(device, productName), read) is { } fromLampArray))
                 {
@@ -271,7 +269,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
                 string name = device.GetProductName();
                 if (!string.IsNullOrWhiteSpace(name)) return name.Trim();
             }
-            // some interfaces don't answer, for example while the system holds them
+            // Some interfaces don't answer, like while the system holds them
             catch (IOException) { }
         }
 
@@ -294,7 +292,6 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
 
         #region Methods
 
-        // a device detected differently than before is described again
         internal bool TryGet(string devicePath, HidDeviceDefinition<TData> definition, [NotNullWhen(true)] out TDescriptor[]? descriptors)
         {
             _seen.Add(devicePath);

@@ -83,7 +83,6 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
         this.Leds = leds;
         this.LedMapping = LedMappings.Create(device.Type, deviceType, leds.Select(x => x.Id));
 
-        // a keyboard with other keys, a fan with another LED count or LEDs with other SDK ids get a new device
         LedSignature = LedSetSignature.From(LedMapping);
     }
 
@@ -99,7 +98,7 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
     /// <returns>The descriptions.</returns>
     internal static IEnumerable<CorsairDeviceDescriptor> Describe(string provider, IEnumerable<CorsairSdkDevice> devices)
     {
-        // devices without id are told apart by their order
+        // Devices without id are told apart by their order
         Dictionary<string, int> ordinals = new(StringComparer.Ordinal);
         foreach (CorsairSdkDevice device in devices)
         {
