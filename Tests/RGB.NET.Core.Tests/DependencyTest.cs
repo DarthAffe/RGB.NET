@@ -19,11 +19,22 @@ public class DependencyTest
     private const string RENDERING = "RGB.NET.Rendering";
     private const string LAYOUT = "RGB.NET.Layout";
     private const string HID = "RGB.NET.HID";
+    private const string HOSTING = "RGB.NET.Hosting";
     private const string DEBUG = "RGB.NET.Devices.Debug";
     private const string PROVIDER_PREFIX = "RGB.NET.Devices.";
 
     // Core takes an ILoggerFactory everywhere, so every package may log
     private const string LOGGING = "Microsoft.Extensions.Logging.Abstractions";
+
+    // the assemblies of Microsoft.Extensions.Hosting.Abstractions and Microsoft.Extensions.Options.ConfigurationExtensions
+    private static readonly string[] HOSTING_EXTENSIONS =
+    [
+        "Microsoft.Extensions.Hosting.Abstractions",
+        "Microsoft.Extensions.DependencyInjection.Abstractions",
+        "Microsoft.Extensions.Configuration.Abstractions",
+        "Microsoft.Extensions.Configuration.Binder",
+        "Microsoft.Extensions.Options"
+    ];
 
     private static readonly Dictionary<string, string[]> PACKAGE_REFERENCES = new()
     {
@@ -31,6 +42,7 @@ public class DependencyTest
         [RENDERING] = [CORE, LOGGING, "HPPH"],
         [LAYOUT] = [CORE, LOGGING],
         [HID] = [CORE, LOGGING, "HidSharp"],
+        [HOSTING] = [CORE, LOGGING, .. HOSTING_EXTENSIONS],
     };
 
     // providers can use any vendor library, but of RGB.NET only these
@@ -65,6 +77,7 @@ public class DependencyTest
     [DataRow(RENDERING)]
     [DataRow(LAYOUT)]
     [DataRow(HID)]
+    [DataRow(HOSTING)]
     public void PackageReferencesOnlyAllowedAssemblies(string package)
     {
         string[] forbidden = [.. GetReferences(package).Except(PACKAGE_REFERENCES[package])];

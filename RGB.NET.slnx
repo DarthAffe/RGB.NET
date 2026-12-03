@@ -31,12 +31,14 @@
     <Project Path="Tests/RGB.NET.Devices.Debug.Tests/RGB.NET.Devices.Debug.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Devices.Tests/RGB.NET.Devices.Tests.csproj" />
     <Project Path="Tests/RGB.NET.HID.Tests/RGB.NET.HID.Tests.csproj" />
+    <Project Path="Tests/RGB.NET.Hosting.Tests/RGB.NET.Hosting.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Integration.Tests/RGB.NET.Integration.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Layout.Tests/RGB.NET.Layout.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Rendering.Tests/RGB.NET.Rendering.Tests.csproj" />
   </Folder>
   <Project Path="RGB.NET.Core/RGB.NET.Core.csproj" />
   <Project Path="RGB.NET.HID/RGB.NET.HID.csproj" />
+  <Project Path="RGB.NET.Hosting/RGB.NET.Hosting.csproj" />
   <Project Path="RGB.NET.Layout/RGB.NET.Layout.csproj" />
   <Project Path="RGB.NET.Rendering/RGB.NET.Rendering.csproj" />
 </Solution>

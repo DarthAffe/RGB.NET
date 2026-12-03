@@ -81,5 +81,13 @@ SurfaceLedGroup allLeds = new(surface) { Brush = new TextureBrush(new ConicalGra
 surface.StartUpdating(updatesPerSecond: 60);
 ```
 
+### Dependency Injection
+Apps using the .NET Generic Host can add RGB.NET with the [RGB.NET.Hosting](https://www.nuget.org/packages/RGB.NET.Hosting)-package. The providers are started and stopped together with the host:
+```csharp
+builder.Services.AddRgbNet(rgb => rgb
+    .AddProvider<CorsairDeviceProvider, CorsairDeviceProviderOptions>()
+    .UpdatesPerSecond(60));
+```
+
 ### Samples
 The [Samples](https://github.com/DarthAffe/RGB.NET/tree/master/Samples) contain a console app listing the devices, an interactive playground and a layout editor.
