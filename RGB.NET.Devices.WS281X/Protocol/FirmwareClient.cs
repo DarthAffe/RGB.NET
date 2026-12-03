@@ -35,8 +35,11 @@ internal sealed class FirmwareClient : IDisposable
     private readonly byte[] _readBuffer = new byte[256];
 
     /// <summary>
-    /// Gets or sets the time the firmware may take to answer all requests that are awaited, no matter how much else it sends.
+    /// Gets or sets the time the firmware may take to answer all requests that are awaited.
     /// </summary>
+    /// <remarks>
+    /// Anything else it sends meanwhile does not extend it.
+    /// </remarks>
     internal TimeSpan Timeout { get; set; }
 
     #endregion
@@ -59,8 +62,11 @@ internal sealed class FirmwareClient : IDisposable
     #region Methods
 
     /// <summary>
-    /// Asks the firmware for the version of its protocol. v1 firmware answers as well.
+    /// Asks the firmware for the version of its protocol.
     /// </summary>
+    /// <remarks>
+    /// v1 firmware answers as well.
+    /// </remarks>
     /// <returns>The version of the protocol, 1 for v1 firmware.</returns>
     /// <exception cref="TimeoutException">The firmware did not answer in time.</exception>
     /// <exception cref="IOException">The connection is gone or the firmware refused the request.</exception>

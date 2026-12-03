@@ -18,11 +18,11 @@ namespace RGB.NET.Devices.DMX;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for DMX-devices controlled through E1.31 (sACN).
+/// Represents a device-provider responsible for DMX-devices controlled through E1.31 (sACN).
 /// </summary>
 /// <remarks>
 /// The devices are configured in <see cref="DMXDeviceProviderOptions.DeviceDefinitions"/>. E1.31 has no answers, so a device is present as long as the host name of its receiver resolves.
-/// The devices of a universe share its update loop and are sent as one packet. If the control is released or the provider stops, the receivers are told that the universes are not sent anymore.
+/// The devices of a universe share its update-loop and are sent as one packet. If the control is released or the provider stops, the receivers are told that the universes are not sent anymore.
 /// </remarks>
 public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptions, E131DeviceDescriptor>
 {
@@ -52,7 +52,7 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
     /// Initializes a new instance of the <see cref="DMXDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public DMXDeviceProvider(DMXDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("DMX", options ?? new DMXDeviceProviderOptions(), loggerFactory)
     {

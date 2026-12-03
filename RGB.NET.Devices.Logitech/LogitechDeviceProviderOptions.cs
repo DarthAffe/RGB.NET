@@ -16,8 +16,10 @@ public sealed class LogitechDeviceProviderOptions : NativeSdkProviderOptions
 
     /// <summary>
     /// Gets or sets the definitions of the wired devices the provider looks for.
-    /// Since the Logitech SDK does not report its devices, only defined devices are found.
     /// </summary>
+    /// <remarks>
+    /// Since the Logitech-SDK does not report its devices, only defined devices are found.
+    /// </remarks>
     /// <example>
     /// <code>
     /// options.DeviceDefinitions = LogitechDeviceDefinitions.Default.With(LogitechDeviceDefinitions.Load("my-devices.json"));
@@ -28,14 +30,18 @@ public sealed class LogitechDeviceProviderOptions : NativeSdkProviderOptions
 
     /// <summary>
     /// Gets or sets the definitions of the wireless devices connected through a Lightspeed receiver.
-    /// Their product id is the one the receiver reports for them.
     /// </summary>
+    /// <remarks>
+    /// Their product id is the one the receiver reports for them.
+    /// </remarks>
     public HidDeviceDefinitions<LogitechDeviceData> WirelessDeviceDefinitions { get; set; } = LogitechDeviceDefinitions.Wireless;
 
     /// <summary>
     /// Gets or sets the product ids of the Lightspeed receivers that are asked for their wireless devices.
-    /// A receiver can be part of the <see cref="DeviceDefinitions"/> as well, for example as the keyboard it comes with.
     /// </summary>
+    /// <remarks>
+    /// A receiver can be part of the <see cref="DeviceDefinitions"/> as well, as the keyboard it comes with.
+    /// </remarks>
     public ImmutableArray<int> ReceiverProductIds { get; set; } = LogitechDeviceDefinitions.Receivers;
 
     #endregion

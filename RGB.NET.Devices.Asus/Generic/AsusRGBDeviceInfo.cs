@@ -23,7 +23,7 @@ public class AsusRGBDeviceInfo : IRGBDeviceInfo
     public string Model { get; }
 
     /// <summary>
-    /// Gets the type of the device as reported by the ASUS SDK.
+    /// Gets the type of the device as reported by the ASUS-SDK.
     /// </summary>
     public AsusDeviceType AsusDeviceType { get; }
 

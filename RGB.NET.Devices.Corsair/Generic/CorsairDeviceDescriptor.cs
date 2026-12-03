@@ -21,13 +21,19 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the id the iCUE SDK uses for the device. Devices connected to a channel share it with their controller.
+    /// Gets the id the iCUE-SDK uses for the device.
     /// </summary>
+    /// <remarks>
+    /// Devices connected to a channel share it with their controller.
+    /// </remarks>
     public string SdkDeviceId { get; }
 
     /// <summary>
-    /// Gets the type of the iCUE device. Devices connected to a channel have the type of their controller.
+    /// Gets the type of the iCUE device.
     /// </summary>
+    /// <remarks>
+    /// Devices connected to a channel have the type of their controller.
+    /// </remarks>
     public CorsairDeviceType CorsairDeviceType { get; }
 
     /// <summary>

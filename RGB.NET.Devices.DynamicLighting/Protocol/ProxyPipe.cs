@@ -152,8 +152,12 @@ internal sealed unsafe class ProxyPipe : IDisposable
     }
 
     /// <summary>
-    /// Reads what the proxy sent. It waits until there is something. Only one thread may read.
+    /// Reads what the proxy sent.
     /// </summary>
+    /// <remarks>
+    /// It waits until there is something.
+    /// Only one thread may read.
+    /// </remarks>
     /// <param name="buffer">The buffer to read into.</param>
     /// <returns>The number of bytes read, 0 if the proxy closed the pipe.</returns>
     /// <exception cref="IOException">The read failed or the pipe was canceled.</exception>
@@ -179,8 +183,11 @@ internal sealed unsafe class ProxyPipe : IDisposable
     }
 
     /// <summary>
-    /// Writes the specified data. Writes of several threads happen one after another.
+    /// Writes the specified data.
     /// </summary>
+    /// <remarks>
+    /// Writes of several threads happen one after another.
+    /// </remarks>
     /// <param name="data">The data.</param>
     /// <exception cref="IOException">The write failed, did not complete in time or the pipe was canceled.</exception>
     public void Write(ReadOnlySpan<byte> data)
@@ -219,8 +226,11 @@ internal sealed unsafe class ProxyPipe : IDisposable
     }
 
     /// <summary>
-    /// Cancels the running read and write and fails all later ones. It is safe to call from any thread and more than once.
+    /// Cancels the running read and write and fails all later ones.
     /// </summary>
+    /// <remarks>
+    /// It is safe to call from any thread and more than once.
+    /// </remarks>
     public void Cancel()
     {
         lock (_ioLock)
@@ -253,8 +263,11 @@ internal sealed unsafe class ProxyPipe : IDisposable
         => time == Timeout.InfiniteTimeSpan ? INFINITE : (uint)Math.Clamp(Math.Ceiling(time.TotalMilliseconds), 0, INFINITE - 1);
 
     /// <summary>
-    /// Closes the pipe. The reading thread has to be done, a running write is waited for.
+    /// Closes the pipe.
     /// </summary>
+    /// <remarks>
+    /// The reading thread has to be done, a running write is waited for.
+    /// </remarks>
     public void Dispose()
     {
         Cancel();

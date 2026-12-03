@@ -23,7 +23,7 @@ public class RazerRGBDeviceInfo : IRGBDeviceInfo
     public string Model { get; }
 
     /// <summary>
-    /// Gets the Razer SDK endpoint type the <see cref="IRGBDevice"/> is addressed through.
+    /// Gets the Razer-SDK endpoint type the <see cref="IRGBDevice"/> is addressed through.
     /// </summary>
     public RazerEndpointType EndpointType { get; }
 

@@ -16,12 +16,12 @@ namespace RGB.NET.Devices.WS281X;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for WS2812B- and WS2811-LED-stripes attached to controllers running one of the sketches of this package.
+/// Represents a device-provider responsible for WS2812B- and WS2811-LED-stripes attached to controllers running one of the sketches of this package.
 /// </summary>
 /// <remarks>
 /// The controllers are configured in <see cref="WS281XDeviceProviderOptions.DeviceDefinitions"/>.
 /// The ones that are not connected are checked when devices are plugged in or out, after a controller lost its connection and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>.
-/// Every channel of a controller is a device. The devices of a controller share its update loop, the controllers do not hold up each other.
+/// Every channel of a controller is a device. The devices of a controller share its update-loop, the controllers do not hold up each other.
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProviderOptions, WS281XDeviceDescriptor>
@@ -44,7 +44,7 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
     /// Initializes a new instance of the <see cref="WS281XDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public WS281XDeviceProvider(WS281XDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : this(options, loggerFactory, null)
     { }

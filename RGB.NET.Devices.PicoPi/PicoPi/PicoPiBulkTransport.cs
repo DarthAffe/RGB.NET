@@ -10,9 +10,10 @@ namespace RGB.NET.Devices.PicoPi;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents the bulk-interface of a Pico, accessed through libusb. It carries the frames as they are.
+/// Represents the bulk-interface of a Pico, accessed through libusb.
 /// </summary>
 /// <remarks>
+/// It carries the frames as they are.
 /// Windows binds WinUSB to it for firmware v2. Older firmware needed a driver installed with Zadig.
 /// </remarks>
 internal sealed class PicoPiBulkTransport : FirmwareTransport

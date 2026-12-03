@@ -11,9 +11,12 @@ public sealed class DebugProviderOptions : RGBDeviceProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets a bool indicating whether the writes to the devices are recorded, so they can be read with <see cref="DebugDeviceProvider.GetWrites"/>.
-    /// Benchmarks turn this off, since every recorded write allocates.
+    /// Gets or sets a bool indicating whether the writes to the devices are recorded.
     /// </summary>
+    /// <remarks>
+    /// They can be read with <see cref="DebugDeviceProvider.GetWrites"/>.
+    /// Benchmarks turn this off, since every recorded write allocates.
+    /// </remarks>
     public bool RecordWrites { get; set; } = true;
 
     /// <summary>

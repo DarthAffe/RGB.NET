@@ -13,7 +13,7 @@ namespace RGB.NET.Devices.CorsairLegacy;
 /// Represents the description of a Corsair-device.
 /// </summary>
 /// <remarks>
-/// The hardware key is the id the CUE SDK reports for the device, or its model and its position among the devices of this model if it has none.
+/// The hardware key is the id the CUE-SDK reports for the device, or its model and its position among the devices of this model if it has none.
 /// Devices connected to a channel of a DIY-device, like the fans of a controller, are separate devices with the key "{controller key}/ch{channel}/{index}".
 /// </remarks>
 public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
@@ -21,18 +21,27 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the id the CUE SDK uses for the device. Devices connected to a channel share it with their controller.
+    /// Gets the id the CUE-SDK uses for the device.
     /// </summary>
+    /// <remarks>
+    /// Devices connected to a channel share it with their controller.
+    /// </remarks>
     public string SdkDeviceId { get; }
 
     /// <summary>
-    /// Gets the index the CUE SDK uses for the device. Devices connected to a channel share it with their controller.
+    /// Gets the index the CUE-SDK uses for the device.
     /// </summary>
+    /// <remarks>
+    /// Devices connected to a channel share it with their controller.
+    /// </remarks>
     public int CorsairDeviceIndex { get; }
 
     /// <summary>
-    /// Gets the type of the CUE device. Devices connected to a channel have the type of their controller.
+    /// Gets the type of the CUE device.
     /// </summary>
+    /// <remarks>
+    /// Devices connected to a channel have the type of their controller.
+    /// </remarks>
     public CorsairDeviceType CorsairDeviceType { get; }
 
     /// <summary>
@@ -153,8 +162,11 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
     }
 
     /// <summary>
-    /// Gets a value indicating whether the specified type is a DIY-device, whose LEDs are split into the devices connected to its channels.
+    /// Gets a bool indicating whether the specified type is a DIY-device.
     /// </summary>
+    /// <remarks>
+    /// The LEDs of a DIY-device are split into the devices connected to its channels.
+    /// </remarks>
     /// <param name="type">The type reported by the SDK.</param>
     /// <returns><c>true</c> if it is a DIY-device; otherwise, <c>false</c>.</returns>
     internal static bool IsDIYDevice(CorsairDeviceType type)

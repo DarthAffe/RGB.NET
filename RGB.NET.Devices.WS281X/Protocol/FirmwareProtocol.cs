@@ -12,9 +12,10 @@ namespace RGB.NET.Devices.WS281X.Protocol;
 #endif
 
 /// <summary>
-/// Represents protocol v2 the RGB.NET firmware is talked to with. The format is described in 'rgbnet_protocol.h' next to the Arduino sketch.
+/// Represents protocol v2 the RGB.NET firmware is talked to with.
 /// </summary>
 /// <remarks>
+/// The format is described in 'rgbnet_protocol.h' next to the Arduino sketch.
 /// The constants are the ones of 'rgbnet_protocol.h', a test compares them.
 /// </remarks>
 internal static class FirmwareProtocol
@@ -64,8 +65,11 @@ internal static class FirmwareProtocol
     internal const int MAX_SET_LEDS = (ushort.MaxValue - SET_HEADER_SIZE) / 3;
 
     /// <summary>
-    /// The prompt v1 firmware answers every command with. It answers the version request with it as well.
+    /// The prompt v1 firmware answers every command with.
     /// </summary>
+    /// <remarks>
+    /// It answers the version request with it as well.
+    /// </remarks>
     internal const byte V1_PROMPT = (byte)'>';
 
     // CRC of every nibble, like the firmware computes it
@@ -110,8 +114,11 @@ internal static class FirmwareProtocol
     }
 
     /// <summary>
-    /// Creates a SET request. The colors are written to <see cref="GetColors"/>, then the frame is sealed with <see cref="Seal"/>.
+    /// Creates a SET request.
     /// </summary>
+    /// <remarks>
+    /// The colors are written to <see cref="GetColors"/>, then the frame is sealed with <see cref="Seal"/>.
+    /// </remarks>
     /// <param name="channel">The channel, numbered from 0.</param>
     /// <param name="offset">The first LED.</param>
     /// <param name="count">The number of LEDs.</param>
@@ -139,8 +146,11 @@ internal static class FirmwareProtocol
     }
 
     /// <summary>
-    /// Gets the colors of a frame created by <see cref="CreateSet"/>, three bytes per LED in the order red, green, blue.
+    /// Gets the colors of a frame created by <see cref="CreateSet"/>.
     /// </summary>
+    /// <remarks>
+    /// There are three bytes per LED in the order red, green, blue.
+    /// </remarks>
     internal static Span<byte> GetColors(byte[] setFrame) => setFrame.AsSpan(HEADER_SIZE + SET_HEADER_SIZE, setFrame.Length - HEADER_SIZE - SET_HEADER_SIZE - CRC_SIZE);
 
     /// <summary>

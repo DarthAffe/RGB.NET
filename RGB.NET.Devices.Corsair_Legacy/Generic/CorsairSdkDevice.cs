@@ -7,8 +7,11 @@ using RGB.NET.Devices.CorsairLegacy.Native;
 namespace RGB.NET.Devices.CorsairLegacy;
 
 /// <summary>
-/// Represents a device as the CUE SDK reports it. DIY-devices, like fan controllers, contain the devices of all channels.
+/// Represents a device as the CUE-SDK reports it.
 /// </summary>
+/// <remarks>
+/// DIY-devices contain the devices of all channels.
+/// </remarks>
 /// <param name="Index">The index the SDK uses for the device.</param>
 /// <param name="Id">The id the SDK uses for the device. It is empty if the device has none.</param>
 /// <param name="Model">The model as reported by the SDK.</param>

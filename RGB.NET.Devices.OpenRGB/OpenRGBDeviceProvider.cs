@@ -15,7 +15,7 @@ namespace RGB.NET.Devices.OpenRGB;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for the devices of an OpenRGB server.
+/// Represents a device-provider responsible for the devices of an OpenRGB server.
 /// </summary>
 /// <remarks>
 /// The provider connects to one server through the OpenRGB SDK protocol, use a provider per server for several.
@@ -46,7 +46,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
     /// Initializes a new instance of the <see cref="OpenRGBDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public OpenRGBDeviceProvider(OpenRGBDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base(options?.Name ?? OpenRGBDeviceProviderOptions.DEFAULT_NAME, options ?? new OpenRGBDeviceProviderOptions(), loggerFactory)
     { }

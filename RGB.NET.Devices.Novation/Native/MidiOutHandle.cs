@@ -10,8 +10,11 @@ internal sealed class MidiOutHandle : SafeHandleZeroOrMinusOneIsInvalid
     #region Constructors
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="MidiOutHandle"/> class. Used by the interop to return opened ports.
+    /// Initializes a new instance of the <see cref="MidiOutHandle"/> class.
     /// </summary>
+    /// <remarks>
+    /// Used by the interop to return opened ports.
+    /// </remarks>
     public MidiOutHandle()
         : base(true)
     { }

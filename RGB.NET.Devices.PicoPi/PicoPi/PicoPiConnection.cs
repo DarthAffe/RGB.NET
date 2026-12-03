@@ -11,9 +11,10 @@ using RGB.NET.Devices.PicoPi.Protocol;
 namespace RGB.NET.Devices.PicoPi;
 
 /// <summary>
-/// Represents the connection the channels of a Pico are written through. It is opened by the first channel using it and closed with the last one.
+/// Represents the connection the channels of a Pico are written through.
 /// </summary>
 /// <remarks>
+/// It is opened by the first channel using it and closed with the last one.
 /// Every snapshot of the watcher creates a new connection, so devices created or rebound after a replug never use a stream from before it.
 /// The channels post their colors, the pass is completed with one SHOW for all of them and waits for the answers.
 /// </remarks>
@@ -22,8 +23,11 @@ internal sealed class PicoPiConnection
     #region Constants
 
     /// <summary>
-    /// The time the Pico may take to answer. A SHOW waits for the frame before, which takes up to 61 ms.
+    /// The time the Pico may take to answer.
     /// </summary>
+    /// <remarks>
+    /// A SHOW waits for the frame before, which takes up to 61 ms.
+    /// </remarks>
     internal static readonly TimeSpan TIMEOUT = TimeSpan.FromSeconds(1);
 
     #endregion
@@ -60,8 +64,11 @@ internal sealed class PicoPiConnection
     internal PicoPiBoard Board { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the colors are sent through the bulk-interface. It is set when the connection is opened.
+    /// Gets a bool indicating whether the colors are sent through the bulk-interface.
     /// </summary>
+    /// <remarks>
+    /// It is set when the connection is opened.
+    /// </remarks>
     internal bool UsesBulk { get; private set; }
 
     #endregion
@@ -69,8 +76,11 @@ internal sealed class PicoPiConnection
     #region Constructors
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="PicoPiConnection"/> class. Nothing is opened until <see cref="Acquire"/> is called.
+    /// Initializes a new instance of the <see cref="PicoPiConnection"/> class.
     /// </summary>
+    /// <remarks>
+    /// Nothing is opened until <see cref="Acquire"/> is called.
+    /// </remarks>
     /// <param name="device">The HID-interface of the Pico.</param>
     /// <param name="identity">The identity the Pico reported.</param>
     /// <param name="board">The board the connection belongs to.</param>
@@ -94,8 +104,11 @@ internal sealed class PicoPiConnection
     #region Methods
 
     /// <summary>
-    /// Gets the id of the board, the unique id the firmware reported. Firmware without one is known by its device path.
+    /// Gets the id of the board.
     /// </summary>
+    /// <remarks>
+    /// That is the unique id the firmware reported. Firmware without one is known by its device path.
+    /// </remarks>
     /// <param name="device">The HID-interface of the Pico.</param>
     /// <param name="identity">The identity the Pico reported.</param>
     /// <returns>The id of the board.</returns>
@@ -202,8 +215,11 @@ internal sealed class PicoPiConnection
     }
 
     /// <summary>
-    /// Posts the colors of a channel. They are shown and checked when the pass is completed, see <see cref="Complete"/>.
+    /// Posts the colors of a channel.
     /// </summary>
+    /// <remarks>
+    /// They are shown and checked when the pass is completed, see <see cref="Complete"/>.
+    /// </remarks>
     /// <param name="frame">The SET of the channel.</param>
     /// <returns><see cref="UpdateResult.Ok"/> if it was sent; otherwise <see cref="UpdateResult.Retry"/>.</returns>
     internal UpdateResult Send(ReadOnlySpan<byte> frame)

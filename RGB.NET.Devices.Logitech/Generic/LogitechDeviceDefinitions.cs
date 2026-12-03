@@ -56,16 +56,21 @@ public static class LogitechDeviceDefinitions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the definitions of all known wired Logitech-devices. They are embedded into the provider.
+    /// Gets the definitions of all known wired Logitech-devices.
     /// </summary>
     /// <remarks>
+    /// They are embedded into the provider.
     /// Some receivers are defined as the device they come with, they are asked for their wireless devices as well.
     /// </remarks>
     public static HidDeviceDefinitions<LogitechDeviceData> Default { get; } = LoadEmbedded(WIRED_RESOURCE);
 
     /// <summary>
-    /// Gets the definitions of all known wireless Logitech-devices. Their product id is the one their Lightspeed receiver reports for them. They are embedded into the provider.
+    /// Gets the definitions of all known wireless Logitech-devices.
     /// </summary>
+    /// <remarks>
+    /// Their product id is the one their Lightspeed receiver reports for them.
+    /// They are embedded into the provider.
+    /// </remarks>
     public static HidDeviceDefinitions<LogitechDeviceData> Wireless { get; } = LoadEmbedded(WIRELESS_RESOURCE);
 
     /// <summary>
@@ -78,8 +83,11 @@ public static class LogitechDeviceDefinitions
     #region Methods
 
     /// <summary>
-    /// Loads definitions from the specified JSON file, for example to add them to the <see cref="Default"/> or <see cref="Wireless"/> ones with <see cref="HidDeviceDefinitions{TData}.With"/>.
+    /// Loads definitions from the specified JSON file.
     /// </summary>
+    /// <remarks>
+    /// Use <see cref="HidDeviceDefinitions{TData}.With"/> to add them to the <see cref="Default"/> or <see cref="Wireless"/> ones.
+    /// </remarks>
     /// <param name="path">The path to the JSON file.</param>
     /// <returns>The definitions.</returns>
     /// <exception cref="HidDefinitionException">The file is not valid. The error contains the file, line and position.</exception>
@@ -87,8 +95,11 @@ public static class LogitechDeviceDefinitions
     public static HidDeviceDefinitions<LogitechDeviceData> Load(string path) => HidDeviceDefinitionsLoader.Load(path, ReadData);
 
     /// <summary>
-    /// Loads definitions from the specified stream, for example to add them to the <see cref="Default"/> or <see cref="Wireless"/> ones with <see cref="HidDeviceDefinitions{TData}.With"/>.
+    /// Loads definitions from the specified stream.
     /// </summary>
+    /// <remarks>
+    /// Use <see cref="HidDeviceDefinitions{TData}.With"/> to add them to the <see cref="Default"/> or <see cref="Wireless"/> ones.
+    /// </remarks>
     /// <param name="stream">The stream containing the UTF-8 encoded JSON.</param>
     /// <param name="sourceName">The file or source name used in errors.</param>
     /// <returns>The definitions.</returns>

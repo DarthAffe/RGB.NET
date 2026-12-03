@@ -19,7 +19,7 @@ namespace RGB.NET.Devices.Logitech;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for logitech devices.
+/// Represents a device-provider responsible for logitech devices.
 /// </summary>
 /// <remarks>
 /// The devices are found through their HID-definitions, see <see cref="LogitechDeviceProviderOptions.DeviceDefinitions"/>.
@@ -52,7 +52,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
     /// Initializes a new instance of the <see cref="LogitechDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public LogitechDeviceProvider(LogitechDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("Logitech", options ?? new LogitechDeviceProviderOptions(), loggerFactory)
     { }
@@ -69,7 +69,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
         if (sdk?.Library != Library)
             sdk = new _LogitechGSDK(Library);
 
-        if (!sdk.Init()) throw new RGBDeviceException("Failed to initialize the Logitech SDK. G HUB or LGS needs to be running.");
+        if (!sdk.Init()) throw new RGBDeviceException("Failed to initialize the Logitech-SDK. G HUB or LGS needs to be running.");
         sdk.SaveCurrentLighting();
 
         _sdk = sdk;
@@ -118,7 +118,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(LogitechDeviceDescriptor descriptor)
     {
-        _LogitechGSDK sdk = _sdk ?? throw new InvalidOperationException("The Logitech SDK is not initialized.");
+        _LogitechGSDK sdk = _sdk ?? throw new InvalidOperationException("The Logitech-SDK is not initialized.");
         string deviceName = GetDeviceName(descriptor);
 
         // The SDK has one target device for all calls, so all queues share the loop
@@ -129,7 +129,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
             LogitechPerKeyData perKey => new LogitechPerKeyRGBDevice(descriptor, perKey, deviceName, new LogitechPerKeyUpdateQueue(loop, sdk)),
             LogitechZoneData zone => new LogitechZoneRGBDevice(descriptor, zone, deviceName, new LogitechZoneUpdateQueue(loop, sdk, zone.ZoneType)),
             LogitechPerDeviceData perDevice => new LogitechPerDeviceRGBDevice(descriptor, perDevice, deviceName, new LogitechPerDeviceUpdateQueue(loop, sdk)),
-            _ => throw new RGBDeviceException($"The Logitech SDK cannot drive devices with '{descriptor.Data.GetType().Name}'.")
+            _ => throw new RGBDeviceException($"The Logitech-SDK cannot drive devices with '{descriptor.Data.GetType().Name}'.")
         };
     }
 

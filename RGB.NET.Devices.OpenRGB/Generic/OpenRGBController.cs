@@ -5,10 +5,11 @@ using RGB.NET.Core;
 namespace RGB.NET.Devices.OpenRGB;
 
 /// <summary>
-/// Represents a controller of the connected OpenRGB server. It holds the colors of all its LEDs, which are sent once per update pass.
+/// Represents a controller of the connected OpenRGB server.
 /// </summary>
 /// <remarks>
-/// The colors are only written and sent on the thread of the update loop.
+/// It holds the colors of all its LEDs, which are sent once per update pass.
+/// The colors are only written and sent on the thread of the update-loop.
 /// The server addresses controllers by their index in its list, which changes with the list, so the index is updated with every enumeration.
 /// </remarks>
 internal sealed class OpenRGBController
@@ -40,7 +41,7 @@ internal sealed class OpenRGBController
     public int LedCount { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the controller has a mode to set every LED directly.
+    /// Gets a bool indicating whether the controller has a mode to set every LED directly.
     /// </summary>
     public bool HasDirectMode => _directModeIndex >= 0;
 
@@ -97,15 +98,21 @@ internal sealed class OpenRGBController
     }
 
     /// <summary>
-    /// Gets a value indicating whether the specified data describes the same LEDs and modes, so this controller can be kept.
+    /// Gets a bool indicating whether the specified data describes the same LEDs and modes.
     /// </summary>
+    /// <remarks>
+    /// If it does, this controller can be kept.
+    /// </remarks>
     /// <param name="data">The data of the controller.</param>
     /// <returns><c>true</c> if the LED count and the direct mode are the same; otherwise, <c>false</c>.</returns>
     public bool Matches(OpenRGBControllerData data) => (data.LedNames.Length == LedCount) && (FindDirectMode(data) == _directModeIndex);
 
     /// <summary>
-    /// Sets the color of a LED. It is sent with the next <see cref="Flush"/>.
+    /// Sets the color of a LED.
     /// </summary>
+    /// <remarks>
+    /// It is sent with the next <see cref="Flush"/>.
+    /// </remarks>
     /// <param name="led">The index of the LED in the controller.</param>
     /// <param name="color">The color.</param>
     public void SetColor(int led, Color color)
@@ -117,8 +124,11 @@ internal sealed class OpenRGBController
     }
 
     /// <summary>
-    /// Sends the colors if any changed. They stay pending while the index is unknown.
+    /// Sends the colors if any changed.
     /// </summary>
+    /// <remarks>
+    /// They stay pending while the index is unknown.
+    /// </remarks>
     /// <param name="client">The client connected to the server.</param>
     public void Flush(OpenRGBClient client)
     {
@@ -131,7 +141,7 @@ internal sealed class OpenRGBController
     }
 
     /// <summary>
-    /// Activates the direct mode once, so the server shows the colors that are sent.
+    /// Activates the direct mode once to make the server show the colors that are sent.
     /// </summary>
     /// <param name="client">The client connected to the server.</param>
     public void ActivateDirectMode(OpenRGBClient client)
@@ -147,8 +157,11 @@ internal sealed class OpenRGBController
 }
 
 /// <summary>
-/// Represents where a device writes its colors to. It changes when the server reports another index or LED offset for the device.
+/// Represents where a device writes its colors to.
 /// </summary>
+/// <remarks>
+/// It changes when the server reports another index or LED offset for the device.
+/// </remarks>
 internal sealed class OpenRGBBinding
 {
     #region Properties & Fields

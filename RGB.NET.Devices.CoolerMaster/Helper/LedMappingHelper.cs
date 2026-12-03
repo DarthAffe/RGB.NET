@@ -13,8 +13,11 @@ internal static class LedMappingHelper
     #region Methods
 
     /// <summary>
-    /// Creates the frozen mappings of the specified tables. A table used for several keys is converted once, so the keys share its mapping.
+    /// Creates the frozen mappings of the specified tables.
     /// </summary>
+    /// <remarks>
+    /// A table used for several keys is converted once. The keys share its mapping.
+    /// </remarks>
     /// <typeparam name="TKey">The type of the key the mappings are looked up by.</typeparam>
     /// <param name="tables">The tables by their key.</param>
     /// <returns>The mappings by their key.</returns>

@@ -8,8 +8,11 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.WS281X;
 
 /// <summary>
-/// Represents the connection to the controller of a <see cref="WS281XDeviceDefinition"/>. It outlives the devices, so a rebound device uses the current connection.
+/// Represents the connection to the controller of a <see cref="WS281XDeviceDefinition"/>.
 /// </summary>
+/// <remarks>
+/// It outlives the devices. A rebound device uses the current connection.
+/// </remarks>
 // ReSharper disable once InconsistentNaming
 internal abstract class WS281XController
 {
@@ -21,8 +24,11 @@ internal abstract class WS281XController
     internal WS281XDeviceDefinition Definition { get; }
 
     /// <summary>
-    /// Gets the index of the definition, it is also the group of the update loop of the controller.
+    /// Gets the index of the definition.
     /// </summary>
+    /// <remarks>
+    /// It is also the group of the update-loop of the controller.
+    /// </remarks>
     internal int Index { get; }
 
     /// <summary>
@@ -54,29 +60,32 @@ internal abstract class WS281XController
     internal abstract ValueTask<WS281XScan> ScanAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Creates the update queue of the specified channel.
+    /// Creates the update-queue of the specified channel.
     /// </summary>
-    /// <param name="loop">The update loop of the controller.</param>
+    /// <param name="loop">The update-loop of the controller.</param>
     /// <param name="channel">The channel.</param>
     /// <param name="ledCount">The number of LEDs on the channel.</param>
-    /// <returns>The update queue.</returns>
+    /// <returns>The update-queue.</returns>
     internal abstract UpdateQueue<int> CreateQueue(DeviceUpdateLoop loop, int channel, int ledCount);
 
     /// <summary>
-    /// Applies the settings the controller needs to its update loop.
+    /// Applies the settings the controller needs to its update-loop.
     /// </summary>
-    /// <param name="loop">The update loop of the controller.</param>
+    /// <param name="loop">The update-loop of the controller.</param>
     internal virtual void ConfigureLoop(DeviceUpdateLoop loop) { }
 
     /// <summary>
-    /// Called on the update loop after a pass that wrote at least one channel, a heartbeat counts.
+    /// Called on the update-loop after a pass that wrote at least one channel, a heartbeat counts.
     /// </summary>
     /// <returns>The result for the channels written in the pass.</returns>
     internal virtual UpdateResult OnUpdatePassCompleted() => UpdateResult.Ok;
 
     /// <summary>
-    /// Closes the connection. It is called when the provider stops, after its devices are disposed.
+    /// Closes the connection.
     /// </summary>
+    /// <remarks>
+    /// It is called when the provider stops, after its devices are disposed.
+    /// </remarks>
     internal abstract ValueTask DisconnectAsync();
 
     #endregion

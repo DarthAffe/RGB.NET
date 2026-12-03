@@ -5,9 +5,12 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.PicoPi;
 
 /// <summary>
-/// Represents a Pico, independent of the connections to it. Its channels share an update loop, so they are shown once per pass.
+/// Represents a Pico, independent of the connections to it.
 /// </summary>
-/// <param name="group">The group of the update loop of the Pico.</param>
+/// <remarks>
+/// Its channels share an update-loop and are shown once per pass.
+/// </remarks>
+/// <param name="group">The group of the update-loop of the Pico.</param>
 internal sealed class PicoPiBoard(int group)
 {
     #region Properties & Fields
@@ -16,7 +19,7 @@ internal sealed class PicoPiBoard(int group)
     private readonly List<PicoPiConnection> _connections = [];
 
     /// <summary>
-    /// Gets the group of the update loop of the Pico.
+    /// Gets the group of the update-loop of the Pico.
     /// </summary>
     internal int Group { get; } = group;
 
@@ -49,8 +52,11 @@ internal sealed class PicoPiBoard(int group)
     }
 
     /// <summary>
-    /// Completes the pass on every open connection. While devices are rebound after a replug some still use the connection from before.
+    /// Completes the pass on every open connection.
     /// </summary>
+    /// <remarks>
+    /// While devices are rebound after a replug some still use the connection from before.
+    /// </remarks>
     /// <returns>The result of the pass, the last failure if one failed.</returns>
     internal UpdateResult Flush()
     {

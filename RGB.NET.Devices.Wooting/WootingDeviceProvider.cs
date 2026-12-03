@@ -16,7 +16,7 @@ namespace RGB.NET.Devices.Wooting;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for Wooting devices, using the native Wooting RGB SDK.
+/// Represents a device-provider responsible for Wooting devices, using the native Wooting RGB SDK.
 /// </summary>
 /// <remarks>
 /// The SDK only looks for devices while none is connected, so a device plugged in next to a connected one is found after a failed write or a restart.
@@ -57,7 +57,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     /// Initializes a new instance of the <see cref="WootingDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public WootingDeviceProvider(WootingDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("Wooting", options ?? new WootingDeviceProviderOptions(), loggerFactory)
     { }
@@ -99,7 +99,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
 
     private ValueTask<ImmutableArray<WootingNativeDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting SDK is not loaded.");
+        _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting-SDK is not loaded.");
         ImmutableArray<WootingNativeDeviceDescriptor> descriptors = WootingNativeDeviceDescriptor.Describe(Name, sdk.GetDevices());
 
         // After a failed write the SDK gives new indexes, the connected devices aren't rebound so they take theirs here
@@ -115,7 +115,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(WootingNativeDeviceDescriptor descriptor)
     {
-        _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting SDK is not loaded.");
+        _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting-SDK is not loaded.");
 
         LedMapping<(int row, int column)> ledMapping = descriptor.LedMapping
                                                     ?? throw new RGBDeviceException($"The Wooting device type {descriptor.WootingDeviceType} of the {descriptor.Model} is not supported.");

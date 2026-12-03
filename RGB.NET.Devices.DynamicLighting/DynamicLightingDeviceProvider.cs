@@ -15,7 +15,7 @@ namespace RGB.NET.Devices.DynamicLighting;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for the Dynamic Lighting (HID LampArray) devices of Windows.
+/// Represents a device-provider responsible for the Dynamic Lighting (HID LampArray) devices of Windows.
 /// </summary>
 /// <remarks>
 /// Windows only lets packaged apps control these devices in the background, so the provider controls them through the RGB.NET Dynamic Lighting Proxy.
@@ -57,7 +57,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
     /// Initializes a new instance of the <see cref="DynamicLightingDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public DynamicLightingDeviceProvider(DynamicLightingDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base(options?.Name ?? DynamicLightingDeviceProviderOptions.DEFAULT_NAME, options ?? new DynamicLightingDeviceProviderOptions(), loggerFactory)
     { }

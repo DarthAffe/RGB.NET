@@ -8,7 +8,7 @@ using System.Runtime.InteropServices.Marshalling;
 namespace RGB.NET.Devices.Asus.Native;
 
 /// <summary>
-/// Aura SDK: the keys of a keyboard.
+/// Aura-SDK: the keys of a keyboard.
 /// </summary>
 [GeneratedComInterface]
 [Guid("81C61F82-4DA0-4081-BDDE-108E1FCDDA7F")]

@@ -11,8 +11,11 @@ public class CorsairRGBDeviceInfo : IRGBDeviceInfo
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the corsair specific device type. Devices connected to a channel have the type of their controller.
+    /// Gets the corsair specific device type.
     /// </summary>
+    /// <remarks>
+    /// Devices connected to a channel have the type of their controller.
+    /// </remarks>
     public CorsairDeviceType CorsairDeviceType { get; }
 
     /// <summary>
@@ -33,8 +36,11 @@ public class CorsairRGBDeviceInfo : IRGBDeviceInfo
     public string Model { get; }
 
     /// <summary>
-    /// Gets the unique ID provided by the iCUE SDK. Devices connected to a channel share it with their controller.
+    /// Gets the unique ID provided by the iCUE-SDK.
     /// </summary>
+    /// <remarks>
+    /// Devices connected to a channel share it with their controller.
+    /// </remarks>
     public string DeviceId { get; }
 
     /// <summary>

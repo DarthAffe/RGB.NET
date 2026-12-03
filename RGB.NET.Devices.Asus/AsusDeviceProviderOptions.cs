@@ -14,9 +14,12 @@ public sealed class AsusDeviceProviderOptions : RGBDeviceProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the extra LED mappings of keyboards. The first one whose regex matches the model of a keyboard adds its LEDs to it.
-    /// <para>Note: These LED mappings are based on the indices of the lights of the keyboard.</para>
+    /// Gets or sets the extra LED mappings of keyboards.
     /// </summary>
+    /// <remarks>
+    /// The first one whose regex matches the model of a keyboard adds its LEDs to it.
+    /// <para>Note: These LED mappings are based on the indices of the lights of the keyboard.</para>
+    /// </remarks>
     public List<AsusKeyboardExtraMapping> KeyboardExtraLedMappings { get; set; } =
     [
         new(new Regex("(ROG Zephyrus Duo 15).*?"), LedMappings.ROGZephyrusDuo15),

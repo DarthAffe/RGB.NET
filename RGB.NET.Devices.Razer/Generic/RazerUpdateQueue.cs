@@ -8,7 +8,7 @@ namespace RGB.NET.Devices.Razer;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents the update-queue writing a Razer SDK endpoint with custom effects.
+/// Represents the update-queue writing a Razer-SDK endpoint with custom effects.
 /// </summary>
 /// <remarks>
 /// The colors of the effect live in one native buffer per queue, only the changed LEDs are written to it.
@@ -62,7 +62,7 @@ internal sealed unsafe class RazerUpdateQueue : UpdateQueue<int>
             RazerEndpointType.Mousepad => _Defines.MOUSEPAD_MAX_LEDS,
             RazerEndpointType.Keypad => _Defines.KEYPAD_MAX_LEDS,
             RazerEndpointType.ChromaLink => _Defines.CHROMALINK_MAX_LEDS,
-            _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, "The Razer SDK does not support this endpoint.")
+            _ => throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, "The Razer-SDK does not support this endpoint.")
         };
 
     /// <summary>

@@ -68,8 +68,11 @@ public sealed record PicoPiDeviceDescriptor : DeviceDescriptor
     #region Methods
 
     /// <summary>
-    /// Gets the leds of a channel with the specified number of leds, in the order of their offset. LEDs after the stripe ids do not get one.
+    /// Gets the LEDs of a channel with the specified number of LEDs, in the order of their offset.
     /// </summary>
+    /// <remarks>
+    /// LEDs after the stripe ids do not get one.
+    /// </remarks>
     /// <param name="ledCount">The number of leds of the channel.</param>
     /// <returns>The ids of the mapped leds.</returns>
     internal static IEnumerable<LedId> GetLedIds(int ledCount)

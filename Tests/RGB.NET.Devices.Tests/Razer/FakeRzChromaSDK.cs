@@ -4,7 +4,7 @@ using RGB.NET.Devices.Razer;
 namespace RGB.NET.Devices.Tests.Razer;
 
 /// <summary>
-/// The fake of the Razer Chroma SDK. The Chroma service runs, the effects are shown on the endpoints, not on devices.
+/// The fake of the Razer Chroma-SDK. The Chroma service runs, the effects are shown on the endpoints, not on devices.
 /// </summary>
 internal sealed unsafe class FakeRzChromaSDK : NativeFake
 {

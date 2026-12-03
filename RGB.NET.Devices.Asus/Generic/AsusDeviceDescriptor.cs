@@ -118,8 +118,11 @@ public sealed record AsusDeviceDescriptor : DeviceDescriptor
         };
 
     /// <summary>
-    /// Gets the model of the specified SDK-device. The SDK reports useless names for mainboards and notebook keyboards.
+    /// Gets the model of the specified SDK-device.
     /// </summary>
+    /// <remarks>
+    /// The SDK reports useless names for mainboards and notebook keyboards.
+    /// </remarks>
     /// <param name="device">The device.</param>
     /// <returns>The model.</returns>
     internal static string GetModel(AsusSdkDevice device)

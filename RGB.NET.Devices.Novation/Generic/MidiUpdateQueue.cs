@@ -63,8 +63,11 @@ internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
     #region Methods
 
     /// <summary>
-    /// Opens the port of the specified description. A port that is opened already is closed without a reset, since it is usually gone.
+    /// Opens the port of the specified description.
     /// </summary>
+    /// <remarks>
+    /// A port that is opened already is closed without a reset, since it is usually gone.
+    /// </remarks>
     /// <param name="descriptor">The description of the device.</param>
     /// <exception cref="RGBDeviceException">The port cannot be opened.</exception>
     internal void Open(NovationDeviceDescriptor descriptor)
@@ -80,8 +83,11 @@ internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
     }
 
     /// <summary>
-    /// Turns all LEDs off and closes the port, so other applications can use it.
+    /// Turns all LEDs off and closes the port.
     /// </summary>
+    /// <remarks>
+    /// Other applications can use it afterwards.
+    /// </remarks>
     internal void Close()
     {
         lock (_lock)

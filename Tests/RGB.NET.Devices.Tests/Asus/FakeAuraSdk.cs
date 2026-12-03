@@ -5,7 +5,7 @@ using RGB.NET.Devices.Asus;
 namespace RGB.NET.Devices.Tests.Asus;
 
 /// <summary>
-/// The fake of the Aura SDK. Its AuraSdk class is registered for the multithreaded apartment of the process while the fake is used, so the provider creates it like the real one.
+/// The fake of the Aura-SDK. Its AuraSdk class is registered for the multithreaded apartment of the process while the fake is used, so the provider creates it like the real one.
 /// The Aura service runs, the lights show their colors after an apply while the SDK has the control.
 /// </summary>
 internal sealed unsafe class FakeAuraSdk : NativeFake
@@ -64,7 +64,7 @@ internal sealed unsafe class FakeAuraSdk : NativeFake
         Reset();
 
         int result = _register();
-        if (result < 0) Assert.Inconclusive($"The fake of the Aura SDK could not be registered (0x{result:X8}).");
+        if (result < 0) Assert.Inconclusive($"The fake of the Aura-SDK could not be registered (0x{result:X8}).");
     }
 
     #endregion

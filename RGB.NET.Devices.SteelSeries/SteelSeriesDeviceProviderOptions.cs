@@ -16,8 +16,10 @@ public sealed class SteelSeriesDeviceProviderOptions : RGBDeviceProviderOptions
 
     /// <summary>
     /// Gets or sets the definitions of the devices the provider looks for.
-    /// Since the GameSense API does not report its devices, only defined devices are found.
     /// </summary>
+    /// <remarks>
+    /// Since the GameSense API does not report its devices, only defined devices are found.
+    /// </remarks>
     /// <example>
     /// <code>
     /// options.DeviceDefinitions = SteelSeriesDeviceDefinitions.Default.With(SteelSeriesDeviceDefinitions.Load("my-devices.json"));
@@ -28,8 +30,10 @@ public sealed class SteelSeriesDeviceProviderOptions : RGBDeviceProviderOptions
 
     /// <summary>
     /// Gets or sets the path of the coreProps.json SteelSeries GG writes the address of the GameSense API to.
-    /// If <c>null</c> the default location on Windows or macOS is used.
     /// </summary>
+    /// <remarks>
+    /// If <c>null</c> the default location on Windows or macOS is used.
+    /// </remarks>
     public string? CorePropsPath { get; set; }
 
     /// <summary>

@@ -18,8 +18,11 @@ public sealed record WootingNativeDeviceDescriptor : WootingDeviceDescriptor
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the index the SDK uses for the device. It can change in every session.
+    /// Gets the index the SDK uses for the device.
     /// </summary>
+    /// <remarks>
+    /// It can change in every session.
+    /// </remarks>
     public byte DeviceIndex { get; }
 
     #endregion

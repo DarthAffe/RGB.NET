@@ -15,7 +15,7 @@ namespace RGB.NET.Devices.Novation;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for Novation devices.
+/// Represents a device-provider responsible for Novation devices.
 /// </summary>
 /// <remarks>
 /// The devices are found by the names of the MIDI output ports, which are checked every <see cref="DeviceWatchOptions.PollInterval"/>.
@@ -43,7 +43,7 @@ public sealed class NovationDeviceProvider : RGBDeviceProvider<NovationDevicePro
     /// Initializes a new instance of the <see cref="NovationDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public NovationDeviceProvider(NovationDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : this(options, loggerFactory, new WinMMMidiOutputPorts())
     { }

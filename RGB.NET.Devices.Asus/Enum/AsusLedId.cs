@@ -4,7 +4,7 @@
 namespace RGB.NET.Devices.Asus;
 
 /// <summary>
-/// Represents a LED ID as they are known by the ASUS SDK
+/// Represents a LED ID as they are known by the ASUS-SDK
 /// </summary>
 public enum AsusLedId : ushort
 {

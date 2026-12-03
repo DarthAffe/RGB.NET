@@ -14,8 +14,11 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.SteelSeries.API;
 
 /// <summary>
-/// Represents the connection to the GameSense API of SteelSeries GG (SteelSeries Engine). Every session gets its own HTTP-client.
+/// Represents the connection to the GameSense API of SteelSeries GG (SteelSeries Engine).
 /// </summary>
+/// <remarks>
+/// Every session gets its own HTTP-client.
+/// </remarks>
 internal sealed class SteelSeriesSDK
 {
     #region Constants
@@ -122,8 +125,11 @@ internal sealed class SteelSeriesSDK
     }
 
     /// <summary>
-    /// Reads the address of the GameSense API and registers the game and its handler. A connected session is replaced.
+    /// Reads the address of the GameSense API and registers the game and its handler.
     /// </summary>
+    /// <remarks>
+    /// A connected session is replaced.
+    /// </remarks>
     /// <param name="corePropsPath">The path of the coreProps.json telling the address.</param>
     /// <param name="cancellationToken">The token to cancel the connect.</param>
     /// <exception cref="RGBDeviceException">The address is missing or the API refused the registration.</exception>
@@ -155,8 +161,11 @@ internal sealed class SteelSeriesSDK
     }
 
     /// <summary>
-    /// Stops the game, so SteelSeries GG shows its own lighting again, and closes the session.
+    /// Stops the game and closes the session.
     /// </summary>
+    /// <remarks>
+    /// SteelSeries GG shows its own lighting again afterwards.
+    /// </remarks>
     /// <param name="cancellationToken">The token to cancel the disconnect.</param>
     internal async ValueTask DisconnectAsync(CancellationToken cancellationToken)
     {
@@ -184,8 +193,11 @@ internal sealed class SteelSeriesSDK
     internal UpdateResult TriggerEvent(ReadOnlyMemory<byte> json) => Send(GAME_EVENT, json);
 
     /// <summary>
-    /// Keeps the game active. SteelSeries GG falls back to its own lighting if it does not hear from the game for a while.
+    /// Keeps the game active.
     /// </summary>
+    /// <remarks>
+    /// SteelSeries GG falls back to its own lighting if it does not hear from the game for a while.
+    /// </remarks>
     /// <returns>The result of the request.</returns>
     internal UpdateResult SendHeartbeat() => Send(GAME_HEARTBEAT, GAME_JSON);
 

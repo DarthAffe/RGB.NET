@@ -15,7 +15,7 @@ namespace RGB.NET.Devices.Msi;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for MSI devices.
+/// Represents a device-provider responsible for MSI devices.
 /// </summary>
 /// <remarks>
 /// The Mystic Light SDK has one connection per process, so only one provider can be started at a time.
@@ -52,7 +52,7 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
     /// Initializes a new instance of the <see cref="MsiDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public MsiDeviceProvider(MsiDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("Msi", options ?? new MsiDeviceProviderOptions(), loggerFactory)
     { }

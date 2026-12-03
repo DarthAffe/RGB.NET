@@ -8,7 +8,7 @@ using System.Runtime.InteropServices.Marshalling;
 namespace RGB.NET.Devices.Asus.Native;
 
 /// <summary>
-/// Aura SDK: the SDK, created as the AuraSdk class.
+/// Aura-SDK: the SDK, created as the AuraSdk class.
 /// </summary>
 [GeneratedComInterface]
 [Guid("3CED2297-27BD-492C-9934-D1D153B0FAC1")]

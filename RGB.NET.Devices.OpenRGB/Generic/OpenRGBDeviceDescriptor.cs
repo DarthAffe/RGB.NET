@@ -43,13 +43,19 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
     public string Version { get; }
 
     /// <summary>
-    /// Gets the serial of the controller as reported by OpenRGB. It is empty for many devices.
+    /// Gets the serial of the controller as reported by OpenRGB.
     /// </summary>
+    /// <remarks>
+    /// It is empty for many devices.
+    /// </remarks>
     public string Serial { get; }
 
     /// <summary>
-    /// Gets the location of the controller as reported by OpenRGB, like the HID path, I2C address or IP of the device.
+    /// Gets the location of the controller as reported by OpenRGB.
     /// </summary>
+    /// <remarks>
+    /// That is the HID path, I2C address or IP of the device.
+    /// </remarks>
     public string Location { get; }
 
     /// <summary>
@@ -190,9 +196,10 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
     }
 
     /// <summary>
-    /// Gets the key the specified controller is known by. It is made of its location and serial, or its name if it has neither.
+    /// Gets the key the specified controller is known by.
     /// </summary>
     /// <remarks>
+    /// It is made of its location and serial, or its name if it has neither.
     /// Controllers with the same key on one server get "#2", "#3" … appended by the provider in the order the server reports them.
     /// </remarks>
     /// <param name="data">The data of the controller.</param>
@@ -281,8 +288,11 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
         private LedId _nextId = initialId;
 
         /// <summary>
-        /// Adds the LEDs of a zone, matrix zones at their position in the matrix, all others in a row.
+        /// Adds the LEDs of a zone.
         /// </summary>
+        /// <remarks>
+        /// Matrix zones are placed at their position in the matrix, all others in a row.
+        /// </remarks>
         /// <returns>The height the zone takes beyond its first row.</returns>
         public float AddZone(OpenRGBControllerData data, OpenRGBZoneData zone, int zoneOffset, int indexOffset, float y)
         {

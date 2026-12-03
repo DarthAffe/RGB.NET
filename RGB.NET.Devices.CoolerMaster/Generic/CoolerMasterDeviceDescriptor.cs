@@ -57,13 +57,19 @@ public sealed record CoolerMasterDeviceDescriptor : DeviceDescriptor
     public CoolerMasterDevicesIndexes DeviceIndex { get; }
 
     /// <summary>
-    /// Gets the physical layout of a keyboard as reported by the SDK. It is <see cref="CoolerMasterPhysicalKeyboardLayout.UNINIT"/> for mice.
+    /// Gets the physical layout of a keyboard as reported by the SDK.
     /// </summary>
+    /// <remarks>
+    /// It is <see cref="CoolerMasterPhysicalKeyboardLayout.UNINIT"/> for mice.
+    /// </remarks>
     public CoolerMasterPhysicalKeyboardLayout PhysicalLayout { get; }
 
     /// <summary>
-    /// Gets the positions of the LEDs in the color matrix of the SDK, <c>null</c> if there is no mapping for the device in its layout.
+    /// Gets the positions of the LEDs in the color matrix of the SDK.
     /// </summary>
+    /// <remarks>
+    /// <c>null</c> if there is no mapping for the device in its layout.
+    /// </remarks>
     internal LedMapping<(int row, int column)>? LedMapping { get; }
 
     #endregion

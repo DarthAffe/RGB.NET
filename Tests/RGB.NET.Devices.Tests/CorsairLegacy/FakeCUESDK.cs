@@ -7,7 +7,7 @@ using RGB.NET.Devices.CorsairLegacy;
 namespace RGB.NET.Devices.Tests.CorsairLegacy;
 
 /// <summary>
-/// The fake of the CUE SDK 3. CUE runs and knows the devices by their index, it does not tell about changes.
+/// The fake of the CUE-SDK 3. CUE runs and knows the devices by their index, it does not tell about changes.
 /// </summary>
 internal sealed unsafe class FakeCUESDK : NativeFake
 {

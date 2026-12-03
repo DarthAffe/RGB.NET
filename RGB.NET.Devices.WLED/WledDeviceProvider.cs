@@ -20,7 +20,7 @@ namespace RGB.NET.Devices.WLED;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for WLED-devices.
+/// Represents a device-provider responsible for WLED-devices.
 /// </summary>
 /// <remarks>
 /// The devices are configured in <see cref="WledDeviceProviderOptions.DeviceDefinitions"/> and checked through the WLED-JSON-API every <see cref="DeviceWatchOptions.PollInterval"/>.
@@ -62,7 +62,7 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
     /// Initializes a new instance of the <see cref="WledDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public WledDeviceProvider(WledDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("WLED", options ?? new WledDeviceProviderOptions(), loggerFactory)
     {

@@ -7,7 +7,7 @@ using RGB.NET.Devices.Corsair;
 namespace RGB.NET.Devices.Tests.Corsair;
 
 /// <summary>
-/// The fake of the iCUE SDK. iCUE is connected as soon as the provider connects, its callbacks come from its own thread.
+/// The fake of the iCUE-SDK. iCUE is connected as soon as the provider connects, its callbacks come from its own thread.
 /// </summary>
 internal sealed unsafe class FakeICUESDK : NativeFake
 {

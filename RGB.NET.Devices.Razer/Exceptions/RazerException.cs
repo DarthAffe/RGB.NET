@@ -28,7 +28,7 @@ public sealed class RazerException : Exception
     /// </summary>
     /// <param name="errorCode">The error code provided by the SDK.</param>
     public RazerException(RazerError errorCode)
-        : this(errorCode, "The Razer SDK returned an error.")
+        : this(errorCode, "The Razer-SDK returned an error.")
     { }
 
     /// <summary>

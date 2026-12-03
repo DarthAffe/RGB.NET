@@ -7,7 +7,7 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.CorsairLegacy.Native;
 
 /// <summary>
-/// Represents the functions of a loaded CUE SDK.
+/// Represents the functions of a loaded CUE-SDK.
 /// </summary>
 /// <remarks>
 /// The SDK returns C++ bools, which are one byte.

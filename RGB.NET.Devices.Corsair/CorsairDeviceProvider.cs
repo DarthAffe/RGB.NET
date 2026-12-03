@@ -19,10 +19,10 @@ namespace RGB.NET.Devices.Corsair;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for corsair (CUE) devices.
+/// Represents a device-provider responsible for corsair (CUE) devices.
 /// </summary>
 /// <remarks>
-/// The iCUE SDK has one session per process, so only one provider can be started at a time.
+/// The iCUE-SDK has one session per process, so only one provider can be started at a time.
 /// Devices connected to a channel of an iCUE device, like the fans of a controller, are separate devices.
 /// </remarks>
 public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDeviceProviderOptions, CorsairDeviceDescriptor>
@@ -74,7 +74,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
     /// Initializes a new instance of the <see cref="CorsairDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public CorsairDeviceProvider(CorsairDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("Corsair", options ?? new CorsairDeviceProviderOptions(), loggerFactory)
     {
@@ -215,7 +215,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
 
     private ValueTask<ImmutableArray<CorsairDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The iCUE SDK is not connected.");
+        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The iCUE-SDK is not connected.");
 
         _CorsairDeviceInfo[] devices = ArrayPool<_CorsairDeviceInfo>.Shared.Rent(_CUESDK.CORSAIR_DEVICE_COUNT_MAX);
         try
@@ -271,7 +271,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(CorsairDeviceDescriptor descriptor)
     {
-        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The iCUE SDK is not connected.");
+        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The iCUE-SDK is not connected.");
         DeviceUpdateLoop loop = GetUpdateLoop();
         string deviceName = GetDeviceName(descriptor);
 

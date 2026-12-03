@@ -14,7 +14,7 @@ namespace RGB.NET.Devices.SteelSeries;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for SteelSeries-devices.
+/// Represents a device-provider responsible for SteelSeries-devices.
 /// </summary>
 /// <remarks>
 /// The devices are driven through the GameSense API of SteelSeries GG and found through their HID-definitions, see <see cref="SteelSeriesDeviceProviderOptions.DeviceDefinitions"/>.
@@ -41,7 +41,7 @@ public sealed class SteelSeriesDeviceProvider : RGBDeviceProvider<SteelSeriesDev
     /// Initializes a new instance of the <see cref="SteelSeriesDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public SteelSeriesDeviceProvider(SteelSeriesDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("SteelSeries", options ?? new SteelSeriesDeviceProviderOptions(), loggerFactory)
     {

@@ -18,8 +18,11 @@ public sealed class WootingGrpcDeviceProviderOptions : RGBDeviceProviderOptions
     public Uri Address { get; set; } = new("http://127.0.0.1:50051");
 
     /// <summary>
-    /// Gets or sets the time the service may take to answer a request. A request that is not answered in time fails.
+    /// Gets or sets the time the service may take to answer a request.
     /// </summary>
+    /// <remarks>
+    /// A request that is not answered in time fails.
+    /// </remarks>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(1);
 
     #endregion

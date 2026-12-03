@@ -37,8 +37,11 @@ public sealed class AsusRGBDevice : RGBDevice<AsusRGBDeviceInfo, AsusLedKey>
         => descriptor.DeviceType == RGBDeviceType.Keyboard ? new AsusKeyboardRGBDeviceInfo(descriptor, deviceName) : new AsusRGBDeviceInfo(descriptor, deviceName);
 
     /// <summary>
-    /// Lets this device write to the SDK-device of the specified description, if it is the same kind of device with the same LEDs.
+    /// Lets this device write to the SDK-device of the specified description.
     /// </summary>
+    /// <remarks>
+    /// Only possible if it is the same kind of device with the same LEDs.
+    /// </remarks>
     /// <param name="descriptor">The description of the device.</param>
     /// <returns><c>true</c> if the device writes to the new SDK-device; otherwise, <c>false</c>.</returns>
     internal bool TryRebind(AsusDeviceDescriptor descriptor)

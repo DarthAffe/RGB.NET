@@ -27,9 +27,10 @@ public sealed class OpenRGBDeviceProviderOptions : RGBDeviceProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the name of the provider. It is the provider part of the ids of the devices.
+    /// Gets or sets the name of the provider.
     /// </summary>
     /// <remarks>
+    /// It is the provider part of the ids of the devices.
     /// Give every provider its own name if several servers are used, so the devices of different servers cannot get the same id.
     /// </remarks>
     public string Name { get; set; } = DEFAULT_NAME;
@@ -50,23 +51,35 @@ public sealed class OpenRGBDeviceProviderOptions : RGBDeviceProviderOptions
     public string ClientName { get; set; } = "RGB.NET";
 
     /// <summary>
-    /// Gets or sets the time the server may take to accept the connection. A server that does not accept it in time is unavailable, like one that refuses it.
+    /// Gets or sets the time the server may take to accept the connection.
     /// </summary>
+    /// <remarks>
+    /// A server that does not accept it in time is unavailable, the same as one that refuses it.
+    /// </remarks>
     public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Gets or sets the time the server may take to answer a request. A server that does not answer in time is treated as lost.
+    /// Gets or sets the time the server may take to answer a request.
     /// </summary>
+    /// <remarks>
+    /// A server that does not answer in time is treated as lost.
+    /// </remarks>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Gets or sets a value indicating whether devices without a 'Direct' mode are loaded as well. They might not show the colors set.
+    /// Gets or sets a bool indicating whether devices without a 'Direct' mode are loaded as well.
     /// </summary>
+    /// <remarks>
+    /// They might not show the colors set.
+    /// </remarks>
     public bool IncludeDevicesWithoutDirectMode { get; set; }
 
     /// <summary>
-    /// Gets or sets the device types that are split into a device per zone. Devices with segments are always split.
+    /// Gets or sets the device types that are split into a device per zone.
     /// </summary>
+    /// <remarks>
+    /// Devices with segments are always split.
+    /// </remarks>
     public RGBDeviceType PerZoneDeviceTypes { get; set; } = RGBDeviceType.LedStripe | RGBDeviceType.Mainboard | RGBDeviceType.Speaker;
 
     #endregion

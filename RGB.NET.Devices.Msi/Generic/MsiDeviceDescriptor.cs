@@ -28,8 +28,11 @@ public sealed record MsiDeviceDescriptor : DeviceDescriptor
     public int LedCount { get; }
 
     /// <summary>
-    /// Gets the id of the first LED. The SDK index of a LED is its offset to it.
+    /// Gets the id of the first LED.
     /// </summary>
+    /// <remarks>
+    /// The SDK index of a LED is its offset to it.
+    /// </remarks>
     internal LedId FirstLed { get; }
 
     /// <summary>
@@ -57,8 +60,11 @@ public sealed record MsiDeviceDescriptor : DeviceDescriptor
     #region Methods
 
     /// <summary>
-    /// Describes the specified SDK-devices. Devices of unknown types, without LEDs or with a type reported before are skipped.
+    /// Describes the specified SDK-devices.
     /// </summary>
+    /// <remarks>
+    /// Devices of unknown types, without LEDs or with a type reported before are skipped.
+    /// </remarks>
     /// <param name="provider">The name of the provider.</param>
     /// <param name="devices">The devices as reported by the SDK.</param>
     /// <returns>The descriptions.</returns>

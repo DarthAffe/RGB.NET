@@ -9,7 +9,7 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.Wooting.Native;
 
 /// <summary>
-/// Represents the functions of a loaded Wooting SDK.
+/// Represents the functions of a loaded Wooting-SDK.
 /// </summary>
 /// <remarks>
 /// The SDK keeps the selected device in a global, so every call is serialized and a write selects its device first.

@@ -17,10 +17,10 @@ namespace RGB.NET.Devices.CorsairLegacy;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for corsair (CUE) devices using the old SDK (version &lt; 4.x).
+/// Represents a device-provider responsible for corsair (CUE) devices using the old SDK (version &lt; 4.x).
 /// </summary>
 /// <remarks>
-/// The CUE SDK has one connection per process, so only one provider can be started at a time.
+/// The CUE-SDK has one connection per process, so only one provider can be started at a time.
 /// Devices connected to a channel of a DIY-device, like the fans of a controller, are separate devices.
 /// The devices are read once per connection, devices plugged in later are found after CUE is restarted or the provider is started again.
 /// </remarks>
@@ -60,7 +60,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
     /// Initializes a new instance of the <see cref="CorsairLegacyDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public CorsairLegacyDeviceProvider(CorsairLegacyDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("CorsairLegacy", options ?? new CorsairLegacyDeviceProviderOptions(), loggerFactory)
     { }
@@ -107,7 +107,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
 
     private ValueTask<ImmutableArray<CorsairDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The CUE SDK is not connected.");
+        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The CUE-SDK is not connected.");
 
         int count = sdk.GetDeviceCount();
         if (count < 0) throw new CUEException(sdk.GetLastError(), "Failed to read the CUE devices.");
@@ -128,7 +128,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(CorsairDeviceDescriptor descriptor)
     {
-        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The CUE SDK is not connected.");
+        _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The CUE-SDK is not connected.");
         string deviceName = GetDeviceName(descriptor);
 
         // The SDK flushes its buffer for all devices at once, so all queues share the loop

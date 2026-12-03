@@ -6,8 +6,11 @@ using RGB.NET.Devices.Corsair.Native;
 namespace RGB.NET.Devices.Corsair;
 
 /// <summary>
-/// Represents a device as the iCUE SDK reports it. Devices with channels, like fan controllers, contain the devices of all channels.
+/// Represents a device as the iCUE-SDK reports it.
 /// </summary>
+/// <remarks>
+/// Devices with channels contain the devices of all channels.
+/// </remarks>
 /// <param name="Id">The id the SDK uses for the device.</param>
 /// <param name="Serial">The serial number. It is empty if the device has none.</param>
 /// <param name="Model">The model as reported by the SDK.</param>

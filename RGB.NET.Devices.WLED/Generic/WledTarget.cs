@@ -4,8 +4,11 @@ using System.Net.Sockets;
 namespace RGB.NET.Devices.WLED;
 
 /// <summary>
-/// Represents the endpoint a WLED-device receives DDP on. It outlives the device, so a device whose address changed is sent to the new one.
+/// Represents the endpoint a WLED-device receives DDP on.
 /// </summary>
+/// <remarks>
+/// It outlives the device. A device whose address changed is sent to the new one.
+/// </remarks>
 internal sealed class WledTarget
 {
     #region Properties & Fields

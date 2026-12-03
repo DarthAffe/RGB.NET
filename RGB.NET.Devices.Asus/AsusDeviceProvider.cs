@@ -15,10 +15,10 @@ namespace RGB.NET.Devices.Asus;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for Asus (Aura) devices.
+/// Represents a device-provider responsible for Asus (Aura) devices.
 /// </summary>
 /// <remarks>
-/// The provider uses the Aura SDK installed with Armoury Crate or Aura Sync. Only one provider can be started at a time.
+/// The provider uses the Aura-SDK installed with Armoury Crate or Aura Sync. Only one provider can be started at a time.
 /// The devices are read once per connection, devices plugged in later are found after the Aura service is restarted or the provider is started again.
 /// </remarks>
 public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOptions, AsusDeviceDescriptor>
@@ -45,7 +45,7 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
     /// Initializes a new instance of the <see cref="AsusDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public AsusDeviceProvider(AsusDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("Asus", options ?? new AsusDeviceProviderOptions(), loggerFactory)
     { }
@@ -85,7 +85,7 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
 
     private ValueTask<ImmutableArray<AsusDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        IAuraSdk2 sdk = _sdk ?? throw new InvalidOperationException("The Aura SDK is not connected.");
+        IAuraSdk2 sdk = _sdk ?? throw new InvalidOperationException("The Aura-SDK is not connected.");
 
         IAuraSyncDeviceCollection devices = sdk.Enumerate(0);
         _devices = devices;

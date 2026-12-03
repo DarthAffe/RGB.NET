@@ -1,7 +1,7 @@
 ﻿namespace RGB.NET.Devices.Asus;
 
 /// <summary>
-/// Represents a type of ASUS LED as known by the ASUS SDK
+/// Represents a type of ASUS LED as known by the ASUS-SDK
 /// </summary>
 public enum AsusLedType
 {

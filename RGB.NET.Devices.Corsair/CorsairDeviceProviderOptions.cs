@@ -13,9 +13,11 @@ public sealed class CorsairDeviceProviderOptions : NativeSdkProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets a value indicating whether exclusive control over the lighting is requested.
-    /// Otherwise the control is shared with iCUE and other applications using the SDK.
+    /// Gets or sets a bool indicating whether exclusive control over the lighting is requested.
     /// </summary>
+    /// <remarks>
+    /// Otherwise the control is shared with iCUE and other applications using the SDK.
+    /// </remarks>
     public bool ExclusiveAccess { get; set; }
 
     /// <summary>

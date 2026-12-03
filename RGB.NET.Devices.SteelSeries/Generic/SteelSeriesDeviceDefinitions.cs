@@ -60,8 +60,11 @@ public static class SteelSeriesDeviceDefinitions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the definitions of all known SteelSeries-devices. They are embedded into the provider.
+    /// Gets the definitions of all known SteelSeries-devices.
     /// </summary>
+    /// <remarks>
+    /// They are embedded into the provider.
+    /// </remarks>
     public static HidDeviceDefinitions<SteelSeriesDeviceData> Default { get; } = LoadDefault();
 
     #endregion
@@ -69,8 +72,11 @@ public static class SteelSeriesDeviceDefinitions
     #region Methods
 
     /// <summary>
-    /// Loads definitions from the specified JSON file, for example to add them to the <see cref="Default"/> ones with <see cref="HidDeviceDefinitions{TData}.With"/>.
+    /// Loads definitions from the specified JSON file.
     /// </summary>
+    /// <remarks>
+    /// Use <see cref="HidDeviceDefinitions{TData}.With"/> to add them to the <see cref="Default"/> ones.
+    /// </remarks>
     /// <param name="path">The path to the JSON file.</param>
     /// <returns>The definitions.</returns>
     /// <exception cref="HidDefinitionException">The file is not valid. The error contains the file, line and position.</exception>
@@ -78,8 +84,11 @@ public static class SteelSeriesDeviceDefinitions
     public static HidDeviceDefinitions<SteelSeriesDeviceData> Load(string path) => HidDeviceDefinitionsLoader.Load(path, ReadData);
 
     /// <summary>
-    /// Loads definitions from the specified stream, for example to add them to the <see cref="Default"/> ones with <see cref="HidDeviceDefinitions{TData}.With"/>.
+    /// Loads definitions from the specified stream.
     /// </summary>
+    /// <remarks>
+    /// Use <see cref="HidDeviceDefinitions{TData}.With"/> to add them to the <see cref="Default"/> ones.
+    /// </remarks>
     /// <param name="stream">The stream containing the UTF-8 encoded JSON.</param>
     /// <param name="sourceName">The file or source name used in errors.</param>
     /// <returns>The definitions.</returns>

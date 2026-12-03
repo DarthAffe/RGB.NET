@@ -33,13 +33,19 @@ public sealed class OpenRGBDeviceInfo : IRGBDeviceInfo
     public string Version { get; }
 
     /// <summary>
-    /// Gets the serial of the controller as reported by OpenRGB. It is empty for many devices.
+    /// Gets the serial of the controller as reported by OpenRGB.
     /// </summary>
+    /// <remarks>
+    /// It is empty for many devices.
+    /// </remarks>
     public string Serial { get; }
 
     /// <summary>
-    /// Gets the location of the controller as reported by OpenRGB, like the HID path, I2C address or IP of the device.
+    /// Gets the location of the controller as reported by OpenRGB.
     /// </summary>
+    /// <remarks>
+    /// That is the HID path, I2C address or IP of the device.
+    /// </remarks>
     public string Location { get; }
 
     /// <summary>

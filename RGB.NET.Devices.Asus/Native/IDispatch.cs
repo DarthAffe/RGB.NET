@@ -9,7 +9,7 @@ using System.Runtime.InteropServices.Marshalling;
 namespace RGB.NET.Devices.Asus.Native;
 
 /// <summary>
-/// The IDispatch-interface all interfaces of the Aura SDK are based on.
+/// The IDispatch-interface all interfaces of the Aura-SDK are based on.
 /// </summary>
 /// <remarks>
 /// The interfaces are dual and only called early bound, the members of IDispatch only keep their slots in the vtable.

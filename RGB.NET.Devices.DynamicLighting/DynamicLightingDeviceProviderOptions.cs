@@ -26,8 +26,11 @@ public sealed class DynamicLightingDeviceProviderOptions : RGBDeviceProviderOpti
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the name of the provider. It is the provider part of the ids of the devices.
+    /// Gets or sets the name of the provider.
     /// </summary>
+    /// <remarks>
+    /// It is the provider part of the ids of the devices.
+    /// </remarks>
     public string Name { get; set; } = DEFAULT_NAME;
 
     /// <summary>
@@ -37,25 +40,37 @@ public sealed class DynamicLightingDeviceProviderOptions : RGBDeviceProviderOpti
 
     /// <summary>
     /// Gets or sets the name the provider is shown with in the proxy and to its other clients.
-    /// It defaults to "RGB.NET (&lt;app&gt;)" with the name of the entry assembly, so the proxy can tell apps apart. The proxy shortens it to 64 characters.
     /// </summary>
+    /// <remarks>
+    /// It defaults to "RGB.NET (&lt;app&gt;)" with the name of the entry assembly. That way the proxy can tell apps apart.
+    /// The proxy shortens it to 64 characters.
+    /// </remarks>
     public string ClientName { get; set; } = GetDefaultClientName();
 
     /// <summary>
-    /// Gets or sets the time to wait while the proxy is busy accepting other clients. A proxy that is not running fails the connect right away.
+    /// Gets or sets the time to wait while the proxy is busy accepting other clients.
     /// </summary>
+    /// <remarks>
+    /// A proxy that is not running fails the connect right away.
+    /// </remarks>
     public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Gets or sets the time the proxy may take to answer a request or to take the colors. A proxy that does not answer in time is treated as lost.
-    /// Claims have a timeout of their own, see <see cref="ClaimTimeout"/>.
+    /// Gets or sets the time the proxy may take to answer a request or to take the colors.
     /// </summary>
+    /// <remarks>
+    /// A proxy that does not answer in time is treated as lost.
+    /// Claims have a timeout of their own, see <see cref="ClaimTimeout"/>.
+    /// </remarks>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Gets or sets the time the proxy may take to answer a claim. A proxy that does not answer in time is treated as lost.
-    /// Windows hands a claimed device over to the proxy first, which took more than 10 seconds on some devices.
+    /// Gets or sets the time the proxy may take to answer a claim.
     /// </summary>
+    /// <remarks>
+    /// A proxy that does not answer in time is treated as lost.
+    /// Windows hands a claimed device over to the proxy first, which took more than 10 seconds on some devices.
+    /// </remarks>
     public TimeSpan ClaimTimeout { get; set; } = TimeSpan.FromSeconds(30);
 
     #endregion

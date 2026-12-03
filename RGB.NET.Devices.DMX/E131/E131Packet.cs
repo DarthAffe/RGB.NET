@@ -59,8 +59,11 @@ internal static class E131Packet
     #region Methods
 
     /// <summary>
-    /// Creates a packet with all channels at 0. The sequence number is set when it is sent.
+    /// Creates a packet with all channels at 0.
     /// </summary>
+    /// <remarks>
+    /// The sequence number is set when it is sent.
+    /// </remarks>
     /// <param name="cid">The CID identifying the source.</param>
     /// <param name="sourceName">The name of the source, up to <see cref="MAX_SOURCE_NAME_BYTES"/> UTF-8 bytes.</param>
     /// <param name="universe">The universe.</param>

@@ -25,7 +25,7 @@ internal sealed class FrameDecoder
     private readonly Queue<FirmwareAnswer> _answers = new();
 
     /// <summary>
-    /// Gets a value indicating whether the prompt of v1 firmware was received between frames since the last <see cref="Reset"/>.
+    /// Gets a bool indicating whether the prompt of v1 firmware was received between frames since the last <see cref="Reset"/>.
     /// </summary>
     internal bool HasV1Prompt { get; private set; }
 

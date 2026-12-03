@@ -16,13 +16,19 @@ public sealed class WledDeviceDefinition(string address, string? manufacturer = 
     public string Address { get; } = address;
 
     /// <summary>
-    /// Gets the manufacturer the device is shown with. If <c>null</c> the brand reported by the device is used.
+    /// Gets the manufacturer the device is shown with.
     /// </summary>
+    /// <remarks>
+    /// If <c>null</c> the brand reported by the device is used.
+    /// </remarks>
     public string? Manufacturer { get; } = manufacturer;
 
     /// <summary>
-    /// Gets the model the device is shown with. If <c>null</c> the name set in WLED is used.
+    /// Gets the model the device is shown with.
     /// </summary>
+    /// <remarks>
+    /// If <c>null</c> the name set in WLED is used.
+    /// </remarks>
     public string? Model { get; } = model;
 
     #endregion

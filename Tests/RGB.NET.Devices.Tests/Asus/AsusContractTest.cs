@@ -16,7 +16,7 @@ public class AsusContractTest : ProviderContractTest
 }
 
 /// <summary>
-/// A mainboard with five lights in the fake of the Aura SDK. The devices are read once, unplugged devices and a stopped Aura service are noticed by failed writes.
+/// A mainboard with five lights in the fake of the Aura-SDK. The devices are read once, unplugged devices and a stopped Aura service are noticed by failed writes.
 /// </summary>
 internal sealed class AsusFixture : ProviderFixture
 {

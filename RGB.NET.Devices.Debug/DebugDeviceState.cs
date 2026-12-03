@@ -8,8 +8,11 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.Debug;
 
 /// <summary>
-/// Represents the simulated hardware behind a device id. It outlives the devices, so writes and failures carry over a rebind or replace.
+/// Represents the simulated hardware behind a device id.
 /// </summary>
+/// <remarks>
+/// It outlives the devices. Writes and failures carry over a rebind or replace.
+/// </remarks>
 internal sealed class DebugDeviceState
 {
     #region Properties & Fields

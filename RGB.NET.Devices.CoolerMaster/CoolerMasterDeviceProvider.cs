@@ -17,7 +17,7 @@ namespace RGB.NET.Devices.CoolerMaster;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for Cooler Master devices.
+/// Represents a device-provider responsible for Cooler Master devices.
 /// </summary>
 /// <remarks>
 /// The SDK has no device events, so the devices are enumerated after the USB-devices of the system changed and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>.
@@ -59,7 +59,7 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
     /// Initializes a new instance of the <see cref="CoolerMasterDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public CoolerMasterDeviceProvider(CoolerMasterDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("CoolerMaster", options ?? new CoolerMasterDeviceProviderOptions(), loggerFactory)
     { }
@@ -160,8 +160,11 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
     }
 
     /// <summary>
-    /// Takes the control over the LEDs of the specified device. While the control is released it is only taken when it is resumed.
+    /// Takes the control over the LEDs of the specified device.
     /// </summary>
+    /// <remarks>
+    /// While the control is released it is only taken when it is resumed.
+    /// </remarks>
     /// <param name="sdk">The SDK.</param>
     /// <param name="deviceIndex">The index of the device.</param>
     /// <param name="isNewDevice"><c>true</c> if it is taken for a new device; <c>false</c> if it is taken again for an existing one.</param>
@@ -180,9 +183,12 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
     }
 
     /// <summary>
-    /// Gives the control over the LEDs of the specified device back to the device, once no other device of the provider uses its index.
-    /// Called by the queue of the device when it is disposed.
+    /// Gives the control over the LEDs of the specified device back to the device.
     /// </summary>
+    /// <remarks>
+    /// Only if no other device of the provider uses its index anymore.
+    /// Called by the queue of the device when it is disposed.
+    /// </remarks>
     /// <param name="sdk">The SDK.</param>
     /// <param name="deviceIndex">The index of the device.</param>
     internal void ReturnControl(_CoolerMasterSDK sdk, CoolerMasterDevicesIndexes deviceIndex)

@@ -8,7 +8,7 @@ using System.Runtime.InteropServices.Marshalling;
 namespace RGB.NET.Devices.Asus.Native;
 
 /// <summary>
-/// Creates the AuraSdk class of the Aura SDK.
+/// Creates the AuraSdk class of the Aura-SDK.
 /// </summary>
 /// <remarks>
 /// The source generated COM does not marshal between apartments like the built-in one did, so the SDK has to be created and used in the multithreaded apartment.

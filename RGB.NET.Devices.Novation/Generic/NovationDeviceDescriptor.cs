@@ -35,8 +35,11 @@ public sealed record NovationDeviceDescriptor : DeviceDescriptor
     public string PortName { get; }
 
     /// <summary>
-    /// Gets the index of the MIDI output port. It changes when other MIDI devices are plugged in or out.
+    /// Gets the index of the MIDI output port.
     /// </summary>
+    /// <remarks>
+    /// It changes when other MIDI devices are plugged in or out.
+    /// </remarks>
     internal int PortIndex { get; }
 
     /// <summary>

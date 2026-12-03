@@ -15,16 +15,20 @@ public sealed class DMXDeviceProviderOptions : RGBDeviceProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the devices the provider loads. DMX-devices are not discovered, every device needs a definition.
+    /// Gets or sets the devices the provider loads.
     /// </summary>
     /// <remarks>
+    /// DMX-devices are not discovered, every device needs a definition.
     /// The host names are resolved again every <see cref="DeviceWatchOptions.PollInterval"/>, so a receiver whose address changed is found again.
     /// </remarks>
     public List<E131DMXDeviceDefinition> DeviceDefinitions { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets the CID identifying the provider as source to the receivers. If <c>null</c> every provider uses a random one.
+    /// Gets or sets the CID identifying the provider as source to the receivers.
     /// </summary>
+    /// <remarks>
+    /// If <c>null</c> every provider uses a random one.
+    /// </remarks>
     public Guid? Cid { get; set; }
 
     /// <summary>

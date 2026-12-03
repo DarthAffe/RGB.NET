@@ -79,8 +79,11 @@ public sealed class E131DMXDeviceDefinition(string hostname)
     #region Methods
 
     /// <summary>
-    /// Adds a LED to the device. A LED that was already added is replaced.
+    /// Adds a LED to the device.
     /// </summary>
+    /// <remarks>
+    /// A LED that was already added is replaced.
+    /// </remarks>
     /// <param name="id">The id of the LED.</param>
     /// <param name="channels">The channels of the LED from 0 to 511, channel 0 being the first DMX channel, and the functions getting their value from the color of the LED.</param>
     /// <exception cref="ArgumentException">No channel is specified, a channel is outside of the universe or a function is <c>null</c>.</exception>
@@ -106,8 +109,11 @@ public sealed class E131DMXDeviceDefinition(string hostname)
     }
 
     /// <summary>
-    /// Adds a LED with a channel for red, green and blue to the device. A LED that was already added is replaced.
+    /// Adds a LED with a channel for red, green and blue to the device.
     /// </summary>
+    /// <remarks>
+    /// A LED that was already added is replaced.
+    /// </remarks>
     /// <param name="id">The id of the LED.</param>
     /// <param name="redChannel">The channel of red from 0 to 511, channel 0 being the first DMX channel.</param>
     /// <param name="greenChannel">The channel of green from 0 to 511.</param>

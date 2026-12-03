@@ -1,7 +1,7 @@
 ﻿namespace RGB.NET.Devices.Corsair;
 
 /// <summary>
-/// Represents a LED as the iCUE SDK reports it.
+/// Represents a LED as the iCUE-SDK reports it.
 /// </summary>
 /// <param name="Id">The id of the LED.</param>
 /// <param name="X">The horizontal position of the LED.</param>

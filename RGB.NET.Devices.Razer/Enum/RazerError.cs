@@ -1,7 +1,7 @@
 ﻿namespace RGB.NET.Devices.Razer;
 
 /// <summary>
-/// Razer-SDK: Error codes for Chroma SDK. If the error is not defined here, refer to WinError.h from the Windows SDK.
+/// Razer-SDK: Error codes for Chroma-SDK. If the error is not defined here, refer to WinError.h from the Windows SDK.
 /// </summary>
 public enum RazerError
 {

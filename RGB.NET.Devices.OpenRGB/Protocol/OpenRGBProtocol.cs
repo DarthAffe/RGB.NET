@@ -22,13 +22,19 @@ internal static class OpenRGBProtocol
     public const int HEADER_SIZE = 16;
 
     /// <summary>
-    /// The highest protocol version the provider speaks. Version 5 only adds data the provider does not use, every server answers in the version requested.
+    /// The highest protocol version the provider speaks.
     /// </summary>
+    /// <remarks>
+    /// Version 5 only adds data the provider does not use. Every server answers in the version requested.
+    /// </remarks>
     public const uint MAX_PROTOCOL_VERSION = 4;
 
     /// <summary>
-    /// The size of the data of an UpdateLeds packet in front of the colors: the size field itself and the number of colors.
+    /// The size of the data of an UpdateLeds packet in front of the colors.
     /// </summary>
+    /// <remarks>
+    /// That is the size field itself and the number of colors.
+    /// </remarks>
     public const int UPDATE_LEDS_PREFIX_SIZE = sizeof(uint) + sizeof(ushort);
 
     public const int MAX_PACKET_SIZE = 64 * 1024 * 1024;
@@ -121,8 +127,11 @@ internal static class OpenRGBProtocol
     }
 
     /// <summary>
-    /// Creates the data of an UpdateMode packet, which sets the mode as it was reported by the server.
+    /// Creates the data of an UpdateMode packet.
     /// </summary>
+    /// <remarks>
+    /// It sets the mode as it was reported by the server.
+    /// </remarks>
     /// <param name="modeIndex">The index of the mode.</param>
     /// <param name="modeData">The data of the mode as it was reported in the controller data.</param>
     /// <returns>The data.</returns>
@@ -136,8 +145,11 @@ internal static class OpenRGBProtocol
     }
 
     /// <summary>
-    /// Creates a complete UpdateLeds packet with all LEDs black. The device index is set before it is sent.
+    /// Creates a complete UpdateLeds packet with all LEDs black.
     /// </summary>
+    /// <remarks>
+    /// The device index is set before it is sent.
+    /// </remarks>
     /// <param name="ledCount">The number of LEDs of the controller.</param>
     /// <returns>The packet.</returns>
     public static byte[] CreateUpdateLedsPacket(int ledCount)

@@ -34,7 +34,7 @@ public sealed class MysticLightException : Exception
     /// <param name="errorCode">The raw error code provided by the SDK.</param>
     /// <param name="description">The text-description of the error.</param>
     public MysticLightException(int errorCode, string description)
-        : this(errorCode, description, "The MSI SDK returned an error.")
+        : this(errorCode, description, "The MSI-SDK returned an error.")
     { }
 
     /// <summary>

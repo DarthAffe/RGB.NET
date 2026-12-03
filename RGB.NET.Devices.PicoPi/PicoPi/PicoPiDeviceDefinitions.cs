@@ -4,8 +4,11 @@ using RGB.NET.HID;
 namespace RGB.NET.Devices.PicoPi;
 
 /// <summary>
-/// Contains the HID-definitions for PicoPi-devices. They carry no provider data, the firmware tells everything else.
+/// Contains the HID-definitions for PicoPi-devices.
 /// </summary>
+/// <remarks>
+/// They carry no provider data, the firmware tells everything else.
+/// </remarks>
 public static class PicoPiDeviceDefinitions
 {
     #region Constants

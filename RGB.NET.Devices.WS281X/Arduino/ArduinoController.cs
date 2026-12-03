@@ -151,8 +151,11 @@ internal sealed class ArduinoController : WS281XController
     internal override void ConfigureLoop(DeviceUpdateLoop loop) => loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
 
     /// <summary>
-    /// Posts the colors of a channel. They are shown and checked when the pass is completed.
+    /// Posts the colors of a channel.
     /// </summary>
+    /// <remarks>
+    /// They are shown and checked when the pass is completed.
+    /// </remarks>
     /// <param name="frame">The SET of all LEDs of the channel.</param>
     /// <returns><see cref="UpdateResult.Ok"/> if they were sent; otherwise <see cref="UpdateResult.DeviceGone"/>.</returns>
     internal UpdateResult SendColors(byte[] frame) => Post(frame, true);

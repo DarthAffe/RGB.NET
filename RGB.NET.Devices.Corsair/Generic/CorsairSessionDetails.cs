@@ -5,7 +5,7 @@ using RGB.NET.Devices.Corsair.Native;
 namespace RGB.NET.Devices.Corsair;
 
 /// <summary>
-/// Represents version information for the iCUE SDK.
+/// Represents version information for the iCUE-SDK.
 /// </summary>
 public sealed class CorsairSessionDetails
 {

@@ -14,13 +14,19 @@ internal class ProxyDevice
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the handle of the device. It is unique while the proxy runs and never used again.
+    /// Gets or sets the handle of the device.
     /// </summary>
+    /// <remarks>
+    /// It is unique while the proxy runs and never used again.
+    /// </remarks>
     public int Device { get; set; }
 
     /// <summary>
-    /// Gets or sets the Windows device interface id. It stays the same across restarts of the proxy.
+    /// Gets or sets the Windows device interface id.
     /// </summary>
+    /// <remarks>
+    /// It stays the same across restarts of the proxy.
+    /// </remarks>
     public string Id { get; set; } = "";
 
     /// <summary>
@@ -105,9 +111,10 @@ internal class ProxyDevice
 
 /// <inheritdoc />
 /// <summary>
-/// Represents any message the proxy sends. The fields of the type it has are set, the others keep their defaults.
+/// Represents any message the proxy sends.
 /// </summary>
 /// <remarks>
+/// The fields of the type it has are set, the others keep their defaults.
 /// A 'deviceAdded' carries the fields of the device it describes, so it is a <see cref="ProxyDevice"/> itself.
 /// </remarks>
 internal sealed class ProxyMessage : ProxyDevice

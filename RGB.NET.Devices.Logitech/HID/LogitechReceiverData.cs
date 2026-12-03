@@ -2,8 +2,11 @@
 
 /// <inheritdoc />
 /// <summary>
-/// Represents the data of a Lightspeed receiver that is not defined as a device itself. Only its wireless devices are reported.
+/// Represents the data of a Lightspeed receiver that is not defined as a device itself.
 /// </summary>
+/// <remarks>
+/// Only its wireless devices are reported.
+/// </remarks>
 internal sealed record LogitechReceiverData : LogitechDeviceData
 {
     #region Properties & Fields

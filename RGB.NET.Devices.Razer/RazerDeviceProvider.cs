@@ -16,7 +16,7 @@ namespace RGB.NET.Devices.Razer;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for razer devices.
+/// Represents a device-provider responsible for razer devices.
 /// </summary>
 /// <remarks>
 /// The devices are found through their HID-definitions, see <see cref="RazerDeviceProviderOptions.DeviceDefinitions"/>.
@@ -52,7 +52,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
     /// Initializes a new instance of the <see cref="RazerDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public RazerDeviceProvider(RazerDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("Razer", options ?? new RazerDeviceProviderOptions(), loggerFactory)
     { }
@@ -74,7 +74,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
 
         RazerError error = sdk.Init();
         if ((error != RazerError.Success) && Enum.IsDefined(error)) //HACK DarthAffe 08.02.2018: The x86-SDK seems to have a problem here ...
-            throw new RazerException(error, "Failed to initialize the Razer SDK.");
+            throw new RazerException(error, "Failed to initialize the Razer-SDK.");
 
         _sdk = sdk;
         return ValueTask.CompletedTask;
@@ -137,7 +137,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(RazerDeviceDescriptor descriptor)
     {
-        _RazerSDK sdk = _sdk ?? throw new InvalidOperationException("The Razer SDK is not initialized.");
+        _RazerSDK sdk = _sdk ?? throw new InvalidOperationException("The Razer-SDK is not initialized.");
         RazerUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor.Endpoint);
         string deviceName = GetDeviceName(descriptor);
 
@@ -149,7 +149,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
             RazerEndpointType.Mousepad => new RazerMousepadRGBDevice(descriptor, deviceName, queue),
             RazerEndpointType.Keypad => new RazerKeypadRGBDevice(descriptor, deviceName, queue),
             RazerEndpointType.ChromaLink => new RazerChromaLinkRGBDevice(descriptor, deviceName, queue),
-            _ => throw new RGBDeviceException($"The Razer SDK does not support the endpoint '{descriptor.Endpoint}'.")
+            _ => throw new RGBDeviceException($"The Razer-SDK does not support the endpoint '{descriptor.Endpoint}'.")
         };
     }
 

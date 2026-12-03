@@ -15,16 +15,20 @@ public sealed class WledDeviceProviderOptions : RGBDeviceProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the devices the provider loads. WLED-devices are not discovered, every device needs a definition.
+    /// Gets or sets the devices the provider loads.
     /// </summary>
     /// <remarks>
+    /// WLED-devices are not discovered, every device needs a definition.
     /// The devices are checked every <see cref="DeviceWatchOptions.PollInterval"/>, so devices that are switched off or on are found again.
     /// </remarks>
     public List<WledDeviceDefinition> DeviceDefinitions { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets the time a device may take to answer a request. A device that does not answer in time counts as unreachable.
+    /// Gets or sets the time a device may take to answer a request.
     /// </summary>
+    /// <remarks>
+    /// A device that does not answer in time counts as unreachable.
+    /// </remarks>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
     #endregion

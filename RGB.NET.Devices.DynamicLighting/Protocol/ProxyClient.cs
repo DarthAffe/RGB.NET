@@ -8,8 +8,11 @@ using System.Threading.Tasks;
 namespace RGB.NET.Devices.DynamicLighting;
 
 /// <summary>
-/// Receives what the proxy reports without being asked. Called on the reading thread, so it must not block.
+/// Receives what the proxy reports without being asked.
 /// </summary>
+/// <remarks>
+/// Called on the reading thread. It must not block.
+/// </remarks>
 internal interface IProxyClientHandler
 {
     void OnDeviceAdded(ProxyClient client, ProxyDevice device);
@@ -22,8 +25,11 @@ internal interface IProxyClientHandler
     void OnDeviceChanged(ProxyClient client, ProxyDevice device);
 
     /// <summary>
-    /// Called for errors that answer no request, like a failed 'colors'.
+    /// Called for errors that answer no request.
     /// </summary>
+    /// <remarks>
+    /// A failed 'colors' is such an error.
+    /// </remarks>
     void OnError(ProxyClient client, ProxyMessage error);
 
     /// <summary>
@@ -149,8 +155,11 @@ internal sealed class ProxyClient : IAsyncDisposable
     }
 
     /// <summary>
-    /// Claims the specified device for this session. The proxy answers once Windows handed the device over, which can take seconds.
+    /// Claims the specified device for this session.
     /// </summary>
+    /// <remarks>
+    /// The proxy answers once Windows handed the device over. That can take seconds.
+    /// </remarks>
     /// <param name="device">The handle of the device.</param>
     /// <param name="cancellationToken">The token to cancel the request. Once it is sent, canceling it closes the connection.</param>
     /// <exception cref="DynamicLightingProxyException">The device is unknown or another client claimed it.</exception>
@@ -161,8 +170,11 @@ internal sealed class ProxyClient : IAsyncDisposable
     }
 
     /// <summary>
-    /// Releases the specified device, so Windows or other clients can use it. A device that is gone or is not claimed is fine.
+    /// Releases the specified device for Windows and other clients.
     /// </summary>
+    /// <remarks>
+    /// A device that is gone or is not claimed is fine.
+    /// </remarks>
     /// <param name="device">The handle of the device.</param>
     /// <param name="cancellationToken">The token to cancel the request. Once it is sent, canceling it closes the connection.</param>
     public async Task ReleaseAsync(int device, CancellationToken cancellationToken)
@@ -210,8 +222,11 @@ internal sealed class ProxyClient : IAsyncDisposable
     }
 
     /// <summary>
-    /// Sends a complete line, like the 'colors' written by <see cref="ProxyProtocol.WriteColors"/>. It does not allocate.
+    /// Sends a complete line.
     /// </summary>
+    /// <remarks>
+    /// It is used for the 'colors' written by <see cref="ProxyProtocol.WriteColors"/>. It does not allocate.
+    /// </remarks>
     /// <param name="line">The line including its line end.</param>
     /// <exception cref="IOException">The connection is closed or the write failed.</exception>
     public void Send(ReadOnlySpan<byte> line)

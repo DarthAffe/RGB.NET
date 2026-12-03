@@ -8,7 +8,7 @@ using System.Runtime.InteropServices.Marshalling;
 namespace RGB.NET.Devices.Asus.Native;
 
 /// <summary>
-/// Aura SDK: the lights of a device.
+/// Aura-SDK: the lights of a device.
 /// </summary>
 [GeneratedComInterface]
 [Guid("003065BC-B562-454E-ADCB-A9B70042D486")]

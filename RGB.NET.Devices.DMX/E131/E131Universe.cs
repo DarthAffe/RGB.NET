@@ -7,9 +7,12 @@ using System.Threading;
 namespace RGB.NET.Devices.DMX.E131;
 
 /// <summary>
-/// Represents a universe of an E1.31-receiver. The devices of a universe write their channels into its packet, which is sent once per update pass.
-/// It outlives the devices, so a rebound device writes into the current packet.
+/// Represents a universe of an E1.31-receiver.
 /// </summary>
+/// <remarks>
+/// The devices of a universe write their channels into its packet, which is sent once per update pass.
+/// It outlives the devices. A rebound device writes into the current packet.
+/// </remarks>
 [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The socket is closed in Disconnect, which the provider calls when its session ends.")]
 internal sealed class E131Universe
 {
@@ -33,8 +36,11 @@ internal sealed class E131Universe
     private bool _isTerminated;
 
     /// <summary>
-    /// Gets the index of the universe, it is also the group of its update loop.
+    /// Gets the index of the universe.
     /// </summary>
+    /// <remarks>
+    /// It is also the group of its update-loop.
+    /// </remarks>
     internal int Index { get; }
 
     /// <summary>
@@ -51,7 +57,7 @@ internal sealed class E131Universe
     /// Gets the channels of the packet.
     /// </summary>
     /// <remarks>
-    /// Only the queues of the universe write them, on the update loop of the universe. The devices do not share channels.
+    /// Only the queues of the universe write them, on the update-loop of the universe. The devices do not share channels.
     /// </remarks>
     internal Span<byte> Channels => _packet.AsSpan(E131Packet.CHANNELS_OFFSET, E131Packet.CHANNEL_COUNT);
 
@@ -62,7 +68,7 @@ internal sealed class E131Universe
     /// <summary>
     /// Initializes a new instance of the <see cref="E131Universe"/> class.
     /// </summary>
-    /// <param name="index">The index of the universe, it is also the group of its update loop.</param>
+    /// <param name="index">The index of the universe, it is also the group of its update-loop.</param>
     /// <param name="hostname">The host name or IP address of the receiver.</param>
     /// <param name="port">The port of the receiver.</param>
     /// <param name="packet">The packet of the universe, see <see cref="E131Packet.Create"/>.</param>
@@ -100,8 +106,11 @@ internal sealed class E131Universe
     }
 
     /// <summary>
-    /// Sends the packet. Nothing is sent before the receiver has an endpoint or after the universe was terminated.
+    /// Sends the packet.
     /// </summary>
+    /// <remarks>
+    /// Nothing is sent before the receiver has an endpoint or after the universe was terminated.
+    /// </remarks>
     internal void Send()
     {
         lock (_lock)
@@ -148,8 +157,11 @@ internal sealed class E131Universe
     }
 
     /// <summary>
-    /// Terminates the universe and closes the socket. It is sent again once it got a new endpoint.
+    /// Terminates the universe and closes the socket.
     /// </summary>
+    /// <remarks>
+    /// It is sent again once it got a new endpoint.
+    /// </remarks>
     internal void Disconnect()
     {
         lock (_lock)

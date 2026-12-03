@@ -45,7 +45,7 @@ internal unsafe struct _SafeArray
     {
         if (array == null) return [];
         if ((array->cDims != 1) || ((array->fFeatures & FADF_BSTR) == 0))
-            throw new InvalidOperationException("The MSI SDK returned an array that does not contain strings.");
+            throw new InvalidOperationException("The MSI-SDK returned an array that does not contain strings.");
 
         int count = (int)array->rgsabound.cElements;
         nint* items = (nint*)array->pvData;

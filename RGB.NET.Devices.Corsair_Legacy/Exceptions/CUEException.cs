@@ -28,7 +28,7 @@ public sealed class CUEException : Exception
     /// </summary>
     /// <param name="error">The <see cref="CorsairError" /> provided by CUE, which leads to this exception.</param>
     public CUEException(CorsairError error)
-        : this(error, "The CUE SDK returned an error.")
+        : this(error, "The CUE-SDK returned an error.")
     { }
 
     /// <summary>

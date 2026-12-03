@@ -7,7 +7,7 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Devices.Corsair.Native;
 
 /// <summary>
-/// Represents the functions of a loaded iCUE SDK.
+/// Represents the functions of a loaded iCUE-SDK.
 /// </summary>
 internal sealed unsafe class _CUESDK
 {

@@ -20,8 +20,11 @@ public sealed record RazerDeviceDescriptor : DeviceDescriptor
     public RazerEndpointType Endpoint { get; }
 
     /// <summary>
-    /// Gets the mapping of the leds to the matrix locations of the device. It is only used by keyboards and mice.
+    /// Gets the mapping of the LEDs to the matrix locations of the device.
     /// </summary>
+    /// <remarks>
+    /// It is only used by keyboards and mice.
+    /// </remarks>
     public LedMapping<int> LedMapping { get; }
 
     #endregion
@@ -43,8 +46,11 @@ public sealed record RazerDeviceDescriptor : DeviceDescriptor
     #region Methods
 
     /// <summary>
-    /// Gets the hardware key of the devices using the specified endpoint. Laptop keyboards share the keyboard endpoint.
+    /// Gets the hardware key of the devices using the specified endpoint.
     /// </summary>
+    /// <remarks>
+    /// Laptop keyboards share the keyboard endpoint.
+    /// </remarks>
     /// <param name="endpoint">The endpoint.</param>
     /// <returns>The hardware key.</returns>
     internal static string GetHardwareKey(RazerEndpointType endpoint)

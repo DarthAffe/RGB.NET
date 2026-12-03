@@ -8,14 +8,20 @@ namespace RGB.NET.Devices.Novation;
 internal interface IMidiOutputPorts
 {
     /// <summary>
-    /// Gets the names of the output ports. The index of a name is the index of the port.
+    /// Gets the names of the output ports.
     /// </summary>
+    /// <remarks>
+    /// The index of a name is the index of the port.
+    /// </remarks>
     /// <returns>The names of the ports.</returns>
     ImmutableArray<string> GetNames();
 
     /// <summary>
-    /// Gets the path of the device interface the specified port belongs to. Ports of the same device can share it.
+    /// Gets the path of the device interface the specified port belongs to.
     /// </summary>
+    /// <remarks>
+    /// Ports of the same device can share it.
+    /// </remarks>
     /// <param name="index">The index of the port.</param>
     /// <returns>The path, <c>null</c> if the driver does not report it.</returns>
     string? GetInterfacePath(int index);

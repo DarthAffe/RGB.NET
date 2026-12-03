@@ -36,7 +36,7 @@ internal sealed class WootingGrpcUpdateQueue : UpdateQueue<int>
     internal ulong ServiceId => _binding.ServiceId;
 
     /// <summary>
-    /// Gets a value indicating whether the device is bound in the current session of the provider.
+    /// Gets a bool indicating whether the device is bound in the current session of the provider.
     /// </summary>
     internal bool IsBound => _binding.Session == _provider.Session;
 

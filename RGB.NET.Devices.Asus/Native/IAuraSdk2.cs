@@ -8,7 +8,7 @@ using System.Runtime.InteropServices.Marshalling;
 namespace RGB.NET.Devices.Asus.Native;
 
 /// <summary>
-/// Aura SDK: the SDK that can hand the control back to Aura.
+/// Aura-SDK: the SDK that can hand the control back to Aura.
 /// </summary>
 [GeneratedComInterface]
 [Guid("EE69DBAE-33FF-4E45-B378-01797A59852D")]

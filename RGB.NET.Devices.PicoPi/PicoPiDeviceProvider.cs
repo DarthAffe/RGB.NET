@@ -15,11 +15,11 @@ namespace RGB.NET.Devices.PicoPi;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for PicoPi-devices.
+/// Represents a device-provider responsible for PicoPi-devices.
 /// </summary>
 /// <remarks>
 /// The devices are found through their HID-definitions, see <see cref="PicoPiDeviceProviderOptions.DeviceDefinitions"/>.
-/// Every channel with leds is its own device. The channels of a Pico share an update loop, every Pico has its own.
+/// Every channel with leds is its own device. The channels of a Pico share an update-loop, every Pico has its own.
 /// A Pico running firmware v1 is reported once and skipped, it has to be flashed with firmware v2.
 /// </remarks>
 // ReSharper disable once InconsistentNaming
@@ -40,7 +40,7 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
     /// Initializes a new instance of the <see cref="PicoPiDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public PicoPiDeviceProvider(PicoPiDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("PicoPi", options ?? new PicoPiDeviceProviderOptions(), loggerFactory)
     { }

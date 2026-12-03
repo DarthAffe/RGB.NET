@@ -16,7 +16,7 @@ namespace RGB.NET.Devices.Wooting;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for Wooting devices, using the Wooting RGB gRPC-service.
+/// Represents a device-provider responsible for Wooting devices, using the Wooting RGB gRPC-service.
 /// </summary>
 /// <remarks>
 /// The service has no device events, so the devices are polled. A service that cannot be reached ends the session, which is connected again.
@@ -37,8 +37,11 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
     public override bool SupportsControlHandoff => true;
 
     /// <summary>
-    /// Gets the number of the current session. The ids of the devices are only valid in the session they were reported in.
+    /// Gets the number of the current session.
     /// </summary>
+    /// <remarks>
+    /// The ids of the devices are only valid in the session they were reported in.
+    /// </remarks>
     internal int Session => _session;
 
     /// <summary>
@@ -55,7 +58,7 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
     /// Initializes a new instance of the <see cref="WootingGrpcDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public WootingGrpcDeviceProvider(WootingGrpcDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("WootingGrpc", options ?? new WootingGrpcDeviceProviderOptions(), loggerFactory)
     { }
@@ -191,8 +194,12 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
     }
 
     /// <summary>
-    /// Gives the control over the specified device back to the service, unless it is already released. Called by the queue of the device when it is disposed.
+    /// Gives the control over the specified device back to the service.
     /// </summary>
+    /// <remarks>
+    /// Does nothing if the control is already released.
+    /// Called by the queue of the device when it is disposed.
+    /// </remarks>
     /// <param name="serviceId">The id the service uses for the device.</param>
     internal void ReturnControl(ulong serviceId)
     {

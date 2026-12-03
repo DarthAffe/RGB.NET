@@ -4,7 +4,7 @@ using RGB.NET.Devices.Asus.Native;
 namespace RGB.NET.Devices.Asus;
 
 /// <summary>
-/// Represents a device as the ASUS SDK reports it.
+/// Represents a device as the ASUS-SDK reports it.
 /// </summary>
 /// <param name="Name">The name as reported by the SDK.</param>
 /// <param name="Type">The type of the device.</param>
@@ -49,7 +49,7 @@ internal sealed record AsusSdkDevice(string Name, AsusDeviceType Type, int Light
     }
 
     /// <summary>
-    /// Gets a value indicating whether devices of the specified type address their LEDs by key codes instead of their lights.
+    /// Gets a bool indicating whether devices of the specified type address their LEDs by key codes instead of their lights.
     /// </summary>
     /// <param name="type">The type reported by the SDK.</param>
     /// <returns><c>true</c> if the LEDs are keys; otherwise, <c>false</c>.</returns>

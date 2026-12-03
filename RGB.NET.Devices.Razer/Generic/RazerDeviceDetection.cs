@@ -12,8 +12,11 @@ internal static class RazerDeviceDetection
     #region Methods
 
     /// <summary>
-    /// Creates the definition of a device from the kind its LampArray reports. Kinds without a matching endpoint are left to the product id.
+    /// Creates the definition of a device from the kind its LampArray reports.
     /// </summary>
+    /// <remarks>
+    /// Kinds without a matching endpoint are left to the product id.
+    /// </remarks>
     internal static HidDeviceDefinition<RazerDeviceData>? FromLampArray(HidUnknownDevice device, HidLampArrayAttributes attributes)
         => attributes.Kind switch
         {
@@ -34,8 +37,11 @@ internal static class RazerDeviceDetection
     }
 
     /// <summary>
-    /// Gets the endpoint of the range the specified product id is in. Keypads, speakers and docks do not follow the ranges, the known ones are defined.
+    /// Gets the endpoint of the range the specified product id is in.
     /// </summary>
+    /// <remarks>
+    /// Keypads, speakers and docks do not follow the ranges. The known ones are defined.
+    /// </remarks>
     /// <param name="productId">The product id.</param>
     /// <returns>The endpoint, <see cref="RazerEndpointType.None"/> if the id is not in a known range.</returns>
     internal static RazerEndpointType GetEndpoint(int productId)

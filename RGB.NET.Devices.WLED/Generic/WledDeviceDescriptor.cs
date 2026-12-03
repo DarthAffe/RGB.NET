@@ -36,8 +36,11 @@ public sealed record WledDeviceDescriptor : DeviceDescriptor
     public string Address { get; }
 
     /// <summary>
-    /// Gets the MAC address of the device as 12 lowercase hex digits, <c>null</c> if the device did not report one.
+    /// Gets the MAC address of the device as 12 lowercase hex digits.
     /// </summary>
+    /// <remarks>
+    /// <c>null</c> if the device did not report one.
+    /// </remarks>
     public string? MacAddress { get; }
 
     /// <summary>
@@ -46,8 +49,11 @@ public sealed record WledDeviceDescriptor : DeviceDescriptor
     public int LedCount { get; }
 
     /// <summary>
-    /// Gets the number of LEDs the device reported. It is higher than <see cref="LedCount"/> if the device has more than <see cref="MAX_LEDS"/>.
+    /// Gets the number of LEDs the device reported.
     /// </summary>
+    /// <remarks>
+    /// It is higher than <see cref="LedCount"/> if the device has more than <see cref="MAX_LEDS"/>.
+    /// </remarks>
     internal int ReportedLedCount { get; }
 
     /// <summary>

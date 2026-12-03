@@ -37,8 +37,11 @@ internal abstract class FirmwareTransport : IDisposable
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a transport carrying the frames as they are, like a serial port or a bulk endpoint.
+/// Represents a transport carrying the frames as they are.
 /// </summary>
+/// <remarks>
+/// It is used for serial ports and bulk endpoints.
+/// </remarks>
 internal sealed class StreamFirmwareTransport : FirmwareTransport
 {
     #region Properties & Fields

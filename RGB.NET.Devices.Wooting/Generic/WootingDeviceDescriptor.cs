@@ -29,8 +29,11 @@ public abstract record WootingDeviceDescriptor : DeviceDescriptor
     public WootingLayoutType PhysicalLayout { get; }
 
     /// <summary>
-    /// Gets the positions of the LEDs in the color matrix, <c>null</c> if the type of the device is not supported.
+    /// Gets the positions of the LEDs in the color matrix.
     /// </summary>
+    /// <remarks>
+    /// <c>null</c> if the type of the device is not supported.
+    /// </remarks>
     internal LedMapping<(int row, int column)>? LedMapping { get; }
 
     #endregion
@@ -60,16 +63,22 @@ public abstract record WootingDeviceDescriptor : DeviceDescriptor
     #region Methods
 
     /// <summary>
-    /// Gets the type of the specified Wooting-device. Unknown types are treated as keyboards, so they are reported as unsupported when they are created.
+    /// Gets the type of the specified Wooting-device.
     /// </summary>
+    /// <remarks>
+    /// Unknown types are treated as keyboards. They are reported as unsupported when they are created.
+    /// </remarks>
     /// <param name="wootingDeviceType">The type of the device as reported by Wooting.</param>
     /// <returns>The type.</returns>
     internal static RGBDeviceType GetDeviceType(WootingDeviceType wootingDeviceType)
         => wootingDeviceType == WootingDeviceType.Keypad3Keys ? RGBDeviceType.Keypad : RGBDeviceType.Keyboard;
 
     /// <summary>
-    /// Gets the model without the "Wooting" every model starts with. It is used for the name of the device.
+    /// Gets the model without the "Wooting" every model starts with.
     /// </summary>
+    /// <remarks>
+    /// It is used for the name of the device.
+    /// </remarks>
     /// <returns>The short model.</returns>
     internal string GetShortModel()
     {

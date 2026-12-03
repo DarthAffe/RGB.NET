@@ -15,9 +15,10 @@ namespace RGB.NET.Devices.Debug;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider simulating devices built from layouts. It is meant for tests and as the template of new providers.
+/// Represents a device-provider simulating devices built from layouts.
 /// </summary>
 /// <remarks>
+/// It is meant for tests and as the template of new providers.
 /// Simulated devices go through the watcher like real hardware, so arriving, departing and returning devices are reconciled the same way.
 /// Every write to a device is recorded and can be made to fail.
 /// </remarks>
@@ -42,7 +43,7 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     /// Initializes a new instance of the <see cref="DebugDeviceProvider"/> class.
     /// </summary>
     /// <param name="options">The options of the provider.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public DebugDeviceProvider(DebugProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("Debug", options ?? new DebugProviderOptions(), loggerFactory)
     { }
@@ -52,9 +53,10 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     #region Methods
 
     /// <summary>
-    /// Simulates a device being plugged in. Devices simulated before the start are found by the first enumeration.
+    /// Simulates a device being plugged in.
     /// </summary>
     /// <remarks>
+    /// Devices simulated before the start are found by the first enumeration.
     /// If a device with this key is known and the layout has other LEDs, the device is replaced; otherwise the known device is reused.
     /// </remarks>
     /// <param name="layout">The layout the device is built from.</param>
@@ -78,8 +80,11 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     }
 
     /// <summary>
-    /// Simulates a device being unplugged. Unknown devices are ignored.
+    /// Simulates a device being unplugged.
     /// </summary>
+    /// <remarks>
+    /// Unknown devices are ignored.
+    /// </remarks>
     /// <param name="id">The id of the device.</param>
     public void SimulateDepart(DeviceId id)
     {
@@ -94,9 +99,12 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     }
 
     /// <summary>
-    /// Simulates losing the session to the SDK. All devices are disconnected and connecting fails until <see cref="SimulateSessionRestored"/> is called.
-    /// If it is called before the start, the provider starts as unavailable.
+    /// Simulates losing the session to the SDK.
     /// </summary>
+    /// <remarks>
+    /// All devices are disconnected and connecting fails until <see cref="SimulateSessionRestored"/> is called.
+    /// If it is called before the start, the provider starts as unavailable.
+    /// </remarks>
     public void SimulateSessionLost()
     {
         lock (_lock)
@@ -106,8 +114,11 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     }
 
     /// <summary>
-    /// Makes the simulated session available again. The provider connects with its next retry, see <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
+    /// Makes the simulated session available again.
     /// </summary>
+    /// <remarks>
+    /// The provider connects with its next retry, see <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
+    /// </remarks>
     public void SimulateSessionRestored()
     {
         lock (_lock)
@@ -115,8 +126,11 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     }
 
     /// <summary>
-    /// Lets the next writes to the specified device fail. It also applies to a device that arrives later with this id.
+    /// Lets the next writes to the specified device fail.
     /// </summary>
+    /// <remarks>
+    /// It also applies to a device that arrives later with this id.
+    /// </remarks>
     /// <param name="id">The id of the device.</param>
     /// <param name="count">The number of writes that fail. 0 ends the failures.</param>
     /// <param name="result">The result of the failed writes.</param>
@@ -130,8 +144,11 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     }
 
     /// <summary>
-    /// Gets the LEDs written to the specified device in the order they were written. Failed writes are not recorded.
+    /// Gets the LEDs written to the specified device in the order they were written.
     /// </summary>
+    /// <remarks>
+    /// Failed writes are not recorded.
+    /// </remarks>
     /// <param name="id">The id of the device.</param>
     /// <returns>The written LEDs. Empty if nothing was written or <see cref="DebugProviderOptions.RecordWrites"/> is off.</returns>
     public ImmutableArray<RecordedWrite> GetWrites(DeviceId id)
@@ -145,8 +162,11 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     }
 
     /// <summary>
-    /// Removes the recorded writes of all devices. The next write has the number 1 again.
+    /// Removes the recorded writes of all devices.
     /// </summary>
+    /// <remarks>
+    /// The next write has the number 1 again.
+    /// </remarks>
     public void ClearWrites()
     {
         DebugDeviceState[] states;

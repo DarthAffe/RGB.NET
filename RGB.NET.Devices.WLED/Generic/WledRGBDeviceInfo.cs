@@ -28,8 +28,11 @@ public sealed class WledRGBDeviceInfo : IRGBDeviceInfo
     public string Address { get; }
 
     /// <summary>
-    /// Gets the MAC address of the device as 12 lowercase hex digits, <c>null</c> if the device did not report one.
+    /// Gets the MAC address of the device as 12 lowercase hex digits.
     /// </summary>
+    /// <remarks>
+    /// <c>null</c> if the device did not report one.
+    /// </remarks>
     public string? MacAddress { get; }
 
     #endregion

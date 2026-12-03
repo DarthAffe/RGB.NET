@@ -27,8 +27,11 @@ public sealed record DynamicLightingDeviceDescriptor : DeviceDescriptor
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the handle of the device in the session of the proxy it was found in. A replugged device gets a new one.
+    /// Gets the handle of the device in the session of the proxy it was found in.
     /// </summary>
+    /// <remarks>
+    /// A replugged device gets a new one.
+    /// </remarks>
     public int Handle { get; }
 
     /// <summary>

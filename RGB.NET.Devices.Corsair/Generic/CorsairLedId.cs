@@ -4,8 +4,11 @@ using System.Runtime.InteropServices;
 namespace RGB.NET.Devices.Corsair;
 
 /// <summary>
-/// Represents the id the iCUE SDK uses to address a LED (CorsairLedLuid). It consists of the <see cref="CorsairLedGroup"/> and the index inside the group.
+/// Represents the id the iCUE-SDK uses to address a LED (CorsairLedLuid).
 /// </summary>
+/// <remarks>
+/// It consists of the <see cref="CorsairLedGroup"/> and the index inside the group.
+/// </remarks>
 [StructLayout(LayoutKind.Sequential)]
 public readonly struct CorsairLedId : IComparable<CorsairLedId>, IEquatable<CorsairLedId>
 {

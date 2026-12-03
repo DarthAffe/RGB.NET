@@ -6,9 +6,12 @@ using RGB.NET.Devices.Corsair.Native;
 namespace RGB.NET.Devices.Corsair;
 
 /// <summary>
-/// Represents the control over the iCUE devices. Devices connected to a channel share the control with their controller,
-/// so it is requested for the first device of an iCUE device and released after the last one is gone.
+/// Represents the control over the iCUE devices.
 /// </summary>
+/// <remarks>
+/// Devices connected to a channel share the control with their controller.
+/// It is requested for the first device of an iCUE device and released after the last one is gone.
+/// </remarks>
 internal sealed class CorsairControl
 {
     #region Properties & Fields
@@ -41,8 +44,11 @@ internal sealed class CorsairControl
     #region Methods
 
     /// <summary>
-    /// Starts a new session. Nothing is controlled in it yet.
+    /// Starts a new session.
     /// </summary>
+    /// <remarks>
+    /// Nothing is controlled in it yet.
+    /// </remarks>
     /// <param name="sdk">The connected SDK.</param>
     internal void Connect(_CUESDK sdk)
     {
@@ -54,8 +60,11 @@ internal sealed class CorsairControl
     }
 
     /// <summary>
-    /// Ends the session. The SDK releases the control with it.
+    /// Ends the session.
     /// </summary>
+    /// <remarks>
+    /// The SDK releases the control with it.
+    /// </remarks>
     internal void Disconnect()
     {
         lock (_lock)
@@ -80,8 +89,11 @@ internal sealed class CorsairControl
     }
 
     /// <summary>
-    /// Requests the control over the specified iCUE device again if it is not controlled in this session, for example after a device was rebound.
+    /// Requests the control over the specified iCUE device again if it is not controlled in this session.
     /// </summary>
+    /// <remarks>
+    /// Used after a device was rebound.
+    /// </remarks>
     /// <param name="sdkDeviceId">The SDK id of the iCUE device.</param>
     /// <exception cref="CUEException">The control could not be requested.</exception>
     internal void Refresh(string sdkDeviceId)
@@ -91,8 +103,11 @@ internal sealed class CorsairControl
     }
 
     /// <summary>
-    /// Marks the specified iCUE device as not controlled, for example after the SDK reported that the control is lost. It is requested again with the next <see cref="Refresh"/>.
+    /// Marks the specified iCUE device as not controlled.
     /// </summary>
+    /// <remarks>
+    /// Used after the SDK reported that the control is lost. It is requested again with the next <see cref="Refresh"/>.
+    /// </remarks>
     /// <param name="sdkDeviceId">The SDK id of the iCUE device.</param>
     internal void Invalidate(string sdkDeviceId)
     {
@@ -137,8 +152,11 @@ internal sealed class CorsairControl
     }
 
     /// <summary>
-    /// Takes back the control over all used iCUE devices. If that fails the control stays released.
+    /// Takes back the control over all used iCUE devices.
     /// </summary>
+    /// <remarks>
+    /// If that fails the control stays released.
+    /// </remarks>
     /// <exception cref="CUEException">The control could not be requested.</exception>
     internal void ResumeAll()
     {

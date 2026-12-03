@@ -11,7 +11,7 @@ namespace RGB.NET.Devices.CoolerMaster.Native;
 /// Represents the functions of a loaded Cooler Master SDK.
 /// </summary>
 /// <remarks>
-/// The SDK is not documented to be thread-safe, but the watcher and the update loop call it from different threads, so every call is serialized.
+/// The SDK is not documented to be thread-safe, but the watcher and the update-loop call it from different threads, so every call is serialized.
 /// </remarks>
 internal sealed unsafe class _CoolerMasterSDK
 {

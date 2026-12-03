@@ -13,9 +13,10 @@ public sealed class WS281XDeviceProviderOptions : RGBDeviceProviderOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the controllers the provider loads. They are not discovered, every controller needs a definition.
+    /// Gets or sets the controllers the provider loads.
     /// </summary>
     /// <remarks>
+    /// They are not discovered, every controller needs a definition.
     /// Controllers that are not connected are checked when devices are plugged in or out and every <see cref="DeviceWatchOptions.FallbackPollInterval"/>,
     /// so controllers that are plugged in or switched on later are found.
     /// </remarks>
@@ -23,14 +24,19 @@ public sealed class WS281XDeviceProviderOptions : RGBDeviceProviderOptions
 
     /// <summary>
     /// Gets or sets the time a serial controller may take to answer after its port was opened.
-    /// Most Arduinos restart when the port is opened, so it includes the time they need to boot.
-    /// A device that does not answer within it, or keeps sending something else, is not a controller.
     /// </summary>
+    /// <remarks>
+    /// Most Arduinos restart when the port is opened. This includes the time they need to boot.
+    /// A device that does not answer within it, or keeps sending something else, is not a controller.
+    /// </remarks>
     public TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
-    /// Gets or sets the time a controller may take to answer a request. A controller that does not answer in time counts as gone.
+    /// Gets or sets the time a controller may take to answer a request.
     /// </summary>
+    /// <remarks>
+    /// A controller that does not answer in time counts as gone.
+    /// </remarks>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
     #endregion
