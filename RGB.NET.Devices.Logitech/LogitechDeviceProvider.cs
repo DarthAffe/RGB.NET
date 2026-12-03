@@ -92,7 +92,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
     /// <inheritdoc />
     protected override IDeviceWatcher<LogitechDeviceDescriptor> CreateWatcher()
     {
-        // Receivers that aren't defined as a device only report their wireless devices
+        // Receivers that are not defined as a device only report their wireless devices
         IEnumerable<HidDeviceDefinition<LogitechDeviceData>> receivers = Options.ReceiverProductIds
                                                                                 .Where(productId => !Options.DeviceDefinitions.TryGet(LogitechDeviceDefinitions.VENDOR_ID, productId, out _))
                                                                                 .Select(productId => new HidDeviceDefinition<LogitechDeviceData>(LogitechDeviceDefinitions.VENDOR_ID, productId, RGBDeviceType.Unknown,

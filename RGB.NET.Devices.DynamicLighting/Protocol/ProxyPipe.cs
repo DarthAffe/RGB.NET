@@ -132,7 +132,7 @@ internal sealed unsafe class ProxyPipe : IDisposable
         }
     }
 
-    // The pipe name isn't reserved, any process can create it while the proxy doesn't run, the proxy makes its user the owner
+    // The pipe name is not reserved, any process can create it while the proxy does not run, the proxy makes its user the owner
     private static void CheckOwner(SafeFileHandle handle, string pipeName, SecurityIdentifier expected)
     {
         nint owner;

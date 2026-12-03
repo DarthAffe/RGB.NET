@@ -102,7 +102,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
         _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting-SDK is not loaded.");
         ImmutableArray<WootingNativeDeviceDescriptor> descriptors = WootingNativeDeviceDescriptor.Describe(Name, sdk.GetDevices());
 
-        // After a failed write the SDK gives new indexes, the connected devices aren't rebound so they take theirs here
+        // After a failed write the SDK gives new indexes, the connected devices are not rebound so they take theirs here
         foreach (IRGBDevice device in Devices)
             if (device is WootingRGBDevice { DeviceQueue: WootingNativeUpdateQueue queue })
                 foreach (WootingNativeDeviceDescriptor descriptor in descriptors)

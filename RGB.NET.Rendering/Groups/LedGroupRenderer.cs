@@ -150,7 +150,7 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
 
     #endregion
 
-    // FirstSlot is -1 if the slots of the run aren't in order without gaps
+    // FirstSlot is -1 if the slots of the run are not in order without gaps
     private readonly record struct DeviceRun(IRGBDevice Device, LedCollection Leds, int Start, int Count, int FirstSlot);
 
     /// <summary>

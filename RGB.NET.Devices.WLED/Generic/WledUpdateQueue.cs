@@ -31,7 +31,7 @@ internal sealed class WledUpdateQueue : UpdateQueue<int>
     internal const byte TYPE_RGB24 = 0x0B;
     internal const byte DESTINATION_DISPLAY = 1;
 
-    // 1440 bytes of colors fit a UDP packet that isn't fragmented, WLED sends the same
+    // 1440 bytes of colors fit a UDP packet that is not fragmented, WLED sends the same
     internal const int MAX_LEDS_PER_PACKET = 480;
 
     #endregion
@@ -97,7 +97,7 @@ internal sealed class WledUpdateQueue : UpdateQueue<int>
         SocketAddress address = _target.Address;
         foreach (byte[] packet in _packets)
         {
-            // The sequence runs from 1 to 15, 0 means it isn't used
+            // The sequence runs from 1 to 15, 0 means it is not used
             _sequence = (byte)((_sequence % 15) + 1);
             packet[1] = _sequence;
 

@@ -32,7 +32,7 @@ internal sealed partial class DeadlineWaiter : IDisposable
 
     private TimeSpan _timeout = Timeout.InfiniteTimeSpan;
 
-    // 1 while a wake isn't consumed, further wakes skip the event
+    // 1 while a wake is not consumed, further wakes skip the event
     private int _isWakePending;
 
     /// <summary>
@@ -113,7 +113,7 @@ internal sealed partial class DeadlineWaiter : IDisposable
         else
             _wake.WaitOne((int)Math.Min(int.MaxValue, Math.Ceiling(_timeout.TotalMilliseconds)));
 
-        // Full fence, so the following check for work can't miss a wake that skipped the event
+        // Full fence, so the following check for work cannot miss a wake that skipped the event
         Interlocked.Exchange(ref _isWakePending, 0);
     }
 

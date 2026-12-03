@@ -62,7 +62,7 @@ internal sealed class DynamicLightingUpdateQueue : UpdateQueue<int>
             _frame[offset + 2] = color.B8;
         }
 
-        // A device that isn't claimed keeps the colors, claiming it flushes them
+        // A device that is not claimed keeps the colors, claiming it flushes them
         if (_binding.Claim is not { } claim) return UpdateResult.Ok;
 
         int length = ProxyProtocol.WriteColors(_line, claim.Handle, _frame);

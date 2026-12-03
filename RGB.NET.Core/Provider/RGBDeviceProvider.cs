@@ -418,7 +418,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     (Exception? reason, bool hasSnapshot) = await WatchSessionAsync(stopToken).ConfigureAwait(false);
                     if (hasSnapshot)
                     {
-                        // Paused first, so no write uses the SDK while it's disconnected
+                        // Paused first, so no write uses the SDK while it is disconnected
                         SessionLostItem sessionLost = new(reason);
                         if (Post(sessionLost))
                             await sessionLost.Handled.Task.WaitAsync(stopToken).ConfigureAwait(false);
@@ -555,7 +555,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                         if (!Options.Watch.Enabled && (deviceEvent is DeviceEvent<TDescriptor>.Snapshot)) break;
                     }
 
-                    // The watcher won't report anything else until it's asked for a fresh snapshot
+                    // The watcher will not report anything else until it is asked for a fresh snapshot
                     await Task.Delay(Timeout.InfiniteTimeSpan, enumeration.Token).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException) when (enumeration.IsCancellationRequested && !cancellationToken.IsCancellationRequested) { }
@@ -596,7 +596,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     private void RequestSnapshot()
     {
-        // Under the lock, so the watcher can't dispose it in between
+        // Under the lock, so the watcher cannot dispose it in between
         lock (_lock)
             _ = _watchEnumeration?.CancelAsync();
     }
@@ -1250,7 +1250,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
         ProviderEventScope.ThrowIfActive($"The provider '{Name}' cannot be disposed", nameof(DisposeAsync));
 
-        // Runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
+        // Runs on the thread pool, so a captured synchronization context (e.g. a UI thread) cannot deadlock the wait
         Task.Run(async () => await DisposeAsync().ConfigureAwait(false)).GetAwaiter().GetResult();
         GC.SuppressFinalize(this);
     }

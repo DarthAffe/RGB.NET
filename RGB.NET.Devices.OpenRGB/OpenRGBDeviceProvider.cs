@@ -164,7 +164,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
                 }
             }
 
-            // A reply from a connection that was replaced in between doesn't describe the current server
+            // A reply from a connection that was replaced in between does not describe the current server
             if (client != _client) throw new IOException("The connection to the OpenRGB server was replaced while its devices were read.");
 
             foreach (OpenRGBController controller in previous.Values)

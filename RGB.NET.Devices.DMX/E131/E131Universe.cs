@@ -18,7 +18,7 @@ internal sealed class E131Universe
 {
     #region Constants
 
-    // The standard asks for three, so a lost one doesn't leave the receivers waiting for the timeout
+    // The standard asks for three, so a lost one does not leave the receivers waiting for the timeout
     private const int TERMINATION_PACKETS = 3;
 
     #endregion
@@ -139,7 +139,7 @@ internal sealed class E131Universe
                 for (int i = 0; i < TERMINATION_PACKETS; i++)
                     SendPacket();
             }
-            catch (SocketException) { /* The receivers count the source as lost after their timeout anyway */ }
+            catch (SocketException) { /* the receivers count the source as lost after their timeout anyway */ }
             finally
             {
                 _packet[E131Packet.OPTIONS_OFFSET] &= unchecked((byte)~E131Packet.OPTION_STREAM_TERMINATED);

@@ -38,7 +38,7 @@ internal sealed class LogitechPerDeviceUpdateQueue : UpdateQueue<int>
         if (batch.Changed.IsEmpty) return UpdateResult.Ok;
         if (!_sdk.SetTargetDevice(LogitechDeviceCaps.DeviceRGB)) return UpdateResult.SessionLost;
 
-        // Like the keys, a failed write doesn't tell whether the device is gone
+        // Like the keys, a failed write does not tell whether the device is gone
         _sdk.SetLighting(batch.Changed[^1].Color);
 
         return UpdateResult.Ok;

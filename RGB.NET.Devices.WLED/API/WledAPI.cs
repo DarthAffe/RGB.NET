@@ -30,7 +30,7 @@ internal static class WledAPI
     /// <returns><c>false</c> if the version is older than <see cref="DDP_VERSION"/>; otherwise, <c>true</c>.</returns>
     internal static bool SupportsDdp(string? version)
     {
-        // Builds and forks append anything to the version, a version that can't be read is tried
+        // Builds and forks append anything to the version, a version that cannot be read is tried
         if (string.IsNullOrWhiteSpace(version)) return true;
 
         int end = 0;

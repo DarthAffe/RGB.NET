@@ -112,7 +112,7 @@ internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
     {
         lock (_lock)
         {
-            // The port couldn't be opened again after the control was resumed
+            // The port could not be opened again after the control was resumed
             if (_output == null) return UpdateResult.DeviceGone;
 
             foreach (LedUpdate<NovationLedKey> update in batch.Changed)

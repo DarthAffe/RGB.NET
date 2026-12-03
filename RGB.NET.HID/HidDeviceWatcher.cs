@@ -96,7 +96,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         Channel<bool> changed = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
         EventHandler onChanged = (_, _) => changed.Writer.TryWrite(true);
 
-        // Describing usually opens the device, so it's done once per enumeration
+        // Describing usually opens the device, so it is done once per enumeration
         DescribedDevices described = new();
 
         // Subscribed before the enumeration, so nothing changing meanwhile is lost
@@ -109,7 +109,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
             {
                 await changed.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
 
-                // Plugging in a device changes the list multiple times, so wait until it's quiet
+                // Plugging in a device changes the list multiple times, so wait until it is quiet
                 do await Task.Delay(_debounce, _timeProvider, cancellationToken).ConfigureAwait(false);
                 while (changed.Reader.TryRead(out _));
 
@@ -269,7 +269,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
                 string name = device.GetProductName();
                 if (!string.IsNullOrWhiteSpace(name)) return name.Trim();
             }
-            // Some interfaces don't answer, like while the system holds them
+            // Some interfaces do not answer, like while the system holds them
             catch (IOException) { }
         }
 

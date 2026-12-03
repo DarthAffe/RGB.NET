@@ -72,7 +72,7 @@ public static class HidLampArray
             descriptor = device.GetReportDescriptor();
             return true;
         }
-        // Windows rebuilds the descriptor from the parsed data, which fails for some interfaces, and broken descriptors don't parse
+        // Windows rebuilds the descriptor from the parsed data, which fails for some interfaces, and broken descriptors do not parse
         catch (Exception)
         {
             descriptor = null;

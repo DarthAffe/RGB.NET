@@ -76,7 +76,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         {
             _reportedHandles.Clear();
 
-            // A stop ends a released control, after a lost session it's released again before the enumeration
+            // A stop ends a released control, after a lost session it is released again before the enumeration
             _isControlReleased = false;
         }
 
@@ -213,8 +213,8 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         {
             await ClaimAsync(client, binding, queue, handle, generation, stopToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (stopToken.IsCancellationRequested) { /* The provider stops, the devices are removed */ }
-        catch (IOException ex) when (ex is not DynamicLightingProxyException) { /* The closed connection reports the lost session itself */ }
+        catch (OperationCanceledException) when (stopToken.IsCancellationRequested) { /* the provider stops, the devices are removed */ }
+        catch (IOException ex) when (ex is not DynamicLightingProxyException) { /* the closed connection reports the lost session itself */ }
         catch (Exception ex)
         {
             // Connected again once the proxy offers it, like after a resume
@@ -260,7 +260,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
             return;
         }
 
-        // Released while the proxy answered, the release didn't see this claim yet
+        // Released while the proxy answered, the release did not see this claim yet
         await client.ReleaseAsync(handle, CancellationToken.None).ConfigureAwait(false);
     }
 
@@ -378,7 +378,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
         switch (device.Owner)
         {
-            // Another app let go of it, or it's one of ours that was released
+            // Another app let go of it, or it is one of ours that was released
             case null:
                 lock (_lock)
                     _reportedHandles.Remove(device.Device);

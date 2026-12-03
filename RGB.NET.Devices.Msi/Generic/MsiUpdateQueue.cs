@@ -67,7 +67,7 @@ internal sealed class MsiUpdateQueue : UpdateQueue<int>
 
             _MsiSDK.MLAPI_NOT_INITIALIZED => UpdateResult.SessionLost,
 
-            // An unplugged mouse is never read again, so it's retried until it's back
+            // An unplugged mouse is never read again, so it is retried until it is back
             _ => UpdateResult.Retry
         };
 

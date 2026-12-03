@@ -74,7 +74,7 @@ internal static class LightspeedReceiver
                 {
                     return ReadWirelessProductIds(stream);
                 }
-                // G HUB and LGS talk to the receiver as well and can take the answers, so it's asked again
+                // G HUB and LGS talk to the receiver as well and can take the answers, so it is asked again
                 catch (Exception ex) when ((ex is IOException or TimeoutException) && (tries < MAX_TRIES)) { }
             }
         }

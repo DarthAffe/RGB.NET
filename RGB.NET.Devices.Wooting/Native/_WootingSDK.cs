@@ -123,7 +123,7 @@ internal sealed unsafe class _WootingSDK
             ImmutableArray<WootingSdkDevice>.Builder devices = ImmutableArray.CreateBuilder<WootingSdkDevice>(count);
             for (byte i = 0; i < count; i++)
             {
-                // The result isn't used, older SDKs return nothing
+                // The result is not used, older SDKs return nothing
                 _selectDevice(i);
 
                 WootingSdkDevice? device = WootingSdkDevice.From(i, _getDeviceInfo());

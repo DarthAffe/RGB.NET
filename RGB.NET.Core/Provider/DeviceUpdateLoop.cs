@@ -21,7 +21,7 @@ public sealed class DeviceUpdateLoop
 
     private readonly Lock _lock = new();
 
-    // Held for the whole pass (writes and completion), so nothing is released while it's used
+    // Held for the whole pass (writes and completion), so nothing is released while it is used
     private readonly Lock _passLock = new();
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
@@ -337,7 +337,7 @@ public sealed class DeviceUpdateLoop
 
         if (_isStopRequested || !nextDue.HasValue) return null;
 
-        // After the completion, so a slow completion doesn't shorten the interval
+        // After the completion, so a slow completion does not shorten the interval
         long now = _timeProvider.GetTimestamp();
         return nextDue.Value <= now ? TimeSpan.Zero : _timeProvider.GetElapsedTime(now, nextDue.Value);
     }

@@ -87,7 +87,7 @@ public readonly record struct DeviceId
         id = default;
         if (value == null) return false;
 
-        // The provider can't contain the separator
+        // The provider cannot contain the separator
         int separatorIndex = value.IndexOf(SEPARATOR);
         if ((separatorIndex <= 0) || (separatorIndex == (value.Length - 1))) return false;
 

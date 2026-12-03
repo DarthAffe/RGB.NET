@@ -457,7 +457,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         ArgumentNullException.ThrowIfNull(provider);
         ProviderEventScope.ThrowIfActive($"The provider '{provider.Name}' cannot be added", nameof(AddProviderAsync));
 
-        // Runs on the thread pool, so a captured synchronization context (e.g. a UI thread) can't deadlock the wait
+        // Runs on the thread pool, so a captured synchronization context (e.g. a UI thread) cannot deadlock the wait
         return Task.Run(() => AddProviderAsync(provider, configure)).GetAwaiter().GetResult();
     }
 

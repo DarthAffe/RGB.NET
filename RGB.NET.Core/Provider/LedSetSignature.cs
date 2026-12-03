@@ -49,7 +49,7 @@ public readonly record struct LedSetSignature
     /// <returns>The signature of the LEDs.</returns>
     public static LedSetSignature From(params ReadOnlySpan<LedId> ids)
     {
-        // A sum of well mixed values doesn't depend on the order
+        // A sum of well mixed values does not depend on the order
         ulong hash = 0;
         foreach (LedId id in ids)
             hash += Mix((ulong)(uint)id);

@@ -137,7 +137,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
             byte[] reply = await RequestAsync(0, OpenRGBCommand.RequestProtocolVersion, OpenRGBProtocol.CreateUInt32Data(OpenRGBProtocol.MAX_PROTOCOL_VERSION), false, cancellationToken).ConfigureAwait(false);
             return Math.Min(OpenRGBProtocol.ReadUInt32Reply(reply), OpenRGBProtocol.MAX_PROTOCOL_VERSION);
         }
-        // Servers of protocol version 0 don't answer it
+        // Servers of protocol version 0 do not answer it
         catch (TimeoutException)
         {
             return 0;
@@ -179,7 +179,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
             PendingRequest pending = new(command);
             _pending = pending;
 
-            // A close that happened before the request was set up wouldn't fail it
+            // A close that happened before the request was set up would not fail it
             if (Volatile.Read(ref _isClosed) != 0) throw CreateClosedException();
 
             try
@@ -310,14 +310,14 @@ internal sealed class OpenRGBClient : IAsyncDisposable
 
         _readCts.Cancel();
         try { _stream.Dispose(); }
-        catch { /* it's closed anyway */ }
+        catch { /* it is closed anyway */ }
 
         _pending?.Reply.TrySetException(CreateClosedException(reason));
 
         if (!_isDisposing)
         {
             try { _onClosed(this, reason); }
-            catch { /* reporting it is all that's left */ }
+            catch { /* reporting it is all that is left */ }
         }
     }
 

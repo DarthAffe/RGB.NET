@@ -37,7 +37,7 @@ internal sealed class LogitechPerKeyUpdateQueue : UpdateQueue<int>
     {
         if (!_sdk.SetTargetDevice(LogitechDeviceCaps.PerKeyRGB)) return UpdateResult.SessionLost;
 
-        // A failed key doesn't tell whether the device is gone, the mapping contains keys most keyboards don't have
+        // A failed key does not tell whether the device is gone, the mapping contains keys most keyboards do not have
         foreach (LedUpdate<int> update in batch.Changed)
             _sdk.SetLightingForKeyWithKeyName(update.Key, update.Color);
 

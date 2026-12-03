@@ -175,7 +175,7 @@ internal sealed class RGBColorUpdateQueue : MidiUpdateQueue
         long bestMatchDistance = long.MaxValue;
         foreach ((byte pr, byte pg, byte pb, byte velocity) in COLOR_PALETTE)
         {
-            // Redmean distance like ColorExtensions.DistanceTo, the root doesn't change the order
+            // Redmean distance like ColorExtensions.DistanceTo, the root does not change the order
             long rmean = (r + pr) / 2;
             long dr = r - pr;
             long dg = g - pg;

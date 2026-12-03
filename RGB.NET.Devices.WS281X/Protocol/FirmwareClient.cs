@@ -166,7 +166,7 @@ internal sealed class FirmwareClient : IDisposable
         }
         catch
         {
-            // What's still on its way can't be matched to its request anymore
+            // What is still on its way cannot be matched to its request anymore
             _pending.Clear();
             _decoder.Reset();
             throw;

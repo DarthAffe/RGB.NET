@@ -342,7 +342,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
     internal void Commit(bool flush)
     {
-        // Flag first, ConfigureLeds sets it after the slots, so a racing frame can't use up the flush of the new ones
+        // Flag first, ConfigureLeds sets it after the slots, so a racing frame cannot use up the flush of the new ones
         if (Interlocked.Exchange(ref _isFlushRequested, 0) != 0)
             flush = true;
 

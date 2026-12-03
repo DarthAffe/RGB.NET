@@ -112,7 +112,7 @@ public static class ColorBlend
         }
     }
 
-    // NaN isn't opaque, so it still takes the blend
+    // NaN is not opaque, so it still takes the blend
     private static bool IsOpaque(ReadOnlySpan<Color> colors)
     {
         ref float data = ref Unsafe.As<Color, float>(ref MemoryMarshal.GetReference(colors));

@@ -22,7 +22,7 @@ internal sealed class ArduinoController : WS281XController
 {
     #region Constants
 
-    // Most Arduinos restart when the port is opened and miss what's sent while they boot, so the version is asked again
+    // Most Arduinos restart when the port is opened and miss what is sent while they boot, so the version is asked again
     private static readonly TimeSpan HANDSHAKE_INTERVAL = TimeSpan.FromMilliseconds(250);
 
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
@@ -213,7 +213,7 @@ internal sealed class ArduinoController : WS281XController
             {
                 return UpdateResult.Retry;
             }
-            // After a timeout the answers can't be trusted anymore, a new connection starts over
+            // After a timeout the answers cannot be trusted anymore, a new connection starts over
             catch (Exception ex)
             {
                 Lose(ex);

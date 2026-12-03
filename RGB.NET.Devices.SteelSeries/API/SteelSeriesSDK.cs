@@ -261,7 +261,7 @@ internal sealed class SteelSeriesSDK
         }
     }
 
-    // A connect that doesn't get through means SteelSeries GG isn't running, so it loses the session like a refused one instead of timing out like a slow answer
+    // A connect that does not get through means SteelSeries GG is not running, so it loses the session like a refused one instead of timing out like a slow answer
     private static async ValueTask<Stream> ConnectAsync(SocketsHttpConnectionContext context, CancellationToken cancellationToken)
     {
         Socket socket = new(SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };

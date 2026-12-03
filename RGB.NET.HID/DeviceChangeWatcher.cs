@@ -101,7 +101,7 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
             {
                 bool? signal = await WaitForSignalAsync(signals.Reader, cancellationToken).ConfigureAwait(false);
 
-                // Plugging in a device changes the list multiple times, so wait until it's quiet
+                // Plugging in a device changes the list multiple times, so wait until it is quiet
                 if (signal == false)
                     do await Task.Delay(_debounce, _timeProvider, cancellationToken).ConfigureAwait(false);
                     while (signals.Reader.TryRead(out _));

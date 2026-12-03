@@ -9,7 +9,7 @@ internal static class LedMappings
 {
     #region Constants
 
-    // The virtual keys of the media keys don't depend on the layout, the proxy has no usage for them
+    // The virtual keys of the media keys do not depend on the layout, the proxy has no usage for them
     private const int VK_VOLUME_MUTE = 0xAD;
     private const int VK_VOLUME_DOWN = 0xAE;
     private const int VK_VOLUME_UP = 0xAF;

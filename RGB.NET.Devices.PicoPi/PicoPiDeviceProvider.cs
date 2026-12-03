@@ -99,7 +99,7 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
         {
             if (!_boards.TryGetValue(id, out PicoPiBoard? board))
             {
-                // Every Pico gets its own loop, group 0 isn't used
+                // Every Pico gets its own loop, group 0 is not used
                 board = new PicoPiBoard(_boardsByGroup.Count + 1);
                 _boards.Add(id, board);
                 _boardsByGroup.Add(board);

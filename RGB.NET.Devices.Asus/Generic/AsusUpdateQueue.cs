@@ -116,7 +116,7 @@ internal sealed class AsusUpdateQueue : UpdateQueue<AsusLedKey>
             IAuraRgbLightCollection lights = device.get_Lights();
             IAuraSyncKeyboard? keyboard = null;
 
-            // Resolving a light is a call into the SDK, so it's only done once
+            // Resolving a light is a call into the SDK, so it is only done once
             Dictionary<AsusLedKey, IAuraRgbLight> resolved = new(descriptor.Leds.Length);
             foreach ((_, AsusLedKey key) in descriptor.Leds)
             {

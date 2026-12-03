@@ -164,7 +164,7 @@ public sealed record AsusDeviceDescriptor : DeviceDescriptor
                 leds.Add((id, new AsusLedKey(AsusLedType.Key, code)));
         }
 
-        // Notebooks have extra lights (like the ones under wide keys) that aren't keys
+        // Notebooks have extra lights (like the ones under wide keys) that are not keys
         AsusKeyboardExtraMapping? extraMapping = extraMappings.FirstOrDefault(x => x.Regex.IsMatch(model));
         if (extraMapping != null)
             foreach ((LedId id, int lightIndex) in extraMapping.LedMapping)

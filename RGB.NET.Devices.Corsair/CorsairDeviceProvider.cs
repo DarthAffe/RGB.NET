@@ -147,7 +147,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
 
     private void Disconnect(_CUESDK sdk)
     {
-        // The SDK reports the closed session as well, it's no loss
+        // The SDK reports the closed session as well, it is no loss
         _isConnected = false;
 
         _watcher = null;
@@ -254,7 +254,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
 
             return device;
         }
-        // A lost session ends the enumeration, a single broken device doesn't
+        // A lost session ends the enumeration, a single broken device does not
         catch (CUEException ex) when (ex.Error != CorsairError.NotConnected)
         {
             bool isFirstFailure;

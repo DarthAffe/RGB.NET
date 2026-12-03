@@ -335,7 +335,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     }
 
     // Two colors at once, same math as Commit
-    // Vector512 isn't faster here, the memory accesses are the limit
+    // Vector512 is not faster here, the memory accesses are the limit
     private static int Commit256(SlotTable table, ReadOnlySpan<Vector128<float>> next, Span<Vector128<float>> last, float resolution, ref int slot)
     {
         ref float nextData = ref Unsafe.As<Vector128<float>, float>(ref MemoryMarshal.GetReference(next));

@@ -269,7 +269,7 @@ internal sealed class PicoPiConnection
             {
                 return UpdateResult.Retry;
             }
-            // After a timeout the answers can't be trusted anymore, the next pass starts over
+            // After a timeout the answers cannot be trusted anymore, the next pass starts over
             catch (Exception ex) when (ex is IOException or TimeoutException)
             {
                 Close();

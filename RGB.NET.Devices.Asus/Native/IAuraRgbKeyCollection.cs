@@ -14,7 +14,7 @@ namespace RGB.NET.Devices.Asus.Native;
 [Guid("81C61F82-4DA0-4081-BDDE-108E1FCDDA7F")]
 internal partial interface IAuraRgbKeyCollection : IDispatch
 {
-    // The enumerator isn't used, the items are read by their index
+    // The enumerator is not used, the items are read by their index
     nint get__NewEnum();
 
     int get_Count();

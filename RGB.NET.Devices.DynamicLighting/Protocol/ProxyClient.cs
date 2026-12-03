@@ -191,7 +191,7 @@ internal sealed class ProxyClient : IAsyncDisposable
             PendingRequest pending = new(replyType);
             _pending = pending;
 
-            // A close that happened before the request was set up wouldn't fail it
+            // A close that happened before the request was set up would not fail it
             if (Volatile.Read(ref _isClosed) != 0) throw CreateClosedException();
 
             try

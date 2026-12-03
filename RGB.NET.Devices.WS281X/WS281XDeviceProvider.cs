@@ -153,7 +153,7 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
         }
     }
 
-    // A controller that was connected again lost its colors, devices that weren't disconnected in between send them again
+    // A controller that was connected again lost its colors, devices that were not disconnected in between send them again
     private void FlushDevices(WS281XController controller)
     {
         foreach (IRGBDevice device in Devices)

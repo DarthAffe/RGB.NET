@@ -365,7 +365,7 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
                 if (create(session) is { } message)
                     await session.SendAsync(message);
             }
-            catch { /* it's closing */ }
+            catch { /* it is closing */ }
         }
     }
 

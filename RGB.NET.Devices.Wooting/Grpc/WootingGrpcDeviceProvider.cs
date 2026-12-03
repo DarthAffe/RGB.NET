@@ -214,7 +214,7 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
         {
             _client?.Close(new RgbCloseRequest { Id = serviceId }, CreateCallOptions());
         }
-        // A device or service that's gone has nothing to restore
+        // A device or service that is gone has nothing to restore
         catch (RpcException) { }
         catch (InvalidOperationException) { }
     }

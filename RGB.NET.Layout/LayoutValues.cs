@@ -105,7 +105,7 @@ internal static class LayoutValues
 
         if (!float.IsNegative(value)) return Format(value);
 
-        // A negative number would be read as "-n", so it's written as a gap to the previous LED
+        // A negative number would be read as "-n", so it is written as a gap to the previous LED
         float end = lastPosition + lastSize;
         float gap = value - end;
         for (int i = 0; (i < 4) && ((end + gap) != value); i++)

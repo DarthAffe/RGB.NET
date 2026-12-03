@@ -64,7 +64,7 @@ internal sealed record OpenRGBControllerData(int Type, string Name, string Vendo
             reader.ReadUInt32(); // Value of the LED, only used by the server
         }
 
-        // The current colors aren't needed, but they have to be skipped
+        // The current colors are not needed, but they have to be skipped
         reader.Skip(reader.ReadUInt16() * 4);
 
         return new OpenRGBControllerData(type, name, vendor, description, version, serial, location, activeMode,

@@ -18,7 +18,7 @@ internal sealed class WootingGrpcUpdateQueue : UpdateQueue<int>
 {
     #region Constants
 
-    // RGBA, the alpha isn't used by the devices
+    // RGBA, the alpha is not used by the devices
     private const int BYTES_PER_LED = 4;
 
     #endregion
