@@ -90,4 +90,4 @@ builder.Services.AddRgbNet(rgb => rgb
 ```
 
 ### Samples
-The [Samples](https://github.com/DarthAffe/RGB.NET/tree/master/Samples) contain a console app listing the devices, an interactive playground and a layout editor.
+The [Samples](https://github.com/DarthAffe/RGB.NET/tree/master/Samples) contain a console app listing the devices, an interactive playground, a layout editor, and a worker service and a WPF app using RGB.NET.Hosting.

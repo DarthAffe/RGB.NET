@@ -59,3 +59,5 @@ builder.Services.AddRgbNet(rgb => rgb
 ```
 
 The timer runs with 30 frames per second by default. `UseManualUpdates()` doesn't start it, if the app updates the surface itself or adds its own `IUpdateTrigger`.
+
+The [samples](https://github.com/DarthAffe/RGB.NET/tree/master/Samples) contain a worker service and a WPF app using this package.

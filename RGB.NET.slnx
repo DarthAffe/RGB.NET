@@ -25,6 +25,8 @@
     <Project Path="Samples/RGB.NET.Samples.Console/RGB.NET.Samples.Console.csproj" />
     <Project Path="Samples/RGB.NET.Samples.LayoutEditor/RGB.NET.Samples.LayoutEditor.csproj" />
     <Project Path="Samples/RGB.NET.Samples.Playground/RGB.NET.Samples.Playground.csproj" />
+    <Project Path="Samples/RGB.NET.Samples.Worker/RGB.NET.Samples.Worker.csproj" />
+    <Project Path="Samples/RGB.NET.Samples.Wpf/RGB.NET.Samples.Wpf.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/RGB.NET.Core.Tests/RGB.NET.Core.Tests.csproj" />

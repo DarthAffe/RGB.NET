@@ -1,0 +1,13 @@
+<Project>
+
+  <Import Project="$(MSBuildThisFileDirectory)Providers.props" />
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)HostedProviders.cs" Link="HostedProviders.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Hosting\RGB.NET.Hosting.csproj" />
+  </ItemGroup>
+
+</Project>
