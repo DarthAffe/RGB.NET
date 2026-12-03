@@ -81,7 +81,7 @@ internal sealed record CorsairSdkDevice(string Id, string Serial, string Model, 
         try
         {
             CorsairError error = sdk.GetLedPositions(deviceId, buffer.AsSpan(0, _CUESDK.CORSAIR_DEVICE_LEDCOUNT_MAX), out int count);
-            if (error != CorsairError.Success) throw new CUEException(error, $"Reading the LEDs of the iCUE device '{deviceId}' failed.");
+            if (error != CorsairError.Success) throw new CUEException(error, $"Failed to read the LEDs of the iCUE device '{deviceId}'.");
 
             ImmutableArray<CorsairLedPosition>.Builder leds = ImmutableArray.CreateBuilder<CorsairLedPosition>(count);
             foreach (_CorsairLedPosition position in buffer.AsSpan(0, count))

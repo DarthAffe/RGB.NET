@@ -128,7 +128,7 @@ internal sealed class PicoPiBulkTransport : FirmwareTransport
         if (error == Error.Success) return;
         if (error == Error.Timeout) throw new TimeoutException($"The bulk-{operation} timed out.");
 
-        throw new IOException($"The bulk-{operation} failed: {error}.");
+        throw new IOException($"Failed to {operation} through the bulk-interface. (ErrorCode: {error})");
     }
 
     /// <inheritdoc />

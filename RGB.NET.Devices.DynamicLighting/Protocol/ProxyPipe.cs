@@ -120,7 +120,7 @@ internal sealed unsafe class ProxyPipe : IDisposable
                 throw new IOException($"The Dynamic Lighting proxy is not running, there is no pipe '{pipeName}'.", new Win32Exception(error));
 
             if (error != _Kernel32.ERROR_PIPE_BUSY)
-                throw new IOException($"The pipe '{pipeName}' of the Dynamic Lighting proxy could not be opened.", new Win32Exception(error));
+                throw new IOException($"Failed to open the pipe '{pipeName}' of the Dynamic Lighting proxy.", new Win32Exception(error));
 
             // All instances are taken, the proxy creates the next one right away
             TimeSpan remaining = connectTimeout - Stopwatch.GetElapsedTime(start);
@@ -138,7 +138,7 @@ internal sealed unsafe class ProxyPipe : IDisposable
         nint owner;
         nint descriptor;
         int error = _Advapi32.GetSecurityInfo(handle, _Advapi32.SE_KERNEL_OBJECT, _Advapi32.OWNER_SECURITY_INFORMATION, &owner, null, null, null, &descriptor);
-        if (error != 0) throw new IOException($"The owner of the pipe '{pipeName}' could not be read.", new Win32Exception(error));
+        if (error != 0) throw new IOException($"Failed to read the owner of the pipe '{pipeName}'.", new Win32Exception(error));
 
         try
         {
@@ -165,13 +165,13 @@ internal sealed unsafe class ProxyPipe : IDisposable
             {
                 ThrowIfCanceled();
                 if (!_Kernel32.ReadFile(_handle, data, buffer.Length, null, _readOverlapped) && !IsPending(out int error))
-                    return IsClosed(error) ? 0 : throw CreateException("Reading from the Dynamic Lighting proxy failed.", error);
+                    return IsClosed(error) ? 0 : throw CreateException("Failed to read from the Dynamic Lighting proxy.", error);
             }
 
             if (!_Kernel32.GetOverlappedResult(_handle, _readOverlapped, out int read, true))
             {
                 int error = Marshal.GetLastPInvokeError();
-                return IsClosed(error) ? 0 : throw CreateException("Reading from the Dynamic Lighting proxy failed.", error);
+                return IsClosed(error) ? 0 : throw CreateException("Failed to read from the Dynamic Lighting proxy.", error);
             }
 
             return read;
@@ -196,7 +196,7 @@ internal sealed unsafe class ProxyPipe : IDisposable
                     {
                         ThrowIfCanceled();
                         if (!_Kernel32.WriteFile(_handle, start + offset, data.Length - offset, null, _writeOverlapped) && !IsPending(out int error))
-                            throw CreateException("Writing to the Dynamic Lighting proxy failed.", error);
+                            throw CreateException("Failed to write to the Dynamic Lighting proxy.", error);
                     }
 
                     offset += WaitForWrite();
@@ -210,7 +210,7 @@ internal sealed unsafe class ProxyPipe : IDisposable
         if (_Kernel32.GetOverlappedResultEx(_handle, _writeOverlapped, out int written, _writeTimeout, false)) return written;
 
         int error = Marshal.GetLastPInvokeError();
-        if (error != _Kernel32.WAIT_TIMEOUT) throw CreateException("Writing to the Dynamic Lighting proxy failed.", error);
+        if (error != _Kernel32.WAIT_TIMEOUT) throw CreateException("Failed to write to the Dynamic Lighting proxy.", error);
 
         // The buffer has to stay untouched until the canceled write is done
         _Kernel32.CancelIoEx(_handle, _writeOverlapped);

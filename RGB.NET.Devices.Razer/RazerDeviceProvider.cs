@@ -74,7 +74,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
 
         RazerError error = sdk.Init();
         if ((error != RazerError.Success) && Enum.IsDefined(error)) //HACK DarthAffe 08.02.2018: The x86-SDK seems to have a problem here ...
-            throw new RazerException(error);
+            throw new RazerException(error, "Failed to initialize the Razer SDK.");
 
         _sdk = sdk;
         return ValueTask.CompletedTask;
@@ -149,7 +149,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
             RazerEndpointType.Mousepad => new RazerMousepadRGBDevice(descriptor, deviceName, queue),
             RazerEndpointType.Keypad => new RazerKeypadRGBDevice(descriptor, deviceName, queue),
             RazerEndpointType.ChromaLink => new RazerChromaLinkRGBDevice(descriptor, deviceName, queue),
-            _ => throw new RGBDeviceException($"Razer SDK does not support endpoint '{descriptor.Endpoint}'")
+            _ => throw new RGBDeviceException($"The Razer SDK does not support the endpoint '{descriptor.Endpoint}'.")
         };
     }
 

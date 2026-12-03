@@ -70,7 +70,7 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
             sdk = new _MsiSDK(Library);
 
         int result = sdk.Initialize();
-        if (result != _MsiSDK.MLAPI_OK) throw sdk.CreateException(result, "Initializing the Mystic Light SDK failed.");
+        if (result != _MsiSDK.MLAPI_OK) throw sdk.CreateException(result, "Failed to initialize the Mystic Light SDK.");
 
         _sdk = sdk;
         return ValueTask.CompletedTask;
@@ -93,7 +93,7 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
         _MsiSDK sdk = _sdk ?? throw new InvalidOperationException("The Mystic Light SDK is not connected.");
 
         int result = sdk.GetDeviceInfo(out ImmutableArray<MsiSdkDevice> devices);
-        if (result != _MsiSDK.MLAPI_OK) throw sdk.CreateException(result, "Reading the MSI devices failed.");
+        if (result != _MsiSDK.MLAPI_OK) throw sdk.CreateException(result, "Failed to read the MSI devices.");
 
         ImmutableArray<MsiDeviceDescriptor> descriptors = [.. MsiDeviceDescriptor.Describe(Name, devices)];
         foreach (MsiDeviceDescriptor descriptor in descriptors)

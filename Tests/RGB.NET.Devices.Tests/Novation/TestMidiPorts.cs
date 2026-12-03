@@ -105,7 +105,7 @@ internal sealed class TestMidiPort(string name, string interfacePath)
     {
         lock (_lock)
         {
-            if (IsUsed || (_openOutputs > 0)) throw new RGBDeviceException($"The MIDI port '{Name}' could not be opened: The specified device is already in use.");
+            if (IsUsed || (_openOutputs > 0)) throw new RGBDeviceException($"Failed to open the MIDI port '{Name}': The specified device is already in use.");
 
             _openOutputs++;
             OpenCount++;

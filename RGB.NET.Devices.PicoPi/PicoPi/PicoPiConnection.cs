@@ -139,7 +139,7 @@ internal sealed class PicoPiConnection
             }
             catch (Exception ex)
             {
-                throw new RGBDeviceException("The bulk-interface of the Pico cannot be opened. Make sure it runs firmware v2 and libusb is available.", ex);
+                throw new RGBDeviceException("Failed to open the bulk-interface of the Pico. Make sure it runs firmware v2 and libusb is available.", ex);
             }
         }
 

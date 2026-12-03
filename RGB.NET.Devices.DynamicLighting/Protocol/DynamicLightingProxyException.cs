@@ -31,7 +31,7 @@ public sealed class DynamicLightingProxyException : IOException
     /// <param name="message">The text of the error.</param>
     /// <param name="owner">The name of the client owning the device the error is about.</param>
     public DynamicLightingProxyException(string code, string message, string? owner = null)
-        : base($"The Dynamic Lighting proxy answered with '{code}': {message}")
+        : base($"The Dynamic Lighting proxy refused the request: {message} (ErrorCode: {code})")
     {
         this.Code = code;
         this.Owner = owner;

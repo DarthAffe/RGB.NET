@@ -256,7 +256,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
         catch (Exception ex) when (ex is IOException or ObjectDisposedException)
         {
             Close(ex);
-            throw new IOException("Writing to the OpenRGB server failed.", ex);
+            throw new IOException("Failed to write to the OpenRGB server.", ex);
         }
     }
 

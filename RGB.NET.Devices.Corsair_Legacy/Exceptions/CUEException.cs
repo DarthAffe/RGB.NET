@@ -28,7 +28,7 @@ public sealed class CUEException : Exception
     /// </summary>
     /// <param name="error">The <see cref="CorsairError" /> provided by CUE, which leads to this exception.</param>
     public CUEException(CorsairError error)
-        : this(error, $"The CUE SDK returned the error '{error}'.")
+        : this(error, "The CUE SDK returned an error.")
     { }
 
     /// <summary>
@@ -37,7 +37,7 @@ public sealed class CUEException : Exception
     /// <param name="error">The <see cref="CorsairError" /> provided by CUE, which leads to this exception.</param>
     /// <param name="message">The message which describes what failed.</param>
     public CUEException(CorsairError error, string message)
-        : base($"{message} (Error: {error})")
+        : base($"{message} (ErrorCode: {error})")
     {
         this.Error = error;
     }

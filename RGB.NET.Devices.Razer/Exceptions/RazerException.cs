@@ -28,7 +28,16 @@ public sealed class RazerException : Exception
     /// </summary>
     /// <param name="errorCode">The error code provided by the SDK.</param>
     public RazerException(RazerError errorCode)
-        : base($"The Razer SDK returned the error '{errorCode}'.")
+        : this(errorCode, "The Razer SDK returned an error.")
+    { }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RazerException" /> class.
+    /// </summary>
+    /// <param name="errorCode">The error code provided by the SDK.</param>
+    /// <param name="message">The message which describes what failed.</param>
+    public RazerException(RazerError errorCode, string message)
+        : base($"{message} (ErrorCode: {errorCode})")
     {
         this.ErrorCode = errorCode;
     }

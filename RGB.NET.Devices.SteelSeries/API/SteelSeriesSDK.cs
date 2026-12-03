@@ -279,7 +279,7 @@ internal sealed class SteelSeriesSDK
         if (response.IsSuccessStatusCode) return;
 
         string error = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        throw new RGBDeviceException($"GameSense refused '{path}' with {(int)response.StatusCode}: {error}");
+        throw new RGBDeviceException($"Failed to register '{path}' at GameSense. (StatusCode: {(int)response.StatusCode}, {error})");
     }
 
     /// <summary>

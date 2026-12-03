@@ -79,7 +79,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
 
         _CorsairProtocolDetails nativeDetails = sdk.PerformProtocolHandshake();
         CorsairError error = sdk.GetLastError();
-        if (error != CorsairError.Success) throw new CUEException(error, "The protocol handshake with CUE failed.");
+        if (error != CorsairError.Success) throw new CUEException(error, "Failed to perform the protocol handshake with CUE.");
 
         CorsairProtocolDetails details = new(nativeDetails);
         if (details.BreakingChanges)
@@ -110,7 +110,7 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
         _CUESDK sdk = _sdk ?? throw new InvalidOperationException("The CUE SDK is not connected.");
 
         int count = sdk.GetDeviceCount();
-        if (count < 0) throw new CUEException(sdk.GetLastError(), "Reading the CUE devices failed.");
+        if (count < 0) throw new CUEException(sdk.GetLastError(), "Failed to read the CUE devices.");
 
         List<CorsairSdkDevice> devices = new(count);
         for (int i = 0; i < count; i++)

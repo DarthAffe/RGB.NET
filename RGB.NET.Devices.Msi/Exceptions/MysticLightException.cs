@@ -44,7 +44,7 @@ public sealed class MysticLightException : Exception
     /// <param name="description">The text-description of the error.</param>
     /// <param name="message">The message which describes what failed.</param>
     public MysticLightException(int errorCode, string description, string message)
-        : base($"{message} (MSI error code {errorCode}: {description})")
+        : base($"{message} (ErrorCode: {errorCode}, {description})")
     {
         this.ErrorCode = errorCode;
         this.Description = description;

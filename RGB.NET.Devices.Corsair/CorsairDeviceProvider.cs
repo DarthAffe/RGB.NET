@@ -101,7 +101,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
         try
         {
             CorsairError error = Connect(sdk);
-            if (error != CorsairError.Success) throw new CUEException(error, "Connecting to iCUE failed.");
+            if (error != CorsairError.Success) throw new CUEException(error, "Failed to connect to iCUE.");
 
             try
             {
@@ -113,7 +113,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
             }
 
             error = sdk.GetSessionDetails(out _CorsairSessionDetails details);
-            if (error != CorsairError.Success) throw new CUEException(error, "Reading the session details failed.");
+            if (error != CorsairError.Success) throw new CUEException(error, "Failed to read the session details.");
             SessionDetails = new CorsairSessionDetails(details);
 
             _control.Connect(sdk);
@@ -221,7 +221,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
         try
         {
             CorsairError error = sdk.GetDevices(CorsairDeviceType.All, devices.AsSpan(0, _CUESDK.CORSAIR_DEVICE_COUNT_MAX), out int count);
-            if (error != CorsairError.Success) throw new CUEException(error, "Reading the iCUE devices failed.");
+            if (error != CorsairError.Success) throw new CUEException(error, "Failed to read the iCUE devices.");
 
             ImmutableArray<CorsairDeviceDescriptor>.Builder descriptors = ImmutableArray.CreateBuilder<CorsairDeviceDescriptor>();
             for (int i = 0; i < count; i++)

@@ -191,14 +191,14 @@ internal sealed unsafe class _CUESDK
         fixed (_CorsairString* deviceIdPtr = &deviceId)
             error = _readDeviceProperty(deviceIdPtr, propertyId, index, &property);
 
-        if (error != CorsairError.Success) throw new CUEException(error, $"Reading the property '{propertyId}' ({index}) of the iCUE device '{deviceId}' failed.");
+        if (error != CorsairError.Success) throw new CUEException(error, $"Failed to read the property '{propertyId}' ({index}) of the iCUE device '{deviceId}'.");
         return property;
     }
 
     private static void ThrowIfWrongType(in _CorsairProperty property, CorsairDataType expected, CorsairDevicePropertyId propertyId)
     {
         if (property.type != expected)
-            throw new CUEException(CorsairError.InvalidOperation, $"The property '{propertyId}' is a '{property.type}', expected '{expected}'.");
+            throw new CUEException(CorsairError.InvalidOperation, $"Failed to read the property '{propertyId}', it is a '{property.type}' instead of a '{expected}'.");
     }
 
     #endregion

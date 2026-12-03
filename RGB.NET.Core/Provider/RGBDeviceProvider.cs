@@ -401,7 +401,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     else
                     {
                         connectFailures++;
-                        SetUnavailable(new ProviderProblem(null, GetProblemKind(reason), $"The provider '{Name}' could not enumerate its devices.", reason));
+                        SetUnavailable(new ProviderProblem(null, GetProblemKind(reason), $"Failed to enumerate the devices of the provider '{Name}'.", reason));
                     }
                 }
                 else
@@ -454,7 +454,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             else
                 Logger.SessionConnectFailedAgain(ex, Name, previousFailures + 1);
 
-            return new ProviderProblem(null, kind, $"The provider '{Name}' could not connect its session: {ex.Message}", ex);
+            return new ProviderProblem(null, kind, $"Failed to connect the session of the provider '{Name}': {ex.Message}", ex);
         }
         finally
         {
@@ -866,7 +866,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             else
                 Logger.DeviceCreateFailedAgain(ex, Name, descriptor.Id, failures);
 
-            AddStartProblem(new ProviderProblem(descriptor.Id, ProviderProblemKind.DeviceFailed, $"The device '{descriptor.Id}' could not be created: {ex.Message}", ex));
+            AddStartProblem(new ProviderProblem(descriptor.Id, ProviderProblemKind.DeviceFailed, $"Failed to create the device '{descriptor.Id}': {ex.Message}", ex));
 
             if (device != null)
                 DisposeDevice(device);

@@ -130,7 +130,7 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
         LedMapping<(int row, int column)> ledMapping = descriptor.LedMapping
                                                     ?? throw new RGBDeviceException($"There is no LED mapping for the {descriptor.Model} with the physical layout {descriptor.PhysicalLayout}.");
 
-        if (!TakeControl(sdk, descriptor.DeviceIndex, true)) throw new RGBDeviceException($"The Cooler Master SDK could not take the control over the LEDs of the {descriptor.Model}.");
+        if (!TakeControl(sdk, descriptor.DeviceIndex, true)) throw new RGBDeviceException($"Failed to take control of the LEDs of the {descriptor.Model}.");
 
         return new CoolerMasterRGBDevice(descriptor, GetDeviceName(descriptor), ledMapping, new CoolerMasterUpdateQueue(GetUpdateLoop(), this, sdk, descriptor.DeviceIndex));
     }

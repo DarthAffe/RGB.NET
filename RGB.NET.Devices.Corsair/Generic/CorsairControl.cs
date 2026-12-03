@@ -163,7 +163,7 @@ internal sealed class CorsairControl
         if (_isReleased || (_sdk == null) || _controlled.Contains(sdkDeviceId)) return;
 
         CorsairError error = _sdk.RequestControl(_CorsairString.From(sdkDeviceId), _accessLevel);
-        if (error != CorsairError.Success) throw new CUEException(error, $"Taking the control over the iCUE device '{sdkDeviceId}' failed.");
+        if (error != CorsairError.Success) throw new CUEException(error, $"Failed to take control of the iCUE device '{sdkDeviceId}'.");
 
         _controlled.Add(sdkDeviceId);
     }

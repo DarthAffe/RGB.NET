@@ -69,7 +69,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
         if (sdk?.Library != Library)
             sdk = new _LogitechGSDK(Library);
 
-        if (!sdk.Init()) throw new RGBDeviceException("The Logitech SDK could not be initialized. G HUB or LGS needs to be running.");
+        if (!sdk.Init()) throw new RGBDeviceException("Failed to initialize the Logitech SDK. G HUB or LGS needs to be running.");
         sdk.SaveCurrentLighting();
 
         _sdk = sdk;

@@ -148,10 +148,10 @@ public class MsiDeviceProviderTest
     [TestMethod]
     public void TheExceptionContainsTheDescription()
     {
-        MysticLightException exception = new(-4, "Not initialized", "Writing failed.");
+        MysticLightException exception = new(-4, "Not initialized", "Failed to write.");
 
         Assert.AreEqual((-4, "Not initialized"), (exception.ErrorCode, exception.Description));
-        Assert.AreEqual("Writing failed. (MSI error code -4: Not initialized)", exception.Message);
+        Assert.AreEqual("Failed to write. (ErrorCode: -4, Not initialized)", exception.Message);
     }
 
     [TestMethod]

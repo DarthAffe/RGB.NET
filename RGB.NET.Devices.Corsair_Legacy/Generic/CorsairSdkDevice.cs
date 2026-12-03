@@ -45,7 +45,7 @@ internal sealed record CorsairSdkDevice(int Index, string Id, string Model, Cors
     internal static unsafe CorsairSdkDevice? Read(_CUESDK sdk, int index)
     {
         _CorsairDeviceInfo* info = sdk.GetDeviceInfo(index);
-        if (info == null) throw new CUEException(sdk.GetLastError(), $"Reading the CUE device {index} failed.");
+        if (info == null) throw new CUEException(sdk.GetLastError(), $"Failed to read the CUE device {index}.");
 
         return From(index, info, sdk.GetLedPositionsByDeviceIndex(index));
     }

@@ -51,7 +51,7 @@ internal sealed unsafe class WinMMMidiOutputPorts : IMidiOutputPorts
         if (result != _WinMM.MMSYSERR_NOERROR)
         {
             handle.Dispose();
-            throw new RGBDeviceException($"The MIDI port '{name}' could not be opened: {GetErrorText(result)}");
+            throw new RGBDeviceException($"Failed to open the MIDI port '{name}': {GetErrorText(result)}");
         }
 
         return new Output(handle);

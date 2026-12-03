@@ -202,7 +202,7 @@ internal sealed class FirmwareException : IOException
     #region Constructors
 
     internal FirmwareException(byte type, byte status)
-        : base($"The firmware refused the request 0x{type:X2} with the status 0x{status:X2} ({GetStatusName(status)}).")
+        : base($"The firmware refused the request 0x{type:X2}. (ErrorCode: 0x{status:X2}, {GetStatusName(status)})")
     {
         this.Type = type;
         this.Status = status;
