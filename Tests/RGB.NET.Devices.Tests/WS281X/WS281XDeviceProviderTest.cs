@@ -180,7 +180,7 @@ public class WS281XDeviceProviderTest
         using TestArduino arduino = new(3, 2);
         FakeTimeProvider time = new();
         await using WS281XDeviceProvider provider = Provider(Options(time, new ArduinoWS281XDeviceDefinition(PORT)), Ports(arduino));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice[] loaded = [.. provider.Devices.OrderBy(x => ((WS281XRGBDeviceInfo)x.DeviceInfo).Channel)];
@@ -202,7 +202,7 @@ public class WS281XDeviceProviderTest
         using TestArduino arduino = new(2);
         FakeTimeProvider time = new();
         await using WS281XDeviceProvider provider = Provider(Options(time, new ArduinoWS281XDeviceDefinition(PORT)), Ports(arduino));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();
@@ -225,7 +225,7 @@ public class WS281XDeviceProviderTest
         using TestArduino arduino = new(2);
         FakeTimeProvider time = new();
         await using WS281XDeviceProvider provider = Provider(Options(time, new ArduinoWS281XDeviceDefinition(PORT)), Ports(arduino));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();

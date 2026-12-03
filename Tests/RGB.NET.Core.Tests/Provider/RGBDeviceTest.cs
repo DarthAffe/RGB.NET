@@ -320,10 +320,9 @@ public class RGBDeviceTest
     }
 
     [TestMethod]
-    public void TransparentSlotsAreNotSentAndKeepTheirOutput()
+    public void TransparentSlotsTurnTheLedsOff()
     {
         TestDevice device = TestDevice.CreateRow(20);
-        Core.Color red = new(1f, 1, 0, 0);
         device.Leds[1].Color = new Core.Color(1f, 1, 0, 0);
         device.Leds[17].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
@@ -334,17 +333,11 @@ public class RGBDeviceTest
         device.Leds[2].Color = new Core.Color(0f, 1, 1, 1);
         device.Commit(false);
 
-        Assert.IsNull(device.TestQueue.Write());
-        Assert.AreEqual(red, device.Leds[1].Output);
-        Assert.AreEqual(red, device.Leds[17].Output);
+        // the third one was off already
+        CollectionAssert.AreEqual(new[] { (1, BLACK), (17, BLACK) }, device.TestQueue.Write().Changed.Select(x => (x.Slot, x.Color)).ToArray());
+        Assert.AreEqual(BLACK, device.Leds[1].Output);
+        Assert.AreEqual(BLACK, device.Leds[17].Output);
         Assert.AreEqual(BLACK, device.Leds[2].Output);
-
-        device.RequestFlush();
-        device.Commit(false);
-        TestBatch batch = device.TestQueue.Write();
-        Assert.IsTrue(batch.IsFlush);
-        Assert.AreEqual(red, batch.Colors[1]);
-        Assert.AreEqual(red, batch.Colors[17]);
     }
 
     [TestMethod]

@@ -176,7 +176,7 @@ public class PicoPiDeviceProviderTest
         devices.Add(pico);
         FakeTimeProvider time = new();
         await using PicoPiDeviceProvider provider = new(Options(time));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice[] loaded = [.. provider.Devices.OrderBy(x => ((PicoPiRGBDeviceInfo)x.DeviceInfo).Channel)];
@@ -198,7 +198,7 @@ public class PicoPiDeviceProviderTest
         devices.Add(pico);
         FakeTimeProvider time = new();
         await using PicoPiDeviceProvider provider = new(Options(time));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();
@@ -221,7 +221,7 @@ public class PicoPiDeviceProviderTest
         devices.Add(pico);
         FakeTimeProvider time = new();
         await using PicoPiDeviceProvider provider = new(Options(time));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         foreach (IRGBDevice device in provider.Devices)

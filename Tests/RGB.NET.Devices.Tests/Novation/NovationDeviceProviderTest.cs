@@ -301,7 +301,7 @@ public class NovationDeviceProviderTest
         TestMidiPort mk2 = ports.Add("Launchpad MK2", MK2_PATH);
         FakeTimeProvider time = new();
         await using NovationDeviceProvider provider = Provider(ports, time);
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();
@@ -325,7 +325,7 @@ public class NovationDeviceProviderTest
         TestMidiPort s = ports.Add("Launchpad S");
         FakeTimeProvider time = new();
         await using NovationDeviceProvider provider = Provider(ports, time);
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();
@@ -341,7 +341,7 @@ public class NovationDeviceProviderTest
         TestMidiPort mk2 = ports.Add("Launchpad MK2", MK2_PATH);
         FakeTimeProvider time = new();
         await using NovationDeviceProvider provider = Provider(ports, time);
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();
@@ -379,7 +379,7 @@ public class NovationDeviceProviderTest
         TestMidiPort mk2 = ports.Add("Launchpad MK2", MK2_PATH);
         FakeTimeProvider time = new();
         await using NovationDeviceProvider provider = Provider(ports, time);
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();

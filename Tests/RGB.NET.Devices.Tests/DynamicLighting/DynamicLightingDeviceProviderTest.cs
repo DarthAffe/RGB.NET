@@ -113,7 +113,7 @@ public class DynamicLightingDeviceProviderTest
         await using TestDynamicLightingProxy proxy = new();
         int handle = await proxy.PlugAsync(Keyboard());
         await using DynamicLightingDeviceProvider provider = new(Options(proxy));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         SetColors(surface, provider.Devices.Single(), Rgb(1, 0, 0), Rgb(0, 1, 0), Rgb(0, 0, 1));
@@ -183,7 +183,7 @@ public class DynamicLightingDeviceProviderTest
         await using TestDynamicLightingProxy proxy = new();
         int handle = await proxy.PlugAsync(Keyboard());
         await using DynamicLightingDeviceProvider provider = new(Options(proxy));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
         IRGBDevice device = provider.Devices.Single();
         SetColors(surface, device, Rgb(1, 0, 0), Rgb(1, 0, 0), Rgb(1, 0, 0));

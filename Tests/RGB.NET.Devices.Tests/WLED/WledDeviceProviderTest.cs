@@ -228,7 +228,7 @@ public class WledDeviceProviderTest
     {
         await using TestWled wled = new();
         await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), wled));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();
@@ -244,7 +244,7 @@ public class WledDeviceProviderTest
     {
         await using TestWled wled = new() { LedCount = 1000 };
         await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), wled));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();
@@ -283,7 +283,7 @@ public class WledDeviceProviderTest
         await using TestWled wled = new();
         FakeTimeProvider time = new();
         await using WledDeviceProvider provider = new(Options(time, wled));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         SetColors(surface, provider.Devices.Single(), Rgb(0, 1, 0));

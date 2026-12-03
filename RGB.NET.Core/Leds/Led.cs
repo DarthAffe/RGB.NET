@@ -93,7 +93,7 @@ public sealed class Led : AbstractBindable
     /// Gets or sets the <see cref="Core.Color"/> requested for the next update. Setting it overwrites the previous value, it isn't blended.
     /// </summary>
     /// <remarks>
-    /// The device shows the color composited over black. A color whose alpha rounds to 0 isn't driven, the LED keeps its last <see cref="Output"/>.
+    /// The device shows the color composited over black, so a transparent color turns the LED off.
     /// A LED that isn't part of its device returns <see cref="Color.Transparent"/> and ignores new values.
     /// </remarks>
     public Color Color

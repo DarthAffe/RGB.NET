@@ -124,7 +124,7 @@ public class OpenRGBDeviceProviderTest
     {
         await using TestOpenRGBServer server = new() { Controllers = [Keyboard(), Mainboard()] };
         await using OpenRGBDeviceProvider provider = new(Options(server));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice[] zones = [.. provider.Devices.Where(x => x.DeviceInfo.DeviceType == RGBDeviceType.Mainboard).OrderBy(x => x.Id.HardwareKey)];
@@ -147,7 +147,7 @@ public class OpenRGBDeviceProviderTest
     {
         await using TestOpenRGBServer server = new() { Controllers = [Keyboard()] };
         await using OpenRGBDeviceProvider provider = new(Options(server));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
         IRGBDevice keyboard = provider.Devices.Single();
 
@@ -178,7 +178,7 @@ public class OpenRGBDeviceProviderTest
         OpenRGBDeviceProviderOptions options = Options(server);
         options.Watch.Enabled = false;
         await using OpenRGBDeviceProvider provider = new(options);
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
         IRGBDevice keyboard = provider.Devices.Single();
 

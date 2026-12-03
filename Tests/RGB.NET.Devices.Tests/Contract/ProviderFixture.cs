@@ -34,7 +34,7 @@ internal abstract class ProviderFixture : IAsyncDisposable
     /// <summary>
     /// Gets the surface the provider is added to.
     /// </summary>
-    public RGBSurface Surface { get; } = new();
+    public RGBSurface Surface { get; } = TestSurface.Create();
 
     /// <summary>
     /// Gets a value indicating whether the session of the provider can be lost, see <see cref="LoseSessionAsync"/>.

@@ -148,33 +148,62 @@ public class RGBSurfaceTest
     }
 
     [TestMethod]
-    public void ColorsAreKeptBetweenFramesByDefault()
+    public void ColorsAreClearedAfterTheFrameByDefault()
+    {
+        Assert.IsTrue(new SurfaceOptions().ClearBeforeRender);
+
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(2);
+        surface.Attach(device);
+        Core.Color seen = default;
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext context) =>
+                                                {
+                                                    Span<Core.Color> colors = context.GetColors(device);
+                                                    seen = colors[0];
+                                                    colors[1] = RED;
+                                                }));
+
+        // set between frames, so the frame uses it
+        device.Leds[0].Color = RED;
+        surface.Update();
+        Assert.AreEqual(RED, seen);
+        Assert.AreEqual(RED, device.Leds[1].Output);
+
+        surface.Update();
+        Assert.AreEqual(Core.Color.Transparent, seen);
+        Assert.AreEqual(Core.Color.Transparent, device.Leds[1].Color);
+    }
+
+    [TestMethod]
+    public void ColorsAreKeptWithoutCommit()
     {
         using RGBSurface surface = new();
         TestDevice device = TestDevice.CreateRow(1);
         surface.Attach(device);
-        device.Leds[0].Color = RED;
-        Core.Color seen = default;
-        surface.AddRenderer(new TestRenderer(0, (in FrameContext context) => seen = context.GetColors(device)[0]));
+        surface.AddRenderer(new TestRenderer(0, (in FrameContext context) => context.GetColors(device)[0] = RED));
 
-        surface.Update();
+        surface.Update(UpdateFlags.SkipCommit);
+        Assert.AreEqual(RED, device.Leds[0].Color);
 
-        Assert.AreEqual(RED, seen);
+        // the next frame commits them
+        surface.Update(UpdateFlags.SkipRender);
+        Assert.AreEqual(RED, device.Leds[0].Output);
+        Assert.AreEqual(Core.Color.Transparent, device.Leds[0].Color);
     }
 
     [TestMethod]
-    public void ClearBeforeRenderResetsTheColors()
+    public void ColorsAreKeptWithoutClearBeforeRender()
     {
-        using RGBSurface surface = new(new SurfaceOptions { ClearBeforeRender = true });
+        using RGBSurface surface = new(new SurfaceOptions { ClearBeforeRender = false });
         TestDevice device = TestDevice.CreateRow(1);
         surface.Attach(device);
         device.Leds[0].Color = RED;
-        Core.Color seen = RED;
-        surface.AddRenderer(new TestRenderer(0, (in FrameContext context) => seen = context.GetColors(device)[0]));
 
         surface.Update();
+        surface.Update();
 
-        Assert.AreEqual(Core.Color.Transparent, seen);
+        Assert.AreEqual(RED, device.Leds[0].Color);
+        Assert.AreEqual(RED, device.Leds[0].Output);
     }
 
     [TestMethod]

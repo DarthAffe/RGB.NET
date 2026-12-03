@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\RGB.NET.Devices.Debug\RGB.NET.Devices.Debug.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Rendering\RGB.NET.Rendering.csproj" />
   </ItemGroup>
 
 </Project>

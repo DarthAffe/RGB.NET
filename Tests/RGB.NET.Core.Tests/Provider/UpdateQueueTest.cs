@@ -50,7 +50,9 @@ public class UpdateQueueTest
 
         public void Configure(int slotCount, int[] slots, string[] keys)
         {
+            // black like the output of a device
             Output = new Core.Color[slotCount];
+            Array.Fill(Output, BLACK);
             Configure(Output, slots, keys);
         }
     }
@@ -62,6 +64,7 @@ public class UpdateQueueTest
     private static readonly Core.Color RED = new(1f, 1, 0, 0);
     private static readonly Core.Color GREEN = new(1f, 0, 1, 0);
     private static readonly Core.Color BLUE = new(1f, 0, 0, 1);
+    private static readonly Core.Color BLACK = new(1f, 0, 0, 0);
 
     private static TestQueue CreateQueue(int slotCount = 4)
     {
@@ -82,7 +85,7 @@ public class UpdateQueueTest
 
     private static void CommitAll(TestQueue queue, Core.Color[] colors) => queue.Commit(colors, queue.Output, true);
 
-    // mostly normal colors, with alphas that aren't driven, NaN and components outside of 0..1
+    // mostly normal colors, with alphas of 0, NaN and components outside of 0..1
     private static Core.Color CreateEdgeCaseColor(Random random)
     {
         float alpha = random.Next(8) switch
@@ -159,7 +162,7 @@ public class UpdateQueueTest
         Assert.AreEqual(0, Commit(queue, (1, Core.Color.Transparent)));
 
         Assert.IsFalse(queue.HasPendingUpdate);
-        CollectionAssert.AreEqual(new[] { RED, default, GREEN, default }, queue.Output);
+        CollectionAssert.AreEqual(new[] { RED, BLACK, GREEN, BLACK }, queue.Output);
     }
 
     [TestMethod]
@@ -181,7 +184,7 @@ public class UpdateQueueTest
     }
 
     [TestMethod]
-    public void AlphaThatRoundsToZeroIsNotDriven()
+    public void TransparentColorsTurnTheLedsOff()
     {
         TestQueue queue = CreateQueue();
         Commit(queue, (0, RED), (1, RED), (2, RED), (3, RED));
@@ -189,12 +192,17 @@ public class UpdateQueueTest
 
         Core.Color negative = Core.Color.FromVector128Unclamped(Vector128.Create(-1f, 0, 1, 0));
         Core.Color nan = Core.Color.FromVector128Unclamped(Vector128.Create(float.NaN, 0, 1, 0));
-        Assert.AreEqual(0, Commit(queue, (0, new Core.Color(0f, 0, 1, 0)), (1, new Core.Color(0.001f, 0, 1, 0)), (2, negative), (3, nan)));
+        Assert.AreEqual(4, Commit(queue, (0, new Core.Color(0f, 0, 1, 0)), (1, new Core.Color(0.001f, 0, 1, 0)), (2, negative), (3, nan)));
 
+        queue.Process(false);
+        CollectionAssert.AreEqual(new[] { BLACK, BLACK, BLACK, BLACK }, queue.Output);
+        CollectionAssert.AreEqual(new[] { (0, "K0", BLACK), (1, "K1", BLACK), (2, "K2", BLACK), (3, "K3", BLACK) }, queue.Batches[1].Changed);
+
+        // still off, nothing to send
+        Assert.AreEqual(0, Commit(queue, (0, Core.Color.Transparent), (3, nan)));
         Assert.IsFalse(queue.HasPendingUpdate);
-        CollectionAssert.AreEqual(new[] { RED, RED, RED, RED }, queue.Output);
 
-        // the smallest alpha step is driven
+        // the smallest step is sent
         Assert.AreEqual(1, Commit(queue, (1, new Core.Color(0.003f, 1, 1, 0))));
         Assert.AreEqual(Core.Color.FromRgb(1, 1, 0), queue.Output[1]);
     }
@@ -223,7 +231,7 @@ public class UpdateQueueTest
 
         RecordedBatch batch = queue.Batches[1];
         CollectionAssert.AreEqual(new[] { "K0", "K1", "K2", "K3" }, batch.Keys);
-        CollectionAssert.AreEqual(new[] { RED, default, GREEN, default }, batch.Colors);
+        CollectionAssert.AreEqual(new[] { RED, BLACK, GREEN, BLACK }, batch.Colors);
         Assert.HasCount(1, batch.Changed);
     }
 
@@ -267,7 +275,7 @@ public class UpdateQueueTest
 
         RecordedBatch batch = queue.Batches[1];
         Assert.IsTrue(batch.IsFlush);
-        CollectionAssert.AreEqual(new[] { (0, "K0", default(Core.Color)), (1, "K1", GREEN), (2, "K2", default(Core.Color)), (3, "K3", default(Core.Color)) }, batch.Changed);
+        CollectionAssert.AreEqual(new[] { (0, "K0", BLACK), (1, "K1", GREEN), (2, "K2", BLACK), (3, "K3", BLACK) }, batch.Changed);
 
         queue.Process(false);
         Assert.HasCount(2, queue.Batches);
@@ -424,7 +432,7 @@ public class UpdateQueueTest
     {
         // lengths that end in every tail of the 4- and 2-color steps
         TestQueue queue = CreateQueue(slotCount);
-        Core.Color[] expectedOutput = new Core.Color[slotCount];
+        Core.Color[] expectedOutput = [.. queue.Output];
         Random random = new(slotCount);
 
         Core.Color[] colors = new Core.Color[slotCount];
@@ -439,7 +447,7 @@ public class UpdateQueueTest
             {
                 Vector128<float> requested = colors[i].AsVector128();
                 float alpha = requested.ToScalar();
-                if (!(MathF.Round(alpha * 255) > 0)) continue;
+                if (!(alpha > 0)) alpha = 0;
 
                 Vector128<float> color = Vector128.Round((requested * alpha).WithElement(0, 1.0f) * 255) / 255;
                 if (Vector128.EqualsAll(color, expectedOutput[i].AsVector128())) continue;
@@ -534,7 +542,7 @@ public class UpdateQueueTest
         Assert.AreEqual(0, queue.Commit([RED, RED, RED, RED], staleOutput, false));
 
         Assert.IsFalse(queue.HasPendingUpdate);
-        Assert.AreEqual(default, staleOutput[0]);
+        Assert.AreEqual(BLACK, staleOutput[0]);
     }
 
     [TestMethod]

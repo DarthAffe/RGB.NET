@@ -133,7 +133,7 @@ public class WootingGrpcDeviceProviderTest
         await using TestWootingService service = new();
         service.SetDevices(TestWootingService.Device(1, "SERIAL1"));
         await using WootingGrpcDeviceProvider provider = new(Options(service));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
         IRGBDevice keyboard = provider.Devices.Single();
 
@@ -158,7 +158,7 @@ public class WootingGrpcDeviceProviderTest
         await using WootingGrpcDeviceProvider provider = new(Options(service));
         ConcurrentQueue<ProviderState> states = new();
         provider.StateChanged += (_, args) => states.Enqueue(args.NewState);
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
         IRGBDevice keyboard = provider.Devices.Single();
 

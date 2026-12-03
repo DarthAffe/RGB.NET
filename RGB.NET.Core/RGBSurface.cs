@@ -210,15 +210,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         }
 
         if ((flags & UpdateFlags.SkipRender) == 0)
-        {
-            if (_clearBeforeRender)
-                foreach (IRGBDevice device in devices)
-                    device.Implementation.Slots.Requested.AsSpan().Fill(Color.Transparent);
-
             Render(new FrameContext(this, time, flags, devices.AsSpan()), renderers);
-        }
 
-        if ((flags & UpdateFlags.SkipCommit) == 0)
+        bool isCommitted = (flags & UpdateFlags.SkipCommit) == 0;
+        if (isCommitted)
             Commit(devices, (flags & UpdateFlags.FlushLeds) != 0);
 
         EventHandler<SurfaceUpdateEventArgs>? updated = Updated;
@@ -227,6 +222,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             try { updated(this, new SurfaceUpdateEventArgs(trigger, flags, time)); }
             catch (Exception ex) { LogHandlerFailed(ex, nameof(Updated)); }
         }
+
+        // after the frame instead of before, so colors set between frames are still used by the next one
+        if (isCommitted && _clearBeforeRender)
+            foreach (IRGBDevice device in devices)
+                device.Implementation.Slots.Requested.AsSpan().Fill(Color.Transparent);
 
         // the frame started at the timestamp of its frame time
         if (RGBNetMetrics.FRAME_DURATION.Enabled)

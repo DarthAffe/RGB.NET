@@ -106,7 +106,7 @@ public abstract class UpdateQueue
     /// </summary>
     /// <remarks>
     /// A color with an alpha below 1 has its red, green and blue multiplied by the alpha, and its alpha set to 1, so the output is always opaque.
-    /// A slot whose alpha rounds to 0 isn't driven and keeps its last output.
+    /// A transparent color turns the LED off. A negative or NaN alpha counts as 0.
     /// </remarks>
     /// <param name="colors">The new colors, one per slot.</param>
     /// <param name="output">The output colors the queue was configured with.</param>
@@ -275,20 +275,19 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             ReadOnlySpan<Vector128<float>> next = MemoryMarshal.Cast<Color, Vector128<float>>(colors);
             Span<Vector128<float>> last = MemoryMarshal.Cast<Color, Vector128<float>>(output.AsSpan());
             Vector128<float> resolution = _resolution;
-            float alphaResolution = ColorResolution;
 
             int count = 0;
             int slot = 0;
             if (Vector256.IsHardwareAccelerated)
-                count += Commit256(table, next, last, alphaResolution, ref slot);
+                count += Commit256(table, next, last, ColorResolution, ref slot);
 
             for (; slot < next.Length; slot++)
             {
                 Vector128<float> requested = next[slot];
 
-                // alpha is the first component, negative or NaN isn't driven either
+                // alpha is the first component, negative or NaN counts as 0
                 float alpha = requested.ToScalar();
-                if (!(MathF.Round(alpha * alphaResolution) > 0)) continue;
+                alpha = alpha > 0 ? alpha : 0;
 
                 // over black, the alpha of 1 survives the rounding exactly
                 // dividing keeps 1 at exactly 1, so the queue gets the exact steps back by multiplying and rounding
@@ -325,12 +324,12 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         {
             Vector256<float> requested = Vector256.LoadUnsafe(ref nextData, (nuint)i * 4);
             Vector256<float> alpha = Vector256.Shuffle(requested, Vector256.Create(0, 0, 0, 0, 4, 4, 4, 4));
-            Vector256<float> isDriven = Vector256.GreaterThan(Vector256.Round(alpha * resolutions), Vector256<float>.Zero);
+            alpha &= Vector256.GreaterThan(alpha, Vector256<float>.Zero); // negative or NaN counts as 0, NaN fails the comparison
             Vector256<float> color = Vector256.Round(Vector256.ConditionalSelect(Vector256.Create(-1, 0, 0, 0, -1, 0, 0, 0).AsSingle(),
                                                                                  Vector256<float>.One, requested * alpha) * resolutions) / resolutions;
 
             // 4 bits per color, a color changed if any of its components did
-            uint changed = (isDriven & ~Vector256.Equals(color, Vector256.LoadUnsafe(ref lastData, (nuint)i * 4))).ExtractMostSignificantBits();
+            uint changed = (~Vector256.Equals(color, Vector256.LoadUnsafe(ref lastData, (nuint)i * 4))).ExtractMostSignificantBits();
             if (changed == 0) continue;
 
             // single colors are written straight from the register, a wider store often crosses a cache line

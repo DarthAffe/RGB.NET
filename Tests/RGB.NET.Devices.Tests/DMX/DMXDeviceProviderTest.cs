@@ -196,7 +196,7 @@ public class DMXDeviceProviderTest
         DMXDeviceProviderOptions options = Options(new FakeTimeProvider(), Definition(receiver, 0), bar);
         options.SourceName = "Test";
         await using DMXDeviceProvider provider = new(options);
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice spot = provider.Devices.Single(x => x.DeviceInfo.Model == "Spot 0");
@@ -223,7 +223,7 @@ public class DMXDeviceProviderTest
     {
         using TestE131Receiver receiver = new();
         await using DMXDeviceProvider provider = new(Options(new FakeTimeProvider(), Definition(receiver, 0), Definition(receiver, 0, 2)));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice first = provider.Devices.Single(x => ((E131RGBDeviceInfo)x.DeviceInfo).Universe == 1);
@@ -245,7 +245,7 @@ public class DMXDeviceProviderTest
     {
         using TestE131Receiver receiver = new();
         await using DMXDeviceProvider provider = new(Options(new FakeTimeProvider(), Definition(receiver, 0)));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();
@@ -264,7 +264,7 @@ public class DMXDeviceProviderTest
         using TestE131Receiver receiver = new();
         FakeTimeProvider time = new();
         await using DMXDeviceProvider provider = new(Options(time, Definition(receiver, 0)));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         SetColor(surface, provider.Devices.Single(), Rgb(0, 1, 0));
@@ -281,7 +281,7 @@ public class DMXDeviceProviderTest
     {
         using TestE131Receiver receiver = new();
         await using DMXDeviceProvider provider = new(Options(new FakeTimeProvider(), Definition(receiver, 0)));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();
@@ -312,7 +312,7 @@ public class DMXDeviceProviderTest
     {
         using TestE131Receiver receiver = new();
         await using DMXDeviceProvider provider = new(Options(new FakeTimeProvider(), Definition(receiver, 0, hostname: "localhost")));
-        await using RGBSurface surface = new();
+        await using RGBSurface surface = TestSurface.Create();
         await surface.AddProviderAsync(provider);
 
         IRGBDevice device = provider.Devices.Single();
