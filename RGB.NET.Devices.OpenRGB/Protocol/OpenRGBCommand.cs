@@ -1,4 +1,4 @@
-namespace RGB.NET.Devices.OpenRGB;
+﻿namespace RGB.NET.Devices.OpenRGB;
 
 /// <summary>
 /// Represents the ids of the packets of the OpenRGB SDK protocol the provider uses.

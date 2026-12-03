@@ -1,4 +1,4 @@
-using System.Threading;
+﻿using System.Threading;
 
 namespace RGB.NET.Devices.DynamicLighting;
 

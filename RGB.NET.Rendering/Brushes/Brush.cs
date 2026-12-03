@@ -1,4 +1,4 @@
-// ReSharper disable VirtualMemberNeverOverridden.Global
+﻿// ReSharper disable VirtualMemberNeverOverridden.Global
 // ReSharper disable MemberCanBePrivate.Global
 
 using System;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using RGB.NET.Devices.WS281X.Protocol;
 
 namespace RGB.NET.Devices.WS281X.Arduino;

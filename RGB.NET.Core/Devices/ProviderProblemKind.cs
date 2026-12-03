@@ -1,4 +1,4 @@
-namespace RGB.NET.Core;
+﻿namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents the kind of a <see cref="ProviderProblem"/>.

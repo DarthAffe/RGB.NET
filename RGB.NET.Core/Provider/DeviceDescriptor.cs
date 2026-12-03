@@ -1,4 +1,4 @@
-namespace RGB.NET.Core.Provider;
+﻿namespace RGB.NET.Core.Provider;
 
 /// <summary>
 /// Represents the description of a device found by a <see cref="IDeviceWatcher{TDescriptor}"/>.

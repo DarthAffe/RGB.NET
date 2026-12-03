@@ -1,4 +1,4 @@
-namespace RGB.NET.HID;
+﻿namespace RGB.NET.HID;
 
 /// <summary>
 /// Represents an error found while loading <see cref="HidDeviceDefinitions{TData}"/> from JSON.

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using HPPH;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;

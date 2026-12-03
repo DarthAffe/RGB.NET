@@ -1,4 +1,4 @@
-using HidSharp;
+﻿using HidSharp;
 
 namespace RGB.NET.HID;
 

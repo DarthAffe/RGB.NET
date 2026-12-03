@@ -1,4 +1,4 @@
-namespace RGB.NET.Rendering;
+﻿namespace RGB.NET.Rendering;
 
 /// <summary>
 /// Contains a list of the ways a color is blended into the color that is already there.

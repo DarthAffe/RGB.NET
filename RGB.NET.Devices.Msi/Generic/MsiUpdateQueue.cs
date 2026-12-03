@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Msi.Native;

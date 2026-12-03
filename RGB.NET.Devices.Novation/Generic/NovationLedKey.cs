@@ -1,4 +1,4 @@
-namespace RGB.NET.Devices.Novation;
+﻿namespace RGB.NET.Devices.Novation;
 
 /// <summary>
 /// Represents the MIDI message a LED of a Novation device is set with. The velocity of the message is the color.

@@ -1,4 +1,4 @@
-namespace RGB.NET.Devices.Logitech;
+﻿namespace RGB.NET.Devices.Logitech;
 
 /// <summary>
 /// Represents the Logitech-specific data of a <see cref="RGB.NET.HID.HidDeviceDefinition{TData}"/>. It tells the provider how the SDK drives the device.

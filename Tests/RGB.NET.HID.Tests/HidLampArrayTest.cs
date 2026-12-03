@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using HidSharp.Reports;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 

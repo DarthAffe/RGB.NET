@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using System.Linq;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.Extensions.Logging;
 
 namespace RGB.NET.Devices.WLED;

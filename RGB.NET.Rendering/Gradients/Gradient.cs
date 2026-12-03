@@ -1,4 +1,4 @@
-// ReSharper disable VirtualMemberNeverOverridden.Global
+﻿// ReSharper disable VirtualMemberNeverOverridden.Global
 
 using System;
 using RGB.NET.Core;

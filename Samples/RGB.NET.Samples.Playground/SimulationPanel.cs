@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using RGB.NET.Core;
 using RGB.NET.Devices.Debug;
 using RGB.NET.Layout;

@@ -1,4 +1,4 @@
-namespace RGB.NET.Devices.Corsair;
+﻿namespace RGB.NET.Devices.Corsair;
 
 /// <summary>
 /// Represents a device connected to a channel of an iCUE device.

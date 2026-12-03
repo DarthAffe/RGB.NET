@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using RGB.NET.Core;
 
 namespace RGB.NET.Samples.Playground;

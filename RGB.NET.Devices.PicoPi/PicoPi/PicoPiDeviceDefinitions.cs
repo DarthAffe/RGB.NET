@@ -1,4 +1,4 @@
-using RGB.NET.Core;
+﻿using RGB.NET.Core;
 using RGB.NET.HID;
 
 namespace RGB.NET.Devices.PicoPi;

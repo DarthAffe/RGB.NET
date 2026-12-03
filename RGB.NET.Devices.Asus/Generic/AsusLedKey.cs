@@ -1,4 +1,4 @@
-namespace RGB.NET.Devices.Asus;
+﻿namespace RGB.NET.Devices.Asus;
 
 /// <summary>
 /// Represents the key the ASUS SDK addresses a LED with.

@@ -1,4 +1,4 @@
-namespace RGB.NET.Core;
+﻿namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents an update requested by an <see cref="IUpdateTrigger"/>.

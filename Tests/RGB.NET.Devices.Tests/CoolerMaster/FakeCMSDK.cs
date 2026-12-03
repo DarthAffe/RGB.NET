@@ -1,4 +1,4 @@
-using RGB.NET.Core;
+﻿using RGB.NET.Core;
 using RGB.NET.Devices.CoolerMaster;
 
 namespace RGB.NET.Devices.Tests.CoolerMaster;

@@ -1,4 +1,4 @@
-namespace RGB.NET.Rendering;
+﻿namespace RGB.NET.Rendering;
 
 /// <summary>
 /// Represents a basic sampler combining the pixels of a region to a single pixel.

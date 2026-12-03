@@ -1,4 +1,4 @@
-namespace RGB.NET.Layout;
+﻿namespace RGB.NET.Layout;
 
 /// <summary>
 /// Represents the options used to apply a <see cref="DeviceLayout"/> to a device.

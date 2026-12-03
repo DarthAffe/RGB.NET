@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using BenchmarkDotNet.Attributes;
 using RGB.NET.Core;
 using RGB.NET.Rendering;

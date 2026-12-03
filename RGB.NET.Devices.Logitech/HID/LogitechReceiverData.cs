@@ -1,4 +1,4 @@
-namespace RGB.NET.Devices.Logitech.HID;
+﻿namespace RGB.NET.Devices.Logitech.HID;
 
 /// <summary>
 /// Represents the data of a Lightspeed receiver that isn't defined as a device itself. Only its wireless devices are reported.

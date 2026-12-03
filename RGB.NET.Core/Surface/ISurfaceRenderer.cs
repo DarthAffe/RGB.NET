@@ -1,4 +1,4 @@
-namespace RGB.NET.Core;
+﻿namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents something rendering colors into the devices of a <see cref="RGBSurface"/> once per frame.

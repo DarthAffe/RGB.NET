@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Buffers;
 using System.Collections.Immutable;
 using RGB.NET.Devices.Corsair.Native;

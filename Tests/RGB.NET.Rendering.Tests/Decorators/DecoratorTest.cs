@@ -1,4 +1,4 @@
-using Microsoft.VisualStudio.TestTools.UnitTesting;
+﻿using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 
 namespace RGB.NET.Rendering.Tests.Decorators;

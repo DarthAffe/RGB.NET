@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using RGB.NET.Core;
 using RGB.NET.HID;
 

@@ -1,4 +1,4 @@
-namespace RGB.NET.Devices.Wooting;
+﻿namespace RGB.NET.Devices.Wooting;
 
 /// <summary>
 /// Represents the device information of a Wooting keypad.

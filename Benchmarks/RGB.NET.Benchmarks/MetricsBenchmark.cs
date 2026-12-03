@@ -1,4 +1,4 @@
-using System.Diagnostics.Metrics;
+﻿using System.Diagnostics.Metrics;
 using System.Linq;
 using BenchmarkDotNet.Attributes;
 using RGB.NET.Core;

@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using RGB.NET.Devices.Asus.Native;
 
 namespace RGB.NET.Devices.Asus;

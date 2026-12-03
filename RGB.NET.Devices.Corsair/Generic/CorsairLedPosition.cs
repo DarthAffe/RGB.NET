@@ -1,4 +1,4 @@
-namespace RGB.NET.Devices.Corsair;
+﻿namespace RGB.NET.Devices.Corsair;
 
 /// <summary>
 /// Represents a LED as the iCUE SDK reports it.

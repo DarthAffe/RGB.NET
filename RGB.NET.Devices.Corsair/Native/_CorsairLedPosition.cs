@@ -1,4 +1,4 @@
-#pragma warning disable 649 // Field 'x' is never assigned
+﻿#pragma warning disable 649 // Field 'x' is never assigned
 #pragma warning disable IDE1006 // Naming Styles
 
 using System.Runtime.InteropServices;

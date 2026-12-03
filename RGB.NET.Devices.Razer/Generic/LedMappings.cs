@@ -1,4 +1,4 @@
-using RGB.NET.Core;
+﻿using RGB.NET.Core;
 using RGB.NET.Devices.Razer.Native;
 
 namespace RGB.NET.Devices.Razer;

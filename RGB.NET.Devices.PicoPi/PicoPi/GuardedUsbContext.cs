@@ -1,4 +1,4 @@
-using LibUsbDotNet.LibUsb;
+﻿using LibUsbDotNet.LibUsb;
 
 namespace RGB.NET.Devices.PicoPi;
 

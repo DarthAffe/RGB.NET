@@ -1,4 +1,4 @@
-namespace RGB.NET.Devices.CorsairLegacy;
+﻿namespace RGB.NET.Devices.CorsairLegacy;
 
 /// <summary>
 /// Represents a device connected to a channel of a DIY-device.

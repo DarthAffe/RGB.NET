@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using HidSharp;
 
 namespace RGB.NET.Devices.Tests;

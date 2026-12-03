@@ -1,4 +1,4 @@
-using System.Text;
+﻿using System.Text;
 using RGB.NET.Core;
 using RGB.NET.Devices.Wooting;
 

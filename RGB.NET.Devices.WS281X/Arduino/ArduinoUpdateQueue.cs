@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.WS281X.Protocol;

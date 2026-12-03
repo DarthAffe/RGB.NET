@@ -1,4 +1,4 @@
-#pragma warning disable 1591
+﻿#pragma warning disable 1591
 // ReSharper disable InconsistentNaming
 // ReSharper disable UnusedMember.Global
 

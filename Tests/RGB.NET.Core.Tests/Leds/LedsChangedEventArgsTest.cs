@@ -1,4 +1,4 @@
-using System.Collections.Immutable;
+﻿using System.Collections.Immutable;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Tests.TestDevices;
 

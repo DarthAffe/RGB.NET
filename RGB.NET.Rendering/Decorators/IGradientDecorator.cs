@@ -1,4 +1,4 @@
-namespace RGB.NET.Rendering;
+﻿namespace RGB.NET.Rendering;
 
 /// <inheritdoc />
 /// <summary>

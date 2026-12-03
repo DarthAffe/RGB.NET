@@ -1,4 +1,4 @@
-namespace RGB.NET.HID;
+﻿namespace RGB.NET.HID;
 
 /// <summary>
 /// Represents the kind of device a HID LampArray reports, as defined by the HID Lighting and Illumination usage page.

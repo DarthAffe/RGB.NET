@@ -1,4 +1,4 @@
-using System.Text.RegularExpressions;
+﻿using System.Text.RegularExpressions;
 using RGB.NET.Core;
 
 namespace RGB.NET.Devices.Asus;

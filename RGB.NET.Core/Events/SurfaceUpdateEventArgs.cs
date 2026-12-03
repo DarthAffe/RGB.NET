@@ -1,4 +1,4 @@
-namespace RGB.NET.Core;
+﻿namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents the information supplied with the <see cref="RGBSurface.Updating"/>- and <see cref="RGBSurface.Updated"/>-events.

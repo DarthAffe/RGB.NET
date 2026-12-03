@@ -1,4 +1,4 @@
-namespace RGB.NET.Core;
+﻿namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents the state of the session of a <see cref="IRGBDeviceProvider"/>.

@@ -1,4 +1,4 @@
-// ReSharper disable EventNeverSubscribedTo.Global
+﻿// ReSharper disable EventNeverSubscribedTo.Global
 
 using System;
 using RGB.NET.Core;

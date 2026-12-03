@@ -1,4 +1,4 @@
-using BenchmarkDotNet.Attributes;
+﻿using BenchmarkDotNet.Attributes;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 

@@ -1,4 +1,4 @@
-using System.Xml.Linq;
+﻿using System.Xml.Linq;
 using RGB.NET.Core;
 using RGB.NET.Layout;
 

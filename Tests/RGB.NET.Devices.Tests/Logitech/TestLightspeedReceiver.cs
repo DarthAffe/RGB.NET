@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using RGB.NET.Devices.Logitech;
 
 namespace RGB.NET.Devices.Tests.Logitech;

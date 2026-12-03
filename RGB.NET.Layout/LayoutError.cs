@@ -1,4 +1,4 @@
-namespace RGB.NET.Layout;
+﻿namespace RGB.NET.Layout;
 
 /// <summary>
 /// Represents an error found while loading a <see cref="DeviceLayout"/>.

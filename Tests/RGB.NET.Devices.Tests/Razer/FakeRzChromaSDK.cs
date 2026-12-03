@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using RGB.NET.Devices.Razer;
 
 namespace RGB.NET.Devices.Tests.Razer;

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Avalonia;
 
 namespace RGB.NET.Samples.LayoutEditor;

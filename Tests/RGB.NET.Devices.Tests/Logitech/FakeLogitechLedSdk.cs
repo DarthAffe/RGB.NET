@@ -1,4 +1,4 @@
-using RGB.NET.Devices.Logitech;
+﻿using RGB.NET.Devices.Logitech;
 
 namespace RGB.NET.Devices.Tests.Logitech;
 

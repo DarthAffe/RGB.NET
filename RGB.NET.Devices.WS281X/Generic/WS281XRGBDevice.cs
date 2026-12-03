@@ -1,4 +1,4 @@
-using RGB.NET.Core;
+﻿using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.WS281X;
