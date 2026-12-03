@@ -1,4 +1,7 @@
+using System;
+using System.IO;
 using System.Linq;
+using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Devices.Logitech;
 using RGB.NET.HID;
@@ -8,6 +11,18 @@ namespace RGB.NET.Devices.Tests.Logitech;
 [TestClass]
 public class LogitechDeviceDefinitionsTest
 {
+    #region Constants
+
+    private const string DEVICE = """ "productId": 1, "type": "Mouse", "model": "Test", """;
+
+    #endregion
+
+    #region Helper
+
+    private static HidDeviceDefinitions<LogitechDeviceData> Load(string json) => LogitechDeviceDefinitions.Load(new MemoryStream(Encoding.UTF8.GetBytes(json)), "test.json");
+
+    #endregion
+
     #region Tests
 
     [TestMethod]
@@ -16,6 +31,45 @@ public class LogitechDeviceDefinitionsTest
         Assert.HasCount(60, LogitechDeviceDefinitions.Default);
         Assert.HasCount(12, LogitechDeviceDefinitions.Wireless);
         Assert.HasCount(6, LogitechDeviceDefinitions.Receivers);
+    }
+
+    [TestMethod]
+    public void AdditionalDefinitionsAreLoaded()
+    {
+        HidDeviceDefinitions<LogitechDeviceData> definitions = Load("""
+                                                                   {
+                                                                     "vendorId": "0x046D",
+                                                                     "devices": [
+                                                                       { "productId": "0xFFF0", "type": "Keyboard", "model": "New Keyboard", "kind": "PerKey" },
+                                                                       { "productId": "0xFFF1", "type": "Mouse", "model": "New Mouse", "kind": "Zones", "zoneType": "Mouse", "zones": 2, "zoneOffset": 1 },
+                                                                       { "productId": "0xFFF2", "type": "Headset", "model": "New Headset", "kind": "PerDevice" }
+                                                                     ]
+                                                                   }
+                                                                   """);
+
+        Assert.HasCount(3, definitions);
+        Assert.IsTrue(definitions.TryGet(LogitechDeviceDefinitions.VENDOR_ID, 0xFFF0, out HidDeviceDefinition<LogitechDeviceData> keyboard));
+        Assert.AreEqual(new LogitechPerKeyData(LedMappings.PerKey), keyboard.ProviderData);
+        Assert.IsTrue(definitions.TryGet(LogitechDeviceDefinitions.VENDOR_ID, 0xFFF1, out HidDeviceDefinition<LogitechDeviceData> mouse));
+        Assert.AreEqual(new LogitechZoneData(LedMappings.ZoneMouse, LogitechDeviceType.Mouse, 2, 1), mouse.ProviderData);
+        Assert.IsTrue(definitions.TryGet(LogitechDeviceDefinitions.VENDOR_ID, 0xFFF2, out HidDeviceDefinition<LogitechDeviceData> headset));
+        Assert.AreEqual(new LogitechPerDeviceData(LedMappings.Device), headset.ProviderData);
+    }
+
+    [TestMethod]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zone" } ] }""", "\"Zone\"", "'Zone' isn't a valid value of 'kind'. Valid values are: PerKey, Zones, PerDevice.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "PerKey", "zones": 2 } ] }""", "\"zones\"", "Unknown property 'zones'.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zones": 2 } ] }""", "{ \"productId\"", "The device has no 'zoneType'.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zoneType": "Mousepad", "zones": 2 } ] }""", "\"Mousepad\"", "'Mousepad' isn't a valid value of 'zoneType'.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zoneType": "Mouse", "zones": 0 } ] }""", "0 }", "A zone device needs at least one zone.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zoneType": "Mouse", "zones": 1, "zoneOffset": -1 } ] }""", "-1", "The first zone can't be negative.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zoneType": "Mouse", "zones": 1000 } ] }""", "1000", "The device has zones without a led.")]
+    public void InvalidDataIsAnError(string json, string marker, string message)
+    {
+        HidDefinitionError error = Assert.ThrowsExactly<HidDefinitionException>(() => Load(json)).Error;
+
+        StringAssert.StartsWith(error.Message, message);
+        Assert.AreEqual((1, json.IndexOf(marker, StringComparison.Ordinal) + 1), (error.Line, error.Position));
     }
 
     [TestMethod]

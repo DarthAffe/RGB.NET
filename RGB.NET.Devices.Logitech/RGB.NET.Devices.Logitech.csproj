@@ -13,6 +13,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Generic\LogitechDeviceDefinitions.json" LogicalName="RGB.NET.Devices.Logitech.LogitechDeviceDefinitions.json" />
+    <EmbeddedResource Include="Generic\LogitechWirelessDeviceDefinitions.json" LogicalName="RGB.NET.Devices.Logitech.LogitechWirelessDeviceDefinitions.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="RGB.NET.Devices.Tests" />
   </ItemGroup>
 </Project>

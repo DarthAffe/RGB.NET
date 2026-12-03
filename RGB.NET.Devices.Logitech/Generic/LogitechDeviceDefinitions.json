@@ -1,0 +1,78 @@
+{
+  "vendorId": "0x046D",
+  "devices": [
+    // Per key
+    { "productId": "0xC32B", "type": "Keyboard", "model": "G910", "kind": "PerKey" },
+    { "productId": "0xC330", "type": "Keyboard", "model": "G410", "kind": "PerKey" },
+    { "productId": "0xC331", "type": "Keyboard", "model": "G810", "kind": "PerKey" },
+    { "productId": "0xC335", "type": "Keyboard", "model": "G910v2", "kind": "PerKey" },
+    { "productId": "0xC337", "type": "Keyboard", "model": "G810", "kind": "PerKey" },
+    { "productId": "0xC339", "type": "Keyboard", "model": "Pro", "kind": "PerKey" },
+    { "productId": "0xC33C", "type": "Keyboard", "model": "G513", "kind": "PerKey" },
+    { "productId": "0xC33E", "type": "Keyboard", "model": "G915", "kind": "PerKey" },
+    { "productId": "0xC33F", "type": "Keyboard", "model": "G815", "kind": "PerKey" },
+    { "productId": "0xC342", "type": "Keyboard", "model": "G512", "kind": "PerKey" },
+    { "productId": "0xC343", "type": "Keyboard", "model": "G915 TKL", "kind": "PerKey" },
+    { "productId": "0xC541", "type": "Keyboard", "model": "G915", "kind": "PerKey" },
+    { "productId": "0xC359", "type": "Keyboard", "model": "G915 X", "kind": "PerKey" },
+    { "productId": "0xC547", "type": "Keyboard", "model": "G915 X TKL", "kind": "PerKey" },
+    { "productId": "0xC358", "type": "Keyboard", "model": "G515", "kind": "PerKey" },
+    { "productId": "0xC363", "type": "Keyboard", "model": "G515 Rapid TKL", "kind": "PerKey" },
+    { "productId": "0xC35B", "type": "Keyboard", "model": "G Pro X TKL Rapid", "kind": "PerKey" },
+
+    //non-rgb
+    { "productId": "0xC333", "type": "Keyboard", "model": "G610", "kind": "PerKey" },
+    { "productId": "0xC338", "type": "Keyboard", "model": "G610", "kind": "PerKey" },
+
+    // Zones
+    { "productId": "0xC336", "type": "Keyboard", "model": "G213", "kind": "Zones", "zoneType": "Keyboard", "zones": 5 },
+
+    { "productId": "0xC092", "type": "Mouse", "model": "G203 Lightsync", "kind": "Zones", "zoneType": "Mouse", "zones": 1 },
+    { "productId": "0xC09D", "type": "Mouse", "model": "G102 Lightsync", "kind": "Zones", "zoneType": "Mouse", "zones": 1 },
+    { "productId": "0xC080", "type": "Mouse", "model": "G303", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC081", "type": "Mouse", "model": "G900", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC082", "type": "Mouse", "model": "G403", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC083", "type": "Mouse", "model": "G403", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC084", "type": "Mouse", "model": "G203", "kind": "Zones", "zoneType": "Mouse", "zones": 1 },
+    { "productId": "0xC085", "type": "Mouse", "model": "G Pro", "kind": "Zones", "zoneType": "Mouse", "zones": 1 },
+    { "productId": "0xC086", "type": "Mouse", "model": "G903", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC087", "type": "Mouse", "model": "G703", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC088", "type": "Mouse", "model": "G Pro Wireless", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC08B", "type": "Mouse", "model": "G502 HERO", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC08C", "type": "Mouse", "model": "G Pro Hero", "kind": "Zones", "zoneType": "Mouse", "zones": 1, "zoneOffset": 1 },
+    { "productId": "0xC08D", "type": "Mouse", "model": "G502 Lightspeed", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC095", "type": "Mouse", "model": "G502 X Plus", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC08F", "type": "Mouse", "model": "G403 HERO", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC090", "type": "Mouse", "model": "G703 Lightspeed", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC091", "type": "Mouse", "model": "G903 Lightspeed", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0xC332", "type": "Mouse", "model": "G502", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+
+    //G633 and G635 are wired headsets.
+    { "productId": "0x0A5C", "type": "Headset", "model": "G633", "kind": "Zones", "zoneType": "Headset", "zones": 2 },
+    { "productId": "0x0A89", "type": "Headset", "model": "G635", "kind": "Zones", "zoneType": "Headset", "zones": 2 },
+
+    //The other ones are wireless only. These PIDs correpond to the dongles.
+    { "productId": "0x0A5B", "type": "Headset", "model": "G933", "kind": "Zones", "zoneType": "Headset", "zones": 2 },
+    { "productId": "0x0A87", "type": "Headset", "model": "G935", "kind": "Zones", "zoneType": "Headset", "zones": 2 },
+
+    { "productId": "0x0A78", "type": "Speaker", "model": "G560", "kind": "Zones", "zoneType": "Speaker", "zones": 4 },
+
+    // Per device
+    { "productId": "0xC228", "type": "Keyboard", "model": "G19", "kind": "PerDevice" },
+    { "productId": "0xC229", "type": "Keyboard", "model": "G19s", "kind": "PerDevice" },
+    { "productId": "0xC24A", "type": "Mouse", "model": "G600", "kind": "PerDevice" },
+    { "productId": "0xC246", "type": "Mouse", "model": "G300s", "kind": "PerDevice" },
+    { "productId": "0xC22D", "type": "Keyboard", "model": "G510", "kind": "PerDevice" },
+    { "productId": "0xC22E", "type": "Keyboard", "model": "G510s", "kind": "PerDevice" },
+    { "productId": "0xC21C", "type": "Keypad", "model": "G13", "kind": "PerDevice" },
+    { "productId": "0xC22B", "type": "Keyboard", "model": "G110", "kind": "PerDevice" },
+    { "productId": "0xC24D", "type": "Keyboard", "model": "G710+", "kind": "PerDevice" },
+    { "productId": "0xC248", "type": "Keyboard", "model": "G105", "kind": "PerDevice" },
+    { "productId": "0xC222", "type": "Keyboard", "model": "G15", "kind": "PerDevice" },
+    { "productId": "0xC225", "type": "Keyboard", "model": "G11", "kind": "PerDevice" },
+    { "productId": "0x0AB5", "type": "Headset", "model": "G733", "kind": "PerDevice" },
+    { "productId": "0x0AFE", "type": "Headset", "model": "G733", "kind": "PerDevice" },
+    { "productId": "0x0B1F", "type": "Headset", "model": "G733", "kind": "PerDevice" },
+    { "productId": "0xC53A", "type": "Mousepad", "model": "POWERPLAY", "kind": "PerDevice" }
+  ]
+}

@@ -10,18 +10,31 @@ await surface.AddProviderAsync(new LogitechDeviceProvider());
 Since the Logitech SDK does not provide device information, devices are found by their HID-definitions.  
 Wireless devices are found through their Lightspeed receiver, which is asked for the devices connected to it.  
 The receiver is asked once while it's plugged in, so a wireless device that's switched on later is found after the receiver is plugged in again or the provider is restarted.  
-You can add detection for additional devices by adding definitions for them:
+You can add detection for additional devices by adding definitions for them.  
+The definitions are JSON files, the known devices are embedded into the provider. Additional ones are loaded from a file of your own:
+
+```json
+{
+  "vendorId": "0x046D",
+  "devices": [
+    { "productId": "0x1234", "type": "Keyboard", "model": "New Keyboard", "kind": "PerKey" },
+    { "productId": "0x1235", "type": "Mouse", "model": "New Mouse", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0x1236", "type": "Headset", "model": "New Headset", "kind": "PerDevice" }
+  ]
+}
+```
 
 ```csharp
-LogitechDeviceProviderOptions options = new()
-{
-    DeviceDefinitions = LogitechDeviceDefinitions.Default.With(
-    [
-        new(LogitechDeviceDefinitions.VENDOR_ID, 0x1234, RGBDeviceType.Mouse, "New Mouse", new LogitechZoneData(LedMappings.ZoneMouse, LogitechDeviceType.Mouse, 2))
-    ])
-};
+LogitechDeviceProviderOptions options = new() { DeviceDefinitions = LogitechDeviceDefinitions.Default.With(LogitechDeviceDefinitions.Load("my-devices.json")) };
 
 await surface.AddProviderAsync(new LogitechDeviceProvider(options));
+```
+
+`kind` is how the SDK drives the device: `PerKey`, `Zones` or `PerDevice`. Zone devices name the `LogitechDeviceType` of their zones and the number of zones, `zoneOffset` optionally skips the first ones.  
+Invalid files throw a `HidDefinitionException` with the line and position of the problem. Definitions can also be added in code:
+
+```csharp
+LogitechDeviceDefinitions.Default.With([new(LogitechDeviceDefinitions.VENDOR_ID, 0x1234, RGBDeviceType.Mouse, "New Mouse", new LogitechZoneData(LedMappings.ZoneMouse, LogitechDeviceType.Mouse, 2))]);
 ```
 
 Wireless devices go into `LogitechDeviceProviderOptions.WirelessDeviceDefinitions` with the product id their receiver reports, new receivers into `LogitechDeviceProviderOptions.ReceiverProductIds`.

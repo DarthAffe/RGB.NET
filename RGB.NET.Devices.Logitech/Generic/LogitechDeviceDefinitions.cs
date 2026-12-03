@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Immutable;
+using System.IO;
 using RGB.NET.Core;
 using RGB.NET.HID;
 
@@ -7,6 +9,24 @@ namespace RGB.NET.Devices.Logitech;
 /// <summary>
 /// Contains the HID-definitions for Logitech-devices.
 /// </summary>
+/// <remarks>
+/// <para>The definitions are JSON files. Besides the ids, type and model every device names the kind of data the SDK drives it with:</para>
+/// <code>
+/// {
+///   "vendorId": "0x046D",
+///   "devices": [
+///     { "productId": "0x1234", "type": "Keyboard", "model": "New Keyboard", "kind": "PerKey" },
+///     { "productId": "0x1235", "type": "Mouse", "model": "New Mouse", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+///     { "productId": "0x1236", "type": "Headset", "model": "New Headset", "kind": "PerDevice" }
+///   ]
+/// }
+/// </code>
+/// <para>
+/// The kind is <c>PerKey</c> (<see cref="LogitechPerKeyData"/>), <c>Zones</c> (<see cref="LogitechZoneData"/>) or <c>PerDevice</c> (<see cref="LogitechPerDeviceData"/>).
+/// Zone devices have a <see cref="LogitechDeviceType"/> as zone type, the number of zones and optionally the first zone as <c>zoneOffset</c>.
+/// The led mapping follows from the kind and the zone type.
+/// </para>
+/// </remarks>
 public static class LogitechDeviceDefinitions
 {
     #region Constants
@@ -16,6 +36,18 @@ public static class LogitechDeviceDefinitions
     /// </summary>
     public const int VENDOR_ID = 0x046D;
 
+    private const string WIRED_RESOURCE = "RGB.NET.Devices.Logitech.LogitechDeviceDefinitions.json";
+    private const string WIRELESS_RESOURCE = "RGB.NET.Devices.Logitech.LogitechWirelessDeviceDefinitions.json";
+
+    private const string KIND = "kind";
+    private const string ZONE_TYPE = "zoneType";
+    private const string ZONES = "zones";
+    private const string ZONE_OFFSET = "zoneOffset";
+
+    private const string KIND_PER_KEY = "PerKey";
+    private const string KIND_ZONES = "Zones";
+    private const string KIND_PER_DEVICE = "PerDevice";
+
     private static readonly LogitechPerKeyData PER_KEY = new(LedMappings.PerKey);
     private static readonly LogitechPerDeviceData PER_DEVICE = new(LedMappings.Device);
 
@@ -24,111 +56,17 @@ public static class LogitechDeviceDefinitions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the definitions of all known wired Logitech-devices.
+    /// Gets the definitions of all known wired Logitech-devices. They are embedded into the provider.
     /// </summary>
     /// <remarks>
     /// Some receivers are defined as the device they come with, they are asked for their wireless devices as well.
     /// </remarks>
-    public static HidDeviceDefinitions<LogitechDeviceData> Default { get; } = new(
-    [
-        // Per key
-        new(VENDOR_ID, 0xC32B, RGBDeviceType.Keyboard, "G910", PER_KEY),
-        new(VENDOR_ID, 0xC330, RGBDeviceType.Keyboard, "G410", PER_KEY),
-        new(VENDOR_ID, 0xC331, RGBDeviceType.Keyboard, "G810", PER_KEY),
-        new(VENDOR_ID, 0xC335, RGBDeviceType.Keyboard, "G910v2", PER_KEY),
-        new(VENDOR_ID, 0xC337, RGBDeviceType.Keyboard, "G810", PER_KEY),
-        new(VENDOR_ID, 0xC339, RGBDeviceType.Keyboard, "Pro", PER_KEY),
-        new(VENDOR_ID, 0xC33C, RGBDeviceType.Keyboard, "G513", PER_KEY),
-        new(VENDOR_ID, 0xC33E, RGBDeviceType.Keyboard, "G915", PER_KEY),
-        new(VENDOR_ID, 0xC33F, RGBDeviceType.Keyboard, "G815", PER_KEY),
-        new(VENDOR_ID, 0xC342, RGBDeviceType.Keyboard, "G512", PER_KEY),
-        new(VENDOR_ID, 0xC343, RGBDeviceType.Keyboard, "G915 TKL", PER_KEY),
-        new(VENDOR_ID, 0xC541, RGBDeviceType.Keyboard, "G915", PER_KEY),
-        new(VENDOR_ID, 0xC359, RGBDeviceType.Keyboard, "G915 X", PER_KEY),
-        new(VENDOR_ID, 0xC547, RGBDeviceType.Keyboard, "G915 X TKL", PER_KEY),
-        new(VENDOR_ID, 0xC358, RGBDeviceType.Keyboard, "G515", PER_KEY),
-        new(VENDOR_ID, 0xC363, RGBDeviceType.Keyboard, "G515 Rapid TKL", PER_KEY),
-        new(VENDOR_ID, 0xC35B, RGBDeviceType.Keyboard, "G Pro X TKL Rapid", PER_KEY),
-
-        //non-rgb
-        new(VENDOR_ID, 0xC333, RGBDeviceType.Keyboard, "G610", PER_KEY),
-        new(VENDOR_ID, 0xC338, RGBDeviceType.Keyboard, "G610", PER_KEY),
-
-        // Zones
-        new(VENDOR_ID, 0xC336, RGBDeviceType.Keyboard, "G213", Zones(LogitechDeviceType.Keyboard, 5)),
-
-        new(VENDOR_ID, 0xC092, RGBDeviceType.Mouse, "G203 Lightsync", Zones(LogitechDeviceType.Mouse, 1)),
-        new(VENDOR_ID, 0xC09D, RGBDeviceType.Mouse, "G102 Lightsync", Zones(LogitechDeviceType.Mouse, 1)),
-        new(VENDOR_ID, 0xC080, RGBDeviceType.Mouse, "G303", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC081, RGBDeviceType.Mouse, "G900", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC082, RGBDeviceType.Mouse, "G403", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC083, RGBDeviceType.Mouse, "G403", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC084, RGBDeviceType.Mouse, "G203", Zones(LogitechDeviceType.Mouse, 1)),
-        new(VENDOR_ID, 0xC085, RGBDeviceType.Mouse, "G Pro", Zones(LogitechDeviceType.Mouse, 1)),
-        new(VENDOR_ID, 0xC086, RGBDeviceType.Mouse, "G903", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC087, RGBDeviceType.Mouse, "G703", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC088, RGBDeviceType.Mouse, "G Pro Wireless", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC08B, RGBDeviceType.Mouse, "G502 HERO", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC08C, RGBDeviceType.Mouse, "G Pro Hero", Zones(LogitechDeviceType.Mouse, 1, 1)),
-        new(VENDOR_ID, 0xC08D, RGBDeviceType.Mouse, "G502 Lightspeed", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC095, RGBDeviceType.Mouse, "G502 X Plus", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC08F, RGBDeviceType.Mouse, "G403 HERO", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC090, RGBDeviceType.Mouse, "G703 Lightspeed", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC091, RGBDeviceType.Mouse, "G903 Lightspeed", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0xC332, RGBDeviceType.Mouse, "G502", Zones(LogitechDeviceType.Mouse, 2)),
-
-        //G633 and G635 are wired headsets.
-        new(VENDOR_ID, 0x0A5C, RGBDeviceType.Headset, "G633", Zones(LogitechDeviceType.Headset, 2)),
-        new(VENDOR_ID, 0x0A89, RGBDeviceType.Headset, "G635", Zones(LogitechDeviceType.Headset, 2)),
-
-        //The other ones are wireless only. These PIDs correpond to the dongles.
-        new(VENDOR_ID, 0x0A5B, RGBDeviceType.Headset, "G933", Zones(LogitechDeviceType.Headset, 2)),
-        new(VENDOR_ID, 0x0A87, RGBDeviceType.Headset, "G935", Zones(LogitechDeviceType.Headset, 2)),
-
-        new(VENDOR_ID, 0x0A78, RGBDeviceType.Speaker, "G560", Zones(LogitechDeviceType.Speaker, 4)),
-
-        // Per device
-        new(VENDOR_ID, 0xC228, RGBDeviceType.Keyboard, "G19", PER_DEVICE),
-        new(VENDOR_ID, 0xC229, RGBDeviceType.Keyboard, "G19s", PER_DEVICE),
-        new(VENDOR_ID, 0xC24A, RGBDeviceType.Mouse, "G600", PER_DEVICE),
-        new(VENDOR_ID, 0xC246, RGBDeviceType.Mouse, "G300s", PER_DEVICE),
-        new(VENDOR_ID, 0xC22D, RGBDeviceType.Keyboard, "G510", PER_DEVICE),
-        new(VENDOR_ID, 0xC22E, RGBDeviceType.Keyboard, "G510s", PER_DEVICE),
-        new(VENDOR_ID, 0xC21C, RGBDeviceType.Keypad, "G13", PER_DEVICE),
-        new(VENDOR_ID, 0xC22B, RGBDeviceType.Keyboard, "G110", PER_DEVICE),
-        new(VENDOR_ID, 0xC24D, RGBDeviceType.Keyboard, "G710+", PER_DEVICE),
-        new(VENDOR_ID, 0xC248, RGBDeviceType.Keyboard, "G105", PER_DEVICE),
-        new(VENDOR_ID, 0xC222, RGBDeviceType.Keyboard, "G15", PER_DEVICE),
-        new(VENDOR_ID, 0xC225, RGBDeviceType.Keyboard, "G11", PER_DEVICE),
-        new(VENDOR_ID, 0x0AB5, RGBDeviceType.Headset, "G733", PER_DEVICE),
-        new(VENDOR_ID, 0x0AFE, RGBDeviceType.Headset, "G733", PER_DEVICE),
-        new(VENDOR_ID, 0x0B1F, RGBDeviceType.Headset, "G733", PER_DEVICE),
-        new(VENDOR_ID, 0xC53A, RGBDeviceType.Mousepad, "POWERPLAY", PER_DEVICE),
-    ]);
+    public static HidDeviceDefinitions<LogitechDeviceData> Default { get; } = LoadEmbedded(WIRED_RESOURCE);
 
     /// <summary>
-    /// Gets the definitions of all known wireless Logitech-devices. Their product id is the one their Lightspeed receiver reports for them.
+    /// Gets the definitions of all known wireless Logitech-devices. Their product id is the one their Lightspeed receiver reports for them. They are embedded into the provider.
     /// </summary>
-    public static HidDeviceDefinitions<LogitechDeviceData> Wireless { get; } = new(
-    [
-        // Per key
-        new(VENDOR_ID, 0x407C, RGBDeviceType.Keyboard, "G915", PER_KEY),
-        new(VENDOR_ID, 0x408E, RGBDeviceType.Keyboard, "G915 TKL", PER_KEY),
-        new(VENDOR_ID, 0xC232, RGBDeviceType.Keyboard, "G915 TKL", PER_KEY),
-
-        // Zones
-        new(VENDOR_ID, 0x4053, RGBDeviceType.Mouse, "G900", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0x405D, RGBDeviceType.Mouse, "G403", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0x4067, RGBDeviceType.Mouse, "G903", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0x4070, RGBDeviceType.Mouse, "G703", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0x4079, RGBDeviceType.Mouse, "G Pro Wireless", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0x407F, RGBDeviceType.Mouse, "G502 Lightspeed", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0x4086, RGBDeviceType.Mouse, "G703 Lightspeed", Zones(LogitechDeviceType.Mouse, 2)),
-        new(VENDOR_ID, 0x4087, RGBDeviceType.Mouse, "G903 Lightspeed", Zones(LogitechDeviceType.Mouse, 2)),
-
-        // Per device
-        new(VENDOR_ID, 0x405F, RGBDeviceType.Mousepad, "POWERPLAY", PER_DEVICE),
-    ]);
+    public static HidDeviceDefinitions<LogitechDeviceData> Wireless { get; } = LoadEmbedded(WIRELESS_RESOURCE);
 
     /// <summary>
     /// Gets the product ids of all known Lightspeed receivers.
@@ -139,8 +77,56 @@ public static class LogitechDeviceDefinitions
 
     #region Methods
 
-    private static LogitechZoneData Zones(LogitechDeviceType zoneType, int zones, int zoneOffset = 0)
-        => new(GetZoneMapping(zoneType), zoneType, zones, zoneOffset);
+    /// <summary>
+    /// Loads definitions from the specified JSON file, for example to add them to the <see cref="Default"/> or <see cref="Wireless"/> ones with <see cref="HidDeviceDefinitions{TData}.With"/>.
+    /// </summary>
+    /// <param name="path">The path to the JSON file.</param>
+    /// <returns>The definitions.</returns>
+    /// <exception cref="HidDefinitionException">The file isn't valid. The error contains the file, line and position.</exception>
+    /// <exception cref="IOException">The file can't be read.</exception>
+    public static HidDeviceDefinitions<LogitechDeviceData> Load(string path) => HidDeviceDefinitionsLoader.Load(path, ReadData);
+
+    /// <summary>
+    /// Loads definitions from the specified stream, for example to add them to the <see cref="Default"/> or <see cref="Wireless"/> ones with <see cref="HidDeviceDefinitions{TData}.With"/>.
+    /// </summary>
+    /// <param name="stream">The stream containing the UTF-8 encoded JSON.</param>
+    /// <param name="sourceName">The file or source name used in errors.</param>
+    /// <returns>The definitions.</returns>
+    /// <exception cref="HidDefinitionException">The stream doesn't contain valid definitions. The error contains the line and position.</exception>
+    public static HidDeviceDefinitions<LogitechDeviceData> Load(Stream stream, string? sourceName = null) => HidDeviceDefinitionsLoader.Load(stream, ReadData, sourceName);
+
+    private static HidDeviceDefinitions<LogitechDeviceData> LoadEmbedded(string resource)
+    {
+        using Stream stream = typeof(LogitechDeviceDefinitions).Assembly.GetManifestResourceStream(resource)
+                           ?? throw new InvalidOperationException($"The embedded definitions '{resource}' are missing.");
+
+        return Load(stream, resource);
+    }
+
+    private static LogitechDeviceData ReadData(HidDefinitionProperties properties)
+        => properties.GetString(KIND) switch
+        {
+            KIND_PER_KEY => PER_KEY,
+            KIND_ZONES => ReadZones(properties),
+            KIND_PER_DEVICE => PER_DEVICE,
+            string kind => throw properties.CreateError(KIND, $"'{kind}' isn't a valid value of '{KIND}'. Valid values are: {KIND_PER_KEY}, {KIND_ZONES}, {KIND_PER_DEVICE}.")
+        };
+
+    private static LogitechZoneData ReadZones(HidDefinitionProperties properties)
+    {
+        LogitechDeviceType zoneType = properties.GetEnum<LogitechDeviceType>(ZONE_TYPE);
+
+        int zones = properties.GetInt32(ZONES);
+        if (zones < 1) throw properties.CreateError(ZONES, "A zone device needs at least one zone.");
+
+        int zoneOffset = properties.GetInt32(ZONE_OFFSET, 0);
+        if (zoneOffset < 0) throw properties.CreateError(ZONE_OFFSET, "The first zone can't be negative.");
+
+        LogitechZoneData data = new(GetZoneMapping(zoneType), zoneType, zones, zoneOffset);
+        if (LogitechDeviceProviderOptions.GetError(data) is { } error) throw properties.CreateError(ZONES, $"The device {error}.");
+
+        return data;
+    }
 
     private static LedMapping<int> GetZoneMapping(LogitechDeviceType zoneType)
         => zoneType switch

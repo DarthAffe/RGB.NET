@@ -19,6 +19,7 @@ public sealed class LogitechDeviceProviderOptions : NativeSdkProviderOptions
     /// </summary>
     /// <example>
     /// <code>
+    /// options.DeviceDefinitions = LogitechDeviceDefinitions.Default.With(LogitechDeviceDefinitions.Load("my-devices.json"));
     /// options.DeviceDefinitions = LogitechDeviceDefinitions.Default.With([new(LogitechDeviceDefinitions.VENDOR_ID, 0x1234, RGBDeviceType.Mouse, "New Mouse", new LogitechZoneData(LedMappings.ZoneMouse, LogitechDeviceType.Mouse, 2))]);
     /// </code>
     /// </example>

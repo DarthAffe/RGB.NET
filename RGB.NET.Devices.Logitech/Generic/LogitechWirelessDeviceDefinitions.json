@@ -1,0 +1,22 @@
+{
+  "vendorId": "0x046D",
+  "devices": [
+    // Per key
+    { "productId": "0x407C", "type": "Keyboard", "model": "G915", "kind": "PerKey" },
+    { "productId": "0x408E", "type": "Keyboard", "model": "G915 TKL", "kind": "PerKey" },
+    { "productId": "0xC232", "type": "Keyboard", "model": "G915 TKL", "kind": "PerKey" },
+
+    // Zones
+    { "productId": "0x4053", "type": "Mouse", "model": "G900", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0x405D", "type": "Mouse", "model": "G403", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0x4067", "type": "Mouse", "model": "G903", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0x4070", "type": "Mouse", "model": "G703", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0x4079", "type": "Mouse", "model": "G Pro Wireless", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0x407F", "type": "Mouse", "model": "G502 Lightspeed", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0x4086", "type": "Mouse", "model": "G703 Lightspeed", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+    { "productId": "0x4087", "type": "Mouse", "model": "G903 Lightspeed", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
+
+    // Per device
+    { "productId": "0x405F", "type": "Mousepad", "model": "POWERPLAY", "kind": "PerDevice" }
+  ]
+}
