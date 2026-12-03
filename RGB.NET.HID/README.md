@@ -66,7 +66,8 @@ protected override IDeviceWatcher<MyDeviceDescriptor> CreateWatcher()
 ## Detecting Unknown Devices
 Devices of known vendors that aren't defined can be detected as well. Defined devices always use their definition.
 A device is first detected by the HID LampArray (Windows Dynamic Lighting) it describes itself with, then by a rule of the provider, for example the range of its product id.
-The name of the device is the product name it reports. Every detected device is logged once.
+The name of the device is the product name it reports. Every detection is logged.
+If the LampArray can't be read, for example while another program holds the device, the product id decides until the device is detected again after the next change of the device list.
 Virtual devices that vendor tools create for Dynamic Lighting are never reported, since they can't be matched to the hardware.
 ```csharp
 HidDeviceDetection<MyDeviceData> detection = new([0x1234])

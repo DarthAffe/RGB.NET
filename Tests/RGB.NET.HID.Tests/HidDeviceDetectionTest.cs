@@ -80,6 +80,18 @@ public class HidDeviceDetectionTest
 
     private int LogCount(int eventId) => _logger.Entries.Count(x => x.EventId == eventId);
 
+    private async Task<string[]> SnapshotAfterChangeAsync(WatchReader reader)
+    {
+        // the read has to wait for the change, otherwise the watcher doesn't start the debounce
+        Assert.IsTrue(reader.IsPending);
+        int timers = _time.Timers;
+        _deviceList.RaiseChanged();
+        await TestTime.WaitUntilAsync(() => _time.Timers > timers);
+        _time.Advance(DEBOUNCE);
+
+        return await reader.NextSnapshotAsync();
+    }
+
     #endregion
 
     #region Tests
@@ -138,6 +150,50 @@ public class HidDeviceDetectionTest
 
         CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await FirstSnapshotAsync());
         Assert.AreEqual(1, LogCount(5003));
+    }
+
+    [TestMethod]
+    public async Task AFailedLampArrayReadIsDetectedAgainOnTheNextChange()
+    {
+        TestHidDevice device = TestLampArray.Device(VENDOR, UNKNOWN, "a", LampArrayKind.Keyboard);
+        device.FailingOpens = 1;
+        _deviceList.Set(device);
+        await using WatchReader reader = new(CreateWatcher());
+
+        // the product id stands in until the LampArray can be read
+        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await reader.NextSnapshotAsync());
+        CollectionAssert.AreEqual(new[] { "a:lamparray-Keyboard:Test" }, await SnapshotAfterChangeAsync(reader));
+        CollectionAssert.AreEqual(new[] { "a:lamparray-Keyboard:Test" }, await SnapshotAfterChangeAsync(reader));
+
+        CollectionAssert.AreEqual(new[] { "productid 0100", "lamparray a Keyboard" }, _calls);
+        Assert.AreEqual(2, device.OpenCount);
+        Assert.AreEqual(1, LogCount(5003));
+    }
+
+    [TestMethod]
+    public async Task AFailedLampArrayReadWithoutProductIdRuleIsDetectedAgainOnTheNextChange()
+    {
+        TestHidDevice device = TestLampArray.Device(VENDOR, 0x0200, "a", LampArrayKind.Keyboard);
+        device.FailingOpens = 1;
+        _deviceList.Set(device);
+        await using WatchReader reader = new(CreateWatcher());
+
+        Assert.IsEmpty(await reader.NextSnapshotAsync());
+        CollectionAssert.AreEqual(new[] { "a:lamparray-Keyboard:Test" }, await SnapshotAfterChangeAsync(reader));
+    }
+
+    [TestMethod]
+    public async Task ADeviceNobodyDetectsIsntDetectedAgain()
+    {
+        TestHidDevice device = TestLampArray.Device(VENDOR, 0x0200, "a", LampArrayKind.Peripheral);
+        _deviceList.Set(device);
+        await using WatchReader reader = new(CreateWatcher());
+
+        Assert.IsEmpty(await reader.NextSnapshotAsync());
+        Assert.IsEmpty(await SnapshotAfterChangeAsync(reader));
+
+        CollectionAssert.AreEqual(new[] { "lamparray a Peripheral", "productid 0200" }, _calls);
+        Assert.AreEqual(1, device.OpenCount);
     }
 
     [TestMethod]
@@ -235,6 +291,23 @@ public class HidDeviceDetectionTest
         Assert.IsEmpty(await reader.NextSnapshotAsync());
         Assert.AreEqual(1, LogCount(5004));
         Assert.AreEqual(LogLevel.Warning, _logger.Entries.Single(x => x.EventId == 5004).Level);
+    }
+
+    [TestMethod]
+    public async Task AThrowingDetectionIsTriedAgainOnTheNextChange()
+    {
+        int calls = 0;
+        _deviceList.Set(new TestHidDevice(VENDOR, UNKNOWN, "a"));
+        await using WatchReader reader = new(new HidDeviceWatcher<TestDescriptor, string>(DEFINITIONS, Describe, DEBOUNCE, _time, _logger,
+                                                                                         new HidDeviceDetection<string>([VENDOR])
+                                                                                         {
+                                                                                             FromProductId = device => ++calls == 1 ? throw new InvalidOperationException() : FromProductId(device)
+                                                                                         }));
+
+        Assert.IsEmpty(await reader.NextSnapshotAsync());
+        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterChangeAsync(reader));
+        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterChangeAsync(reader));
+        Assert.AreEqual(2, calls);
     }
 
     #endregion

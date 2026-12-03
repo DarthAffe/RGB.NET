@@ -18,6 +18,6 @@ internal static partial class Log
     [LoggerMessage(EventId = 5003, Level = LogLevel.Warning, Message = "Reading the LampArray of the HID-device {VendorId:X4}:{ProductId:X4} at '{Path}' failed.")]
     public static partial void HidLampArrayReadFailed(this ILogger logger, Exception exception, int vendorId, int productId, string path);
 
-    [LoggerMessage(EventId = 5004, Level = LogLevel.Warning, Message = "Detecting the HID-device {VendorId:X4}:{ProductId:X4} failed. It's skipped until the provider restarts.")]
+    [LoggerMessage(EventId = 5004, Level = LogLevel.Warning, Message = "Detecting the HID-device {VendorId:X4}:{ProductId:X4} failed. It's skipped until the device list changes again.")]
     public static partial void HidDeviceDetectFailed(this ILogger logger, Exception exception, int vendorId, int productId);
 }

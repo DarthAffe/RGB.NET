@@ -46,7 +46,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     private readonly ILogger _logger;
     private readonly HidDeviceDetection<TData>? _detection;
 
-    // detected once per vendor and product id, since reading a LampArray opens the device
+    // detected once per vendor and product id, since reading a LampArray opens the device. Only final answers are kept.
     private readonly Lock _detectedLock = new();
     private readonly Dictionary<(int VendorId, int ProductId), HidDeviceDefinition<TData>?> _detected = [];
 
@@ -61,7 +61,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     /// <param name="describe">
     /// The function describing a connected device matching a definition. It can return no descriptor to skip the device, or more than one for devices with multiple channels.
     /// A device is usually connected with more than one HID-interface, descriptors with an id that's already reported are ignored.
-    /// It's called once per HID-interface while it stays connected, its descriptors are reused for the following snapshots.
+    /// It's called once per HID-interface while it stays connected and keeps its definition, its descriptors are reused for the following snapshots.
     /// If it throws the device is skipped until the device list changes again.
     /// </param>
     /// <param name="debounce">The time the device list has to stay unchanged before a new snapshot is reported. If <c>null</c> 500ms are used.</param>
@@ -157,7 +157,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
 
     private void Describe(HidDevice device, HidDeviceDefinition<TData> definition, DescribedDevices described, ImmutableArray<TDescriptor>.Builder present, HashSet<DeviceId> ids)
     {
-        if (!described.TryGet(device.DevicePath, out TDescriptor[]? descriptors))
+        if (!described.TryGet(device.DevicePath, definition, out TDescriptor[]? descriptors))
         {
             try
             {
@@ -170,7 +170,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
             }
 
             // failures aren't kept, so the device is tried again on the next change
-            described.Add(device.DevicePath, descriptors);
+            described.Add(device.DevicePath, definition, descriptors);
         }
 
         foreach (TDescriptor descriptor in descriptors)
@@ -185,26 +185,31 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
             if (_detected.TryGetValue((vendorId, productId), out HidDeviceDefinition<TData>? known))
                 return known;
 
-        HidDeviceDefinition<TData>? definition = null;
+        HidDeviceDefinition<TData>? definition;
+        bool isFinal;
         try
         {
-            definition = Detect(_detection!, interfaces);
+            definition = Detect(_detection!, interfaces, out isFinal);
         }
         catch (Exception ex)
         {
             _logger.HidDeviceDetectFailed(ex, vendorId, productId);
+            return null;
         }
 
-        lock (_detectedLock)
-            _detected[(vendorId, productId)] = definition;
+        // a failed LampArray read is tried again on the next change, the product id only stands in until then
+        if (isFinal)
+            lock (_detectedLock)
+                _detected[(vendorId, productId)] = definition;
 
         return definition;
     }
 
-    private HidDeviceDefinition<TData>? Detect(HidDeviceDetection<TData> detection, List<HidDevice> interfaces)
+    private HidDeviceDefinition<TData>? Detect(HidDeviceDetection<TData> detection, List<HidDevice> interfaces, out bool isFinal)
     {
         HidDevice first = interfaces[0];
         string? productName = GetProductName(interfaces);
+        isFinal = true;
 
         if (detection.UsesLampArray)
             foreach (HidDevice device in interfaces)
@@ -212,13 +217,14 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
                 if (!HidLampArray.HasLampArray(device)) continue;
 
                 // a device has one LampArray, if it can't be read or doesn't tell enough the product id decides
-                if ((TryReadLampArray(device) is { } attributes)
-                 && (detection.FromLampArray!(new HidUnknownDevice(device, productName), attributes) is { } fromLampArray))
+                HidLampArrayAttributes? attributes = TryReadLampArray(device);
+                if ((attributes is { } read) && (detection.FromLampArray!(new HidUnknownDevice(device, productName), read) is { } fromLampArray))
                 {
                     _logger.HidDeviceDetected(first.VendorID, first.ProductID, productName, HidDetectionModes.LampArray, fromLampArray.DeviceType, fromLampArray.Model);
                     return fromLampArray;
                 }
 
+                isFinal = attributes.HasValue;
                 break;
             }
 
@@ -280,20 +286,28 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     {
         #region Properties & Fields
 
-        private readonly Dictionary<string, TDescriptor[]> _descriptors = [];
+        private readonly Dictionary<string, (HidDeviceDefinition<TData> Definition, TDescriptor[] Descriptors)> _descriptors = [];
         private readonly HashSet<string> _seen = [];
 
         #endregion
 
         #region Methods
 
-        internal bool TryGet(string devicePath, [NotNullWhen(true)] out TDescriptor[]? descriptors)
+        // a device detected differently than before is described again
+        internal bool TryGet(string devicePath, HidDeviceDefinition<TData> definition, [NotNullWhen(true)] out TDescriptor[]? descriptors)
         {
             _seen.Add(devicePath);
-            return _descriptors.TryGetValue(devicePath, out descriptors);
+            if (_descriptors.TryGetValue(devicePath, out (HidDeviceDefinition<TData> Definition, TDescriptor[] Descriptors) described) && described.Definition.Equals(definition))
+            {
+                descriptors = described.Descriptors;
+                return true;
+            }
+
+            descriptors = null;
+            return false;
         }
 
-        internal void Add(string devicePath, TDescriptor[] descriptors) => _descriptors[devicePath] = descriptors;
+        internal void Add(string devicePath, HidDeviceDefinition<TData> definition, TDescriptor[] descriptors) => _descriptors[devicePath] = (definition, descriptors);
 
         /// <summary>
         /// Removes the interfaces that weren't part of the snapshot, so they are described again once they are back.

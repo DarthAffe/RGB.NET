@@ -9,6 +9,7 @@ namespace RGB.NET.HID;
 /// </summary>
 /// <remarks>
 /// A device is detected once per vendor and product id: first by its LampArray, then by the product id rule. The first one returning a definition wins.
+/// If its LampArray can't be read or the detection throws, the device is detected again after the next change of the device list.
 /// All HID-interfaces of the device then use that definition.
 /// </remarks>
 /// <typeparam name="TData">The type of the provider-specific data of the definitions.</typeparam>
