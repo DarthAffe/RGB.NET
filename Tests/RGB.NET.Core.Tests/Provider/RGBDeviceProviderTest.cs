@@ -199,7 +199,7 @@ public class RGBDeviceProviderTest
         FakeTimeProvider time = new();
         await using TestDeviceProvider provider = new(Options(time, options => options.Watch.Enabled = false)) { Present = [new("a")], Rebind = (_, _) => true };
         await provider.StartAsync();
-        await TestTime.WaitUntilAsync(() => provider.Calls.Contains("watcher disposed"));
+        await TestTime.WaitUntilAsync(() => provider.EnumerationsEnded == 1);
 
         provider.LoseSession();
         await TestTime.WaitUntilAsync(() => provider.State == ProviderState.Lost);
@@ -574,15 +574,17 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
-    public async Task WatcherIsDisposedAfterTheSnapshotWithoutWatching()
+    public async Task TheEnumerationEndsAfterTheSnapshotWithoutWatching()
     {
         await using TestDeviceProvider provider = new(Options(new FakeTimeProvider(), options => options.Watch.Enabled = false)) { Present = [new("a")] };
 
         ProviderStartResult result = await provider.StartAsync();
-        await TestTime.WaitUntilAsync(() => provider.Calls.Contains("watcher disposed"));
+        await TestTime.WaitUntilAsync(() => provider.EnumerationsEnded == 1);
 
+        // the watcher is kept for requested snapshots
         Assert.HasCount(1, result.Devices);
         Assert.AreEqual(ProviderState.Ready, provider.State);
+        Assert.DoesNotContain("watcher disposed", provider.Calls);
     }
 
     [TestMethod]

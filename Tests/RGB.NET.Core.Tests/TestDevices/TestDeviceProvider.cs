@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -27,6 +28,10 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
 
     private int _enumerateCount;
     public int EnumerateCount => Volatile.Read(ref _enumerateCount);
+
+    // not part of Calls, an enumeration of the watcher ended
+    private int _enumerationsEnded;
+    public int EnumerationsEnded => Volatile.Read(ref _enumerationsEnded);
 
     public int ConnectCount => Calls.Count(x => x == "connect");
     public RGBDeviceProviderOptions CurrentOptions => Options;
@@ -83,7 +88,7 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
             Interlocked.Increment(ref _enumerateCount);
             return ValueTask.FromResult(Present);
         }));
-        return new RecordingWatcher(watcher, Calls);
+        return new RecordingWatcher(watcher, Calls, () => Interlocked.Increment(ref _enumerationsEnded));
     }
 
     protected override bool TryRebind(RGBDevice device, TestDescriptor descriptor)
@@ -107,9 +112,20 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
     public void LoseSession(Exception reason = null) => ReportSessionLost(reason);
     public string NameOf(TestDescriptor descriptor) => GetDeviceName(descriptor);
 
-    private sealed class RecordingWatcher(IDeviceWatcher<TestDescriptor> watcher, ConcurrentQueue<string> calls) : IDeviceWatcher<TestDescriptor>
+    private sealed class RecordingWatcher(IDeviceWatcher<TestDescriptor> watcher, ConcurrentQueue<string> calls, Action enumerationEnded) : IDeviceWatcher<TestDescriptor>
     {
-        public IAsyncEnumerable<DeviceEvent<TestDescriptor>> WatchAsync(CancellationToken cancellationToken) => watcher.WatchAsync(cancellationToken);
+        public async IAsyncEnumerable<DeviceEvent<TestDescriptor>> WatchAsync([EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            try
+            {
+                await foreach (DeviceEvent<TestDescriptor> deviceEvent in watcher.WatchAsync(cancellationToken))
+                    yield return deviceEvent;
+            }
+            finally
+            {
+                enumerationEnded();
+            }
+        }
 
         public async ValueTask DisposeAsync()
         {

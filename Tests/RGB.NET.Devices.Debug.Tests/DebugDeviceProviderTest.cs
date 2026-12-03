@@ -134,6 +134,38 @@ public class DebugDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task FailedWritesDisconnectTheDeviceWithoutWatching()
+    {
+        FakeTimeProvider time = new();
+        DebugProviderOptions options = new() { TimeProvider = time };
+        options.Watch.Enabled = false;
+        await using RGBSurface surface = new();
+        await using DebugDeviceProvider provider = new(options);
+        DeviceId id = provider.SimulateArrive(Keyboard(), "keyboard");
+        await surface.AddProviderAsync(provider);
+        IRGBDevice device = surface.Devices.Single();
+        ConcurrentQueue<DeviceConnectionChangedEventArgs> changes = new();
+        device.ConnectionChanged += (_, args) => changes.Enqueue(args);
+
+        // nothing is watched, so a new device isn't picked up on its own
+        provider.SimulateArrive(Keyboard(), "other");
+        time.Advance(TimeSpan.FromSeconds(10));
+        await Task.Delay(50);
+        Assert.HasCount(1, provider.Devices);
+
+        provider.FailNextWrites(id, options.Watch.FailuresUntilDisconnected);
+        device.Submit([RED, RED, RED]);
+        surface.Update();
+
+        // the failures ask for a snapshot, which brings the device back
+        await TestTime.AdvanceUntilAsync(time, STEP, () => changes.Count == 2);
+
+        CollectionAssert.AreEqual(new[] { ConnectionChangeReason.WriteFailures, ConnectionChangeReason.Rebound }, changes.Select(x => x.Reason).ToArray());
+        Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
+        Assert.HasCount(2, provider.Devices);
+    }
+
+    [TestMethod]
     public async Task GoneDeviceIsDisconnectedRightAway()
     {
         await using RGBSurface surface = new();

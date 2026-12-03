@@ -518,7 +518,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
                         Post(new WatcherItem(deviceEvent, isFirst));
 
-                        if (isFirst && !Options.Watch.Enabled) return;
+                        // without watching every snapshot ends the enumeration, a requested one enumerates once more
+                        if (!Options.Watch.Enabled && (deviceEvent is DeviceEvent<TDescriptor>.Snapshot)) break;
                     }
 
                     // the watcher won't report anything else until it's asked for a fresh snapshot
