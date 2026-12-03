@@ -317,6 +317,7 @@ public abstract class RGBDevice : Placeable, IRGBDevice
 
     /// <summary>
     /// Changes the <see cref="ConnectionState"/> without raising <see cref="ConnectionChanged"/>. The update queue is only written while the device is connected.
+    /// Leaving <see cref="DeviceConnectionState.Connected"/> waits for a running pass of the update loop.
     /// </summary>
     /// <param name="state">The new state.</param>
     /// <param name="reason">The reason of the change.</param>

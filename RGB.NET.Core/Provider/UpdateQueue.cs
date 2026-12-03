@@ -136,9 +136,13 @@ public abstract class UpdateQueue
     internal void Signal() => Loop.Signal();
 
     /// <summary>
-    /// Stops writing this queue. A running write is finished.
+    /// Stops writing this queue. Waits for a running pass of the loop to finish, its completion included, so the SDK isn't used anymore once it returns.
     /// </summary>
-    internal void Pause() => _isPaused = true;
+    internal void Pause()
+    {
+        _isPaused = true;
+        Loop.WaitForPass();
+    }
 
     /// <summary>
     /// Writes this queue again, starting with a fresh count of failed writes.

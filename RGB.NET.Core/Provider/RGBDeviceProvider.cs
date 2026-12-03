@@ -333,7 +333,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
             Channel<ReconcileItem> channel = Channel.CreateUnbounded<ReconcileItem>(new UnboundedChannelOptions { SingleReader = true });
             _reconcileChannel = channel;
-            _reconcileTask = Task.Run(() => RunReconcilerAsync(channel.Reader, stopToken), CancellationToken.None);
+            _reconcileTask = Task.Run(() => RunReconcilerAsync(channel, stopToken), CancellationToken.None);
             _sessionTask = Task.Run(() => RunSessionAsync(stopToken), CancellationToken.None);
         }
         finally
@@ -383,7 +383,12 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
                     (Exception? reason, bool hasSnapshot) = await WatchSessionAsync(stopToken).ConfigureAwait(false);
                     if (hasSnapshot)
-                        Post(new SessionLostItem(reason));
+                    {
+                        // the devices are paused first, so no write uses the SDK while it's disconnected
+                        SessionLostItem sessionLost = new(reason);
+                        if (Post(sessionLost))
+                            await sessionLost.Handled.Task.WaitAsync(stopToken).ConfigureAwait(false);
+                    }
 
                     await DisconnectAsync().ConfigureAwait(false);
 
@@ -564,10 +569,11 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             _ = _watchEnumeration?.CancelAsync();
     }
 
-    private void Post(ReconcileItem item) => _reconcileChannel?.Writer.TryWrite(item);
+    private bool Post(ReconcileItem item) => _reconcileChannel?.Writer.TryWrite(item) ?? false;
 
-    private async Task RunReconcilerAsync(ChannelReader<ReconcileItem> reader, CancellationToken stopToken)
+    private async Task RunReconcilerAsync(Channel<ReconcileItem> channel, CancellationToken stopToken)
     {
+        ChannelReader<ReconcileItem> reader = channel.Reader;
         List<ReconcileItem> batch = [];
         try
         {
@@ -592,40 +598,57 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         {
             Logger.ProviderFailed(ex, Name);
         }
+        finally
+        {
+            // nothing is handled anymore, a session waiting for its loss can't hang on it
+            channel.Writer.TryComplete();
+            while (reader.TryRead(out ReconcileItem? item))
+                Complete(item);
+        }
     }
 
     private void Reconcile(List<ReconcileItem> batch)
     {
-        Changes changes = new();
-        bool isFirstSnapshot = false;
-        lock (_reconcileLock)
+        try
         {
-            foreach (ReconcileItem item in batch)
+            Changes changes = new();
+            bool isFirstSnapshot = false;
+            lock (_reconcileLock)
             {
-                try
+                foreach (ReconcileItem item in batch)
                 {
-                    Apply(item, changes);
-                }
-                catch (Exception ex)
-                {
-                    Logger.ReconcileFailed(ex, Name);
+                    try
+                    {
+                        Apply(item, changes);
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.ReconcileFailed(ex, Name);
+                    }
+
+                    if (item is WatcherItem { IsFirst: true })
+                        isFirstSnapshot = true;
                 }
 
-                if (item is WatcherItem { IsFirst: true })
-                    isFirstSnapshot = true;
+                PublishDevices(changes);
             }
 
-            PublishDevices(changes);
+            Raise(changes);
+
+            if (changes.IsSnapshotRequested)
+                RequestSnapshot();
+
+            if (isFirstSnapshot)
+                CompleteStart();
         }
-
-        Raise(changes);
-
-        if (changes.IsSnapshotRequested)
-            RequestSnapshot();
-
-        if (isFirstSnapshot)
-            CompleteStart();
+        finally
+        {
+            foreach (ReconcileItem item in batch)
+                Complete(item);
+        }
     }
+
+    private static void Complete(ReconcileItem item) => (item as SessionLostItem)?.Handled.TrySetResult();
 
     private void Apply(ReconcileItem item, Changes changes)
     {
@@ -1237,7 +1260,11 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private sealed record WatcherItem(DeviceEvent<TDescriptor> Event, bool IsFirst) : ReconcileItem;
 
-    private sealed record SessionLostItem(Exception? Reason) : ReconcileItem;
+    private sealed record SessionLostItem(Exception? Reason) : ReconcileItem
+    {
+        // completed once its devices are paused and their changes raised
+        public TaskCompletionSource Handled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
 
     private sealed record WriteFailedItem(RGBDevice Device, UpdateResult Result) : ReconcileItem;
 

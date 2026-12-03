@@ -60,11 +60,15 @@ internal sealed class TestQueue(DeviceUpdateLoop loop, int colorResolution) : Up
     public Action Disposed { get; set; }
     public Action Rebound { get; set; }
 
+    // runs on the loop thread in every write, after the batch is recorded
+    public Action DuringUpdate { get; set; }
+
     protected override void OnRebind() => Rebound?.Invoke();
 
     protected override UpdateResult Update(in UpdateBatch<int> batch)
     {
         Batches.Add(new TestBatch([.. batch.Changed.ToArray().Select(x => (x.Slot, x.Key, x.Color))], batch.Keys.ToArray(), batch.Colors.ToArray(), batch.IsFlush));
+        DuringUpdate?.Invoke();
         return Result;
     }
 

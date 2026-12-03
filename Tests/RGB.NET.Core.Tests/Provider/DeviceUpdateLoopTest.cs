@@ -98,11 +98,13 @@ public class DeviceUpdateLoopTest
         }
 
         public int DisposeCount { get; private set; }
+        public Action Disposed { get; set; }
 
         protected override void OnDisposed()
         {
             DisposeCount++;
             WasDisposedWhileWriting = IsWriting;
+            Disposed?.Invoke();
         }
 
         public void CommitAndSignal()
@@ -618,6 +620,74 @@ public class DeviceUpdateLoopTest
         Assert.IsTrue(dispose.Wait(TEST_TIMEOUT));
 
         Assert.IsFalse(queue.WasDisposedWhileWriting);
+    }
+
+    [TestMethod]
+    public void DisposingAQueueWaitsForThePassCompletion()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim gate = new();
+        bool isCompleting = false;
+        loop.PassCompleted = () =>
+        {
+            isCompleting = true;
+            entered.Set();
+            gate.Wait(TEST_TIMEOUT);
+            isCompleting = false;
+            return UpdateResult.Ok;
+        };
+        LoopQueue queue = new(loop);
+        bool wasCompleting = false;
+        queue.Disposed = () => wasCompleting = isCompleting;
+
+        queue.CommitAndSignal();
+        Assert.IsTrue(entered.Wait(TEST_TIMEOUT));
+
+        Task dispose = Task.Run(queue.Dispose);
+        Assert.IsFalse(dispose.Wait(50));
+
+        gate.Set();
+        Assert.IsTrue(dispose.Wait(TEST_TIMEOUT));
+        Assert.IsFalse(wasCompleting);
+    }
+
+    [TestMethod]
+    public void PauseWaitsForTheRunningPass()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        using ManualResetEventSlim gate = new();
+        bool isCompleted = false;
+        loop.PassCompleted = () =>
+        {
+            isCompleted = true;
+            return UpdateResult.Ok;
+        };
+        LoopQueue queue = new(loop) { Gate = gate };
+
+        queue.CommitAndSignal();
+        Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
+
+        Task pause = Task.Run(queue.Pause);
+        Assert.IsFalse(pause.Wait(50));
+
+        gate.Set();
+        Assert.IsTrue(pause.Wait(TEST_TIMEOUT));
+        Assert.IsTrue(isCompleted);
+        Assert.IsTrue(queue.IsPaused);
+    }
+
+    [TestMethod]
+    public void PauseOnTheLoopThreadDoesNotBlock()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        LoopQueue queue = new(loop);
+        queue.DuringUpdate = queue.Pause;
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+
+        Assert.IsTrue(queue.IsPaused);
     }
 
     [TestMethod]

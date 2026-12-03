@@ -20,6 +20,9 @@ public sealed class DeviceUpdateLoop
     #region Properties & Fields
 
     private readonly Lock _lock = new();
+
+    // held for a whole pass, the writes and its completion, so nothing is released while it's used
+    private readonly Lock _passLock = new();
     private readonly TimeProvider _timeProvider;
     private readonly ILogger _logger;
     private readonly double _timestampTicksPerTimeSpanTick;
@@ -164,7 +167,7 @@ public sealed class DeviceUpdateLoop
     }
 
     /// <summary>
-    /// Removes the specified queue from this loop. Waits for a running write of the queue to finish.
+    /// Removes the specified queue from this loop. Waits for a running pass to finish, its completion included.
     /// </summary>
     /// <param name="queue">The queue to remove.</param>
     internal void Unregister(UpdateQueue queue)
@@ -181,26 +184,35 @@ public sealed class DeviceUpdateLoop
             _entries = _entries.Remove(removed);
         }
 
-        lock (removed.Gate)
+        lock (_passLock)
             removed.IsRemoved = true;
     }
 
     /// <summary>
-    /// Resets the number of failed writes in a row of the specified queue. Waits for a running write of the queue to finish.
+    /// Resets the number of failed writes in a row of the specified queue. Waits for a running pass to finish, its completion included.
     /// </summary>
     /// <param name="queue">The queue to reset.</param>
     internal void ResetFailures(UpdateQueue queue)
     {
-        foreach (Entry entry in _entries)
+        lock (_passLock)
         {
-            if (entry.Queue != queue) continue;
-
-            lock (entry.Gate)
+            foreach (Entry entry in _entries)
             {
+                if (entry.Queue != queue) continue;
+
                 entry.ConsecutiveFailures = 0;
                 entry.IsWriteFailing = false;
             }
         }
+    }
+
+    /// <summary>
+    /// Waits for a running pass to finish, its completion included. Returns right away on the loop thread.
+    /// </summary>
+    internal void WaitForPass()
+    {
+        // nothing to do inside, entering is the wait
+        lock (_passLock) { }
     }
 
     /// <summary>
@@ -283,19 +295,22 @@ public sealed class DeviceUpdateLoop
     private TimeSpan? ProcessQueues()
     {
         long? nextDue = null;
-        bool hasWritten = false;
-        foreach (Entry entry in _entries)
+        lock (_passLock)
         {
-            if (_isStopRequested) break;
+            bool hasWritten = false;
+            foreach (Entry entry in _entries)
+            {
+                if (_isStopRequested) break;
 
-            long? due = ProcessEntry(entry, ref hasWritten);
-            if (due.HasValue && (!nextDue.HasValue || (due.Value < nextDue.Value)))
-                nextDue = due;
+                long? due = ProcessEntry(entry, ref hasWritten);
+                if (due.HasValue && (!nextDue.HasValue || (due.Value < nextDue.Value)))
+                    nextDue = due;
+            }
+
+            // what was written in a pass interrupted by a stop still needs to be completed
+            // completing it can change the failures and with them the deadlines, they are taken again right away
+            if (hasWritten && CompletePass() && !_isStopRequested) return TimeSpan.Zero;
         }
-
-        // what was written in a pass interrupted by a stop still needs to be completed
-        // completing it can change the failures and with them the deadlines, they are taken again right away
-        if (hasWritten && CompletePass() && !_isStopRequested) return TimeSpan.Zero;
 
         if (_isStopRequested || !nextDue.HasValue) return null;
 
@@ -306,17 +321,14 @@ public sealed class DeviceUpdateLoop
 
     private long? ProcessEntry(Entry entry, ref bool hasWritten)
     {
-        lock (entry.Gate)
-        {
-            if (entry.IsRemoved) return null;
+        if (entry.IsRemoved) return null;
 
-            long now = _timeProvider.GetTimestamp();
-            (long? due, bool isHeartbeat) = GetNextWrite(entry, now);
-            if (!due.HasValue || (due.Value > now)) return due;
+        long now = _timeProvider.GetTimestamp();
+        (long? due, bool isHeartbeat) = GetNextWrite(entry, now);
+        if (!due.HasValue || (due.Value > now)) return due;
 
-            hasWritten |= Write(entry, isHeartbeat, now);
-            return GetNextWrite(entry, now).due;
-        }
+        hasWritten |= Write(entry, isHeartbeat, now);
+        return GetNextWrite(entry, now).due;
     }
 
     /// <summary>
@@ -356,14 +368,11 @@ public sealed class DeviceUpdateLoop
         bool hasChanged = false;
         foreach (Entry entry in _entries)
         {
-            lock (entry.Gate)
-            {
-                if (!entry.IsWrittenInPass) continue;
+            if (!entry.IsWrittenInPass) continue;
 
-                entry.IsWrittenInPass = false;
-                if (!entry.IsRemoved)
-                    hasChanged |= Settle(entry, result, exception != null);
-            }
+            entry.IsWrittenInPass = false;
+            if (!entry.IsRemoved)
+                hasChanged |= Settle(entry, result, exception != null);
         }
 
         return hasChanged;
@@ -496,7 +505,6 @@ public sealed class DeviceUpdateLoop
         #region Properties & Fields
 
         public UpdateQueue Queue { get; } = queue;
-        public Lock Gate { get; } = new();
         public bool IsRemoved { get; set; }
         public bool HasWritten { get; set; }
         public long LastWrite { get; set; }
