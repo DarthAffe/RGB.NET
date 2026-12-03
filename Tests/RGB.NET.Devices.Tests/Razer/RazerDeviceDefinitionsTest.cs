@@ -1,4 +1,8 @@
+using System;
+using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Devices.Razer;
@@ -10,10 +14,69 @@ namespace RGB.NET.Devices.Tests.Razer;
 [TestClass]
 public class RazerDeviceDefinitionsTest
 {
+    #region Helper
+
+    private static HidDeviceDefinitions<RazerDeviceData> Load(string json) => RazerDeviceDefinitions.Load(new MemoryStream(Encoding.UTF8.GetBytes(json)), "test.json");
+
+    #endregion
+
     #region Tests
 
     [TestMethod]
     public void ContainsAllKnownDevices() => Assert.HasCount(236, RazerDeviceDefinitions.Default);
+
+    [TestMethod]
+    public void AdditionalDefinitionsAreLoaded()
+    {
+        HidDeviceDefinitions<RazerDeviceData> additional = Load("""
+                                                               {
+                                                                 "vendorId": "0x1532",
+                                                                 "devices": [
+                                                                   { "productId": "0xFFF0", "type": "Keyboard", "model": "New Blade", "ledMapping": "Blade", "endpoint": "LaptopKeyboard" }
+                                                                 ]
+                                                               }
+                                                               """);
+
+        HidDeviceDefinitions<RazerDeviceData> definitions = RazerDeviceDefinitions.Default.With(additional);
+
+        Assert.HasCount(237, definitions);
+        Assert.IsTrue(definitions.TryGet(RazerDeviceDefinitions.VENDOR_ID, 0xFFF0, out HidDeviceDefinition<RazerDeviceData> blade));
+        Assert.AreEqual("New Blade", blade.Model);
+        Assert.AreSame(LedMappings.Blade, blade.ProviderData.LedMapping);
+        Assert.AreEqual(RazerEndpointType.LaptopKeyboard, blade.ProviderData.Endpoint);
+    }
+
+    [TestMethod]
+    public void EveryMappingCanBeReferenced()
+    {
+        foreach (PropertyInfo property in typeof(LedMappings).GetProperties())
+        {
+            HidDeviceDefinitions<RazerDeviceData> definitions = Load($$"""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "ledMapping": "{{property.Name}}", "endpoint": "Mouse" } ] }""");
+
+            Assert.AreSame(property.GetValue(null), definitions.Single().ProviderData.LedMapping, property.Name);
+        }
+    }
+
+    [TestMethod]
+    [DataRow("None")]
+    [DataRow("All")]
+    public void TheEndpointHasToBeASingleOne(string endpoint)
+    {
+        string json = $$"""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "ledMapping": "Mouse", "endpoint": "{{endpoint}}" } ] }""";
+
+        HidDefinitionError error = Assert.ThrowsExactly<HidDefinitionException>(() => Load(json)).Error;
+
+        Assert.AreEqual($"A device needs exactly one endpoint, '{endpoint}' isn't one.", error.Message);
+        Assert.AreEqual((1, json.IndexOf($"\"{endpoint}\"", StringComparison.Ordinal) + 1), (error.Line, error.Position));
+    }
+
+    [TestMethod]
+    public void AnUnknownMappingListsTheKnownOnes()
+    {
+        HidDefinitionError error = Assert.ThrowsExactly<HidDefinitionException>(() => Load("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "ledMapping": "Mice", "endpoint": "Mouse" } ] }""")).Error;
+
+        Assert.AreEqual("'Mice' isn't a known value of 'ledMapping'. Known values are: Blade, ChromaLink, Headset, Keyboard, Keypad, Mouse, Mousepad.", error.Message);
+    }
 
     [TestMethod]
     public void AllDevicesUseTheRazerVendorId()

@@ -17,6 +17,7 @@ public sealed class RazerDeviceProviderOptions : NativeSdkProviderOptions
     /// </summary>
     /// <example>
     /// <code>
+    /// options.DeviceDefinitions = RazerDeviceDefinitions.Default.With(RazerDeviceDefinitions.Load("my-devices.json"));
     /// options.DeviceDefinitions = RazerDeviceDefinitions.Default.With([new(RazerDeviceDefinitions.VENDOR_ID, 0x1234, RGBDeviceType.Mouse, "New Mouse", new(LedMappings.Mouse, RazerEndpointType.Mouse))]);
     /// </code>
     /// </example>

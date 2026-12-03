@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Frozen;
+using System.Collections.Generic;
+using System.IO;
 using RGB.NET.Core;
 using RGB.NET.HID;
 
@@ -6,6 +10,18 @@ namespace RGB.NET.Devices.Razer;
 /// <summary>
 /// Contains the HID-definitions for Razer-devices.
 /// </summary>
+/// <remarks>
+/// <para>The definitions are JSON files. Besides the ids, type and model every device names its led mapping and endpoint:</para>
+/// <code>
+/// {
+///   "vendorId": "0x1532",
+///   "devices": [
+///     { "productId": "0x1234", "type": "Mouse", "model": "New Mouse", "ledMapping": "Mouse", "endpoint": "Mouse" }
+///   ]
+/// }
+/// </code>
+/// <para>The led mappings are the ones of <see cref="LedMappings"/> by their name, the endpoint is a single <see cref="RazerEndpointType"/>.</para>
+/// </remarks>
 public static class RazerDeviceDefinitions
 {
     #region Constants
@@ -15,263 +31,71 @@ public static class RazerDeviceDefinitions
     /// </summary>
     public const int VENDOR_ID = 0x1532;
 
+    private const string RESOURCE = "RGB.NET.Devices.Razer.RazerDeviceDefinitions.json";
+
+    private const string LED_MAPPING = "ledMapping";
+    private const string ENDPOINT = "endpoint";
+
+    // the names the definitions reference the led mappings by
+    private static readonly FrozenDictionary<string, LedMapping<int>> LED_MAPPINGS = new Dictionary<string, LedMapping<int>>
+    {
+        [nameof(LedMappings.Keyboard)] = LedMappings.Keyboard,
+        [nameof(LedMappings.Blade)] = LedMappings.Blade,
+        [nameof(LedMappings.Mouse)] = LedMappings.Mouse,
+        [nameof(LedMappings.Mousepad)] = LedMappings.Mousepad,
+        [nameof(LedMappings.Headset)] = LedMappings.Headset,
+        [nameof(LedMappings.Keypad)] = LedMappings.Keypad,
+        [nameof(LedMappings.ChromaLink)] = LedMappings.ChromaLink
+    }.ToFrozenDictionary(StringComparer.Ordinal);
+
     #endregion
 
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the definitions of all known Razer-devices.
+    /// Gets the definitions of all known Razer-devices. They are embedded into the provider.
     /// </summary>
-    public static HidDeviceDefinitions<RazerDeviceData> Default { get; } = new(
-    [
-        // Keyboards
-        new(VENDOR_ID, 0x010D, RGBDeviceType.Keyboard, "BlackWidow Ultimate 2012", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x010E, RGBDeviceType.Keyboard, "BlackWidow Classic (Alternate)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x010F, RGBDeviceType.Keyboard, "Anansi", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x011A, RGBDeviceType.Keyboard, "BlackWidow Ultimate 2013", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x011B, RGBDeviceType.Keyboard, "BlackWidow Stealth", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x011C, RGBDeviceType.Keyboard, "BlackWidow Tournament Edition 2014", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0202, RGBDeviceType.Keyboard, "DeathStalker Expert", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0203, RGBDeviceType.Keyboard, "BlackWidow Chroma", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0204, RGBDeviceType.Keyboard, "DeathStalker Chroma", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0205, RGBDeviceType.Keyboard, "Blade Stealth", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0209, RGBDeviceType.Keyboard, "BlackWidow Tournament Edition Chroma", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x020F, RGBDeviceType.Keyboard, "Blade QHD", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0210, RGBDeviceType.Keyboard, "Blade Pro (Late 2016)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0211, RGBDeviceType.Keyboard, "BlackWidow Chroma (Overwatch)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0214, RGBDeviceType.Keyboard, "BlackWidow Ultimate 2016", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0216, RGBDeviceType.Keyboard, "BlackWidow X Chroma", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0217, RGBDeviceType.Keyboard, "BlackWidow X Ultimate", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x021A, RGBDeviceType.Keyboard, "BlackWidow X Tournament Edition Chroma", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x021E, RGBDeviceType.Keyboard, "Ornata Chroma", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x021F, RGBDeviceType.Keyboard, "Ornata", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0220, RGBDeviceType.Keyboard, "Blade Stealth (Late 2016)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0221, RGBDeviceType.Keyboard, "BlackWidow Chroma V2", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0224, RGBDeviceType.Keyboard, "Blade (Late 2016)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0225, RGBDeviceType.Keyboard, "Blade Pro (2017)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0226, RGBDeviceType.Keyboard, "Huntsman Elite", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0227, RGBDeviceType.Keyboard, "Huntsman", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0228, RGBDeviceType.Keyboard, "BlackWidow Elite", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x022A, RGBDeviceType.Keyboard, "Cynosa Chroma", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x022C, RGBDeviceType.Keyboard, "Cynosa Chroma Pro", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x022D, RGBDeviceType.Keyboard, "Blade Stealth (Mid 2017)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x022F, RGBDeviceType.Keyboard, "Blade Pro FullHD (2017)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0232, RGBDeviceType.Keyboard, "Blade Stealth (Late 2017)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0233, RGBDeviceType.Keyboard, "Blade 15 (2018)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0234, RGBDeviceType.Keyboard, "Blade Pro 17 (2019)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0235, RGBDeviceType.Keyboard, "BlackWidow Lite (2018)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0237, RGBDeviceType.Keyboard, "BlackWidow Essential", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0239, RGBDeviceType.Keyboard, "Blade Stealth (2019)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x023A, RGBDeviceType.Keyboard, "Blade 15 (2019) Advanced", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x023B, RGBDeviceType.Keyboard, "Blade 15 (2018) Base Model", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x023F, RGBDeviceType.Keyboard, "Cynosa Lite", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0240, RGBDeviceType.Keyboard, "Blade 15 (2018) Mercury", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0241, RGBDeviceType.Keyboard, "BlackWidow (2019)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0243, RGBDeviceType.Keyboard, "Huntsman Tournament Edition", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0245, RGBDeviceType.Keyboard, "Blade 15 (Mid 2019) Mercury", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0246, RGBDeviceType.Keyboard, "Blade 15 (Mid 2019) Base", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x024A, RGBDeviceType.Keyboard, "Blade Stealth (Late 2019)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x024C, RGBDeviceType.Keyboard, "Blade Pro (Late 2019)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x024D, RGBDeviceType.Keyboard, "Blade 15 Studio Edition (2019)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x024E, RGBDeviceType.Keyboard, "BlackWidow V3", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0252, RGBDeviceType.Keyboard, "Blade Stealth (Early 2020)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0253, RGBDeviceType.Keyboard, "Blade 15 Advanced (2020)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0255, RGBDeviceType.Keyboard, "Blade 15 (Early 2020) Base", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0256, RGBDeviceType.Keyboard, "Blade Blade Pro (Early 2020)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x0257, RGBDeviceType.Keyboard, "Huntsman Mini", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0258, RGBDeviceType.Keyboard, "BlackWidow V3 Mini", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0259, RGBDeviceType.Keyboard, "Blade Stealth (Late 2020)", new(LedMappings.Keyboard, RazerEndpointType.LaptopKeyboard)),
-        new(VENDOR_ID, 0x025A, RGBDeviceType.Keyboard, "BlackWidow V3 Pro", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)), // The keyboard, only present when connected with cable
-        new(VENDOR_ID, 0x025C, RGBDeviceType.Keyboard, "BlackWidow V3 Pro", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)), // The dongle, may not be present when connected with cable
-        new(VENDOR_ID, 0x025D, RGBDeviceType.Keyboard, "Ornata Chroma V2", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x025E, RGBDeviceType.Keyboard, "Cynosa V2", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0266, RGBDeviceType.Keyboard, "Huntsman V2 Analog", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0269, RGBDeviceType.Keyboard, "Huntsman Mini (JP)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x026A, RGBDeviceType.Keyboard, "Book 13 (2020)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x026B, RGBDeviceType.Keyboard, "Huntsman V2 TKL", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x026C, RGBDeviceType.Keyboard, "Huntsman V2", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x026D, RGBDeviceType.Keyboard, "Blade 15 Advanced (Early 2021)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x026E, RGBDeviceType.Keyboard, "Blade 17 Pro (Early 2021)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x026F, RGBDeviceType.Keyboard, "Blade 15 Base (Early 2021)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0270, RGBDeviceType.Keyboard, "Blade 14 (2021)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0271, RGBDeviceType.Keyboard, "BlackWidow V3 Mini Hyperspeed", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0276, RGBDeviceType.Keyboard, "Blade 15 Advanced (Mid 2021)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0279, RGBDeviceType.Keyboard, "Blade 17 Pro (Mid 2021)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x027A, RGBDeviceType.Keyboard, "Blade 15 Base (2022)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0282, RGBDeviceType.Keyboard, "Huntsman Mini Analog", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0287, RGBDeviceType.Keyboard, "BlackWidow V4", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x028A, RGBDeviceType.Keyboard, "Blade 15 Advanced (Early 2022)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x028B, RGBDeviceType.Keyboard, "Blade 17 (2022)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x028C, RGBDeviceType.Keyboard, "Blade 14 (2022)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x029F, RGBDeviceType.Keyboard, "Blade 16 (2023)", new(LedMappings.Blade, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x028D, RGBDeviceType.Keyboard, "BlackWidow V4 Pro", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0290, RGBDeviceType.Keyboard, "DeathStalker V2 Pro", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)), // Wireless
-        new(VENDOR_ID, 0x0292, RGBDeviceType.Keyboard, "DeathStalker V2 Pro", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)), // Wired
-        new(VENDOR_ID, 0x0293, RGBDeviceType.Keyboard, "BlackWidow V4 X", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0294, RGBDeviceType.Keyboard, "Ornata V3 X", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0295, RGBDeviceType.Keyboard, "DeathStalker V2", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0296, RGBDeviceType.Keyboard, "DeathStalker V2 Pro TKL", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)), // Wireless
-        new(VENDOR_ID, 0x0298, RGBDeviceType.Keyboard, "DeathStalker V2 Pro TKL", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)), // Wired
-        new(VENDOR_ID, 0x02A0, RGBDeviceType.Keyboard, "Blade 18", new(LedMappings.Blade, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02A1, RGBDeviceType.Keyboard, "Ornata V3", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02A5, RGBDeviceType.Keyboard, "BlackWidow V4 75%", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02A6, RGBDeviceType.Keyboard, "Huntsman V3 Pro", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02A7, RGBDeviceType.Keyboard, "Huntsman V3 Pro TKL", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x0A24, RGBDeviceType.Keyboard, "BlackWidow V3 TKL", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02BA, RGBDeviceType.Keyboard, "BlackWidow V4 Mini HyperSpeed", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02B4, RGBDeviceType.Keyboard, "BlackWidow V4 Pro 75%", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02CC, RGBDeviceType.Keyboard, "BlackWidow V4 Low-profile HyperSpeed", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02D5, RGBDeviceType.Keyboard, "BlackWidow V4 TKL HyperSpeed", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02D7, RGBDeviceType.Keyboard, "BlackWidow V4 TKL (Wired)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02B3, RGBDeviceType.Keyboard, "BlackWidow V4 Pro 75% (Wired)", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x028F, RGBDeviceType.Keyboard, "Ornata V3", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02A2, RGBDeviceType.Keyboard, "Ornata V3 X Rev2", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
-        new(VENDOR_ID, 0x02A3, RGBDeviceType.Keyboard, "Ornata V3 TKL", new(LedMappings.Keyboard, RazerEndpointType.Keyboard)),
+    public static HidDeviceDefinitions<RazerDeviceData> Default { get; } = LoadDefault();
 
-        // Mice
-        new(VENDOR_ID, 0x0013, RGBDeviceType.Mouse, "Orochi 2011", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0016, RGBDeviceType.Mouse, "DeathAdder 3.5G", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0020, RGBDeviceType.Mouse, "Abyssus 1800", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0024, RGBDeviceType.Mouse, "Mamba 2012 (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0025, RGBDeviceType.Mouse, "Mamba 2012 (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0029, RGBDeviceType.Mouse, "DeathAdder V3 5G", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x002E, RGBDeviceType.Mouse, "Naga 2012", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x002F, RGBDeviceType.Mouse, "Imperator 2012", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0032, RGBDeviceType.Mouse, "Ouroboros 2012", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0034, RGBDeviceType.Mouse, "Taipan", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0036, RGBDeviceType.Mouse, "Naga Hex (Red)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0037, RGBDeviceType.Mouse, "DeathAdder 2013", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0038, RGBDeviceType.Mouse, "DeathAdder 1800", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0039, RGBDeviceType.Mouse, "Orochi 2013", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0040, RGBDeviceType.Mouse, "Naga 2014", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0041, RGBDeviceType.Mouse, "Naga Hex", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0042, RGBDeviceType.Mouse, "Abyssus 2014", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0043, RGBDeviceType.Mouse, "DeathAdder Chroma", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0044, RGBDeviceType.Mouse, "Mamba (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0045, RGBDeviceType.Mouse, "Mamba (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0046, RGBDeviceType.Mouse, "Mamba Tournament Edition", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0048, RGBDeviceType.Mouse, "Orochi (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x004C, RGBDeviceType.Mouse, "Diamondback Chroma", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x004F, RGBDeviceType.Mouse, "DeathAdder 2000", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0050, RGBDeviceType.Mouse, "Naga Hex V2", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0053, RGBDeviceType.Mouse, "Naga Chroma", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0054, RGBDeviceType.Mouse, "DeathAdder 3500", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0059, RGBDeviceType.Mouse, "Lancehead (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x005A, RGBDeviceType.Mouse, "Lancehead (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x005B, RGBDeviceType.Mouse, "Abyssus V2", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x005C, RGBDeviceType.Mouse, "DeathAdder Elite", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x005E, RGBDeviceType.Mouse, "Abyssus 2000", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0060, RGBDeviceType.Mouse, "Lancehead Tournament Edition", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0062, RGBDeviceType.Mouse, "Atheris (Receiver)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0064, RGBDeviceType.Mouse, "Basilisk", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0065, RGBDeviceType.Mouse, "Basilisk Essential", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0067, RGBDeviceType.Mouse, "Naga Trinity", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x006A, RGBDeviceType.Mouse, "Abyssus Elite (D.Va Edition)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x006B, RGBDeviceType.Mouse, "Abyssus Essential", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x006C, RGBDeviceType.Mouse, "Mamba Elite (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x006E, RGBDeviceType.Mouse, "DeathAdder Essential", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x006F, RGBDeviceType.Mouse, "Lancehead Wireless (Receiver)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0070, RGBDeviceType.Mouse, "Lancehead Wireless (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0071, RGBDeviceType.Mouse, "DeathAdder Essential (White Edition)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0072, RGBDeviceType.Mouse, "Mamba Wireless (Receiver)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0073, RGBDeviceType.Mouse, "Mamba Wireless (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0077, RGBDeviceType.Mouse, "Pro Click (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0078, RGBDeviceType.Mouse, "Viper", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x007A, RGBDeviceType.Mouse, "Viper Ultimate (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x007B, RGBDeviceType.Mouse, "Viper Ultimate (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x007C, RGBDeviceType.Mouse, "DeathAdder V2 Pro (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x007D, RGBDeviceType.Mouse, "DeathAdder V2 Pro (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0080, RGBDeviceType.Mouse, "Pro Click (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0083, RGBDeviceType.Mouse, "Basilisk X HyperSpeed", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0084, RGBDeviceType.Mouse, "DeathAdder V2", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0085, RGBDeviceType.Mouse, "Basilisk V2", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0086, RGBDeviceType.Mouse, "Basilisk Ultimate (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0088, RGBDeviceType.Mouse, "Basilisk Ultimate", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x008A, RGBDeviceType.Mouse, "Viper Mini", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x008C, RGBDeviceType.Mouse, "DeathAdder V2 Mini", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x008D, RGBDeviceType.Mouse, "Naga Left Handed Edition", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x008F, RGBDeviceType.Mouse, "Naga Pro", new(LedMappings.Mouse, RazerEndpointType.Mouse)), //this is via usb connection
-        new(VENDOR_ID, 0x0090, RGBDeviceType.Mouse, "Naga Pro", new(LedMappings.Mouse, RazerEndpointType.Mouse)), //this is via bluetooth connection
-        new(VENDOR_ID, 0x0091, RGBDeviceType.Mouse, "Viper 8khz", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0093, RGBDeviceType.Mouse, "Naga Classic", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0094, RGBDeviceType.Mouse, "Orochi V2", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0096, RGBDeviceType.Mouse, "Naga X", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0099, RGBDeviceType.Mouse, "Basilisk v3", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x009A, RGBDeviceType.Mouse, "Pro Click Mini (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x009C, RGBDeviceType.Mouse, "DeathAdder V2 X Hyperspeed", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00A1, RGBDeviceType.Mouse, "DeathAdder V2 Lite", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00A3, RGBDeviceType.Mouse, "Cobra", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00A5, RGBDeviceType.Mouse, "Viper V2 Pro (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00A6, RGBDeviceType.Mouse, "Viper V2 Pro (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00A7, RGBDeviceType.Mouse, "Naga V2 Pro", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00A8, RGBDeviceType.Mouse, "Naga V2 Pro", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00AA, RGBDeviceType.Mouse, "Basilisk V3 Pro (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00AB, RGBDeviceType.Mouse, "Basilisk V3 Pro (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00B6, RGBDeviceType.Mouse, "DeathAdder V3 (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00B7, RGBDeviceType.Mouse, "DeathAdder V3 (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00C8, RGBDeviceType.Mouse, "Pro Click V2 Vertical", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x003E, RGBDeviceType.Mouse, "Naga Epic Chroma", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0069, RGBDeviceType.Mouse, "Mamba HyperFlux (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x0098, RGBDeviceType.Mouse, "DeathAdder Essential V2", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00AF, RGBDeviceType.Mouse, "Cobra Pro (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00B0, RGBDeviceType.Mouse, "Cobra Pro (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00B9, RGBDeviceType.Mouse, "Basilisk V3 X HyperSpeed", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00CB, RGBDeviceType.Mouse, "Basilisk V3 35K", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00CC, RGBDeviceType.Mouse, "Basilisk V3 Pro 35K (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00CD, RGBDeviceType.Mouse, "Basilisk V3 Pro 35K (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00D6, RGBDeviceType.Mouse, "Basilisk V3 Pro 35K Phantom Green (Wired)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
-        new(VENDOR_ID, 0x00D7, RGBDeviceType.Mouse, "Basilisk V3 Pro 35K Phantom Green (Wireless)", new(LedMappings.Mouse, RazerEndpointType.Mouse)),
+    #endregion
 
-        // Mousepads
-        new(VENDOR_ID, 0x0068, RGBDeviceType.Mousepad, "Firefly Hyperflux", new(LedMappings.Mousepad, RazerEndpointType.Mousepad)),
-        new(VENDOR_ID, 0x0C00, RGBDeviceType.Mousepad, "Firefly", new(LedMappings.Mousepad, RazerEndpointType.Mousepad)),
-        new(VENDOR_ID, 0x0C01, RGBDeviceType.Mousepad, "Goliathus", new(LedMappings.Mousepad, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0C02, RGBDeviceType.Mousepad, "Goliathus Extended", new(LedMappings.Mousepad, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0C04, RGBDeviceType.Mousepad, "Firefly v2", new(LedMappings.Mousepad, RazerEndpointType.Mousepad)),
-        new(VENDOR_ID, 0x0C05, RGBDeviceType.Mousepad, "Strider Chroma", new(LedMappings.Mousepad, RazerEndpointType.Mousepad)),
-        new(VENDOR_ID, 0x0C08, RGBDeviceType.Mousepad, "Firefly v2 Pro", new(LedMappings.Mousepad, RazerEndpointType.Mousepad)),
-        new(VENDOR_ID, 0x0C06, RGBDeviceType.Mousepad, "Goliathus Chroma 3XL", new(LedMappings.Mousepad, RazerEndpointType.ChromaLink)),
+    #region Methods
 
-        // Headsets
-        new(VENDOR_ID, 0x0501, RGBDeviceType.Headset, "Kraken 7.1", new(LedMappings.Headset, RazerEndpointType.Headset)),
-        new(VENDOR_ID, 0x0504, RGBDeviceType.Headset, "Kraken 7.1 Chroma", new(LedMappings.Headset, RazerEndpointType.Headset)),
-        new(VENDOR_ID, 0x0506, RGBDeviceType.Headset, "Kraken 7.1", new(LedMappings.Headset, RazerEndpointType.Headset)),
-        new(VENDOR_ID, 0x0510, RGBDeviceType.Headset, "Kraken 7.1 V2", new(LedMappings.Headset, RazerEndpointType.Headset)),
-        new(VENDOR_ID, 0x051A, RGBDeviceType.Headset, "Nari Ultimate", new(LedMappings.Headset, RazerEndpointType.Headset)),
-        new(VENDOR_ID, 0x051C, RGBDeviceType.Headset, "Nari", new(LedMappings.Headset, RazerEndpointType.Headset)),
-        new(VENDOR_ID, 0x0527, RGBDeviceType.Headset, "Kraken Ultimate", new(LedMappings.Headset, RazerEndpointType.Headset)),
-        new(VENDOR_ID, 0x0560, RGBDeviceType.Headset, "Kraken Kitty V2", new(LedMappings.Headset, RazerEndpointType.Headset)),
-        new(VENDOR_ID, 0x0F19, RGBDeviceType.Headset, "Kraken Kitty Edition", new(LedMappings.Headset, RazerEndpointType.Headset)),
-        new(VENDOR_ID, 0x0533, RGBDeviceType.Headset, "Kraken V3 HyperSense", new(LedMappings.Headset, RazerEndpointType.Headset)),
-        new(VENDOR_ID, 0x0574, RGBDeviceType.Headset, "Barracuda X Chroma", new(LedMappings.Headset, RazerEndpointType.Headset)),
+    /// <summary>
+    /// Loads definitions from the specified JSON file, for example to add them to the <see cref="Default"/> ones with <see cref="HidDeviceDefinitions{TData}.With"/>.
+    /// </summary>
+    /// <param name="path">The path to the JSON file.</param>
+    /// <returns>The definitions.</returns>
+    /// <exception cref="HidDefinitionException">The file isn't valid. The error contains the file, line and position.</exception>
+    /// <exception cref="IOException">The file can't be read.</exception>
+    public static HidDeviceDefinitions<RazerDeviceData> Load(string path) => HidDeviceDefinitionsLoader.Load(path, ReadData);
 
-        // Keypads
-        new(VENDOR_ID, 0x0111, RGBDeviceType.Keypad, "Nostromo", new(LedMappings.Keypad, RazerEndpointType.Keypad)),
-        new(VENDOR_ID, 0x0113, RGBDeviceType.Keypad, "Orbweaver", new(LedMappings.Keypad, RazerEndpointType.Keypad)),
-        new(VENDOR_ID, 0x0201, RGBDeviceType.Keypad, "Tartarus", new(LedMappings.Keypad, RazerEndpointType.Keypad)),
-        new(VENDOR_ID, 0x0207, RGBDeviceType.Keypad, "Orbweaver Chroma", new(LedMappings.Keypad, RazerEndpointType.Keypad)),
-        new(VENDOR_ID, 0x0208, RGBDeviceType.Keypad, "Tartarus Chroma", new(LedMappings.Keypad, RazerEndpointType.Keypad)),
-        new(VENDOR_ID, 0x022B, RGBDeviceType.Keypad, "Tartarus V2", new(LedMappings.Keypad, RazerEndpointType.Keypad)),
-        new(VENDOR_ID, 0x0244, RGBDeviceType.Keypad, "Tartarus Pro", new(LedMappings.Keypad, RazerEndpointType.Keypad)),
+    /// <summary>
+    /// Loads definitions from the specified stream, for example to add them to the <see cref="Default"/> ones with <see cref="HidDeviceDefinitions{TData}.With"/>.
+    /// </summary>
+    /// <param name="stream">The stream containing the UTF-8 encoded JSON.</param>
+    /// <param name="sourceName">The file or source name used in errors.</param>
+    /// <returns>The definitions.</returns>
+    /// <exception cref="HidDefinitionException">The stream doesn't contain valid definitions. The error contains the line and position.</exception>
+    public static HidDeviceDefinitions<RazerDeviceData> Load(Stream stream, string? sourceName = null) => HidDeviceDefinitionsLoader.Load(stream, ReadData, sourceName);
 
-        // Misc - guessing these are through ChromaLink
-        new(VENDOR_ID, 0x0215, RGBDeviceType.GraphicsCard, "Core", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0F08, RGBDeviceType.HeadsetStand, "Base Station Chroma", new(LedMappings.Mousepad, RazerEndpointType.Mousepad)), // DarthAffe 16.12.2022: Not tested but based on the V2 I assume this is also a mousepad
-        new(VENDOR_ID, 0x0F20, RGBDeviceType.HeadsetStand, "Base Station V2 Chroma", new(LedMappings.Mousepad, RazerEndpointType.Mousepad)), // DarthAffe 16.12.2022: Not sure why, but it's handled as a mousepad
-        new(VENDOR_ID, 0x007E, RGBDeviceType.LedStripe, "Razer Mouse Dock Chroma", new(LedMappings.Mousepad, RazerEndpointType.Mousepad)), //roxaskeyheart 06.02.2023: Probably handled the same as a mousepad
-        new(VENDOR_ID, 0x00A4, RGBDeviceType.LedStripe, "Mouse Dock Pro", new(LedMappings.Mousepad, RazerEndpointType.Mousepad)), // DarthAffe 22.09.2023: Most likely also a mousepad?
-        new(VENDOR_ID, 0x0517, RGBDeviceType.Speaker, "Nommo Chroma", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0518, RGBDeviceType.Speaker, "Nommo Pro", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x054A, RGBDeviceType.Speaker, "Leviathan V2 X", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0532, RGBDeviceType.Speaker, "Leviathan V2", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0F35, RGBDeviceType.Cooler, "Hanbo Chroma", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0F07, RGBDeviceType.Unknown, "Chroma Mug Holder", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0F09, RGBDeviceType.LedController, "Chroma Hardware Development Kit (HDK)", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0F13, RGBDeviceType.Unknown, "Lian Li O11", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0F1D, RGBDeviceType.Unknown, "Mouse Bungee V3 Chroma", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0F1F, RGBDeviceType.LedController, "Addressable RGB Controller", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-        new(VENDOR_ID, 0x0F2C, RGBDeviceType.LedController, "Chroma Wireless ARGB Controller", new(LedMappings.ChromaLink, RazerEndpointType.ChromaLink)),
-    ]);
+    private static HidDeviceDefinitions<RazerDeviceData> LoadDefault()
+    {
+        using Stream stream = typeof(RazerDeviceDefinitions).Assembly.GetManifestResourceStream(RESOURCE)
+                           ?? throw new InvalidOperationException($"The embedded definitions '{RESOURCE}' are missing.");
+
+        return Load(stream, RESOURCE);
+    }
+
+    private static RazerDeviceData ReadData(HidDefinitionProperties properties)
+    {
+        LedMapping<int> ledMapping = properties.GetValue(LED_MAPPING, LED_MAPPINGS);
+
+        RazerEndpointType endpoint = properties.GetEnum<RazerEndpointType>(ENDPOINT);
+        if (!RazerDeviceProviderOptions.IsSingleEndpoint(endpoint)) throw properties.CreateError(ENDPOINT, $"A device needs exactly one endpoint, '{endpoint}' isn't one.");
+
+        return new RazerDeviceData(ledMapping, endpoint);
+    }
 
     #endregion
 }

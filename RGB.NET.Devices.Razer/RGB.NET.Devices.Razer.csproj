@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Generic\RazerDeviceDefinitions.json" LogicalName="RGB.NET.Devices.Razer.RazerDeviceDefinitions.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="RGB.NET.Devices.Tests" />
   </ItemGroup>
 </Project>
