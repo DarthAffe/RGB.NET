@@ -5,8 +5,11 @@ using System.Runtime.Intrinsics;
 namespace RGB.NET.Rendering;
 
 /// <summary>
-/// Hashes grid points for the built-in noises. The vector version gives the same bits as the scalar one.
+/// Hashes grid points for the built-in noises.
 /// </summary>
+/// <remarks>
+/// The vector version gives the same bits as the scalar one.
+/// </remarks>
 internal static class NoiseHash
 {
     #region Constants

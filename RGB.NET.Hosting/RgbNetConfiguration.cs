@@ -6,8 +6,11 @@ using RGB.NET.Core;
 namespace RGB.NET.Hosting;
 
 /// <summary>
-/// Holds everything configured with the <see cref="RgbNetBuilder"/>. It is registered as a singleton, so repeated calls of AddRgbNet add to the same configuration.
+/// Holds everything configured with the <see cref="RgbNetBuilder"/>.
 /// </summary>
+/// <remarks>
+/// It is registered as a singleton. Repeated calls of AddRgbNet add to the same configuration.
+/// </remarks>
 internal sealed class RgbNetConfiguration
 {
     #region Constants
@@ -29,23 +32,32 @@ internal sealed class RgbNetConfiguration
     public List<Action<IServiceProvider, ProviderAttachOptions>> AttachConfigurations { get; } = [];
 
     /// <summary>
-    /// Gets or sets the number of frames per second of the timer of the surface. If <c>null</c> the timer is not started.
+    /// Gets or sets the number of frames per second of the timer of the surface.
     /// </summary>
+    /// <remarks>
+    /// If <c>null</c> the timer is not started.
+    /// </remarks>
     public double? UpdatesPerSecond { get; set; } = DEFAULT_UPDATES_PER_SECOND;
 
     #endregion
 }
 
 /// <summary>
-/// Represents a provider added with the <see cref="RgbNetBuilder"/>. It is the key of the keyed singleton holding the provider.
+/// Represents a provider added with the <see cref="RgbNetBuilder"/>.
 /// </summary>
+/// <remarks>
+/// It is the key of the keyed singleton holding the provider.
+/// </remarks>
 internal sealed class ProviderRegistration
 {
     #region Methods
 
     /// <summary>
-    /// Gets the provider of this registration from the specified container. It is created on the first call.
+    /// Gets the provider of this registration from the specified container.
     /// </summary>
+    /// <remarks>
+    /// It is created on the first call.
+    /// </remarks>
     /// <param name="serviceProvider">The container.</param>
     /// <returns>The provider.</returns>
     public IRGBDeviceProvider Resolve(IServiceProvider serviceProvider) => serviceProvider.GetRequiredKeyedService<IRGBDeviceProvider>(this);

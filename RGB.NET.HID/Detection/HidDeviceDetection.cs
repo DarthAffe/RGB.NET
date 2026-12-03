@@ -28,24 +28,28 @@ public sealed class HidDeviceDetection<TData>
     public HidDetectionModes Modes { get; init; } = HidDetectionModes.All;
 
     /// <summary>
-    /// Gets the function creating the definition of a device from its LampArray, <c>null</c> to skip the LampArray.
-    /// If it returns <c>null</c> the product id rule is used.
+    /// Gets the function creating the definition of a device from its LampArray.
     /// </summary>
+    /// <remarks>
+    /// <c>null</c> skips the LampArray. If it returns <c>null</c> the product id rule is used.
+    /// </remarks>
     public Func<HidUnknownDevice, HidLampArrayAttributes, HidDeviceDefinition<TData>?>? FromLampArray { get; init; }
 
     /// <summary>
-    /// Gets the function creating the definition of a device from its ids, <c>null</c> if the provider has no rule.
-    /// If it returns <c>null</c> the device is skipped.
+    /// Gets the function creating the definition of a device from its ids.
     /// </summary>
+    /// <remarks>
+    /// <c>null</c> if the provider has no rule. If it returns <c>null</c> the device is skipped.
+    /// </remarks>
     public Func<HidUnknownDevice, HidDeviceDefinition<TData>?>? FromProductId { get; init; }
 
     /// <summary>
-    /// Gets a value indicating whether devices are detected by their LampArray.
+    /// Gets a bool indicating whether devices are detected by their LampArray.
     /// </summary>
     internal bool UsesLampArray => ((Modes & HidDetectionModes.LampArray) != 0) && (FromLampArray != null);
 
     /// <summary>
-    /// Gets a value indicating whether devices are detected by the product id rule.
+    /// Gets a bool indicating whether devices are detected by the product id rule.
     /// </summary>
     internal bool UsesProductId => ((Modes & HidDetectionModes.ProductId) != 0) && (FromProductId != null);
 

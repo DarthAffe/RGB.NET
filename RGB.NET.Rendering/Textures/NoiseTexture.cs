@@ -71,8 +71,11 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
     } = new(4);
 
     /// <summary>
-    /// Gets or sets the number of layered octaves in the range [1..<see cref="MAX_OCTAVES"/>]. More octaves add finer detail. (default: 3)
+    /// Gets or sets the number of layered octaves in the range [1..<see cref="MAX_OCTAVES"/>]. (default: 3)
     /// </summary>
+    /// <remarks>
+    /// More octaves add finer detail.
+    /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is outside of the range.</exception>
     public int Octaves
     {
@@ -86,8 +89,11 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
     } = 3;
 
     /// <summary>
-    /// Gets or sets the speed of the animation in noise cells per second. Zero stops it. (default: 0.35)
+    /// Gets or sets the speed of the animation in noise cells per second. (default: 0.35)
     /// </summary>
+    /// <remarks>
+    /// Zero stops it.
+    /// </remarks>
     public float Speed
     {
         get;
@@ -95,8 +101,11 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
     } = 0.35f;
 
     /// <summary>
-    /// Gets or sets the factor the noise is spread over the gradient with. 1 uses the noise as it is, higher values reach the ends of the gradient more often. (default: 1.8)
+    /// Gets or sets the factor the noise is spread over the gradient with. (default: 1.8)
     /// </summary>
+    /// <remarks>
+    /// 1 uses the noise as it is, higher values reach the ends of the gradient more often.
+    /// </remarks>
     public float Contrast
     {
         get;

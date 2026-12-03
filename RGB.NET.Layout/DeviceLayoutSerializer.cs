@@ -106,9 +106,10 @@ public static class DeviceLayoutSerializer
     }
 
     /// <summary>
-    /// Saves a <see cref="DeviceLayout"/> to the specified file. An existing file is overwritten.
+    /// Saves a <see cref="DeviceLayout"/> to the specified file.
     /// </summary>
     /// <remarks>
+    /// An existing file is overwritten.
     /// The descriptive values of the LEDs are kept as long as they still resolve to the position and size of the LED.
     /// Loading the file again gives an equal layout. The only exception are negative positions without a matching descriptive value:
     /// the format can only write them relative to the previous LED, which can round them by one float step.
@@ -125,9 +126,10 @@ public static class DeviceLayoutSerializer
     }
 
     /// <summary>
-    /// Saves a <see cref="DeviceLayout"/> to the specified stream. The stream is left open.
+    /// Saves a <see cref="DeviceLayout"/> to the specified stream.
     /// </summary>
     /// <remarks>
+    /// The stream is left open.
     /// The descriptive values of the LEDs are kept as long as they still resolve to the position and size of the LED.
     /// Loading the stream again gives an equal layout. The only exception are negative positions without a matching descriptive value:
     /// the format can only write them relative to the previous LED, which can round them by one float step.

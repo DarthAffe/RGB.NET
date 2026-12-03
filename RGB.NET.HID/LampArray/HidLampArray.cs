@@ -26,8 +26,11 @@ public static class HidLampArray
     #region Methods
 
     /// <summary>
-    /// Checks whether the specified HID-interface describes a LampArray. Only the report descriptor is read, the device is not opened.
+    /// Checks whether the specified HID-interface describes a LampArray.
     /// </summary>
+    /// <remarks>
+    /// Only the report descriptor is read, the device is not opened.
+    /// </remarks>
     /// <param name="device">The HID-interface to check.</param>
     /// <returns><c>true</c> if the interface has a LampArray with an attributes report; <c>false</c> if it has not or its report descriptor cannot be read.</returns>
     public static bool HasLampArray(HidDevice device)
@@ -38,8 +41,11 @@ public static class HidLampArray
     }
 
     /// <summary>
-    /// Reads the attributes of the LampArray of the specified HID-interface. The interface is opened to read the feature report, nothing is written.
+    /// Reads the attributes of the LampArray of the specified HID-interface.
     /// </summary>
+    /// <remarks>
+    /// The interface is opened to read the feature report, nothing is written.
+    /// </remarks>
     /// <param name="device">The HID-interface to read.</param>
     /// <returns>The attributes of the LampArray.</returns>
     /// <exception cref="NotSupportedException">The interface has no LampArray.</exception>

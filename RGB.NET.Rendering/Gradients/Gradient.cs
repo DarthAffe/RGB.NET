@@ -55,8 +55,11 @@ public abstract class Gradient : Decoratable<IGradientDecorator>, IGradient
     }
 
     /// <summary>
-    /// Advances the animation of the gradient to the specified frame. It runs at most once per frame.
+    /// Advances the animation of the gradient to the specified frame.
     /// </summary>
+    /// <remarks>
+    /// It runs at most once per frame.
+    /// </remarks>
     /// <param name="time">The timing of the frame.</param>
     protected virtual void AdvanceCore(in FrameTime time) { }
 

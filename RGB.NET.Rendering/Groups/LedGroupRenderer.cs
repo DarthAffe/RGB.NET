@@ -10,9 +10,10 @@ namespace RGB.NET.Rendering;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents the renderer drawing the <see cref="LedGroup"/> attached to a surface. There is one per surface, created when the first group is attached.
+/// Represents the renderer drawing the <see cref="LedGroup"/> attached to a surface.
 /// </summary>
 /// <remarks>
+/// There is one per surface, created when the first group is attached.
 /// The groups are drawn in ascending <see cref="LedGroup.ZIndex"/>.
 /// The targets of a group and their rectangles normalized to the area are cached until its LEDs, the layout of the surface or the <see cref="IBrush.Mode"/> changed, so a frame that changes nothing does not allocate.
 /// </remarks>
@@ -153,8 +154,11 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
     private readonly record struct DeviceRun(IRGBDevice Device, LedCollection Leds, int Start, int Count, int FirstSlot);
 
     /// <summary>
-    /// A group and its cached targets. The cache is only used on the frame thread.
+    /// A group and its cached targets.
     /// </summary>
+    /// <remarks>
+    /// The cache is only used on the frame thread.
+    /// </remarks>
     private sealed class GroupEntry(LedGroup group)
     {
         #region Properties & Fields

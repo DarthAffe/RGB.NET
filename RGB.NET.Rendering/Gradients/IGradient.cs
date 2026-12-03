@@ -41,16 +41,19 @@ public interface IGradient : IDecoratable<IGradientDecorator>
     }
 
     /// <summary>
-    /// Moves the gradient by the specified offset. 360 units are always one complete cycle.
+    /// Moves the gradient by the specified offset.
     /// </summary>
+    /// <remarks>
+    /// 360 units are always one complete cycle.
+    /// </remarks>
     /// <param name="offset">The offset to move the gradient by.</param>
     void Move(float offset);
 
     /// <summary>
     /// Advances the animation of the gradient and its decorators to the specified frame.
-    /// Calls for a frame that was already advanced do nothing.
     /// </summary>
     /// <remarks>
+    /// Calls for a frame that was already advanced do nothing.
     /// Frames are counted per surface, so an instance is meant to be drawn on one surface.
     /// Shared between surfaces it is advanced by the frames of all of them and runs too fast, or skips frames if their numbers match.
     /// </remarks>

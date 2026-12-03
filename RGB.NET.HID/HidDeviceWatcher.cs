@@ -18,9 +18,9 @@ namespace RGB.NET.HID;
 /// <inheritdoc />
 /// <summary>
 /// Represents a watcher for the connected HID-devices matching a set of <see cref="HidDeviceDefinitions{TData}"/>.
-/// It reports a snapshot of all matching devices whenever the device list of the system changes.
 /// </summary>
 /// <remarks>
+/// It reports a snapshot of all matching devices whenever the device list of the system changes.
 /// With a <see cref="HidDeviceDetection{TData}"/> devices of known vendors that are not defined are detected as well.
 /// Defined devices are reported first, so they win if a detected device gets the same id.
 /// A device is described once while it stays connected, it is described again after it was plugged out or when the watcher is watched again.
@@ -308,8 +308,11 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         internal void Add(string devicePath, HidDeviceDefinition<TData> definition, TDescriptor[] descriptors) => _descriptors[devicePath] = (definition, descriptors);
 
         /// <summary>
-        /// Removes the interfaces that were not part of the snapshot, so they are described again once they are back.
+        /// Removes the interfaces that were not part of the snapshot.
         /// </summary>
+        /// <remarks>
+        /// They are described again once they are back.
+        /// </remarks>
         internal void RemoveMissing()
         {
             foreach (string devicePath in _descriptors.Keys)

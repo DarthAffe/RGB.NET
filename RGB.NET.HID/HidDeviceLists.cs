@@ -4,8 +4,11 @@ using System.Threading;
 namespace RGB.NET.HID;
 
 /// <summary>
-/// Holds the device list used by the watchers created with their public constructors. It is the HID-devices of this machine, tests replace it.
+/// Holds the device list used by the watchers created with their public constructors.
 /// </summary>
+/// <remarks>
+/// It is the HID-devices of this machine. Tests replace it.
+/// </remarks>
 internal static class HidDeviceLists
 {
     #region Properties & Fields
@@ -22,8 +25,11 @@ internal static class HidDeviceLists
     #region Methods
 
     /// <summary>
-    /// Replaces the device list until the returned scope is disposed. Watchers created before keep the one they got.
+    /// Replaces the device list until the returned scope is disposed.
     /// </summary>
+    /// <remarks>
+    /// Watchers created before keep the one they got.
+    /// </remarks>
     /// <param name="deviceList">The device list new watchers use.</param>
     /// <returns>The scope restoring the previous device list.</returns>
     internal static IDisposable Replace(IHidDeviceList deviceList)

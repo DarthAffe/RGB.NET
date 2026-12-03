@@ -21,8 +21,11 @@ public sealed class ConicalGradientTexture : GradientTexture
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the angle (in radians) the gradient starts at. The default -π/2 starts at the top.
+    /// Gets or sets the angle (in radians) the gradient starts at.
     /// </summary>
+    /// <remarks>
+    /// The default -π/2 starts at the top.
+    /// </remarks>
     public float Origin
     {
         get;

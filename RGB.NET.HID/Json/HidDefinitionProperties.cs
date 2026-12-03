@@ -6,9 +6,10 @@ using System.Text.Json;
 namespace RGB.NET.HID;
 
 /// <summary>
-/// Represents the provider-specific properties of a device in a JSON definitions file. They are everything besides the vendor id, product id, type and model.
+/// Represents the provider-specific properties of a device in a JSON definitions file.
 /// </summary>
 /// <remarks>
+/// They are everything besides the vendor id, product id, type and model.
 /// Every property has to be read by the provider, a property it does not read is an error. That way a typo does not silently fall back to a default.
 /// Errors thrown by the getters contain the line and position of the property.
 /// </remarks>
@@ -57,8 +58,11 @@ public sealed class HidDefinitionProperties
     }
 
     /// <summary>
-    /// Gets the specified integer property. It is either a number or a hex string like "0x1F".
+    /// Gets the specified integer property.
     /// </summary>
+    /// <remarks>
+    /// It is either a number or a hex string like "0x1F".
+    /// </remarks>
     /// <param name="name">The name of the property.</param>
     /// <returns>The value.</returns>
     /// <exception cref="HidDefinitionException">The property is missing or is not an integer.</exception>
@@ -72,8 +76,11 @@ public sealed class HidDefinitionProperties
     }
 
     /// <summary>
-    /// Gets the specified integer property or the default value if the device does not have it. It is either a number or a hex string like "0x1F".
+    /// Gets the specified integer property or the default value if the device does not have it.
     /// </summary>
+    /// <remarks>
+    /// It is either a number or a hex string like "0x1F".
+    /// </remarks>
     /// <param name="name">The name of the property.</param>
     /// <param name="defaultValue">The value used if the property is missing.</param>
     /// <returns>The value.</returns>
@@ -81,8 +88,11 @@ public sealed class HidDefinitionProperties
     public int GetInt32(string name, int defaultValue) => Contains(name) ? GetInt32(name) : defaultValue;
 
     /// <summary>
-    /// Gets the specified enum property. The value is the name of a member of the enum, numbers and combined flags are not allowed.
+    /// Gets the specified enum property.
     /// </summary>
+    /// <remarks>
+    /// The value is the name of a member of the enum, numbers and combined flags are not allowed.
+    /// </remarks>
     /// <typeparam name="TEnum">The type of the enum.</typeparam>
     /// <param name="name">The name of the property.</param>
     /// <returns>The value.</returns>
@@ -97,8 +107,11 @@ public sealed class HidDefinitionProperties
     }
 
     /// <summary>
-    /// Gets the value the specified string property names, for example a led mapping of the provider.
+    /// Gets the value the specified string property names.
     /// </summary>
+    /// <remarks>
+    /// The names and their values are taken from the specified dictionary.
+    /// </remarks>
     /// <typeparam name="T">The type of the values.</typeparam>
     /// <param name="name">The name of the property.</param>
     /// <param name="namedValues">The values by their names.</param>
@@ -116,8 +129,11 @@ public sealed class HidDefinitionProperties
     }
 
     /// <summary>
-    /// Creates an error at the specified property, for example if it does not fit to another one. If the device does not have it, the error is at the device.
+    /// Creates an error at the specified property.
     /// </summary>
+    /// <remarks>
+    /// If the device does not have it, the error is at the device.
+    /// </remarks>
     /// <param name="name">The name of the property.</param>
     /// <param name="message">The description of the error.</param>
     /// <returns>The exception to throw.</returns>

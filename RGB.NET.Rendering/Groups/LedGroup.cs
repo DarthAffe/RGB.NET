@@ -37,8 +37,11 @@ public abstract class LedGroup : AbstractBindable
     }
 
     /// <summary>
-    /// Gets or sets the z-index of this group. Groups are drawn in ascending z-index, groups with the same z-index in the order they were attached.
+    /// Gets or sets the z-index of this group.
     /// </summary>
+    /// <remarks>
+    /// Groups are drawn in ascending z-index, groups with the same z-index in the order they were attached.
+    /// </remarks>
     public int ZIndex
     {
         get;
@@ -55,8 +58,11 @@ public abstract class LedGroup : AbstractBindable
     } = BlendMode.Normal;
 
     /// <summary>
-    /// Gets or sets the opacity of this group in the range [0..1]. It is applied on top of the opacity of the brush.
+    /// Gets or sets the opacity of this group in the range [0..1].
     /// </summary>
+    /// <remarks>
+    /// It is applied on top of the opacity of the brush.
+    /// </remarks>
     public float Opacity
     {
         get;
@@ -85,9 +91,10 @@ public abstract class LedGroup : AbstractBindable
     #region Methods
 
     /// <summary>
-    /// Attaches this group to the specified surface, so it is drawn on every frame. Does nothing if it is already attached to that surface.
+    /// Attaches this group to the specified surface to draw it on every frame.
     /// </summary>
     /// <remarks>
+    /// Does nothing if it is already attached to that surface.
     /// If the surface of the group does not draw it anymore, for example because it is disposed, the group is detached from it first.
     /// </remarks>
     /// <param name="surface">The surface to attach to.</param>

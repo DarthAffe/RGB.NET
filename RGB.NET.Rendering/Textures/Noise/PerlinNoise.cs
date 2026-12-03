@@ -9,8 +9,10 @@ namespace RGB.NET.Rendering;
 /// <inheritdoc />
 /// <summary>
 /// Represents Perlin noise: a random direction at every grid point, smoothly interpolated in between.
-/// It forms organic, cloud-like shapes without a visible grid.
 /// </summary>
+/// <remarks>
+/// It forms organic, cloud-like shapes without a visible grid.
+/// </remarks>
 public sealed class PerlinNoise : INoise
 {
     #region Constants
@@ -27,8 +29,11 @@ public sealed class PerlinNoise : INoise
     private readonly int _seedTerm;
 
     /// <summary>
-    /// Gets the seed of the noise. Different seeds give different patterns.
+    /// Gets the seed of the noise.
     /// </summary>
+    /// <remarks>
+    /// Different seeds give different patterns.
+    /// </remarks>
     public int Seed { get; }
 
     #endregion

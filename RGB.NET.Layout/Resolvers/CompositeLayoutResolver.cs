@@ -9,8 +9,11 @@ namespace RGB.NET.Layout;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a resolver asking other resolvers in order. The first layout found wins.
+/// Represents a resolver asking other resolvers in order.
 /// </summary>
+/// <remarks>
+/// The first layout found wins.
+/// </remarks>
 public sealed class CompositeLayoutResolver : ILayoutResolver
 {
     #region Properties & Fields

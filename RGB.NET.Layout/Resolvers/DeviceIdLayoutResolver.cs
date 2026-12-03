@@ -10,9 +10,10 @@ namespace RGB.NET.Layout;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a resolver holding layouts for specific devices, for example layouts adjusted by the user.
+/// Represents a resolver holding layouts for specific devices.
 /// </summary>
 /// <remarks>
+/// Use it for layouts adjusted by the user.
 /// The layouts are stored by <see cref="IRGBDevice.Id"/>, so they follow the device across replugs and restarts.
 /// </remarks>
 public sealed class DeviceIdLayoutResolver : ILayoutResolver
@@ -34,8 +35,11 @@ public sealed class DeviceIdLayoutResolver : ILayoutResolver
     }
 
     /// <summary>
-    /// Sets the layout of the device with the specified id. An existing layout is replaced.
+    /// Sets the layout of the device with the specified id.
     /// </summary>
+    /// <remarks>
+    /// An existing layout is replaced.
+    /// </remarks>
     /// <param name="id">The id of the device.</param>
     /// <param name="layout">The layout of the device.</param>
     public void Set(DeviceId id, DeviceLayout layout)

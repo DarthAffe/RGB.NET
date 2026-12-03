@@ -17,8 +17,10 @@ public static class LedGroupExtensions
     {
         /// <summary>
         /// Converts the group to a <see cref="ListLedGroup"/> containing its current LEDs.
-        /// If it is not a <see cref="ListLedGroup"/> already it is detached and replaced by a new one with the same settings, attached to the same surface.
         /// </summary>
+        /// <remarks>
+        /// If it is not a <see cref="ListLedGroup"/> already it is detached and replaced by a new one with the same settings, attached to the same surface.
+        /// </remarks>
         /// <returns>The converted group.</returns>
         public ListLedGroup ToListLedGroup()
         {

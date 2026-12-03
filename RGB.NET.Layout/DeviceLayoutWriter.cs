@@ -7,8 +7,10 @@ namespace RGB.NET.Layout;
 
 /// <summary>
 /// Writes a <see cref="DeviceLayout"/> to a <see cref="XmlWriter"/>.
-/// Values that match the defaults of the format are left out.
 /// </summary>
+/// <remarks>
+/// Values that match the defaults of the format are left out.
+/// </remarks>
 internal static class DeviceLayoutWriter
 {
     #region Constants

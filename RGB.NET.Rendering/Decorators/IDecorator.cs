@@ -16,8 +16,10 @@ public interface IDecorator
 
     /// <summary>
     /// Gets or sets the order in which decorators of the same object are applied.
-    /// Lower orders are applied first, decorators with the same order in the order they were added.
     /// </summary>
+    /// <remarks>
+    /// Lower orders are applied first, decorators with the same order in the order they were added.
+    /// </remarks>
     int Order { get; set; }
 
     #endregion
@@ -26,9 +28,9 @@ public interface IDecorator
 
     /// <summary>
     /// Advances the animation of the decorator to the specified frame.
-    /// It is called by the decorated object once per frame, before the decorator is applied.
     /// </summary>
     /// <remarks>
+    /// It is called by the decorated object once per frame, before the decorator is applied.
     /// Frames are counted per surface, so an instance is meant to be drawn on one surface.
     /// Shared between surfaces it is advanced by the frames of all of them and runs too fast, or skips frames if their numbers match.
     /// </remarks>

@@ -14,8 +14,11 @@ internal static class GradientHelper
 
     /// <summary>
     /// Calculates the offset of the specified point on a linear gradient from start to end.
-    /// The point is projected onto the line through both points, so the offset is 0 at the start, 1 at the end and negative before the start.
     /// </summary>
+    /// <remarks>
+    /// The point is projected onto the line through both points.
+    /// The offset is 0 at the start, 1 at the end and negative before the start.
+    /// </remarks>
     /// <param name="startPoint">The start of the gradient.</param>
     /// <param name="endPoint">The end of the gradient.</param>
     /// <param name="point">The point to calculate the offset of.</param>

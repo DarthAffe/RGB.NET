@@ -9,8 +9,10 @@ namespace RGB.NET.Rendering;
 /// <inheritdoc />
 /// <summary>
 /// Represents a texture drawing a radial gradient around a center point.
-/// The gradient goes from offset 0 at the center to offset 1 at the corner farthest from it.
 /// </summary>
+/// <remarks>
+/// The gradient goes from offset 0 at the center to offset 1 at the corner farthest from it.
+/// </remarks>
 public sealed class RadialGradientTexture : GradientTexture
 {
     #region Properties & Fields

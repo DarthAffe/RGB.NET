@@ -3,8 +3,11 @@
 namespace RGB.NET.HID;
 
 /// <summary>
-/// Represents the ways HID-devices are detected that are not part of the definitions of a provider. Defined devices always use their definition.
+/// Represents the ways HID-devices are detected that are not part of the definitions of a provider.
 /// </summary>
+/// <remarks>
+/// Defined devices always use their definition.
+/// </remarks>
 [Flags]
 public enum HidDetectionModes
 {
@@ -19,9 +22,12 @@ public enum HidDetectionModes
     LampArray = 1 << 0,
 
     /// <summary>
-    /// Devices are detected by rules of the provider, for example by the range their product id is in.
-    /// It is used if the device has no LampArray or its kind does not tell the provider enough.
+    /// Devices are detected by rules of the provider.
     /// </summary>
+    /// <remarks>
+    /// These rules usually check the range the product id is in.
+    /// It is used if the device has no LampArray or its kind does not tell the provider enough.
+    /// </remarks>
     ProductId = 1 << 1,
 
     /// <summary>

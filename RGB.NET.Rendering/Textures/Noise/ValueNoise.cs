@@ -9,8 +9,10 @@ namespace RGB.NET.Rendering;
 /// <inheritdoc />
 /// <summary>
 /// Represents value noise: a random value at every grid point, smoothly interpolated in between.
-/// It forms soft blobs that line up with the axes.
 /// </summary>
+/// <remarks>
+/// It forms soft blobs that line up with the axes.
+/// </remarks>
 public sealed class ValueNoise : INoise
 {
     #region Properties & Fields
@@ -18,8 +20,11 @@ public sealed class ValueNoise : INoise
     private readonly int _seedTerm;
 
     /// <summary>
-    /// Gets the seed of the noise. Different seeds give different patterns.
+    /// Gets the seed of the noise.
     /// </summary>
+    /// <remarks>
+    /// Different seeds give different patterns.
+    /// </remarks>
     public int Seed { get; }
 
     #endregion

@@ -32,8 +32,11 @@ public interface IDecoratable<T> : IDecoratable
     ImmutableArray<T> Decorators { get; }
 
     /// <summary>
-    /// Adds the specified decorator. Adding a decorator that is already added does nothing.
+    /// Adds the specified decorator.
     /// </summary>
+    /// <remarks>
+    /// Adding a decorator that is already added does nothing.
+    /// </remarks>
     /// <param name="decorator">The decorator to add.</param>
     void AddDecorator(T decorator);
 

@@ -9,8 +9,11 @@ using RGB.NET.Core;
 namespace RGB.NET.Hosting;
 
 /// <summary>
-/// Represents the builder configuring RGB.NET in a service collection. It is passed to <see cref="RgbNetServiceCollectionExtensions.AddRgbNet"/>.
+/// Represents the builder configuring RGB.NET in a service collection.
 /// </summary>
+/// <remarks>
+/// It is passed to <see cref="RgbNetServiceCollectionExtensions.AddRgbNet"/>.
+/// </remarks>
 public sealed class RgbNetBuilder
 {
     #region Constants
@@ -43,9 +46,10 @@ public sealed class RgbNetBuilder
     #region Methods
 
     /// <summary>
-    /// Adds a provider. It is created with the specified options when the host starts and is a singleton in the container.
+    /// Adds a provider that is created with the specified options when the host starts.
     /// </summary>
     /// <remarks>
+    /// It is a singleton in the container.
     /// The provider is created with <see cref="ActivatorUtilities"/>. The options are passed to its constructor, other parameters like the <c>ILoggerFactory</c> are taken from the container.
     /// A provider type can be added more than once, every call adds its own instance. It can be resolved as <typeparamref name="TProvider"/> (the last one added) and as <see cref="IRGBDeviceProvider"/>.
     /// </remarks>
@@ -64,9 +68,10 @@ public sealed class RgbNetBuilder
         });
 
     /// <summary>
-    /// Adds a provider. It is created with options bound to the specified configuration when the host starts and is a singleton in the container.
+    /// Adds a provider that is created with options bound to the specified configuration when the host starts.
     /// </summary>
     /// <remarks>
+    /// It is a singleton in the container.
     /// The configuration is bound first, the action runs after that.
     /// The provider is created with <see cref="ActivatorUtilities"/>. The options are passed to its constructor, other parameters like the <c>ILoggerFactory</c> are taken from the container.
     /// A provider type can be added more than once, every call adds its own instance. It can be resolved as <typeparamref name="TProvider"/> (the last one added) and as <see cref="IRGBDeviceProvider"/>.
@@ -108,9 +113,10 @@ public sealed class RgbNetBuilder
     }
 
     /// <summary>
-    /// Configures the options of the surface. They are read once when the surface is created.
+    /// Configures the options of the surface.
     /// </summary>
     /// <remarks>
+    /// They are read once when the surface is created.
     /// The options are registered with the options pattern, so <c>services.Configure&lt;SurfaceOptions&gt;(...)</c> works as well.
     /// </remarks>
     /// <param name="configure">The action configuring the options.</param>
@@ -124,9 +130,10 @@ public sealed class RgbNetBuilder
     }
 
     /// <summary>
-    /// Configures how every provider is added to the surface, for example to apply layouts with <c>options.UseLayouts(resolver)</c> of RGB.NET.Layout.
+    /// Configures how every provider is added to the surface.
     /// </summary>
     /// <remarks>
+    /// Use it to apply layouts with <c>options.UseLayouts(resolver)</c> of RGB.NET.Layout.
     /// The actions run in the order they were added, together with the callbacks of <see cref="OnDeviceAdding"/>.
     /// The providers belong to the container, so <see cref="ProviderAttachOptions.OwnsProvider"/> should stay <c>false</c>.
     /// </remarks>
@@ -141,9 +148,10 @@ public sealed class RgbNetBuilder
     }
 
     /// <summary>
-    /// Adds a callback that runs before a device is attached to the surface, for example to restore a saved position.
+    /// Adds a callback that runs before a device is attached to the surface.
     /// </summary>
     /// <remarks>
+    /// Use it to restore a saved position.
     /// It runs on the thread reporting the device. If it throws, the exception is logged and the device is attached anyway.
     /// </remarks>
     /// <param name="callback">The callback getting the container and the device.</param>
@@ -157,8 +165,11 @@ public sealed class RgbNetBuilder
     }
 
     /// <summary>
-    /// Sets the number of frames per second of the timer the surface is updated with. The default is 30.
+    /// Sets the number of frames per second of the timer the surface is updated with.
     /// </summary>
+    /// <remarks>
+    /// The default is 30.
+    /// </remarks>
     /// <param name="rate">The number of frames per second.</param>
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The rate is not positive.</exception>
@@ -171,8 +182,11 @@ public sealed class RgbNetBuilder
     }
 
     /// <summary>
-    /// Does not start the timer of the surface. The app updates the surface itself or adds its own <see cref="IUpdateTrigger"/>.
+    /// Does not start the timer of the surface.
     /// </summary>
+    /// <remarks>
+    /// The app updates the surface itself or adds its own <see cref="IUpdateTrigger"/>.
+    /// </remarks>
     /// <returns>This builder.</returns>
     public RgbNetBuilder UseManualUpdates()
     {

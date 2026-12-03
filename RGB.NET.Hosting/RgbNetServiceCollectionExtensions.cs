@@ -17,9 +17,10 @@ public static class RgbNetServiceCollectionExtensions
     #region Methods
 
     /// <summary>
-    /// Adds the <see cref="RGBSurface"/> as a singleton and a hosted service that starts the providers and the timer of the surface together with the host.
+    /// Adds the <see cref="RGBSurface"/> and a hosted service running the providers together with the host.
     /// </summary>
     /// <remarks>
+    /// The surface is a singleton, the hosted service starts and stops the providers and the timer of the surface.
     /// On start the providers are created first, then they are started and attached concurrently, each bounded by its <see cref="RGBDeviceProviderOptions.StartTimeout"/>, and then the timer is started.
     /// On stop the timer is stopped first, then the providers are detached and stopped one after another in reverse order.
     /// Calling it again adds to the same configuration.

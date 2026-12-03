@@ -24,13 +24,19 @@ public enum BlendMode
     Add,
 
     /// <summary>
-    /// The channels are multiplied. The result is never brighter than either color.
+    /// The channels are multiplied.
     /// </summary>
+    /// <remarks>
+    /// The result is never brighter than either color.
+    /// </remarks>
     Multiply,
 
     /// <summary>
-    /// The inverted channels are multiplied. The result is never darker than either color.
+    /// The inverted channels are multiplied.
     /// </summary>
+    /// <remarks>
+    /// The result is never darker than either color.
+    /// </remarks>
     Screen,
 
     /// <summary>

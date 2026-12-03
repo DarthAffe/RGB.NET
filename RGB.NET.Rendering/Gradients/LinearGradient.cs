@@ -26,8 +26,11 @@ public sealed class LinearGradient : Gradient
     private float _shift;
 
     /// <summary>
-    /// Gets the stops of this gradient. They do not need to be sorted.
+    /// Gets the stops of this gradient.
     /// </summary>
+    /// <remarks>
+    /// They do not need to be sorted.
+    /// </remarks>
     public ObservableCollection<GradientStop> GradientStops { get; } = [];
 
     /// <summary>

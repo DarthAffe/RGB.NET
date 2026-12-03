@@ -20,9 +20,11 @@ internal static class LayoutValues
 
     /// <summary>
     /// Resolves a position relative to the previous LED.
+    /// </summary>
+    /// <remarks>
     /// "=" keeps its position, "+n" places the LED after it, "-n" before it and "~n" aligns both ends.
     /// The optional n is a gap in mm, everything else is an absolute position in mm.
-    /// </summary>
+    /// </remarks>
     /// <param name="value">The position as written in the layout.</param>
     /// <param name="lastPosition">The position of the previous LED.</param>
     /// <param name="lastSize">The size of the previous LED.</param>
@@ -83,8 +85,10 @@ internal static class LayoutValues
 
     /// <summary>
     /// Gets the text a position is written as.
-    /// That is the descriptive value as long as it still resolves to <paramref name="value"/>, otherwise the absolute position.
     /// </summary>
+    /// <remarks>
+    /// That is the descriptive value as long as it still resolves to <paramref name="value"/>, otherwise the absolute position.
+    /// </remarks>
     /// <param name="descriptive">The descriptive value of the LED, if any.</param>
     /// <param name="value">The position of the LED.</param>
     /// <param name="lastPosition">The position of the previous LED.</param>
@@ -113,8 +117,10 @@ internal static class LayoutValues
 
     /// <summary>
     /// Gets the text a size is written as.
-    /// That is the descriptive value as long as it still resolves to <paramref name="value"/>, otherwise the size in mm.
     /// </summary>
+    /// <remarks>
+    /// That is the descriptive value as long as it still resolves to <paramref name="value"/>, otherwise the size in mm.
+    /// </remarks>
     /// <param name="descriptive">The descriptive value of the LED, if any.</param>
     /// <param name="value">The size of the LED in mm.</param>
     /// <param name="unitSize">The size of one unit in mm.</param>
@@ -128,7 +134,7 @@ internal static class LayoutValues
     }
 
     /// <summary>
-    /// Formats a number in the invariant culture, so it parses back to the same value.
+    /// Formats a number in the invariant culture to parse back to the same value.
     /// </summary>
     /// <param name="value">The number to format.</param>
     /// <returns>The formatted number.</returns>

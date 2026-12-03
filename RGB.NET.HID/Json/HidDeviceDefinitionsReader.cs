@@ -9,8 +9,11 @@ using RGB.NET.Core;
 namespace RGB.NET.HID;
 
 /// <summary>
-/// Reads <see cref="HidDeviceDefinitions{TData}"/> from JSON. Errors contain the line and position they are found at.
+/// Reads <see cref="HidDeviceDefinitions{TData}"/> from JSON.
 /// </summary>
+/// <remarks>
+/// Errors contain the line and position they are found at.
+/// </remarks>
 internal sealed class HidDeviceDefinitionsReader
 {
     #region Constants
@@ -260,8 +263,11 @@ internal sealed class HidDeviceDefinitionsReader
     }
 
     /// <summary>
-    /// Parses the exact name of a member of an enum. Numbers, combined flags, other casing and whitespace are not allowed.
+    /// Parses the exact name of a member of an enum.
     /// </summary>
+    /// <remarks>
+    /// Numbers, combined flags, other casing and whitespace are not allowed.
+    /// </remarks>
     /// <typeparam name="TEnum">The type of the enum.</typeparam>
     /// <param name="text">The name.</param>
     /// <param name="value">The parsed value.</param>

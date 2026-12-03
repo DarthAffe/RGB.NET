@@ -9,8 +9,10 @@ namespace RGB.NET.Layout;
 
 /// <summary>
 /// Reads a <see cref="DeviceLayout"/> from a <see cref="XmlReader"/>.
-/// Elements can be in any order, unknown elements are skipped.
 /// </summary>
+/// <remarks>
+/// Elements can be in any order, unknown elements are skipped.
+/// </remarks>
 internal sealed class DeviceLayoutReader
 {
     #region Properties & Fields

@@ -16,9 +16,10 @@ public static class LayoutExtensions
     #region Methods
 
     /// <summary>
-    /// Applies the layout to the device in one <see cref="IRGBDevice.ConfigureLeds"/> call, so renderers see either the old or the new layout.
+    /// Applies the layout to the device in one <see cref="IRGBDevice.ConfigureLeds"/> call.
     /// </summary>
     /// <remarks>
+    /// Renderers see either the old or the new layout.
     /// Sets the size of the device if the layout has one, the <see cref="IRGBDevice.LayoutMetadata"/> to <see cref="DeviceLayout.CustomData"/>
     /// and the placement, shape and <see cref="Led.LayoutMetadata"/> of every LED.
     /// LEDs whose id names no <see cref="LedId"/> are skipped. A LED listed twice gets the placement of its last entry.
@@ -35,9 +36,10 @@ public static class LayoutExtensions
     }
 
     /// <summary>
-    /// Applies the layout to the LEDs of a running <see cref="IRGBDevice.ConfigureLeds"/>, for example in the InitializeLeds of a device built from a layout.
+    /// Applies the layout to the LEDs of a running <see cref="IRGBDevice.ConfigureLeds"/>.
     /// </summary>
     /// <remarks>
+    /// Use it in the InitializeLeds of a device built from a layout.
     /// Sets the size of the device if the layout has one, the <see cref="IRGBDevice.LayoutMetadata"/> to <see cref="DeviceLayout.CustomData"/>
     /// and the placement, shape and <see cref="Led.LayoutMetadata"/> of every LED.
     /// LEDs whose id names no <see cref="LedId"/> are skipped. A LED listed twice gets the placement of its last entry.
@@ -112,8 +114,10 @@ public static class LayoutExtensions
 
     /// <summary>
     /// Applies the layout the resolver finds for a device before the device is attached to the surface.
-    /// It is added to the <see cref="ProviderAttachOptions.DeviceAdding"/> that is already set.
     /// </summary>
+    /// <remarks>
+    /// It is added to the <see cref="ProviderAttachOptions.DeviceAdding"/> that is already set.
+    /// </remarks>
     /// <param name="options">The options of the provider.</param>
     /// <param name="resolver">The resolver finding the layouts.</param>
     /// <param name="apply">The options used to apply the layouts.</param>
