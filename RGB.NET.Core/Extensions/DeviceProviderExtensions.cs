@@ -5,7 +5,7 @@ using RGB.NET.Core.Provider;
 namespace RGB.NET.Core;
 
 /// <summary>
-/// Offers some extensions and helper-methods for the work with device providers.
+/// Offers some extensions and helper-methods for the work with device-providers.
 /// </summary>
 /// <remarks>
 /// The blocking methods throw if they are called from a handler of an event of a provider or of the connection of a device, the async ones have to be awaited there.

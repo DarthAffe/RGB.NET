@@ -73,10 +73,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     public SurfaceLeds Leds => new(Devices);
 
     /// <summary>
-    /// Gets a number that is increased every time the layout of this surface changes:
-    /// a device is attached or detached, or a device or LED is placed differently or reconfigured.
+    /// Gets a number that is increased every time the layout of this surface changes.
     /// </summary>
     /// <remarks>
+    /// That is the case if a device is attached or detached, or a device or LED is placed differently or reconfigured.
     /// Renderers compare it once per frame to know when to rebuild their caches.
     /// It is increased after a change is applied, so a frame that races a change might see it partly, but the next frame sees a newer version.
     /// </remarks>
@@ -123,9 +123,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     public event EventHandler<DevicesChangedEventArgs>? DevicesChanged;
 
     /// <summary>
-    /// Occurs when a device was attached or detached, or a device or one of its LEDs was placed differently or reconfigured.
+    /// Occurs when the layout of this surface changed.
     /// </summary>
     /// <remarks>
+    /// That is the case if a device was attached or detached, or a device or one of its LEDs was placed differently or reconfigured.
     /// It is raised on the thread that made the change, or posted to the <see cref="SurfaceOptions.EventContext"/>, but never inside a frame.
     /// </remarks>
     public event EventHandler<SurfaceLayoutChangedEventArgs>? LayoutChanged;
@@ -326,8 +327,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Attaches the devices that are not attached to a surface yet and raises one event for all of them.
+    /// Attaches the devices that are not attached to a surface yet.
     /// </summary>
+    /// <remarks>
+    /// One event is raised for all of them.
+    /// </remarks>
     /// <param name="devices">The devices to attach.</param>
     /// <param name="attachment">The provider attachment the devices come from. Nothing is attached if it was removed in the meantime.</param>
     private void AttachRange(List<IRGBDevice> devices, ProviderAttachment attachment)
@@ -385,9 +389,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Adds the specified provider and attaches its present and future devices. The provider is started if it is not yet.
+    /// Adds the specified provider and attaches its present and future devices.
     /// </summary>
     /// <remarks>
+    /// The provider is started if it is not yet.
     /// Removed devices are detached. Disconnected devices stay attached and are written again once they return.
     /// The surface only stops and disposes the provider if <see cref="ProviderAttachOptions.OwnsProvider"/> is set.
     /// </remarks>
@@ -436,9 +441,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Adds the specified provider and attaches its present and future devices. The provider is started if it is not yet, this blocks until its first enumeration of devices is done.
+    /// Adds the specified provider and attaches its present and future devices.
     /// </summary>
     /// <remarks>
+    /// The provider is started if it is not yet. This blocks until its first enumeration of devices is done.
     /// Removed devices are detached. Disconnected devices stay attached and are written again once they return.
     /// The surface only stops and disposes the provider if <see cref="ProviderAttachOptions.OwnsProvider"/> is set.
     /// </remarks>
@@ -456,8 +462,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Removes the specified provider and detaches its devices. The provider is disposed if the surface owns it.
+    /// Removes the specified provider and detaches its devices.
     /// </summary>
+    /// <remarks>
+    /// The provider is disposed if the surface owns it.
+    /// </remarks>
     /// <param name="provider">The provider to remove.</param>
     /// <param name="cancellationToken">The token to cancel waiting for the dispose of an owned provider.</param>
     /// <returns>A task that completes when the provider is removed.</returns>
@@ -473,8 +482,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Removes the specified provider and detaches its devices. The provider is disposed if the surface owns it, this blocks until it is done.
+    /// Removes the specified provider and detaches its devices.
     /// </summary>
+    /// <remarks>
+    /// The provider is disposed if the surface owns it. This blocks until it is done.
+    /// </remarks>
     /// <param name="provider">The provider to remove.</param>
     /// <exception cref="InvalidOperationException">It is called from a handler of an event of a provider or of the connection of a device, await <see cref="RemoveProviderAsync"/> there.</exception>
     public void RemoveProvider(IRGBDeviceProvider provider)
@@ -605,8 +617,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Adds the specified renderer. Does nothing if it is already added.
+    /// Adds the specified renderer.
     /// </summary>
+    /// <remarks>
+    /// Does nothing if it is already added.
+    /// </remarks>
     /// <param name="renderer">The renderer to add.</param>
     public void AddRenderer(ISurfaceRenderer renderer)
     {
@@ -644,8 +659,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Gets the first renderer of the specified type, or adds the one created by the factory if there is none.
+    /// Gets the first renderer of the specified type or adds a new one.
     /// </summary>
+    /// <remarks>
+    /// The new renderer is created by the specified factory.
+    /// </remarks>
     /// <typeparam name="T">The type of the renderer.</typeparam>
     /// <param name="factory">The factory creating the renderer.</param>
     /// <returns>The renderer.</returns>
@@ -680,9 +698,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Adds the specified trigger and starts it if it is not running. Does nothing if it is already added.
+    /// Adds the specified trigger and starts it if it is not running.
     /// </summary>
     /// <remarks>
+    /// Does nothing if it is already added.
     /// The trigger is still owned by the caller, the surface does not stop or dispose it.
     /// </remarks>
     /// <param name="trigger">The trigger to add.</param>
@@ -712,8 +731,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Removes the specified trigger. The trigger keeps running unless it was created by <see cref="StartUpdating"/>.
+    /// Removes the specified trigger.
     /// </summary>
+    /// <remarks>
+    /// The trigger keeps running unless it was created by <see cref="StartUpdating"/>.
+    /// </remarks>
     /// <param name="trigger">The trigger to remove.</param>
     /// <returns><c>true</c> if the trigger was removed; <c>false</c> if it was not added.</returns>
     public bool RemoveUpdateTrigger(IUpdateTrigger trigger)
@@ -740,9 +762,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Starts updating this surface with a timer owned by the surface. If the timer already exists, only its rate is changed.
+    /// Starts updating this surface with a timer owned by the surface.
     /// </summary>
     /// <remarks>
+    /// If the timer already exists, only its rate is changed.
     /// The timer is disposed together with the surface or when it is removed with <see cref="RemoveUpdateTrigger"/>.
     /// </remarks>
     /// <param name="updatesPerSecond">The number of frames per second.</param>
@@ -773,8 +796,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
 
     /// <summary>
     /// Stops the timer created by <see cref="StartUpdating"/>, detaches all devices and disposes the providers the surface owns.
-    /// Other triggers and providers are not stopped.
     /// </summary>
+    /// <remarks>
+    /// Other triggers and providers are not stopped.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">It is called from a handler of an event of a provider or of the connection of a device, await <see cref="DisposeAsync"/> there.</exception>
     public void Dispose()
     {
@@ -795,9 +820,9 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
 
     /// <summary>
     /// Stops the timer created by <see cref="StartUpdating"/>, detaches all devices and disposes the providers the surface owns.
-    /// Other triggers and providers are not stopped.
     /// </summary>
     /// <remarks>
+    /// Other triggers and providers are not stopped.
     /// This is the one to use from a handler of an event of a provider or of the connection of a device.
     /// Await it there, do not wait for it, stopping a provider waits for the thread raising its events.
     /// </remarks>

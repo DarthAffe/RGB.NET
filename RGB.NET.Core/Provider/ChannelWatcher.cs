@@ -10,9 +10,10 @@ namespace RGB.NET.Core.Provider;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a watcher that reports the changes pushed into it, for example from the device callbacks of an SDK.
+/// Represents a watcher that reports the changes pushed into it.
 /// </summary>
 /// <remarks>
+/// They usually come from the device callbacks of an SDK.
 /// Changes pushed while nobody is watching are dropped, since every enumeration starts with a fresh enumeration of the devices.
 /// </remarks>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
@@ -46,8 +47,11 @@ public sealed class ChannelWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     #region Methods
 
     /// <summary>
-    /// Reports that the specified device was found. It is safe to call from any thread and never blocks.
+    /// Reports that the specified device was found.
     /// </summary>
+    /// <remarks>
+    /// It is safe to call from any thread and never blocks.
+    /// </remarks>
     /// <param name="descriptor">The description of the device.</param>
     public void Arrive(TDescriptor descriptor)
     {
@@ -57,15 +61,21 @@ public sealed class ChannelWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     }
 
     /// <summary>
-    /// Reports that the specified device is gone. It is safe to call from any thread and never blocks.
+    /// Reports that the specified device is gone.
     /// </summary>
+    /// <remarks>
+    /// It is safe to call from any thread and never blocks.
+    /// </remarks>
     /// <param name="id">The id of the device.</param>
     public void Depart(DeviceId id) => Write(new DeviceEvent<TDescriptor>.Departed(id));
 
     /// <summary>
-    /// Enumerates the devices again and reports the result as a snapshot, for example after the SDK reported that its device list changed.
-    /// It is safe to call from any thread and never blocks.
+    /// Enumerates the devices again and reports the result as a snapshot.
     /// </summary>
+    /// <remarks>
+    /// Use it if the SDK reports that its device list changed.
+    /// It is safe to call from any thread and never blocks.
+    /// </remarks>
     public void RequestSnapshot() => Write(null);
 
     private void Write(DeviceEvent<TDescriptor>? deviceEvent) => Volatile.Read(ref _channel)?.Writer.TryWrite(deviceEvent);

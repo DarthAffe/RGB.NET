@@ -21,8 +21,11 @@ public interface IRGBDevice : INotifyPropertyChanged
     internal RGBDevice Implementation { get; }
 
     /// <summary>
-    /// Gets the stable id of the device. Use it to persist settings and layouts.
+    /// Gets the stable id of the device.
     /// </summary>
+    /// <remarks>
+    /// Use it to persist settings and layouts.
+    /// </remarks>
     DeviceId Id { get; }
 
     /// <summary>
@@ -56,13 +59,16 @@ public interface IRGBDevice : INotifyPropertyChanged
     ColorCorrectionCollection ColorCorrections { get; }
 
     /// <summary>
-    /// Gets or sets the minimum time between two writes to this device. <c>null</c> uses the limit of the provider.
-    /// The limit of the provider can only be made longer.
+    /// Gets or sets the minimum time between two writes to this device.
     /// </summary>
+    /// <remarks>
+    /// <c>null</c> uses the limit of the provider.
+    /// The limit of the provider can only be made longer.
+    /// </remarks>
     TimeSpan? MinUpdateInterval { get; set; }
 
     /// <summary>
-    /// Gets or sets some custom metadata of this device, for example set by a layout.
+    /// Gets or sets some custom metadata of this device.
     /// </summary>
     object? LayoutMetadata { get; set; }
 
@@ -88,20 +94,26 @@ public interface IRGBDevice : INotifyPropertyChanged
 
     /// <summary>
     /// Gets the actual location of the device.
-    /// It is the same as the <see cref="Location"/>: <see cref="Scale"/> and <see cref="Rotation"/> do not move it, they only change the <see cref="ActualSize"/> and the <see cref="Boundary"/>.
     /// </summary>
+    /// <remarks>
+    /// It is the same as the <see cref="Location"/>. <see cref="Scale"/> and <see cref="Rotation"/> only change the <see cref="ActualSize"/> and the <see cref="Boundary"/>.
+    /// </remarks>
     Point ActualLocation { get; }
 
     /// <summary>
     /// Gets the actual <see cref="Size"/> of the device.
-    /// This includes the <see cref="Scale"/>.
     /// </summary>
+    /// <remarks>
+    /// This includes the <see cref="Scale"/>.
+    /// </remarks>
     Size ActualSize { get; }
 
     /// <summary>
     /// Gets a rectangle containing the whole device.
-    /// This includes <see cref="Location"/>, <see cref="Size"/>, <see cref="Scale"/> and <see cref="Rotation"/>.
     /// </summary>
+    /// <remarks>
+    /// This includes <see cref="Location"/>, <see cref="Size"/>, <see cref="Scale"/> and <see cref="Rotation"/>.
+    /// </remarks>
     Rectangle Boundary { get; }
 
     #endregion
@@ -126,9 +138,10 @@ public interface IRGBDevice : INotifyPropertyChanged
     event EventHandler<LedsChangedEventArgs>? LedsChanged;
 
     /// <summary>
-    /// Occurs on the frame thread after each commit of this device, with the colors handed to the update queue.
+    /// Occurs on the frame thread after each commit of this device.
     /// </summary>
     /// <remarks>
+    /// The args contain the colors handed to the update-queue.
     /// The args point to the buffers of the device, so they can only be used during the handler.
     /// </remarks>
     event DeviceFrameCommittedHandler? FrameCommitted;
@@ -149,9 +162,10 @@ public interface IRGBDevice : INotifyPropertyChanged
     void RequestFlush();
 
     /// <summary>
-    /// Adds, removes or re-places LEDs in one step. LEDs that stay keep their identity, but might get a new <see cref="Led.Index"/>.
+    /// Adds, removes or re-places LEDs in one step.
     /// </summary>
     /// <remarks>
+    /// LEDs that stay keep their identity, but might get a new <see cref="Led.Index"/>.
     /// Adding or removing LEDs gives every LED a new slot and sends all of them with the next update.
     /// If LEDs are only placed again, they keep their slots and nothing is sent again.
     /// </remarks>

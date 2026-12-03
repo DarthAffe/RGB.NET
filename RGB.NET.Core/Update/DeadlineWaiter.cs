@@ -71,8 +71,11 @@ internal sealed partial class DeadlineWaiter : IDisposable
     #region Methods
 
     /// <summary>
-    /// Sets the timeout of the next <see cref="Wait"/>. Must be called on the waiting thread.
+    /// Sets the timeout of the next <see cref="Wait"/>.
     /// </summary>
+    /// <remarks>
+    /// Must be called on the waiting thread.
+    /// </remarks>
     /// <param name="timeout">The positive timeout, or <see cref="Timeout.InfiniteTimeSpan"/> to wait only for <see cref="Wake"/>.</param>
     public void Arm(TimeSpan timeout)
     {
@@ -94,9 +97,10 @@ internal sealed partial class DeadlineWaiter : IDisposable
     }
 
     /// <summary>
-    /// Waits until the armed timeout is reached or <see cref="Wake"/> is called. Can return early.
+    /// Waits until the armed timeout is reached or <see cref="Wake"/> is called.
     /// </summary>
     /// <remarks>
+    /// Can return early.
     /// A wake that happened since the last wait ends the next one right away, so no wake is lost.
     /// The waiting thread checks for work after this returns, which covers the wakes that came in since.
     /// </remarks>
@@ -114,8 +118,11 @@ internal sealed partial class DeadlineWaiter : IDisposable
     }
 
     /// <summary>
-    /// Wakes up the waiting thread. Only the first wake since the last <see cref="Wait"/> or <see cref="Reset"/> sets the event.
+    /// Wakes up the waiting thread.
     /// </summary>
+    /// <remarks>
+    /// Only the first wake since the last <see cref="Wait"/> or <see cref="Reset"/> sets the event.
+    /// </remarks>
     public void Wake()
     {
         if (Interlocked.Exchange(ref _isWakePending, 1) == 0)
@@ -123,8 +130,11 @@ internal sealed partial class DeadlineWaiter : IDisposable
     }
 
     /// <summary>
-    /// Drops a wake that happened since the last wait. Called by the waiting thread before it checks for work, so the check covers the dropped wake.
+    /// Drops a wake that happened since the last wait.
     /// </summary>
+    /// <remarks>
+    /// Called by the waiting thread before it checks for work. The check covers the dropped wake.
+    /// </remarks>
     public void Reset()
     {
         // Event first, a wake in between is covered by the check

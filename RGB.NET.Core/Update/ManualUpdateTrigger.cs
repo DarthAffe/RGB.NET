@@ -69,8 +69,11 @@ public sealed class ManualUpdateTrigger : IUpdateTrigger
     #region Methods
 
     /// <summary>
-    /// Requests an update. The flags are merged with the ones of requests that are still pending.
+    /// Requests an update.
     /// </summary>
+    /// <remarks>
+    /// The flags are merged with the ones of requests that are still pending.
+    /// </remarks>
     /// <param name="flags">The options of the update.</param>
     public void Request(UpdateFlags flags = UpdateFlags.None)
     {

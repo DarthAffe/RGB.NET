@@ -49,8 +49,11 @@ public static class XyzColorExtensions
         #region Methods
 
         /// <summary>
-        /// Creates a copy of this <see cref="Color"/> with the specified XYZ values. Components that are <c>null</c> are kept.
+        /// Creates a copy of this <see cref="Color"/> with the specified XYZ values.
         /// </summary>
+        /// <remarks>
+        /// Components that are <c>null</c> are kept.
+        /// </remarks>
         /// <param name="x">The new X value.</param>
         /// <param name="y">The new Y value.</param>
         /// <param name="z">The new Z value.</param>

@@ -133,9 +133,10 @@ public sealed class LedCollection : IReadOnlyList<Led>
         public IRGBDevice Device => _device;
 
         /// <summary>
-        /// Gets the LEDs as they are now in slot order, including the ones added and without the ones removed so far.
+        /// Gets the LEDs as they are now in slot order.
         /// </summary>
         /// <remarks>
+        /// This includes the ones added and excludes the ones removed so far.
         /// It changes with <see cref="Add"/> and <see cref="Remove"/>, so LEDs cannot be removed while it is enumerated.
         /// </remarks>
         public IReadOnlyList<Led> Leds { get; }
@@ -146,7 +147,7 @@ public sealed class LedCollection : IReadOnlyList<Led>
         public int Count => _leds.Count;
 
         /// <summary>
-        /// Gets a value indicating whether no LED was added or removed, so only the placement of existing LEDs changed.
+        /// Gets a bool indicating whether only the placement of existing LEDs changed.
         /// </summary>
         internal bool IsPlacementOnly => (_added.Count == 0) && (_removed.Count == 0);
 
@@ -188,8 +189,11 @@ public sealed class LedCollection : IReadOnlyList<Led>
         #region Methods
 
         /// <summary>
-        /// Adds a new <see cref="Led"/>. New LEDs get the slots after all existing ones, in the order they are added.
+        /// Adds a new <see cref="Led"/>.
         /// </summary>
+        /// <remarks>
+        /// New LEDs get the slots after all existing ones, in the order they are added.
+        /// </remarks>
         /// <param name="id">The id of the LED.</param>
         /// <param name="location">The location of the LED relative to the device.</param>
         /// <param name="size">The size of the LED.</param>
@@ -258,13 +262,19 @@ public sealed class LedCollection : IReadOnlyList<Led>
         }
 
         /// <summary>
-        /// Completes the builder and keeps the current collection. Only valid if <see cref="IsPlacementOnly"/>.
+        /// Completes the builder and keeps the current collection.
         /// </summary>
+        /// <remarks>
+        /// Only valid if <see cref="IsPlacementOnly"/>.
+        /// </remarks>
         internal void CompletePlacement() => _isCompleted = true;
 
         /// <summary>
-        /// Completes the builder without applying the changes. LEDs that were placed are put back.
+        /// Completes the builder without applying the changes.
         /// </summary>
+        /// <remarks>
+        /// LEDs that were placed are put back.
+        /// </remarks>
         internal void Discard()
         {
             _isCompleted = true;

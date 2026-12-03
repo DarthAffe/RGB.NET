@@ -152,8 +152,10 @@ public readonly record struct Rectangle(Point Location, Size Size)
 
     /// <summary>
     /// Returns this <see cref="Rectangle"/> normalized to the specified reference.
-    /// [0, 0] is the top-left corner of the reference and [1, 1] the bottom-right corner.
     /// </summary>
+    /// <remarks>
+    /// [0, 0] is the top-left corner of the reference and [1, 1] the bottom-right corner.
+    /// </remarks>
     /// <param name="reference">The reference used for normalization.</param>
     /// <returns>The normalized rectangle.</returns>
     public Rectangle NormalizeTo(Rectangle reference)

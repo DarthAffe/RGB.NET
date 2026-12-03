@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 namespace RGB.NET.Core;
 
 /// <summary>
-/// Represents a generic device provider.
+/// Represents a generic device-provider.
 /// </summary>
 /// <remarks>
 /// The interface has internal members, so it is only implemented by providers derived from <see cref="Provider.RGBDeviceProvider{TOptions,TDescriptor}"/>.
@@ -19,13 +19,19 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     #region Properties & Fields
 
     /// <summary>
-    /// Gets a value indicating that the provider is implemented in Core. Nothing reads it, it only keeps other assemblies from implementing the interface.
+    /// Gets a bool indicating whether the provider is implemented in Core.
     /// </summary>
+    /// <remarks>
+    /// Nothing reads it. It only keeps other assemblies from implementing the interface.
+    /// </remarks>
     internal bool IsCoreImplementation { get; }
 
     /// <summary>
-    /// Gets the name of this provider. It is also the <see cref="DeviceId.Provider"/> of its devices.
+    /// Gets the name of this provider.
     /// </summary>
+    /// <remarks>
+    /// It is also the <see cref="DeviceId.Provider"/> of its devices.
+    /// </remarks>
     string Name { get; }
 
     /// <summary>
@@ -48,9 +54,10 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     #region Events
 
     /// <summary>
-    /// Occurs when devices were added to or removed from this provider. Changes happening together are raised in one event.
+    /// Occurs when devices were added to or removed from this provider.
     /// </summary>
     /// <remarks>
+    /// Changes happening together are raised in one event.
     /// It is raised on an internal thread of the provider or on the thread calling one of its methods, and is not posted to the <see cref="SurfaceOptions.EventContext"/>.
     /// </remarks>
     event EventHandler<DevicesChangedEventArgs>? DevicesChanged;
@@ -92,9 +99,12 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     Task StopAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Hands the control over the devices to another application. Connected devices go to <see cref="DeviceConnectionState.Suspended"/> and keep their latest frame.
-    /// Does nothing if the control is already released.
+    /// Hands the control over the devices to another application.
     /// </summary>
+    /// <remarks>
+    /// Connected devices go to <see cref="DeviceConnectionState.Suspended"/> and keep their latest frame.
+    /// Does nothing if the control is already released.
+    /// </remarks>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>A task that completes when the control is released.</returns>
     /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>
@@ -102,9 +112,12 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     Task ReleaseControlAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Takes back the control over the devices after <see cref="ReleaseControlAsync"/>. Suspended devices are connected again and written completely.
-    /// Does nothing if the control is not released.
+    /// Takes back the control over the devices after <see cref="ReleaseControlAsync"/>.
     /// </summary>
+    /// <remarks>
+    /// Suspended devices are connected again and written completely.
+    /// Does nothing if the control is not released.
+    /// </remarks>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>A task that completes when the control is taken back.</returns>
     /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>

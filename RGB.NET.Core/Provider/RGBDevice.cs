@@ -9,9 +9,10 @@ namespace RGB.NET.Core.Provider;
 /// <inheritdoc cref="AbstractBindable" />
 /// <inheritdoc cref="IRGBDevice" />
 /// <summary>
-/// Represents the non-generic base of all devices. Devices derive from <see cref="RGBDevice{TDeviceInfo,TKey}"/>.
+/// Represents the non-generic base of all devices.
 /// </summary>
 /// <remarks>
+/// Devices derive from <see cref="RGBDevice{TDeviceInfo,TKey}"/>.
 /// The placement can be set from any thread. Changes are applied under the layout lock, notifications are raised after it is released.
 /// </remarks>
 public abstract class RGBDevice : AbstractBindable, IRGBDevice
@@ -166,26 +167,34 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     #region Methods
 
     /// <summary>
-    /// Adds the LEDs of the device. Called once before the device is published.
+    /// Adds the LEDs of the device.
     /// </summary>
+    /// <remarks>
+    /// Called once before the device is published.
+    /// </remarks>
     /// <param name="leds">The builder to add the LEDs to.</param>
     protected abstract void InitializeLeds(LedCollection.Builder leds);
 
     /// <summary>
-    /// Called inside the layout lock after the LEDs changed, to rebuild the keys of the update queue.
+    /// Called inside the layout lock after the LEDs changed, to rebuild the keys of the update-queue.
     /// </summary>
     /// <param name="slots">The new LEDs and their per-slot arrays.</param>
     private protected abstract void OnLedsConfigured(SlotSet slots);
 
     /// <summary>
-    /// Called once after the device was removed from its provider and its update queue was disposed.
-    /// Devices release what they hold here, for example a HID stream.
+    /// Called once after the device was removed from its provider and its update-queue was disposed.
     /// </summary>
+    /// <remarks>
+    /// Devices release what they hold here.
+    /// </remarks>
     protected virtual void OnDisposed() { }
 
     /// <summary>
-    /// Disposes the update queue and everything else the device holds. Called by the provider after the device was removed.
+    /// Disposes the update-queue and everything else the device holds.
     /// </summary>
+    /// <remarks>
+    /// Called by the provider after the device was removed.
+    /// </remarks>
     internal void Dispose()
     {
         if (Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
@@ -324,7 +333,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     public void RequestFlush() => Volatile.Write(ref _isFlushRequested, 1);
 
     /// <summary>
-    /// Applies the color corrections to the requested colors and hands the slots whose output changed to the update queue.
+    /// Applies the color corrections to the requested colors and hands the slots whose output changed to the update-queue.
     /// </summary>
     /// <remarks>
     /// The colors are composited over black and rounded to the resolution of the queue first, so changes the device cannot show are not sent.
@@ -367,9 +376,12 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     }
 
     /// <summary>
-    /// Changes the <see cref="ConnectionState"/> without raising <see cref="ConnectionChanged"/>. The update queue is only written while the device is connected.
-    /// Leaving <see cref="DeviceConnectionState.Connected"/> waits for a running pass of the update loop.
+    /// Changes the <see cref="ConnectionState"/> without raising <see cref="ConnectionChanged"/>.
     /// </summary>
+    /// <remarks>
+    /// The update-queue is only written while the device is connected.
+    /// Leaving <see cref="DeviceConnectionState.Connected"/> waits for a running pass of the update-loop.
+    /// </remarks>
     /// <param name="state">The new state.</param>
     /// <param name="reason">The reason of the change.</param>
     /// <param name="exception">The exception that caused the change, if there is one.</param>
@@ -449,8 +461,11 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     }
 
     /// <summary>
-    /// Sets the <see cref="Size"/>. A size that is not explicit is the one of the LEDs and is ignored once the size was set.
+    /// Sets the <see cref="Size"/>.
     /// </summary>
+    /// <remarks>
+    /// A size that is not explicit is the one of the LEDs and is ignored once the size was set.
+    /// </remarks>
     /// <param name="size">The new size.</param>
     /// <param name="isExplicit">A value indicating whether the size was set, not derived from the LEDs.</param>
     /// <returns><c>true</c> if the size was changed; otherwise, <c>false</c>.</returns>
@@ -473,9 +488,10 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     }
 
     /// <summary>
-    /// Updates the actual placement and the LEDs. Called inside the <see cref="LayoutLock"/>.
+    /// Updates the actual placement and the LEDs.
     /// </summary>
     /// <remarks>
+    /// Called inside the <see cref="LayoutLock"/>.
     /// The LEDs are placed in the same lock, so the <see cref="RGBSurface.LayoutVersion"/> is only increased once they are.
     /// </remarks>
     /// <returns>The placement before the change.</returns>
@@ -529,7 +545,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
 
 /// <inheritdoc cref="RGBDevice" />
 /// <summary>
-/// Represents the base of a device with a specific device-info type and key the update queue addresses its LEDs with.
+/// Represents the base of a device with a specific device-info type and key the update-queue addresses its LEDs with.
 /// </summary>
 /// <typeparam name="TDeviceInfo">The type of the device-info.</typeparam>
 /// <typeparam name="TKey">The type of the key the device uses to address its LEDs.</typeparam>
@@ -569,7 +585,7 @@ public abstract class RGBDevice<TDeviceInfo, TKey> : RGBDevice, IRGBDevice<TDevi
     #region Methods
 
     /// <summary>
-    /// Gets the key the update queue addresses the specified LED with.
+    /// Gets the key the update-queue addresses the specified LED with.
     /// </summary>
     /// <param name="id">The id of the LED.</param>
     /// <param name="key">The key if the LED can be sent.</param>

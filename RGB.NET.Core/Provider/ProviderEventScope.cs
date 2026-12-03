@@ -16,7 +16,7 @@ internal static class ProviderEventScope
     private static int _depth;
 
     /// <summary>
-    /// Gets a value indicating whether the current thread is raising an event of a provider or one of its devices.
+    /// Gets a bool indicating whether the current thread is raising an event of a provider or one of its devices.
     /// </summary>
     public static bool IsActive => _depth > 0;
 
@@ -25,8 +25,11 @@ internal static class ProviderEventScope
     #region Methods
 
     /// <summary>
-    /// Marks the current thread until the returned scope is disposed. Scopes can be nested.
+    /// Marks the current thread until the returned scope is disposed.
     /// </summary>
+    /// <remarks>
+    /// Scopes can be nested.
+    /// </remarks>
     /// <returns>The scope.</returns>
     public static Scope Enter()
     {

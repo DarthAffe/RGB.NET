@@ -24,12 +24,15 @@ internal sealed class WorkerThread
     private bool _isDisposed;
 
     /// <summary>
-    /// Gets the waiter the thread waits on. <see cref="StopAsync"/> wakes it.
+    /// Gets the waiter the thread waits on.
     /// </summary>
+    /// <remarks>
+    /// <see cref="StopAsync"/> wakes it.
+    /// </remarks>
     public DeadlineWaiter Waiter { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the thread is started and not stopped yet.
+    /// Gets a bool indicating whether the thread is started and not stopped yet.
     /// </summary>
     public bool IsRunning => _current != null;
 
@@ -108,9 +111,10 @@ internal sealed class WorkerThread
     public void Stop() => StopAsync().GetAwaiter().GetResult();
 
     /// <summary>
-    /// Stops the thread. The returned task completes after the thread has exited.
+    /// Stops the thread.
     /// </summary>
     /// <remarks>
+    /// The returned task completes after the thread has exited.
     /// If called from the thread itself, it exits once the current run returns.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel waiting for the thread.</param>
@@ -134,8 +138,11 @@ internal sealed class WorkerThread
     }
 
     /// <summary>
-    /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit. The thread cannot be started again.
+    /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit.
     /// </summary>
+    /// <remarks>
+    /// The thread cannot be started again.
+    /// </remarks>
     public void Dispose()
     {
         MarkDisposed();
@@ -147,8 +154,11 @@ internal sealed class WorkerThread
     }
 
     /// <summary>
-    /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit. The thread cannot be started again.
+    /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit.
     /// </summary>
+    /// <remarks>
+    /// The thread cannot be started again.
+    /// </remarks>
     /// <returns>A task that completes when the thread is disposed.</returns>
     public async ValueTask DisposeAsync()
     {
@@ -183,7 +193,7 @@ internal sealed class WorkerThread
         private volatile bool _isStopRequested;
 
         /// <summary>
-        /// Gets a value indicating whether the run has to return.
+        /// Gets a bool indicating whether the run has to return.
         /// </summary>
         public bool IsStopRequested
         {

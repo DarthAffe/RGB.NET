@@ -84,8 +84,11 @@ public static class HsvColorExtensions
         }
 
         /// <summary>
-        /// Adds the specified HSV values to this color. Hue is wrapped into [0..360), saturation and value are clamped to [0..1].
+        /// Adds the specified HSV values to this color.
         /// </summary>
+        /// <remarks>
+        /// Hue is wrapped into [0..360), saturation and value are clamped to [0..1].
+        /// </remarks>
         /// <param name="hue">The hue value to add.</param>
         /// <param name="saturation">The saturation value to add.</param>
         /// <param name="value">The value value to add.</param>
@@ -97,8 +100,11 @@ public static class HsvColorExtensions
         }
 
         /// <summary>
-        /// Multiplies the HSV values of this color with the specified values. Hue is wrapped into [0..360), saturation and value are clamped to [0..1].
+        /// Multiplies the HSV values of this color with the specified values.
         /// </summary>
+        /// <remarks>
+        /// Hue is wrapped into [0..360), saturation and value are clamped to [0..1].
+        /// </remarks>
         /// <param name="hue">The value to multiply the hue with.</param>
         /// <param name="saturation">The value to multiply the saturation with.</param>
         /// <param name="value">The value to multiply the value with.</param>

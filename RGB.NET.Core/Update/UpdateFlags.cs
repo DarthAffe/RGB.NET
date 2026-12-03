@@ -22,8 +22,11 @@ public enum UpdateFlags
     FlushLeds = 1 << 0,
 
     /// <summary>
-    /// Skips rendering. The colors set before are committed as they are.
+    /// Skips rendering.
     /// </summary>
+    /// <remarks>
+    /// The colors set before are committed as they are.
+    /// </remarks>
     SkipRender = 1 << 1,
 
     /// <summary>

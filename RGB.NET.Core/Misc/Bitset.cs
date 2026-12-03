@@ -4,8 +4,11 @@ using System.Numerics;
 namespace RGB.NET.Core;
 
 /// <summary>
-/// Offers helpers for bitsets stored as <see cref="ulong"/>-words, bit n is bit (n % 64) of word (n / 64).
+/// Offers helpers for bitsets stored as <see cref="ulong"/>-words.
 /// </summary>
+/// <remarks>
+/// Bit n is bit (n % 64) of word (n / 64).
+/// </remarks>
 internal static class Bitset
 {
     #region Methods

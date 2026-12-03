@@ -8,8 +8,11 @@ namespace RGB.NET.Core.Provider;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents the base of a watcher. It handles the disposal and the cancellation of the enumerations.
+/// Represents the base of a watcher.
 /// </summary>
+/// <remarks>
+/// It handles the disposal and the cancellation of the enumerations.
+/// </remarks>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
 public abstract class DeviceWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
     where TDescriptor : DeviceDescriptor
@@ -40,8 +43,11 @@ public abstract class DeviceWatcher<TDescriptor> : IDeviceWatcher<TDescriptor>
     }
 
     /// <summary>
-    /// Watches the devices. See <see cref="IDeviceWatcher{TDescriptor}.WatchAsync"/> for the events to report.
+    /// Watches the devices.
     /// </summary>
+    /// <remarks>
+    /// See <see cref="IDeviceWatcher{TDescriptor}.WatchAsync"/> for the events to report.
+    /// </remarks>
     /// <param name="cancellationToken">The token that is cancelled if the enumeration is cancelled or the watcher is disposed.</param>
     /// <returns>The reported events.</returns>
     protected abstract IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync(CancellationToken cancellationToken);

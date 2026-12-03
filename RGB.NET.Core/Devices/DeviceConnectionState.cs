@@ -11,13 +11,19 @@ public enum DeviceConnectionState
     Connected,
 
     /// <summary>
-    /// The device is gone or failed, but it is kept with its LEDs and is used again if the same hardware returns.
+    /// The device is gone or failed, but it is kept with its LEDs.
     /// </summary>
+    /// <remarks>
+    /// It is used again if the same hardware returns.
+    /// </remarks>
     Disconnected,
 
     /// <summary>
-    /// The control over the device was handed to another application. It keeps the latest frame and is written again on resume.
+    /// The control over the device was handed to another application.
     /// </summary>
+    /// <remarks>
+    /// It keeps the latest frame and is written again on resume.
+    /// </remarks>
     Suspended,
 
     /// <summary>

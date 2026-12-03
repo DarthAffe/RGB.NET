@@ -17,8 +17,10 @@ namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents an ARGB (alpha, red, green, blue) color.
-/// All components are stored as percentages in the range [0..1].
 /// </summary>
+/// <remarks>
+/// All components are stored as percentages in the range [0..1].
+/// </remarks>
 [DebuggerDisplay("[A: {A}, R: {R}, G: {G}, B: {B}]")]
 [StructLayout(LayoutKind.Sequential)]
 public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFormattable, ISpanParsable<Color>
@@ -68,9 +70,9 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
 
     /// <summary>
     /// Initializes a new instance of the <see cref="Color"/> struct using ARGB-percent values.
-    /// Values outside of [0..1] are clamped.
     /// </summary>
     /// <remarks>
+    /// Values outside of [0..1] are clamped.
     /// Use <see cref="FromRgb"/> or <see cref="FromArgb"/> for byte values.
     /// </remarks>
     /// <param name="a">The alpha component value of this <see cref="Color"/>.</param>
@@ -83,8 +85,11 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     }
 
     /// <summary>
-    /// Not supported, integers are no percentages. Use <see cref="FromArgb"/> for byte values or pass floats like <c>1f</c> for percentages.
+    /// Not supported, integers are no percentages.
     /// </summary>
+    /// <remarks>
+    /// Use <see cref="FromArgb"/> for byte values or pass floats like <c>1f</c> for percentages.
+    /// </remarks>
     /// <param name="a">The alpha component value.</param>
     /// <param name="r">The red component value.</param>
     /// <param name="g">The green component value.</param>
@@ -181,8 +186,10 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
 
     /// <summary>
     /// Converts this <see cref="Color"/> to a <see cref="ColorBGRA"/>.
-    /// The components are rounded to the nearest byte value.
     /// </summary>
+    /// <remarks>
+    /// The components are rounded to the nearest byte value.
+    /// </remarks>
     /// <returns>The converted color.</returns>
     public ColorBGRA ToColorBGRA()
         => Unsafe.BitCast<uint, ColorBGRA>(Vector128.Shuffle(ColorSpanExtensions.ToByteRange(AsVector128()).AsByte(), BGRA_SHUFFLE).AsUInt32().ToScalar());
@@ -205,8 +212,10 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
 
     /// <summary>
     /// Creates a new <see cref="Color"/> from a vector containing the components in the order A, R, G, B.
-    /// Values outside of [0..1] are clamped.
     /// </summary>
+    /// <remarks>
+    /// Values outside of [0..1] are clamped.
+    /// </remarks>
     /// <param name="vector">The vector containing the components.</param>
     /// <returns>The color created from the vector.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -218,8 +227,11 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     internal static Color FromVector128Unclamped(Vector128<float> vector) => Unsafe.BitCast<Vector128<float>, Color>(vector);
 
     /// <summary>
-    /// Parses a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
+    /// Parses a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB".
     /// </summary>
+    /// <remarks>
+    /// The leading '#' is optional.
+    /// </remarks>
     /// <param name="s">The string to parse.</param>
     /// <param name="provider">Not used.</param>
     /// <returns>The parsed color.</returns>
@@ -232,8 +244,11 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     }
 
     /// <summary>
-    /// Parses a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
+    /// Parses a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB".
     /// </summary>
+    /// <remarks>
+    /// The leading '#' is optional.
+    /// </remarks>
     /// <param name="s">The characters to parse.</param>
     /// <param name="provider">Not used.</param>
     /// <returns>The parsed color.</returns>
@@ -247,16 +262,22 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     }
 
     /// <summary>
-    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
+    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB".
     /// </summary>
+    /// <remarks>
+    /// The leading '#' is optional.
+    /// </remarks>
     /// <param name="s">The string to parse.</param>
     /// <param name="result">The parsed color if parsing succeeded; otherwise <see cref="Transparent"/>.</param>
     /// <returns><c>true</c> if <paramref name="s"/> was parsed successfully; otherwise, <c>false</c>.</returns>
     public static bool TryParse(string? s, out Color result) => TryParse(s.AsSpan(), null, out result);
 
     /// <summary>
-    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
+    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB".
     /// </summary>
+    /// <remarks>
+    /// The leading '#' is optional.
+    /// </remarks>
     /// <param name="s">The string to parse.</param>
     /// <param name="provider">Not used.</param>
     /// <param name="result">The parsed color if parsing succeeded; otherwise <see cref="Transparent"/>.</param>
@@ -264,16 +285,22 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     public static bool TryParse(string? s, IFormatProvider? provider, out Color result) => TryParse(s.AsSpan(), provider, out result);
 
     /// <summary>
-    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
+    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB".
     /// </summary>
+    /// <remarks>
+    /// The leading '#' is optional.
+    /// </remarks>
     /// <param name="s">The characters to parse.</param>
     /// <param name="result">The parsed color if parsing succeeded; otherwise <see cref="Transparent"/>.</param>
     /// <returns><c>true</c> if <paramref name="s"/> was parsed successfully; otherwise, <c>false</c>.</returns>
     public static bool TryParse(ReadOnlySpan<char> s, out Color result) => TryParse(s, null, out result);
 
     /// <summary>
-    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB". The leading '#' is optional.
+    /// Tries to parse a <see cref="Color"/> from a hex string in the format "#RRGGBB" or "#AARRGGBB".
     /// </summary>
+    /// <remarks>
+    /// The leading '#' is optional.
+    /// </remarks>
     /// <param name="s">The characters to parse.</param>
     /// <param name="provider">Not used.</param>
     /// <param name="result">The parsed color if parsing succeeded; otherwise <see cref="Transparent"/>.</param>

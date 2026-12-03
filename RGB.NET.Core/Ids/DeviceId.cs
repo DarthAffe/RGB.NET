@@ -6,9 +6,10 @@ using System;
 namespace RGB.NET.Core;
 
 /// <summary>
-/// Represents the stable identity of a device. It stays the same across replugs, reboots and plug order and is meant to be used to persist settings and layouts.
+/// Represents the stable identity of a device.
 /// </summary>
 /// <remarks>
+/// It stays the same across replugs, reboots and plug order and is meant to be used to persist settings and layouts.
 /// The string representation is "Provider:HardwareKey", for example "RGB.NET:serial:1A2B3C".
 /// Both parts are compared ordinal (case-sensitive), so providers have to create their keys in a normalized form.
 /// <c>default(DeviceId)</c> is not a valid id.
@@ -24,12 +25,12 @@ public readonly record struct DeviceId
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the name of the provider the device belongs to, for example "RGB.NET".
+    /// Gets the name of the provider the device belongs to.
     /// </summary>
     public string Provider { get; }
 
     /// <summary>
-    /// Gets the key identifying the device inside its provider, for example "serial:1A2B3C".
+    /// Gets the key identifying the device inside its provider.
     /// </summary>
     public string HardwareKey { get; }
 

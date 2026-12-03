@@ -5,8 +5,11 @@ using System.Threading;
 namespace RGB.NET.Core;
 
 /// <summary>
-/// Limits how often failures of the same source are logged: the first one right away, then at most once per interval with the number of failures in between.
+/// Limits how often failures of the same source are logged.
 /// </summary>
+/// <remarks>
+/// The first one is logged right away, then at most one per interval with the number of failures in between.
+/// </remarks>
 internal sealed class LogThrottle
 {
     #region Properties & Fields

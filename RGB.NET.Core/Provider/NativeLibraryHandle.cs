@@ -4,8 +4,11 @@ using System.Runtime.InteropServices;
 namespace RGB.NET.Core.Provider;
 
 /// <summary>
-/// Represents a loaded native library. Disposing it frees the library, so function pointers taken from it must not be used afterwards.
+/// Represents a loaded native library.
 /// </summary>
+/// <remarks>
+/// Disposing it frees the library. Function pointers taken from it must not be used afterwards.
+/// </remarks>
 public sealed class NativeLibraryHandle : SafeHandle
 {
     #region Properties & Fields

@@ -33,27 +33,36 @@ public sealed class Led : AbstractBindable
     public LedId Id { get; }
 
     /// <summary>
-    /// Gets the slot of the LED on its device, -1 if it is not part of the device (anymore).
-    /// It only changes through <see cref="IRGBDevice.ConfigureLeds"/>.
+    /// Gets the slot of the LED on its device.
     /// </summary>
+    /// <remarks>
+    /// It is -1 if the LED is not part of the device (anymore).
+    /// It only changes through <see cref="IRGBDevice.ConfigureLeds"/>.
+    /// </remarks>
     public int Index { get; internal set; } = -1;
 
     /// <summary>
     /// Gets the location of the LED relative to the device, without the scale and rotation of the device.
-    /// It only changes through <see cref="LedCollection.Builder.Place"/>.
     /// </summary>
+    /// <remarks>
+    /// It only changes through <see cref="LedCollection.Builder.Place"/>.
+    /// </remarks>
     public Point Location { get; private set; }
 
     /// <summary>
     /// Gets the size of the LED, without the scale of the device.
-    /// It only changes through <see cref="LedCollection.Builder.Place"/>.
     /// </summary>
+    /// <remarks>
+    /// It only changes through <see cref="LedCollection.Builder.Place"/>.
+    /// </remarks>
     public Size Size { get; private set; }
 
     /// <summary>
     /// Gets the location of the LED relative to the device, with the scale and rotation of the device.
-    /// For a rotated device it is the rotated top left corner of the LED.
     /// </summary>
+    /// <remarks>
+    /// For a rotated device it is the rotated top left corner of the LED.
+    /// </remarks>
     public Point ActualLocation { get; private set; }
 
     /// <summary>
@@ -90,9 +99,10 @@ public sealed class Led : AbstractBindable
     }
 
     /// <summary>
-    /// Gets or sets the <see cref="Core.Color"/> requested for the next update. Setting it overwrites the previous value, it is not blended.
+    /// Gets or sets the <see cref="Core.Color"/> requested for the next update.
     /// </summary>
     /// <remarks>
+    /// Setting it overwrites the previous value instead of blending it.
     /// The device shows the color composited over black, so a transparent color turns the LED off.
     /// A LED that is not part of its device returns <see cref="Color.Transparent"/> and ignores new values.
     /// </remarks>
@@ -116,9 +126,10 @@ public sealed class Led : AbstractBindable
     }
 
     /// <summary>
-    /// Gets the last value handed to the device, after the color corrections, composited over black and rounded to the resolution of the device.
+    /// Gets the last value handed to the device.
     /// </summary>
     /// <remarks>
+    /// It has the color corrections applied, is composited over black and rounded to the resolution of the device.
     /// It is always opaque, and opaque black until the LED was driven. A LED that is not part of its device returns <c>default</c>.
     /// </remarks>
     public Color Output
@@ -141,8 +152,11 @@ public sealed class Led : AbstractBindable
     #region Constructors
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="Led"/> class. Called inside the layout lock of the device.
+    /// Initializes a new instance of the <see cref="Led"/> class.
     /// </summary>
+    /// <remarks>
+    /// Called inside the layout lock of the device.
+    /// </remarks>
     /// <param name="device">The <see cref="IRGBDevice"/> the <see cref="Led"/> is associated with.</param>
     /// <param name="id">The <see cref="LedId"/> of the <see cref="Led"/>.</param>
     /// <param name="location">The physical location of the <see cref="Led"/> relative to the <see cref="Device"/>.</param>
@@ -165,8 +179,11 @@ public sealed class Led : AbstractBindable
     #region Methods
 
     /// <summary>
-    /// Changes the location and size. Called inside the layout lock of the device, the notifications follow with <see cref="RaiseGeometryChanged"/>.
+    /// Changes the location and size.
     /// </summary>
+    /// <remarks>
+    /// Called inside the layout lock of the device, the notifications follow with <see cref="RaiseGeometryChanged"/>.
+    /// </remarks>
     /// <param name="location">The new location relative to the device.</param>
     /// <param name="size">The new size.</param>
     internal void Place(Point location, Size size)
@@ -177,8 +194,11 @@ public sealed class Led : AbstractBindable
     }
 
     /// <summary>
-    /// Recalculates the placement from the placement of the device. Called inside the layout lock of the device.
+    /// Recalculates the placement from the placement of the device.
     /// </summary>
+    /// <remarks>
+    /// Called inside the layout lock of the device.
+    /// </remarks>
     internal void ApplyDevicePlacement()
     {
         RGBDevice device = _device;
@@ -207,9 +227,10 @@ public sealed class Led : AbstractBindable
     }
 
     /// <summary>
-    /// Raises the notifications for every geometry property that changed since the last call. Called outside the layout lock of the device.
+    /// Raises the notifications for every geometry property that changed since the last call.
     /// </summary>
     /// <remarks>
+    /// Called outside the layout lock of the device.
     /// The last reported values are swapped under the lock, so every change is reported once, by whichever thread comes first.
     /// </remarks>
     internal void RaiseGeometryChanged()

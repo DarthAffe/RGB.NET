@@ -191,8 +191,11 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     }
 
     /// <summary>
-    /// Freezes this mapping. Every change afterwards throws an <see cref="InvalidOperationException"/>.
+    /// Freezes this mapping.
     /// </summary>
+    /// <remarks>
+    /// Every change afterwards throws an <see cref="InvalidOperationException"/>.
+    /// </remarks>
     /// <returns>This mapping.</returns>
     public LedMapping<T> Freeze()
     {

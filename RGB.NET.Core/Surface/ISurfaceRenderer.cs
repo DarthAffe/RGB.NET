@@ -6,9 +6,10 @@
 public interface ISurfaceRenderer
 {
     /// <summary>
-    /// Gets the order of this renderer. Renderers run in ascending order, renderers with the same order in the order they were added.
+    /// Gets the order of this renderer.
     /// </summary>
     /// <remarks>
+    /// Renderers run in ascending order, renderers with the same order in the order they were added.
     /// It is read once when the renderer is added.
     /// </remarks>
     int Order { get; }

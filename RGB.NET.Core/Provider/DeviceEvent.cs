@@ -33,8 +33,11 @@ public abstract record DeviceEvent<TDescriptor>
 
     /// <inheritdoc />
     /// <summary>
-    /// Represents the full list of present devices. Known devices that are missing in it are gone.
+    /// Represents the full list of present devices.
     /// </summary>
+    /// <remarks>
+    /// Known devices that are missing in it are gone.
+    /// </remarks>
     /// <param name="Present">The descriptions of all present devices.</param>
     public sealed record Snapshot(ImmutableArray<TDescriptor> Present) : DeviceEvent<TDescriptor>;
 

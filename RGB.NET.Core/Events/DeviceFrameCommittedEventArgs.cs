@@ -24,13 +24,16 @@ public readonly ref struct DeviceFrameCommittedEventArgs
     public LedCollection Leds { get; }
 
     /// <summary>
-    /// Gets the colors handed to the update queue, one per slot, after the color corrections, composited over black and rounded to the resolution of the device.
-    /// They are always opaque.
+    /// Gets the colors handed to the update-queue, one per slot.
     /// </summary>
+    /// <remarks>
+    /// They have the color corrections applied, are composited over black and rounded to the resolution of the device.
+    /// They are always opaque.
+    /// </remarks>
     public ReadOnlySpan<Color> Output { get; }
 
     /// <summary>
-    /// Gets a value indicating whether the commit sent all LEDs.
+    /// Gets a bool indicating whether the commit sent all LEDs.
     /// </summary>
     public bool IsFlush { get; }
 

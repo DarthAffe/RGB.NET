@@ -39,9 +39,11 @@ public sealed class DeviceUpdateLoop
     public string Name { get; }
 
     /// <summary>
-    /// Gets or sets the minimum time between two writes of a queue, for example the limit of the SDK.
-    /// A queue can only make this longer.
+    /// Gets or sets the minimum time between two writes of a queue.
     /// </summary>
+    /// <remarks>
+    /// A queue can only make this longer.
+    /// </remarks>
     public TimeSpan MinUpdateInterval
     {
         get;
@@ -55,9 +57,12 @@ public sealed class DeviceUpdateLoop
     }
 
     /// <summary>
-    /// Gets or sets the time after which a queue that was not written is written again to keep the device alive.
-    /// <see cref="Timeout.InfiniteTimeSpan"/> disables heartbeats. Queues are only kept alive after their first write.
+    /// Gets or sets the time after which a queue that was not written is written again.
     /// </summary>
+    /// <remarks>
+    /// This keeps the device alive.
+    /// <see cref="Timeout.InfiniteTimeSpan"/> disables heartbeats. Queues are only kept alive after their first write.
+    /// </remarks>
     public TimeSpan HeartbeatInterval
     {
         get;
@@ -91,7 +96,7 @@ public sealed class DeviceUpdateLoop
     internal TimeProvider TimeProvider => _timeProvider;
 
     /// <summary>
-    /// Gets a value indicating whether the thread of this loop is running.
+    /// Gets a bool indicating whether the thread of this loop is running.
     /// </summary>
     public bool IsRunning => _worker.IsRunning;
 
@@ -105,19 +110,26 @@ public sealed class DeviceUpdateLoop
     }
 
     /// <summary>
-    /// Occurs on the loop thread right before it waits, with the time until the next deadline or <c>null</c> if there is none.
+    /// Occurs on the loop thread right before it waits.
     /// </summary>
+    /// <remarks>
+    /// The time until the next deadline is passed, or <c>null</c> if there is none.
+    /// </remarks>
     internal event Action<TimeSpan?>? Waiting;
 
     /// <summary>
-    /// Occurs on the loop thread after a write failed, with the result and the number of failures in a row. Handlers must not block.
+    /// Occurs on the loop thread after a write failed.
     /// </summary>
+    /// <remarks>
+    /// The result and the number of failures in a row are passed. Handlers must not block.
+    /// </remarks>
     internal event Action<UpdateQueue, UpdateResult, int>? WriteFailed;
 
     /// <summary>
-    /// Gets or sets the function called on the loop thread after a pass over all queues in which at least one write succeeded.
+    /// Gets or sets the function called on the loop thread after a pass over all queues.
     /// </summary>
     /// <remarks>
+    /// It is only called if at least one write of the pass succeeded.
     /// Its result counts for every queue written in the pass. Anything but <see cref="UpdateResult.Ok"/> sends them again after the retry delay
     /// and counts as a failed write of each of them. Exceptions count as <see cref="UpdateResult.Retry"/>, they are logged and the loop continues.
     /// </remarks>
@@ -167,8 +179,11 @@ public sealed class DeviceUpdateLoop
     }
 
     /// <summary>
-    /// Removes the specified queue from this loop. Waits for a running pass to finish, its completion included.
+    /// Removes the specified queue from this loop.
     /// </summary>
+    /// <remarks>
+    /// Waits for a running pass to finish, its completion included.
+    /// </remarks>
     /// <param name="queue">The queue to remove.</param>
     internal void Unregister(UpdateQueue queue)
     {
@@ -189,8 +204,11 @@ public sealed class DeviceUpdateLoop
     }
 
     /// <summary>
-    /// Resets the number of failed writes in a row of the specified queue. Waits for a running pass to finish, its completion included.
+    /// Resets the number of failed writes in a row of the specified queue.
     /// </summary>
+    /// <remarks>
+    /// Waits for a running pass to finish, its completion included.
+    /// </remarks>
     /// <param name="queue">The queue to reset.</param>
     internal void ResetFailures(UpdateQueue queue)
     {
@@ -207,8 +225,11 @@ public sealed class DeviceUpdateLoop
     }
 
     /// <summary>
-    /// Waits for a running pass to finish, its completion included. Returns right away on the loop thread.
+    /// Waits for a running pass to finish, its completion included.
     /// </summary>
+    /// <remarks>
+    /// Returns right away on the loop thread.
+    /// </remarks>
     internal void WaitForPass()
     {
         // Entering is the wait
@@ -216,8 +237,11 @@ public sealed class DeviceUpdateLoop
     }
 
     /// <summary>
-    /// Tells the loop that a queue has changes. Starts the thread if it is not running yet.
+    /// Tells the loop that a queue has changes.
     /// </summary>
+    /// <remarks>
+    /// Starts the thread if it is not running yet.
+    /// </remarks>
     internal void Signal()
     {
         if (_isStopRequested) return;
@@ -240,9 +264,10 @@ public sealed class DeviceUpdateLoop
     }
 
     /// <summary>
-    /// Stops the loop. The returned task completes after the thread has exited.
+    /// Stops the loop.
     /// </summary>
     /// <remarks>
+    /// The returned task completes after the thread has exited.
     /// A stopped loop cannot be started again. If called from the loop thread, the loop exits after the current write.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel waiting for the thread.</param>

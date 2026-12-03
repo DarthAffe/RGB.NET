@@ -2,8 +2,10 @@
 
 /// <summary>
 /// Represents the description of a device found by a <see cref="IDeviceWatcher{TDescriptor}"/>.
-/// Providers derive their own descriptors and add everything they need to create the device.
 /// </summary>
+/// <remarks>
+/// Providers derive their own descriptors and add everything they need to create the device.
+/// </remarks>
 /// <param name="Id">The stable id of the device.</param>
 /// <param name="DeviceType">The type of the device.</param>
 /// <param name="Manufacturer">The manufacturer of the device.</param>
@@ -12,7 +14,10 @@ public abstract record DeviceDescriptor(DeviceId Id, RGBDeviceType DeviceType, s
 {
     /// <summary>
     /// Gets the signature of the LEDs of the device, if it is known before the device is created.
-    /// If a known device returns with a different signature it is replaced instead of being reused. If it is <c>null</c> the device is always reused.
     /// </summary>
+    /// <remarks>
+    /// If a known device returns with a different signature it is replaced instead of being reused.
+    /// If it is <c>null</c> the device is always reused.
+    /// </remarks>
     public LedSetSignature? LedSignature { get; init; }
 }

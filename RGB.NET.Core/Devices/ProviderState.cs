@@ -21,12 +21,18 @@ public enum ProviderState
     Ready,
 
     /// <summary>
-    /// The SDK or service could not be reached. The provider retries while watching is enabled.
+    /// The SDK or service could not be reached.
     /// </summary>
+    /// <remarks>
+    /// The provider retries while watching is enabled.
+    /// </remarks>
     Unavailable,
 
     /// <summary>
-    /// The session was lost. The provider tries to connect again.
+    /// The session was lost.
     /// </summary>
+    /// <remarks>
+    /// The provider tries to connect again.
+    /// </remarks>
     Lost
 }

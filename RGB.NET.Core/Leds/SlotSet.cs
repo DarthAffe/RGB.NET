@@ -33,10 +33,13 @@ internal sealed class SlotSet
     public Color[] Corrected { get; }
 
     /// <summary>
-    /// Gets the last colors handed to the update queue, after the color corrections, composited over black and rounded to its resolution.
-    /// It is only written by the update queue under its lock, which reads the colors to send from it.
-    /// New slots start as opaque black, so a flush before the first driven color sends black.
+    /// Gets the last colors handed to the update-queue.
     /// </summary>
+    /// <remarks>
+    /// They have the color corrections applied, are composited over black and rounded to the resolution of the queue.
+    /// Only the update-queue writes it, under its lock. It reads the colors to send from it.
+    /// New slots start as opaque black. A flush before the first driven color sends black.
+    /// </remarks>
     public Color[] Output { get; }
 
     /// <summary>

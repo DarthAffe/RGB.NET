@@ -49,8 +49,11 @@ public static class LabColorExtensions
         #region Methods
 
         /// <summary>
-        /// Creates a copy of this <see cref="Color"/> with the specified Lab values. Components that are <c>null</c> are kept.
+        /// Creates a copy of this <see cref="Color"/> with the specified Lab values.
         /// </summary>
+        /// <remarks>
+        /// Components that are <c>null</c> are kept.
+        /// </remarks>
         /// <param name="l">The new L value.</param>
         /// <param name="a">The new a value.</param>
         /// <param name="b">The new b value.</param>

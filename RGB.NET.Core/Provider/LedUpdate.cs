@@ -23,8 +23,11 @@ public readonly struct LedUpdate<TKey>
     public TKey Key { get; }
 
     /// <summary>
-    /// Gets the color to write. It is always opaque.
+    /// Gets the color to write.
     /// </summary>
+    /// <remarks>
+    /// It is always opaque.
+    /// </remarks>
     public Color Color { get; }
 
     #endregion

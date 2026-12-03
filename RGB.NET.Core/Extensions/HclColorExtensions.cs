@@ -29,8 +29,11 @@ public static class HclColorExtensions
         #region Methods
 
         /// <summary>
-        /// Creates a copy of this <see cref="Color"/> with the specified Hcl values. Components that are <c>null</c> are kept.
+        /// Creates a copy of this <see cref="Color"/> with the specified Hcl values.
         /// </summary>
+        /// <remarks>
+        /// Components that are <c>null</c> are kept.
+        /// </remarks>
         /// <param name="h">The new h value.</param>
         /// <param name="c">The new c value.</param>
         /// <param name="l">The new l value.</param>

@@ -27,8 +27,10 @@ public static class ColorSpanExtensions
     {
         /// <summary>
         /// Converts the colors to <see cref="ColorBGRA"/>.
-        /// The components are rounded to the nearest byte value, the same way <see cref="Color.ToColorBGRA"/> does.
         /// </summary>
+        /// <remarks>
+        /// The components are rounded to the nearest byte value, the same way <see cref="Color.ToColorBGRA"/> does.
+        /// </remarks>
         /// <param name="destination">The buffer to write to. Needs at least as many elements as <paramref name="source"/>.</param>
         /// <exception cref="ArgumentException"><paramref name="destination"/> is shorter than <paramref name="source"/>.</exception>
         public void ToColorBGRA(Span<ColorBGRA> destination)
@@ -74,8 +76,10 @@ public static class ColorSpanExtensions
 
         /// <summary>
         /// Converts the colors to the HPPH color <typeparamref name="T"/>.
-        /// The components are rounded to the nearest byte value, the same way <see cref="Color.ToColorBGRA"/> does.
         /// </summary>
+        /// <remarks>
+        /// The components are rounded to the nearest byte value, the same way <see cref="Color.ToColorBGRA"/> does.
+        /// </remarks>
         /// <typeparam name="T">The color type to convert to.</typeparam>
         /// <param name="destination">The buffer to write to. Needs at least as many elements as <paramref name="source"/>.</param>
         /// <exception cref="ArgumentException"><paramref name="destination"/> is shorter than <paramref name="source"/>.</exception>
@@ -107,16 +111,22 @@ public static class ColorSpanExtensions
     extension(Span<Color> colors)
     {
         /// <summary>
-        /// Multiplies the red, green and blue components of the colors with the specified factor. Alpha stays untouched.
-        /// The results are clamped to [0..1].
+        /// Multiplies the red, green and blue components of the colors with the specified factor.
         /// </summary>
+        /// <remarks>
+        /// Alpha stays untouched.
+        /// The results are clamped to [0..1].
+        /// </remarks>
         /// <param name="factor">The factor to multiply with.</param>
         public void Multiply(float factor) => MultiplyComponents(colors, Vector128.Create(1.0f, factor, factor, factor));
 
         /// <summary>
-        /// Multiplies the alpha component of the colors with the specified factor. Red, green and blue stay untouched.
-        /// The results are clamped to [0..1].
+        /// Multiplies the alpha component of the colors with the specified factor.
         /// </summary>
+        /// <remarks>
+        /// Red, green and blue stay untouched.
+        /// The results are clamped to [0..1].
+        /// </remarks>
         /// <param name="factor">The factor to multiply with.</param>
         public void MultiplyAlpha(float factor) => MultiplyComponents(colors, Vector128.Create(factor, 1.0f, 1.0f, 1.0f));
     }

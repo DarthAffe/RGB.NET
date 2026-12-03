@@ -34,13 +34,19 @@ public readonly ref struct UpdateBatch<TKey>
     public ReadOnlySpan<Color> Colors { get; }
 
     /// <summary>
-    /// Gets a value indicating whether all LEDs are part of <see cref="Changed"/>, because the device has to be written completely.
+    /// Gets a bool indicating whether all LEDs are part of <see cref="Changed"/>.
     /// </summary>
+    /// <remarks>
+    /// That is the case if the device has to be written completely.
+    /// </remarks>
     public bool IsFlush { get; }
 
     /// <summary>
-    /// Gets a value indicating whether this batch is a keep-alive. <see cref="Changed"/> may be empty in this case.
+    /// Gets a bool indicating whether this batch is a keep-alive.
     /// </summary>
+    /// <remarks>
+    /// <see cref="Changed"/> may be empty in this case.
+    /// </remarks>
     public bool IsHeartbeat { get; }
 
     #endregion

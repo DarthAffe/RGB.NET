@@ -12,8 +12,11 @@ public sealed class DeviceWatchOptions
 
     /// <summary>
     /// Gets or sets a bool indicating whether devices are watched after the start.
-    /// If <c>false</c> the devices are enumerated once per session and again only to bring back a device disconnected by failed writes. Whether a failed or lost session is connected again is set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
     /// </summary>
+    /// <remarks>
+    /// If <c>false</c> the devices are enumerated once per session and again only to bring back a device disconnected by failed writes.
+    /// Whether a failed or lost session is connected again is set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
+    /// </remarks>
     public bool Enabled { get; set; } = true;
 
     /// <summary>
@@ -22,9 +25,12 @@ public sealed class DeviceWatchOptions
     public TimeSpan PollInterval { get; set; } = TimeSpan.FromSeconds(2);
 
     /// <summary>
-    /// Gets or sets the interval devices are enumerated in by providers that are notified about changes, so a missed notification is caught up on.
-    /// <see cref="Timeout.InfiniteTimeSpan"/> disables it.
+    /// Gets or sets the interval devices are enumerated in by providers that are notified about changes.
     /// </summary>
+    /// <remarks>
+    /// It catches up on missed notifications.
+    /// <see cref="Timeout.InfiniteTimeSpan"/> disables it.
+    /// </remarks>
     public TimeSpan FallbackPollInterval { get; set; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
@@ -33,8 +39,11 @@ public sealed class DeviceWatchOptions
     public TimeSpan Debounce { get; set; } = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
-    /// Gets or sets the time a disconnected device is kept before it is removed. By default disconnected devices are kept.
+    /// Gets or sets the time a disconnected device is kept before it is removed.
     /// </summary>
+    /// <remarks>
+    /// By default disconnected devices are kept.
+    /// </remarks>
     public TimeSpan RemoveAfter { get; set; } = Timeout.InfiniteTimeSpan;
 
     /// <summary>

@@ -61,8 +61,11 @@ public static class RgbColorExtensions
         public Color WithBlue(float b) => Color.FromVector128Unclamped(color.AsVector128().WithElement(3, b.Clamp(0, 1)));
 
         /// <summary>
-        /// Adds the specified RGB-percent values to this color. The results are clamped to [0..1].
+        /// Adds the specified RGB-percent values to this color.
         /// </summary>
+        /// <remarks>
+        /// The results are clamped to [0..1].
+        /// </remarks>
         /// <param name="r">The red value to add.</param>
         /// <param name="g">The green value to add.</param>
         /// <param name="b">The blue value to add.</param>
@@ -70,8 +73,11 @@ public static class RgbColorExtensions
         public Color AddRgb(float r = 0, float g = 0, float b = 0) => Color.FromVector128(color.AsVector128() + Vector128.Create(0, r, g, b));
 
         /// <summary>
-        /// Multiplies the RGB values of this color with the specified values. The results are clamped to [0..1].
+        /// Multiplies the RGB values of this color with the specified values.
         /// </summary>
+        /// <remarks>
+        /// The results are clamped to [0..1].
+        /// </remarks>
         /// <param name="r">The value to multiply red with.</param>
         /// <param name="g">The value to multiply green with.</param>
         /// <param name="b">The value to multiply blue with.</param>

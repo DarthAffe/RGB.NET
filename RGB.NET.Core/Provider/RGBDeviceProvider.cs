@@ -13,9 +13,12 @@ namespace RGB.NET.Core.Provider;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents the base of all device providers. It owns the session, watching, the update loops, device naming and logging,
-/// so a provider only connects its SDK, creates its watcher and creates its devices.
+/// Represents the base of all device-providers.
 /// </summary>
+/// <remarks>
+/// It owns the session, watching, the update-loops, device naming and logging.
+/// A provider only connects its SDK, creates its watcher and creates its devices.
+/// </remarks>
 /// <typeparam name="TOptions">The type of the options of the provider.</typeparam>
 /// <typeparam name="TDescriptor">The type of the descriptors the watcher of the provider reports.</typeparam>
 public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvider
@@ -84,15 +87,21 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     protected ILogger Logger { get; }
 
     /// <summary>
-    /// Gets the minimum time between two writes the SDK allows. It is used if <see cref="RGBDeviceProviderOptions.MinUpdateInterval"/> is not set.
+    /// Gets the minimum time between two writes the SDK allows.
     /// </summary>
+    /// <remarks>
+    /// It is used if <see cref="RGBDeviceProviderOptions.MinUpdateInterval"/> is not set.
+    /// </remarks>
     protected virtual TimeSpan DefaultMinUpdateInterval => TimeSpan.Zero;
 
     /// <summary>
-    /// Gets a value indicating whether the SDK allows only one session per process.
-    /// If it does, only one provider of this type is connected at a time. The connect of another one fails before <see cref="ConnectSessionAsync"/>
-    /// and is retried as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>, so it connects once the first one stopped.
+    /// Gets a bool indicating whether the SDK allows only one session per process.
     /// </summary>
+    /// <remarks>
+    /// If it does, only one provider of this type is connected at a time.
+    /// The connect of another one fails before <see cref="ConnectSessionAsync"/> and is retried as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
+    /// It connects once the first one stopped.
+    /// </remarks>
     protected virtual bool IsExclusivePerProcess => false;
 
     #endregion
@@ -114,7 +123,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     /// <param name="name">The name of the provider. It is also the <see cref="DeviceId.Provider"/> of its devices and cannot contain ':'.</param>
     /// <param name="options">The options of the provider. They are copied, so later changes have no effect.</param>
-    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update loops.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     /// <exception cref="ArgumentException">The name or an option is invalid.</exception>
     protected RGBDeviceProvider(string name, TOptions options, ILoggerFactory? loggerFactory = null)
     {
@@ -151,27 +160,36 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     protected abstract ValueTask ConnectSessionAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Disconnects from the service and unloads the SDK. It is called after the session was lost and when the provider stops, after all devices are disposed.
+    /// Disconnects from the service and unloads the SDK.
     /// </summary>
+    /// <remarks>
+    /// It is called after the session was lost and when the provider stops, after all devices are disposed.
+    /// </remarks>
     /// <param name="cancellationToken">The token to cancel the disconnect.</param>
     /// <returns>A task that completes when the session is disconnected.</returns>
     protected abstract ValueTask DisconnectSessionAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Creates the watcher reporting the devices. It is called after every connect of the session.
+    /// Creates the watcher reporting the devices.
     /// </summary>
+    /// <remarks>
+    /// It is called after every connect of the session.
+    /// </remarks>
     /// <returns>The watcher.</returns>
     protected abstract IDeviceWatcher<TDescriptor> CreateWatcher();
 
     /// <summary>
-    /// Creates the device for the specified descriptor. Its id has to be the one of the descriptor.
+    /// Creates the device for the specified descriptor.
     /// </summary>
+    /// <remarks>
+    /// Its id has to be the one of the descriptor.
+    /// </remarks>
     /// <param name="descriptor">The description of the device.</param>
     /// <returns>The device.</returns>
     protected abstract RGBDevice CreateDevice(TDescriptor descriptor);
 
     /// <summary>
-    /// Lets a disconnected device use the hardware described by the specified descriptor, for example after it was plugged in again.
+    /// Lets a disconnected device use the hardware described by the specified descriptor.
     /// </summary>
     /// <remarks>
     /// The device keeps its LEDs, placement and settings. If this returns <c>false</c> the device is removed and a new one is created.
@@ -183,28 +201,35 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     protected virtual bool TryRebind(RGBDevice device, TDescriptor descriptor) => false;
 
     /// <summary>
-    /// Hands the control over the devices to another application. Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>.
+    /// Hands the control over the devices to another application.
     /// </summary>
+    /// <remarks>
+    /// Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>.
+    /// </remarks>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>A task that completes when the control is released.</returns>
     protected virtual ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <summary>
-    /// Takes back the control over the devices. Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>.
+    /// Takes back the control over the devices.
     /// </summary>
+    /// <remarks>
+    /// Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>.
+    /// </remarks>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>A task that completes when the control is taken back.</returns>
     protected virtual ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <summary>
-    /// Gets the update loop of the specified group. It is created on first use and started with the first write.
+    /// Gets the update-loop of the specified group.
     /// </summary>
     /// <remarks>
+    /// It is created on first use and started with the first write.
     /// By default all devices share one loop. Providers writing devices that do not depend on each other, like network devices, use one group per device,
     /// so a slow device does not stall the others.
     /// </remarks>
     /// <param name="group">The group of the loop.</param>
-    /// <returns>The update loop.</returns>
+    /// <returns>The update-loop.</returns>
     protected DeviceUpdateLoop GetUpdateLoop(int group = 0)
     {
         lock (_lock)
@@ -227,9 +252,12 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     }
 
     /// <summary>
-    /// Gets the display name for the specified device: "Manufacturer Model", made unique in this provider by a counter.
-    /// The same id keeps its name as long as its manufacturer and model stay the same.
+    /// Gets the display name for the specified device.
     /// </summary>
+    /// <remarks>
+    /// It is "Manufacturer Model", made unique in this provider by a counter.
+    /// The same id keeps its name as long as its manufacturer and model stay the same.
+    /// </remarks>
     /// <param name="descriptor">The description of the device.</param>
     /// <returns>The name of the device.</returns>
     protected string GetDeviceName(DeviceDescriptor descriptor)
@@ -257,9 +285,12 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     }
 
     /// <summary>
-    /// Reports that the session to the SDK or service was lost, for example from a callback of the SDK.
-    /// The provider disconnects and connects again. It is safe to call from any thread and never blocks.
+    /// Reports that the session to the SDK or service was lost.
     /// </summary>
+    /// <remarks>
+    /// The provider disconnects and connects again.
+    /// It is safe to call from any thread and never blocks.
+    /// </remarks>
     /// <param name="reason">The exception that caused the loss, if there is one.</param>
     protected void ReportSessionLost(Exception? reason = null)
     {
@@ -271,9 +302,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     }
 
     /// <summary>
-    /// Called on the thread of an update loop after a pass over its queues in which at least one write succeeded, heartbeats included.
+    /// Called on the thread of an update-loop after a pass over its queues.
     /// </summary>
     /// <remarks>
+    /// It is only called if at least one write of the pass succeeded, heartbeats included.
     /// SDKs that buffer the colors of all devices and need an explicit flush call it here, once per pass instead of once per device.
     /// The loop waits for it before its next pass, so it should not block.
     /// The result counts for every queue written in the pass: anything but <see cref="UpdateResult.Ok"/> sends their LEDs again after the retry delay
@@ -285,12 +317,15 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     protected virtual UpdateResult OnUpdatePassCompleted(int group) => UpdateResult.Ok;
 
     /// <summary>
-    /// Called right before every <see cref="ConnectSessionAsync"/>. An exception counts as a failed connect.
+    /// Called right before every <see cref="ConnectSessionAsync"/>.
     /// </summary>
+    /// <remarks>
+    /// An exception counts as a failed connect.
+    /// </remarks>
     private protected virtual void OnConnecting() { }
 
     /// <summary>
-    /// Called at the end of every stop, after the update loops, the devices and the session are gone.
+    /// Called at the end of every stop, after the update-loops, the devices and the session are gone.
     /// </summary>
     private protected virtual void OnStopped() { }
 
@@ -557,7 +592,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     }
 
     /// <summary>
-    /// Ends the current enumeration of the watcher, so it starts over with a fresh snapshot.
+    /// Ends the current enumeration of the watcher to start over with a fresh snapshot.
     /// </summary>
     private void RequestSnapshot()
     {
@@ -897,7 +932,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     /// <inheritdoc />
     /// <remarks>
-    /// The watcher stops first, then the update loops. After that the devices are removed and disposed and the session is disconnected.
+    /// The watcher stops first, then the update-loops. After that the devices are removed and disposed and the session is disconnected.
     /// The token only cancels waiting for a running start or stop, a stop that began always completes.
     /// From a handler of an event of the provider or of its devices await it, do not wait for it, the stop waits for the thread raising the event.
     /// </remarks>
@@ -1234,7 +1269,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     }
 
     /// <summary>
-    /// Collects what a reconcile pass changed, so the events are raised after the lock is released.
+    /// Collects what a reconcile pass changed to raise the events after the lock is released.
     /// </summary>
     private sealed class Changes
     {

@@ -20,8 +20,11 @@ public interface IUpdateTrigger : IAsyncDisposable, IDisposable
     event UpdateRequestedHandler? UpdateRequested;
 
     /// <summary>
-    /// Starts the trigger. Does nothing if it is already running.
+    /// Starts the trigger.
     /// </summary>
+    /// <remarks>
+    /// Does nothing if it is already running.
+    /// </remarks>
     void Start();
 
     /// <summary>
@@ -32,8 +35,11 @@ public interface IUpdateTrigger : IAsyncDisposable, IDisposable
 #pragma warning restore CA1716
 
     /// <summary>
-    /// Stops the trigger. The returned task completes after the last update request has returned.
+    /// Stops the trigger.
     /// </summary>
+    /// <remarks>
+    /// The returned task completes after the last update request has returned.
+    /// </remarks>
     /// <param name="cancellationToken">The token to cancel waiting for the trigger.</param>
     /// <returns>A task that completes when the trigger is stopped.</returns>
     Task StopAsync(CancellationToken cancellationToken = default);

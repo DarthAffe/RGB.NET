@@ -9,9 +9,11 @@ namespace RGB.NET.Core.Provider;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a watcher for a fixed list of configured devices, for example network devices set up by address.
-/// An optional probe checks whether the devices are reachable.
+/// Represents a watcher for a fixed list of configured devices.
 /// </summary>
+/// <remarks>
+/// An optional probe checks whether the devices are reachable.
+/// </remarks>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
 public sealed class StaticWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     where TDescriptor : DeviceDescriptor
@@ -29,8 +31,10 @@ public sealed class StaticWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StaticWatcher{TDescriptor}"/> class.
-    /// All configured devices are reported as present and the enumeration completes after that.
     /// </summary>
+    /// <remarks>
+    /// All configured devices are reported as present and the enumeration completes after that.
+    /// </remarks>
     /// <param name="configured">The configured devices.</param>
     public StaticWatcher(ImmutableArray<TDescriptor> configured)
     {
@@ -41,8 +45,11 @@ public sealed class StaticWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
 
     /// <summary>
     /// Initializes a new instance of the <see cref="StaticWatcher{TDescriptor}"/> class.
-    /// Only the configured devices that pass the probe are reported as present. A device that fails it later is reported as departed and arrives again once it passes.
     /// </summary>
+    /// <remarks>
+    /// Only the configured devices that pass the probe are reported as present.
+    /// A device that fails it later is reported as departed and arrives again once it passes.
+    /// </remarks>
     /// <param name="configured">The configured devices.</param>
     /// <param name="probe">The function checking if a device is reachable. If it throws the device counts as unreachable.</param>
     /// <param name="probeInterval">The time between the end of a probe of all devices and the start of the next one.</param>

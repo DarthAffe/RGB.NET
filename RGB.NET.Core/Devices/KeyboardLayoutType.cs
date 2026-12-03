@@ -18,8 +18,11 @@ public enum KeyboardLayoutType
     ANSI = 1,
 
     /// <summary>
-    /// The ISO layout with a tall enter key and an additional key next to the left shift, used mostly in Europe.
+    /// The ISO layout with a tall enter key and an additional key next to the left shift.
     /// </summary>
+    /// <remarks>
+    /// It is used mostly in Europe.
+    /// </remarks>
     ISO = 2,
 
     /// <summary>

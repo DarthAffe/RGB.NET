@@ -22,8 +22,10 @@ public static class NativeSdkLoader
 
     /// <summary>
     /// Loads the first of the probed files that exists and can be loaded.
-    /// The search paths are probed first, then the paths of the candidates for the current operating system and process architecture.
     /// </summary>
+    /// <remarks>
+    /// The search paths are probed first, then the paths of the candidates for the current operating system and process architecture.
+    /// </remarks>
     /// <param name="candidates">The default paths of the library.</param>
     /// <param name="searchPaths">
     /// Additional paths probed before the candidates. Each one is either the path of the library or a directory containing one of the files named by the candidates.

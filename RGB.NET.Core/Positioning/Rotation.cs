@@ -8,8 +8,10 @@ namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents an angular rotation.
-/// The angle is normalized to [0..360[, so -90° and 270° are the same rotation.
 /// </summary>
+/// <remarks>
+/// The angle is normalized to [0..360[. -90° and 270° are the same rotation.
+/// </remarks>
 [DebuggerDisplay("[{" + nameof(Degrees) + "}°]")]
 public readonly record struct Rotation
 {
@@ -77,8 +79,10 @@ public readonly record struct Rotation
 
     /// <summary>
     /// Tests whether the specified <see cref="Rotation"/> is equal to this <see cref="Rotation"/> within the specified tolerance.
-    /// The comparison wraps around, so 359.9° is close to 0°.
     /// </summary>
+    /// <remarks>
+    /// The comparison wraps around. 359.9° is close to 0°.
+    /// </remarks>
     /// <param name="other">The rotation to test.</param>
     /// <param name="tolerance">The maximum difference in degrees allowed.</param>
     /// <returns><c>true</c> if <paramref name="other" /> is close to this <see cref="Rotation" />; otherwise, <c>false</c>.</returns>

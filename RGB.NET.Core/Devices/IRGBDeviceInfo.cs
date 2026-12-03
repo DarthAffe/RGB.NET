@@ -13,8 +13,11 @@ public interface IRGBDeviceInfo
     RGBDeviceType DeviceType { get; }
 
     /// <summary>
-    /// Gets the name of the <see cref="IRGBDevice"/>, unique per provider. It is meant for display only, use <see cref="IRGBDevice.Id"/> to identify a device.
+    /// Gets the name of the <see cref="IRGBDevice"/>, unique per provider.
     /// </summary>
+    /// <remarks>
+    /// It is meant for display only, use <see cref="IRGBDevice.Id"/> to identify a device.
+    /// </remarks>
     string DeviceName { get; }
 
     /// <summary>

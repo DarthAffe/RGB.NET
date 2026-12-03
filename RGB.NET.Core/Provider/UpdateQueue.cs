@@ -8,9 +8,10 @@ using System.Threading;
 namespace RGB.NET.Core.Provider;
 
 /// <summary>
-/// Represents the queue between the frame thread and the thread writing to a device. Queues derive from <see cref="UpdateQueue{TKey}"/>.
+/// Represents the queue between the frame thread and the thread writing to a device.
 /// </summary>
 /// <remarks>
+/// Queues derive from <see cref="UpdateQueue{TKey}"/>.
 /// The frame thread commits the colors and marks the changed LEDs, the update thread takes them and writes them without holding the lock,
 /// so a slow write never blocks a frame. If frames arrive faster than the device is written, the newest color per LED wins.
 /// Only LEDs with a key are part of the queue.
@@ -42,9 +43,10 @@ public abstract class UpdateQueue
     private protected DeviceUpdateLoop Loop { get; }
 
     /// <summary>
-    /// Gets the number of steps between 0 and 1 the device can show per channel, for example 255 for 8 bits per channel.
+    /// Gets the number of steps between 0 and 1 the device can show per channel.
     /// </summary>
     /// <remarks>
+    /// That is 255 for 8 bits per channel.
     /// Colors are rounded to these steps before they are compared with the last output, so changes the device cannot show are not sent.
     /// Multiplying a color handed to the device by this value and rounding it gives back the exact step.
     /// </remarks>
@@ -62,8 +64,11 @@ public abstract class UpdateQueue
 
     private volatile bool _isPaused;
     /// <summary>
-    /// Gets a value indicating whether the queue is not written at the moment, for example because its device is disconnected. Commits still mark the changes.
+    /// Gets a bool indicating whether the queue is not written at the moment.
     /// </summary>
+    /// <remarks>
+    /// Commits still mark the changes.
+    /// </remarks>
     internal bool IsPaused => _isPaused;
 
     /// <summary>
@@ -72,7 +77,7 @@ public abstract class UpdateQueue
     internal RGBDevice? Device { get; set; }
 
     /// <summary>
-    /// Gets a value indicating whether there are changes to write.
+    /// Gets a bool indicating whether there are changes to write.
     /// </summary>
     internal abstract bool HasPendingUpdate { get; }
 
@@ -96,15 +101,19 @@ public abstract class UpdateQueue
     #region Methods
 
     /// <summary>
-    /// Called when the device got a new transport, for example after it was plugged in again. The next batch is a flush.
+    /// Called when the device got a new transport.
     /// </summary>
+    /// <remarks>
+    /// The next batch is a flush.
+    /// </remarks>
     protected virtual void OnRebind() { }
 
     /// <summary>
-    /// Composites the colors over black, rounds them to the <see cref="ColorResolution"/> and writes every one that differs from the output to the output.
-    /// The LEDs that changed are written with the next batch.
+    /// Writes the colors that differ from the output to the output.
     /// </summary>
     /// <remarks>
+    /// The colors are composited over black and rounded to the <see cref="ColorResolution"/> first.
+    /// The LEDs that changed are written with the next batch.
     /// A color with an alpha below 1 has its red, green and blue multiplied by the alpha, and its alpha set to 1, so the output is always opaque.
     /// A transparent color turns the LED off. A negative or NaN alpha counts as 0.
     /// </remarks>
@@ -136,8 +145,11 @@ public abstract class UpdateQueue
     internal void Signal() => Loop.Signal();
 
     /// <summary>
-    /// Stops writing this queue. Waits for a running pass of the loop to finish, its completion included, so the SDK is not used anymore once it returns.
+    /// Stops writing this queue.
     /// </summary>
+    /// <remarks>
+    /// Waits for a running pass of the loop to finish, its completion included. The SDK is not used anymore once it returns.
+    /// </remarks>
     internal void Pause()
     {
         _isPaused = true;
@@ -155,8 +167,11 @@ public abstract class UpdateQueue
     }
 
     /// <summary>
-    /// Tells the queue that the device got a new transport. The next batch is a flush.
+    /// Tells the queue that the device got a new transport.
     /// </summary>
+    /// <remarks>
+    /// The next batch is a flush.
+    /// </remarks>
     internal void Rebind()
     {
         OnRebind();
@@ -164,14 +179,20 @@ public abstract class UpdateQueue
     }
 
     /// <summary>
-    /// Called once after the queue was removed from its loop, so it is no longer written.
-    /// Queues release what they hold here, for example a native buffer.
+    /// Called once after the queue was removed from its loop and is no longer written.
     /// </summary>
+    /// <remarks>
+    /// Queues release what they hold here.
+    /// </remarks>
     protected virtual void OnDisposed() { }
 
     /// <summary>
-    /// Removes the queue from its loop and releases its resources. A running write is finished first. Called by the device when it is disposed.
+    /// Removes the queue from its loop and releases its resources.
     /// </summary>
+    /// <remarks>
+    /// A running write is finished first.
+    /// Called by the device when it is disposed.
+    /// </remarks>
     internal void Dispose()
     {
         if (Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
@@ -236,9 +257,12 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     protected abstract UpdateResult Update(in UpdateBatch<TKey> batch);
 
     /// <summary>
-    /// Sets the LEDs that can be sent. All pending changes are dropped.
-    /// The first call adds the queue to its loop.
+    /// Sets the LEDs that can be sent.
     /// </summary>
+    /// <remarks>
+    /// All pending changes are dropped.
+    /// The first call adds the queue to its loop.
+    /// </remarks>
     /// <param name="output">The output colors of the device, one per slot. The queue reads the colors to send from it.</param>
     /// <param name="slots">The slots of the LEDs that can be sent in ascending order.</param>
     /// <param name="keys">The keys of the LEDs in the order of <paramref name="slots"/>.</param>

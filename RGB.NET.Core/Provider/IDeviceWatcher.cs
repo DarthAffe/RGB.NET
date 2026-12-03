@@ -5,8 +5,11 @@ using System.Threading;
 namespace RGB.NET.Core.Provider;
 
 /// <summary>
-/// Represents a watcher reporting the devices of a provider and the changes to them. Watchers only report, the provider applies the changes.
+/// Represents a watcher reporting the devices of a provider and the changes to them.
 /// </summary>
+/// <remarks>
+/// Watchers only report, the provider applies the changes.
+/// </remarks>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
 public interface IDeviceWatcher<TDescriptor> : IAsyncDisposable
     where TDescriptor : DeviceDescriptor

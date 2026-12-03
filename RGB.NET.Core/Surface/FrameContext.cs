@@ -61,9 +61,10 @@ public readonly ref struct FrameContext
     public Span<Color> GetColors(IRGBDevice device) => device.Implementation.Slots.Requested;
 
     /// <summary>
-    /// Gets the requested colors of the specified device together with the LEDs they belong to, one color per LED in the same order.
+    /// Gets the requested colors of the specified device together with the LEDs they belong to.
     /// </summary>
     /// <remarks>
+    /// There is one color per LED in the same order.
     /// The colors are transparent at the start of a frame, except the ones set since the last frame, unless <see cref="SurfaceOptions.ClearBeforeRender"/> is turned off to keep them between frames.
     /// Both are read from the same configuration, so they match even if <see cref="IRGBDevice.ConfigureLeds"/> runs on another thread.
     /// </remarks>
