@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics.Metrics;
 using System.Linq;
+using System.Reflection;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Metrics;
@@ -46,6 +47,14 @@ public class RGBNetMetricsTest
     {
         Assert.AreEqual("RGB.NET", RGBNetMetrics.METER_NAME);
         Assert.AreEqual(RGBNetMetrics.METER_NAME, RGBNetMetrics.METER.Name);
+    }
+
+    [TestMethod]
+    public void MeterHasThePackageVersion()
+    {
+        string informationalVersion = typeof(RGBNetMetrics).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
+
+        Assert.AreEqual(informationalVersion.Split('+')[0], RGBNetMetrics.METER.Version);
     }
 
     #endregion

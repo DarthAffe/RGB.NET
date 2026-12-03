@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.Metrics;
+using System.Reflection;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
@@ -35,7 +36,7 @@ public static class RGBNetMetrics
     // from 100 µs to 250 ms, frames and writes are mostly in the lower milliseconds
     private static readonly InstrumentAdvice<double> DURATION_ADVICE = new() { HistogramBucketBoundaries = [0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25] };
 
-    internal static readonly Meter METER = new(METER_NAME, typeof(RGBNetMetrics).Assembly.GetName().Version?.ToString());
+    internal static readonly Meter METER = new(METER_NAME, GetVersion());
 
     internal static readonly Histogram<double> FRAME_DURATION = METER.CreateHistogram<double>("rgbnet.frame.duration", "s", "The time a frame of a surface takes, its events, renderers and commit included.", null, DURATION_ADVICE);
 
@@ -58,6 +59,16 @@ public static class RGBNetMetrics
     #endregion
 
     #region Methods
+
+    // the package version with its prerelease label, without the commit the build appends after a '+'
+    private static string? GetVersion()
+    {
+        string? version = typeof(RGBNetMetrics).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (version == null) return null;
+
+        int metadataStart = version.IndexOf('+');
+        return metadataStart >= 0 ? version[..metadataStart] : version;
+    }
 
     internal static void RecordFrame(TimeSpan duration) => FRAME_DURATION.Record(duration.TotalSeconds);
 
