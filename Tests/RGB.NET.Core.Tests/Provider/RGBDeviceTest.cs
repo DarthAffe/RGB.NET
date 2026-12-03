@@ -494,6 +494,25 @@ public class RGBDeviceTest
     }
 
     [TestMethod]
+    public void ResendSendsAllLedsWithoutACommit()
+    {
+        TestDevice device = TestDevice.CreateRow(2);
+        Core.Color red = new(1f, 1, 0, 0);
+        Core.Color blue = new(1f, 0, 0, 1);
+        device.Submit([red, blue]);
+        device.Commit(false);
+        device.TestQueue.Write();
+        Assert.IsNull(device.TestQueue.Write());
+
+        device.TestQueue.Resend();
+
+        TestBatch batch = device.TestQueue.Write();
+        Assert.IsTrue(batch.IsFlush);
+        CollectionAssert.AreEqual(new[] { (int)LedId.Keyboard_Escape, (int)LedId.Keyboard_Escape + 1 }, batch.Changed.Select(x => x.Key).ToArray());
+        CollectionAssert.AreEqual(new[] { red, blue }, batch.Changed.Select(x => x.Color).ToArray());
+    }
+
+    [TestMethod]
     public void RequestFlushMakesTheNextCommitAFlush()
     {
         TestDevice device = TestDevice.CreateRow(2);

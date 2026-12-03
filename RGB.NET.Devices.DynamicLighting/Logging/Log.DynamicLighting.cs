@@ -29,4 +29,7 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 14007, Level = LogLevel.Debug, Message = "Provider '{Provider}' couldn't claim the device {Handle}, the Dynamic Lighting proxy removed it already.")]
     public static partial void DeviceGoneBeforeClaim(this ILogger logger, string provider, int handle);
+
+    [LoggerMessage(EventId = 14008, Level = LogLevel.Warning, Message = "Provider '{Provider}' couldn't claim the device '{Device}'. It's connected again once the proxy offers it.")]
+    public static partial void DeviceNotClaimed(this ILogger logger, Exception exception, string provider, DeviceId device);
 }

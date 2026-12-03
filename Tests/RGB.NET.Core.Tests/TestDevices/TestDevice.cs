@@ -74,6 +74,8 @@ internal sealed class TestQueue(DeviceUpdateLoop loop, int colorResolution) : Up
 
     protected override void OnDisposed() => Disposed?.Invoke();
 
+    public void Resend() => RequestResend();
+
     /// <summary>
     /// Writes the pending changes, <c>null</c> if there were none.
     /// </summary>

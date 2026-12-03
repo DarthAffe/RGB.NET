@@ -45,6 +45,11 @@ internal sealed class DynamicLightingUpdateQueue : UpdateQueue<int>
 
     #region Methods
 
+    /// <summary>
+    /// Sends the kept colors once the device is claimed, the frames rendered before didn't reach it.
+    /// </summary>
+    internal void OnClaimed() => RequestResend();
+
     /// <inheritdoc />
     protected override UpdateResult Update(in UpdateBatch<int> batch)
     {

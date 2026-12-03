@@ -15,6 +15,11 @@ public sealed class DynamicLightingDevice : RGBDevice<DynamicLightingDeviceInfo,
     private readonly ImmutableArray<DynamicLightingLed> _leds;
     private readonly LedMapping<int> _ledMapping;
 
+    /// <summary>
+    /// Gets the queue writing this device.
+    /// </summary>
+    internal DynamicLightingUpdateQueue DynamicLightingQueue => (DynamicLightingUpdateQueue)Queue;
+
     #endregion
 
     #region Constructors

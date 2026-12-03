@@ -31,6 +31,11 @@ internal sealed class DynamicLightingBinding(int handle)
     }
 
     /// <summary>
+    /// Gets or sets the number of the newest claim. A claim that's answered after a newer one started doesn't apply. Only used under the lock of the provider.
+    /// </summary>
+    public int ClaimGeneration { get; set; }
+
+    /// <summary>
     /// Gets or sets whether Windows shows the colors of the claimed device, <c>null</c> if it isn't known. Only used under the lock of the provider.
     /// </summary>
     public bool? IsShown { get; set; }

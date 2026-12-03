@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -19,6 +20,7 @@ namespace RGB.NET.Devices.DynamicLighting;
 /// <remarks>
 /// Windows only lets packaged apps control these devices in the background, so the provider controls them through the RGB.NET Dynamic Lighting Proxy.
 /// It connects to the proxy over its named pipe and claims every device it loads. Devices another app claimed in the proxy are loaded once it lets go of them.
+/// The devices are loaded without waiting for their claim, they show their colors once the proxy answered it.
 /// Releasing the control gives the devices back to the proxy, which hands them to Windows.
 /// </remarks>
 public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLightingDeviceProviderOptions, DynamicLightingDeviceDescriptor>, IProxyClientHandler
@@ -155,7 +157,8 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         DynamicLightingBinding binding = Bind(descriptor);
 
         // all devices are sent through the same pipe, so they share the loop
-        DynamicLightingDevice device = new(descriptor, GetDeviceName(descriptor), new DynamicLightingUpdateQueue(GetUpdateLoop(), binding, descriptor.LampCount));
+        DynamicLightingUpdateQueue queue = new(GetUpdateLoop(), binding, descriptor.LampCount);
+        DynamicLightingDevice device = new(descriptor, GetDeviceName(descriptor), queue);
 
         // the proxy doesn't write the device faster anyway
         if (descriptor.MinUpdateInterval > TimeSpan.Zero)
@@ -163,7 +166,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
         // a device that arrives while the control is released is claimed when it's resumed
         if (!_isControlReleased)
-            Claim(client, binding);
+            StartClaim(client, descriptor.Id, binding, queue);
 
         return device;
     }
@@ -183,7 +186,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         binding.Claim = null;
 
         if (!_isControlReleased)
-            Claim(client, binding);
+            StartClaim(client, descriptor.Id, binding, dynamicLightingDevice.DynamicLightingQueue);
 
         return true;
     }
@@ -201,23 +204,45 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         }
     }
 
-    // the reconciler creates the devices synchronously; the proxy answers once Windows handed the device over, which can take seconds
-    private void Claim(ProxyClient client, DynamicLightingBinding binding)
+    // the reconciler doesn't wait for the claim, the proxy answers once Windows handed the device over, which can take seconds
+    private void StartClaim(ProxyClient client, DeviceId id, DynamicLightingBinding binding, DynamicLightingUpdateQueue queue)
     {
-        CancellationToken stopToken = _stopToken;
+        (int handle, int generation) = BeginClaim(binding);
+        _ = ClaimInBackgroundAsync(client, id, binding, queue, handle, generation, _stopToken);
+    }
+
+    private async Task ClaimInBackgroundAsync(ProxyClient client, DeviceId id, DynamicLightingBinding binding, DynamicLightingUpdateQueue queue, int handle, int generation,
+                                              CancellationToken stopToken)
+    {
         try
         {
-            ClaimAsync(client, binding, stopToken).GetAwaiter().GetResult();
+            await ClaimAsync(client, binding, queue, handle, generation, stopToken).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
         {
-            // the provider stops, the device is removed right after
+            // the provider stops, the devices are removed
+        }
+        catch (IOException ex) when (ex is not DynamicLightingProxyException)
+        {
+            // the connection is closed, it reports the lost session itself
+        }
+        catch (Exception ex)
+        {
+            // like after a resume, the device is connected again once the proxy offers it
+            Logger.DeviceNotClaimed(ex, Name, id);
+            if (client == _client)
+                _watcher?.Depart(id);
         }
     }
 
-    private async Task ClaimAsync(ProxyClient client, DynamicLightingBinding binding, CancellationToken cancellationToken)
+    private (int Handle, int Generation) BeginClaim(DynamicLightingBinding binding)
     {
-        int handle = binding.Handle;
+        lock (_lock)
+            return (binding.Handle, ++binding.ClaimGeneration);
+    }
+
+    private async Task ClaimAsync(ProxyClient client, DynamicLightingBinding binding, DynamicLightingUpdateQueue queue, int handle, int generation, CancellationToken cancellationToken)
+    {
         try
         {
             await client.ClaimAsync(handle, cancellationToken).ConfigureAwait(false);
@@ -232,14 +257,22 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         bool isReleased;
         lock (_lock)
         {
-            // the control was released while the proxy answered, the release didn't see this claim yet
+            // another session dropped the claim already, another handle means this one is gone, and a newer claim covers this one
+            if ((client != _client) || (binding.Handle != handle) || (binding.ClaimGeneration != generation)) return;
+
             isReleased = _isControlReleased;
             if (!isReleased)
                 binding.Claim = new DynamicLightingBinding.Target(client, handle);
         }
 
-        if (isReleased)
-            await client.ReleaseAsync(handle, CancellationToken.None).ConfigureAwait(false);
+        if (!isReleased)
+        {
+            queue.OnClaimed();
+            return;
+        }
+
+        // the control was released while the proxy answered, the release didn't see this claim yet
+        await client.ReleaseAsync(handle, CancellationToken.None).ConfigureAwait(false);
     }
 
     /// <inheritdoc />
@@ -295,12 +328,14 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
             foreach (IRGBDevice device in Devices)
             {
-                if ((device.ConnectionState != DeviceConnectionState.Suspended) || (GetBinding(device.Id) is not { Claim: null } binding)) continue;
+                if ((device.ConnectionState != DeviceConnectionState.Suspended) || (device is not DynamicLightingDevice dynamicLightingDevice)
+                 || (GetBinding(device.Id) is not { Claim: null } binding)) continue;
 
+                (int handle, int generation) = BeginClaim(binding);
                 try
                 {
                     // not canceled halfway either, the claimed devices would stay suspended
-                    await ClaimAsync(client, binding, CancellationToken.None).ConfigureAwait(false);
+                    await ClaimAsync(client, binding, dynamicLightingDevice.DynamicLightingQueue, handle, generation, CancellationToken.None).ConfigureAwait(false);
                 }
                 catch (DynamicLightingProxyException ex)
                 {
@@ -339,6 +374,8 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         {
             if (_bindings.TryGetValue(id, out DynamicLightingBinding? binding) && (binding.Handle == device.Device))
             {
+                // a claim that's still answered is for a device that's gone
+                binding.ClaimGeneration++;
                 binding.Claim = null;
                 ResetShown(binding);
             }

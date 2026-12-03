@@ -16,7 +16,7 @@ The provider connects again if the proxy is restarted and picks up devices that 
 
 ## What the devices show
 The provider claims every device it loads, so no other app of the proxy can use them at the same time. Devices another app claimed are loaded once it lets go of them.  
-A claim can take a while: the proxy answers once Windows handed the device over, which took more than 10 seconds on some devices. `ClaimTimeout` sets how long the provider waits.  
+A claim can take a while: the proxy answers once Windows handed the device over, which took more than 10 seconds on some devices. The provider doesn't wait for it, the device is loaded right away and gets the colors it was set to once the claim is answered. `ClaimTimeout` sets how long the proxy may take; a claim that fails disconnects the device until the proxy offers it again.  
 Windows only shows the colors while the proxy is chosen under Background light control, the device is switched on there, and no app in the foreground with its own Dynamic Lighting support took it. The provider keeps the devices meanwhile and logs it. A device that isn't shown for a while gets a warning in the log that points to the settings.  
 `ReleaseControlAsync` gives the devices back, Windows shows its own effect on them until `ResumeControlAsync`.
 

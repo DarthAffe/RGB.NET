@@ -372,6 +372,18 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             MarkAllDirty(_table);
     }
 
+    /// <summary>
+    /// Sends the latest colors of all LEDs again with the next write, without waiting for the next frame.
+    /// </summary>
+    /// <remarks>
+    /// For queues whose transport is ready only later, for example once the SDK handed the device over. A paused queue sends them once it's resumed.
+    /// </remarks>
+    protected void RequestResend()
+    {
+        RequestFlush();
+        Signal();
+    }
+
     /// <inheritdoc />
     internal override UpdateResult Process(bool isHeartbeat)
     {

@@ -241,8 +241,7 @@ public class DynamicLightingDeviceProviderTest
         Assert.AreEqual(1, logger.Count(14003));
 
         await proxy.SetExternalOwnerAsync(handle, null);
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected);
-        Assert.AreEqual(CLIENT, proxy.GetOwner(handle));
+        await WaitUntilAsync(() => (device.ConnectionState == DeviceConnectionState.Connected) && (proxy.GetOwner(handle) == CLIENT));
     }
 
     [TestMethod]
@@ -257,14 +256,13 @@ public class DynamicLightingDeviceProviderTest
 
         Assert.AreEqual(ProviderState.Ready, result.State);
         IRGBDevice device = provider.Devices.Single();
-        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected);
-        Assert.AreEqual(1, logger.Count(14007));
+        await WaitUntilAsync(() => (device.ConnectionState == DeviceConnectionState.Disconnected) && (logger.Count(14007) == 1));
         Assert.IsFalse(logger.Entries.Any(x => x.Level >= LogLevel.Warning));
 
         proxy.UnplugOnClaim = false;
         int handle = await proxy.PlugAsync(Keyboard());
         await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected);
-        Assert.AreEqual(CLIENT, proxy.GetOwner(handle));
+        await WaitUntilAsync(() => proxy.GetOwner(handle) == CLIENT);
     }
 
     [TestMethod]
@@ -283,7 +281,7 @@ public class DynamicLightingDeviceProviderTest
 
         Assert.AreEqual(ProviderState.Ready, result.State);
         Assert.AreEqual(DeviceConnectionState.Connected, result.Devices.Single().ConnectionState);
-        Assert.AreEqual(CLIENT, proxy.GetOwner(handle));
+        await WaitUntilAsync(() => proxy.GetOwner(handle) == CLIENT);
         Assert.AreEqual(1, proxy.Received.Count(x => (string)JsonNode.Parse(x.Line)!["type"] == "hello"));
     }
 
@@ -313,6 +311,199 @@ public class DynamicLightingDeviceProviderTest
         {
             answer.TrySetResult();
         }
+    }
+
+    [TestMethod]
+    public async Task AStartDoesntWaitForTheClaims()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int keyboard = await proxy.PlugAsync(Keyboard());
+        int pad = await proxy.PlugAsync(Keyboard("PAD"));
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        proxy.Answering = type => type == "claim" ? answer.Task : Task.CompletedTask;
+        DynamicLightingDeviceProviderOptions options = Options(proxy);
+        options.ClaimTimeout = Timeout.InfiniteTimeSpan;
+        options.StartTimeout = TimeSpan.FromSeconds(1);
+        await using DynamicLightingDeviceProvider provider = new(options);
+
+        try
+        {
+            ProviderStartResult result = await provider.StartAsync().WaitAsync(WAIT_TIMEOUT);
+
+            Assert.AreEqual(ProviderState.Ready, result.State);
+            Assert.IsEmpty(result.Problems);
+            Assert.HasCount(2, result.Devices);
+            Assert.IsNull(proxy.GetOwner(keyboard));
+        }
+        finally
+        {
+            answer.TrySetResult();
+        }
+
+        await WaitUntilAsync(() => (proxy.GetOwner(keyboard) == CLIENT) && (proxy.GetOwner(pad) == CLIENT));
+    }
+
+    [TestMethod]
+    public async Task TheColorsAreSentOnceTheClaimIsAnswered()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        proxy.Answering = type => type == "claim" ? answer.Task : Task.CompletedTask;
+        DynamicLightingDeviceProviderOptions options = Options(proxy);
+        options.ClaimTimeout = Timeout.InfiniteTimeSpan;
+        await using DynamicLightingDeviceProvider provider = new(options);
+        await using RGBSurface surface = TestSurface.Create();
+
+        try
+        {
+            await surface.AddProviderAsync(provider);
+            await proxy.WaitForAsync(x => IsRequest(x, "claim", handle));
+
+            // one frame only, nothing renders after it
+            SetColors(surface, provider.Devices.Single(), Rgb(1, 0, 0), Rgb(1, 0, 0), Rgb(1, 0, 0));
+            await Task.Delay(50);
+            Assert.IsEmpty(proxy.GetColors(handle));
+        }
+        finally
+        {
+            answer.TrySetResult();
+        }
+
+        await WaitUntilAsync(() => proxy.GetColors(handle).Contains("FF0000FF0000FF0000"));
+    }
+
+    [TestMethod]
+    public async Task AClaimAnsweredAfterTheReleaseIsGivenBack()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        proxy.Answering = type => type == "claim" ? answer.Task : Task.CompletedTask;
+        DynamicLightingDeviceProviderOptions options = Options(proxy);
+        options.ClaimTimeout = Timeout.InfiniteTimeSpan;
+        await using DynamicLightingDeviceProvider provider = new(options);
+
+        try
+        {
+            await provider.StartAsync();
+            await proxy.WaitForAsync(x => IsRequest(x, "claim", handle));
+
+            await provider.ReleaseControlAsync().WaitAsync(WAIT_TIMEOUT);
+            Assert.AreEqual(DeviceConnectionState.Suspended, provider.Devices.Single().ConnectionState);
+        }
+        finally
+        {
+            answer.TrySetResult();
+        }
+
+        await proxy.WaitForAsync(x => IsRequest(x, "release", handle));
+        await WaitUntilAsync(() => proxy.GetOwner(handle) == null);
+
+        proxy.Answering = null;
+        await provider.ResumeControlAsync();
+        Assert.AreEqual(DeviceConnectionState.Connected, provider.Devices.Single().ConnectionState);
+        Assert.AreEqual(CLIENT, proxy.GetOwner(handle));
+    }
+
+    [TestMethod]
+    public async Task ADeviceReboundWhileItsClaimIsAnsweredUsesTheNewHandle()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        proxy.Answering = type => type == "claim" ? answer.Task : Task.CompletedTask;
+        DynamicLightingDeviceProviderOptions options = Options(proxy);
+        options.ClaimTimeout = Timeout.InfiniteTimeSpan;
+        TestLogger logger = new();
+        await using DynamicLightingDeviceProvider provider = new(options, logger);
+        await using RGBSurface surface = TestSurface.Create();
+        int replugged;
+
+        try
+        {
+            await surface.AddProviderAsync(provider);
+            IRGBDevice device = provider.Devices.Single();
+            await proxy.WaitForAsync(x => IsRequest(x, "claim", handle));
+
+            await proxy.UnplugAsync(handle);
+            await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected);
+            replugged = await proxy.PlugAsync(Keyboard());
+            await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected);
+        }
+        finally
+        {
+            answer.TrySetResult();
+        }
+
+        await WaitUntilAsync(() => proxy.GetOwner(replugged) == CLIENT);
+        SetColors(surface, provider.Devices.Single(), Rgb(0, 0, 1), Rgb(0, 0, 1), Rgb(0, 0, 1));
+        await WaitUntilAsync(() => proxy.GetColors(replugged).Contains("0000FF0000FF0000FF"));
+        Assert.IsFalse(logger.Entries.Any(x => x.Level >= LogLevel.Warning));
+    }
+
+    [TestMethod]
+    public async Task ADeviceRemovedWhileItsClaimIsAnsweredStaysRemoved()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        proxy.Answering = type => type == "claim" ? answer.Task : Task.CompletedTask;
+        DynamicLightingDeviceProviderOptions options = Options(proxy);
+        options.ClaimTimeout = Timeout.InfiniteTimeSpan;
+        TestLogger logger = new();
+        await using DynamicLightingDeviceProvider provider = new(options, logger);
+
+        try
+        {
+            await provider.StartAsync();
+            IRGBDevice device = provider.Devices.Single();
+            await proxy.WaitForAsync(x => IsRequest(x, "claim", handle));
+
+            await proxy.UnplugAsync(handle);
+            await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected);
+            Assert.IsTrue(provider.Remove(device));
+        }
+        finally
+        {
+            answer.TrySetResult();
+        }
+
+        await WaitUntilAsync(() => logger.Count(14007) == 1);
+        Assert.IsEmpty(provider.Devices);
+        Assert.IsFalse(logger.Entries.Any(x => x.Level >= LogLevel.Warning));
+
+        int replugged = await proxy.PlugAsync(Keyboard());
+        await WaitUntilAsync(() => (provider.Devices.Length == 1) && (proxy.GetOwner(replugged) == CLIENT));
+    }
+
+    [TestMethod]
+    public async Task ADeviceWhoseClaimFailedDepartsAndReturns()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+
+        // another app takes the device while the proxy answers the claim
+        bool isTaken = false;
+        proxy.Answering = async type =>
+        {
+            if ((type != "claim") || isTaken) return;
+
+            isTaken = true;
+            await proxy.SetExternalOwnerAsync(handle, "Other App");
+        };
+        TestLogger logger = new();
+        await using DynamicLightingDeviceProvider provider = new(Options(proxy), logger);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        IRGBDevice device = provider.Devices.Single();
+        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected);
+        Assert.AreEqual(1, logger.Count(14008));
+
+        await proxy.SetExternalOwnerAsync(handle, null);
+        await WaitUntilAsync(() => (device.ConnectionState == DeviceConnectionState.Connected) && (proxy.GetOwner(handle) == CLIENT));
     }
 
     [TestMethod]
