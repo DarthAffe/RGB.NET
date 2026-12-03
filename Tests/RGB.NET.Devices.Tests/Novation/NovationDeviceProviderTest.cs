@@ -40,7 +40,7 @@ public class NovationDeviceProviderTest
                    SessionRetry = { Enabled = false }
                }, null, ports);
 
-    // the fake time is moved on while waiting, so polls happen
+    // The fake time is moved on while waiting to let polls happen
     private static async Task WaitUntilAsync(Func<bool> condition, FakeTimeProvider time, TimeSpan step)
     {
         DateTime end = DateTime.UtcNow + WAIT_TIMEOUT;
@@ -309,7 +309,7 @@ public class NovationDeviceProviderTest
         await WaitUntilAsync(() => AllAre(mk2, device, 5), time, TimeSpan.Zero);
         Assert.HasCount(80, mk2.Messages);
 
-        // the first one looks the same on the launchpad
+        // The first one looks the same on the launchpad
         mk2.ClearMessages();
         SetColors(surface, device, RED, (0, Color.FromRgb(250, 0, 0)), (1, GREEN));
         await WaitUntilAsync(() => mk2.Messages.Length > 0, time, TimeSpan.Zero);
@@ -392,7 +392,7 @@ public class NovationDeviceProviderTest
         Assert.IsFalse(mk2.IsOpen);
         Assert.AreEqual(RESET_MESSAGE, mk2.Messages.Last());
 
-        // a launchpad plugged in now is left to the other application as well
+        // A launchpad plugged in now is left to the other application as well
         TestMidiPort pro = ports.Add("Launchpad Pro", PRO_PATH);
         await WaitUntilAsync(() => provider.Devices.Length == 2, time, POLL_INTERVAL);
         IRGBDevice proDevice = provider.Devices.Single(x => x != device);
@@ -407,7 +407,7 @@ public class NovationDeviceProviderTest
         Assert.IsTrue(mk2.IsOpen);
         Assert.IsTrue(pro.IsOpen);
 
-        // the resumed launchpad gets all its colors again
+        // The resumed launchpad gets all its colors again
         surface.Update();
         await WaitUntilAsync(() => AllAre(mk2, device, 5), time, TimeSpan.Zero);
     }

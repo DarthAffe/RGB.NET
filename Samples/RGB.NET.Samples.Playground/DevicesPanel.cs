@@ -133,7 +133,7 @@ internal sealed class DevicesPanel : UserControl
         }
     }
 
-    // raised on a thread of the provider
+    // Raised on a thread of the provider
     private void OnConnectionChanged(object? sender, DeviceConnectionChangedEventArgs e)
         => Dispatcher.UIThread.Post(() =>
         {
@@ -192,7 +192,7 @@ internal sealed class DevicesPanel : UserControl
         device.ColorCorrections.Add(new RgbGainCorrection((float)_red.Value, (float)_green.Value, (float)_blue.Value));
     }
 
-    // only a disconnected device can be removed, a connected one is part of the hardware
+    // Only a disconnected device can be removed, a connected one is part of the hardware
     private void Remove()
     {
         if (SelectedDevice is { } device)

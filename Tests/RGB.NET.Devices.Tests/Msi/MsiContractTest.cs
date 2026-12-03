@@ -37,7 +37,7 @@ internal sealed class MsiFixture : ProviderFixture
     public override bool CanReplug => false;
     public override bool CanLoseSession => true;
 
-    // the SDK isn't left, the session ends with the library
+    // The SDK is not left, the session ends with the library
     public override bool IsReleased => Sdk.FreeAndCheckUnloaded();
 
     #endregion

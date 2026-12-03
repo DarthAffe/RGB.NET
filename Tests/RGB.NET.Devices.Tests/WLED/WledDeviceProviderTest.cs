@@ -15,7 +15,7 @@ public class WledDeviceProviderTest
 {
     #region Constants
 
-    // a device that is switched off doesn't answer, Windows refuses the closed port only after seconds
+    // A device that is switched off does not answer, Windows refuses the closed port only after seconds
     private static readonly TimeSpan REQUEST_TIMEOUT = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
@@ -45,7 +45,7 @@ public class WledDeviceProviderTest
         return wled;
     }
 
-    // the fake time is moved on while waiting, so polls and heartbeats happen
+    // The fake time is moved on while waiting to let polls and heartbeats happen
     private static async Task WaitUntilAsync(Func<bool> condition, FakeTimeProvider time, TimeSpan step)
     {
         DateTime end = DateTime.UtcNow + WAIT_TIMEOUT;
@@ -119,7 +119,7 @@ public class WledDeviceProviderTest
         Assert.IsFalse(WledAPI.SupportsDdp("0.10.2-b1"));
         Assert.IsFalse(WledAPI.SupportsDdp("0.9.1"));
 
-        // versions that can't be read are tried
+        // Versions that cannot be read are tried
         Assert.IsTrue(WledAPI.SupportsDdp(null));
         Assert.IsTrue(WledAPI.SupportsDdp(""));
         Assert.IsTrue(WledAPI.SupportsDdp("dev"));
@@ -191,7 +191,7 @@ public class WledDeviceProviderTest
     public async Task ADeviceConfiguredTwiceIsLoadedOnce()
     {
         await using TestWled wled = new();
-        // the same device at another address, like its host name next to its IP, tells the same MAC address
+        // The same device at another address, like its host name next to its IP, tells the same MAC address
         await using TestWled again = new();
         await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), wled, again));
 
@@ -213,7 +213,7 @@ public class WledDeviceProviderTest
         Assert.AreEqual(ProviderState.Ready, result.State);
         Assert.IsEmpty(result.Devices);
 
-        // the poll before the last one is done, it's logged once and not as unreachable
+        // The poll before the last one is done, it is logged once and not as unreachable
         int requests = wled.RequestCount;
         await WaitUntilAsync(() => wled.RequestCount > (requests + 1), time, POLL_INTERVAL);
         Assert.AreEqual(1, logger.Count(8003));
@@ -235,7 +235,7 @@ public class WledDeviceProviderTest
         device.Submit([Rgb(1, 0, 0), Rgb(0, 1, 0), Rgb(0, 0, 1)]);
         surface.Update();
 
-        // version 1 with push, sequence, RGB 8 bit, display, offset, length and the colors
+        // Version 1 with push, sequence, RGB 8 bit, display, offset, length and the colors
         CollectionAssert.AreEqual(new byte[] { 0x41, 1, 0x0B, 1, 0, 0, 0, 0, 0, 9, 255, 0, 0, 0, 255, 0, 0, 0, 255 }, await wled.ReceiveAsync());
     }
 
@@ -251,7 +251,7 @@ public class WledDeviceProviderTest
         SetColors(surface, device, Rgb(1, 0, 0));
         await wled.ReceiveAsync();
 
-        // the first LED of every packet tells the frames apart
+        // The first LED of every packet tells the frames apart
         SetColors(surface, device, Rgb(0, 0, 1), 600, Rgb(0, 1, 0));
 
         byte[][] packets = new byte[3][];
@@ -264,10 +264,10 @@ public class WledDeviceProviderTest
         CollectionAssert.AreEqual(new[] { 10 + (480 * 3), 10 + (480 * 3), 10 + (40 * 3) }, packets.Select(x => x.Length).ToArray());
         Assert.IsTrue(packets.All(x => x[2..4] is [0x0B, 1]));
 
-        // only the last one shows the frame
+        // Only the last one shows the frame
         CollectionAssert.AreEqual(new byte[] { 0x40, 0x40, 0x41 }, packets.Select(x => x[0]).ToArray());
 
-        // the sequence counts on with every packet
+        // The sequence counts on with every packet
         Assert.AreEqual((packets[0][1] % 15) + 1, packets[1][1]);
         Assert.AreEqual((packets[1][1] % 15) + 1, packets[2][1]);
 
@@ -292,7 +292,7 @@ public class WledDeviceProviderTest
         await WaitUntilAsync(() => wled.HasPacket, time, HEARTBEAT_INTERVAL);
         byte[] heartbeat = await wled.ReceiveAsync();
 
-        // the same frame with the next sequence number
+        // The same frame with the next sequence number
         Assert.AreEqual((frame[1] % 15) + 1, heartbeat[1]);
         Assert.AreEqual(frame[0], heartbeat[0]);
         CollectionAssert.AreEqual(frame[2..], heartbeat[2..]);

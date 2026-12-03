@@ -39,7 +39,7 @@ public class ProxyClientTest
         await Assert.ThrowsAsync<OperationCanceledException>(() => release);
         await handler.Closed.Task.WaitAsync(WAIT_TIMEOUT);
 
-        // the late reply has no request to be taken for
+        // The late reply has no request to be taken for
         answer.SetResult();
         await Assert.ThrowsAsync<IOException>(() => client.ClaimAsync(handle, CancellationToken.None));
     }

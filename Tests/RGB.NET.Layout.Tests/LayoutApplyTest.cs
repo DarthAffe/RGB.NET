@@ -61,7 +61,7 @@ public class LayoutApplyTest
         Assert.AreEqual(new Size(120, 45.5f), device.Size);
         Assert.AreSame(layout.CustomData, device.LayoutMetadata);
 
-        // LEDs that aren't in the layout keep their placement, LEDs that aren't on the device aren't created
+        // LEDs that are not in the layout keep their placement, LEDs that are not on the device are not created
         Assert.HasCount(4, device.Leds);
         Assert.AreEqual(new Point(5, 5), device.Leds[LedId.Keyboard_Escape].Location);
         Assert.AreEqual(new Size(19, 19), device.Leds[LedId.Keyboard_Escape].Size);
@@ -91,7 +91,7 @@ public class LayoutApplyTest
         Assert.AreSame(layout.Leds[3].CustomData, device.Leds[LedId.Keyboard_1].LayoutMetadata);
         Assert.AreEqual(Shape.Circle, device.Leds[LedId.Keyboard_Custom1].Shape);
 
-        // new LEDs get the slots after the existing ones, in layout order
+        // New LEDs get the slots after the existing ones, in layout order
         LedId[] expected = [LedId.Keyboard_Escape, LedId.Keyboard_F12, LedId.Keyboard_F1, LedId.Keyboard_F2, LedId.Keyboard_1, LedId.Keyboard_Enter, LedId.Keyboard_Custom1];
         CollectionAssert.AreEqual(expected, device.Leds.Select(x => x.Id).ToArray());
     }
@@ -153,7 +153,7 @@ public class LayoutApplyTest
 
         layout.ApplyTo(device, new LayoutApplyOptions { CreateMissingLeds = true, RemoveExcessLeds = true });
 
-        // the unknown LED still is the reference of the relative position
+        // The unknown LED still is the reference of the relative position
         Assert.HasCount(1, device.Leds);
         Assert.AreEqual(new Point(69, 0), device.Leds[LedId.Keyboard_Escape].Location);
     }
@@ -187,7 +187,7 @@ public class LayoutApplyTest
 
         layout.ApplyTo(device);
 
-        // the device keeps the size of its LEDs
+        // The device keeps the size of its LEDs
         Assert.AreEqual(new Size(29, 24), device.Size);
     }
 
@@ -215,7 +215,7 @@ public class LayoutApplyTest
         CollectionAssert.AreEqual(expected[2..], args.Added.Select(x => x.Id).ToArray());
         Assert.AreEqual(new Size(120, 45.5f), device.Size);
 
-        // excess LEDs include the ones added earlier in the same call
+        // Excess LEDs include the ones added earlier in the same call
         device.ConfigureLeds(leds =>
         {
             leds.Add(LedId.Mouse2, new Point(), new Size(1));

@@ -23,10 +23,10 @@ public class DependencyTest
     private const string DEBUG = "RGB.NET.Devices.Debug";
     private const string PROVIDER_PREFIX = "RGB.NET.Devices.";
 
-    // Core takes an ILoggerFactory everywhere, so every package may log
+    // Core takes an ILoggerFactory everywhere, every package may log
     private const string LOGGING = "Microsoft.Extensions.Logging.Abstractions";
 
-    // the assemblies of Microsoft.Extensions.Hosting.Abstractions and Microsoft.Extensions.Options.ConfigurationExtensions
+    // The assemblies of Microsoft.Extensions.Hosting.Abstractions and Microsoft.Extensions.Options.ConfigurationExtensions
     private static readonly string[] HOSTING_EXTENSIONS =
     [
         "Microsoft.Extensions.Hosting.Abstractions",
@@ -45,7 +45,7 @@ public class DependencyTest
         [HOSTING] = [CORE, LOGGING, .. HOSTING_EXTENSIONS],
     };
 
-    // providers can use any vendor library, but of RGB.NET only these
+    // Providers can use any vendor library, but of RGB.NET only these
     private static readonly string[] PROVIDER_REFERENCES = [CORE, HID];
 
     private static readonly string FRAMEWORK_DIRECTORY = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
@@ -59,7 +59,7 @@ public class DependencyTest
     private static IEnumerable<string> GetReferences(string assemblyName)
         => Assembly.Load(assemblyName).GetReferencedAssemblies().Where(x => !IsFramework(x)).Select(x => x.Name!);
 
-    // every RGB.NET assembly the test project references, without the test assemblies
+    // Every RGB.NET assembly the test project references, without the test assemblies
     private static IEnumerable<string> GetRGBNETAssemblies()
         => Directory.GetFiles(AppContext.BaseDirectory, "RGB.NET.*.dll")
                     .Select(Path.GetFileNameWithoutExtension)
@@ -93,7 +93,7 @@ public class DependencyTest
 
         foreach (string provider in providers)
         {
-            // the Debug provider builds its devices from layouts
+            // The Debug provider builds its devices from layouts
             string[] allowed = provider == DEBUG ? [.. PROVIDER_REFERENCES, LAYOUT] : PROVIDER_REFERENCES;
             string[] forbidden = [.. GetReferences(provider).Where(x => x.StartsWith("RGB.NET.", StringComparison.Ordinal)).Except(allowed)];
 

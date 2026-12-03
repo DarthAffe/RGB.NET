@@ -116,7 +116,7 @@ public class HclColorExtensionsTest
             if ((Math.Abs(c - actualC) > 1E-3) || (Math.Abs(l - actualL) > 1E-3))
                 Assert.Fail($"{color.ToString("F")}: expected c {c}, l {l} but was c {actualC}, l {actualL}");
 
-            // the hue of almost gray colors is just noise
+            // The hue of almost gray colors is just noise
             if ((c >= 1) && (ColorReference.HueDifference(h, actualH) > 0.05))
                 Assert.Fail($"{color.ToString("F")}: expected hue {h} but was {actualH}");
         }

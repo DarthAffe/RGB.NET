@@ -15,13 +15,13 @@ public class GuardedUsbContextTest
     {
         if (!TryCreate()) Assert.Inconclusive("libusb is available, so the context does not fail.");
 
-        // an exception on the finalizer-thread would end the test run
+        // An exception on the finalizer-thread would end the test run
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
     }
 
-    // the context is created in its own frame, so nothing keeps it alive
+    // The context is created in its own frame, nothing keeps it alive
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static bool TryCreate()
     {

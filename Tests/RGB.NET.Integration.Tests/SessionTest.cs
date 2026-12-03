@@ -29,7 +29,7 @@ public class SessionTest
         pipeline.Provider.SimulateSessionLost();
         await TestTime.WaitUntilAsync(() => (keptChanges.Count == 1) && (departedChanges.Count == 1));
 
-        // nothing is reported while the session is lost, the snapshot after the reconnect has it all
+        // Nothing is reported while the session is lost, the snapshot after the reconnect has it all
         pipeline.Provider.SimulateDepart(departed);
         DeviceId arrived = pipeline.Provider.SimulateArrive(Layouts.Keyboard(), "arrived");
         await pipeline.AdvanceUntilAsync(() => pipeline.Provider.State == ProviderState.Unavailable);
@@ -42,7 +42,7 @@ public class SessionTest
         CollectionAssert.AreEqual(All(3, RED_BGRA), pipeline.Write(kept, 2));
         Assert.AreSame(keptDevice, pipeline.Device(kept));
 
-        // missing from the snapshot, so it stays disconnected but attached
+        // Missing from the snapshot, it stays disconnected but attached
         Assert.AreEqual(DeviceConnectionState.Disconnected, departedDevice.ConnectionState);
         Assert.AreSame(departedDevice, pipeline.Device(departed));
         Assert.HasCount(1, departedChanges);

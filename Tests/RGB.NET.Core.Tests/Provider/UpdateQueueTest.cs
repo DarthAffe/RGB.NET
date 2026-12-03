@@ -50,7 +50,7 @@ public class UpdateQueueTest
 
         public void Configure(int slotCount, int[] slots, string[] keys)
         {
-            // black like the output of a device
+            // Black like the output of a device
             Output = new Core.Color[slotCount];
             Array.Fill(Output, BLACK);
             Configure(Output, slots, keys);
@@ -85,7 +85,7 @@ public class UpdateQueueTest
 
     private static void CommitAll(TestQueue queue, Core.Color[] colors) => queue.Commit(colors, queue.Output, true);
 
-    // mostly normal colors, with alphas of 0, NaN and components outside of 0..1
+    // Mostly normal colors, with alphas of 0, NaN and components outside of 0..1
     private static Core.Color CreateEdgeCaseColor(Random random)
     {
         float alpha = random.Next(8) switch
@@ -105,11 +105,11 @@ public class UpdateQueueTest
             _ => random.NextSingle()
         };
 
-        // not clamped, a renderer can write anything into the requested colors
+        // Not clamped, a renderer can write anything into the requested colors
         return Unsafe.BitCast<Vector128<float>, Core.Color>(Vector128.Create(alpha, Component(), Component(), Component()));
     }
 
-    // opaque and exact in 8 bit, so they survive the rounding in Commit
+    // Opaque and exact in 8 bit to survive the rounding in Commit
     private static Core.Color[] CreateDistinctColors(int count) => [.. Enumerable.Range(0, count).Select(x => Core.Color.FromRgb((byte)x, (byte)(255 - x), (byte)(x * 7)))];
 
     #endregion
@@ -178,7 +178,7 @@ public class UpdateQueueTest
         CollectionAssert.AreEqual(expected, queue.Batches.Single().Changed.Select(x => x.Color).ToArray());
         Assert.IsTrue(queue.Output[..3].All(x => x.A == 1));
 
-        // the same color at another alpha is a different output
+        // The same color at another alpha is a different output
         Assert.AreEqual(1, Commit(queue, (2, new Core.Color(0.5f, 1, 0, 0))));
         Assert.AreEqual(Core.Color.FromRgb(128, 0, 0), queue.Output[2]);
     }
@@ -198,11 +198,11 @@ public class UpdateQueueTest
         CollectionAssert.AreEqual(new[] { BLACK, BLACK, BLACK, BLACK }, queue.Output);
         CollectionAssert.AreEqual(new[] { (0, "K0", BLACK), (1, "K1", BLACK), (2, "K2", BLACK), (3, "K3", BLACK) }, queue.Batches[1].Changed);
 
-        // still off, nothing to send
+        // Still off, nothing to send
         Assert.AreEqual(0, Commit(queue, (0, Core.Color.Transparent), (3, nan)));
         Assert.IsFalse(queue.HasPendingUpdate);
 
-        // the smallest step is sent
+        // The smallest step is sent
         Assert.AreEqual(1, Commit(queue, (1, new Core.Color(0.003f, 1, 1, 0))));
         Assert.AreEqual(Core.Color.FromRgb(1, 1, 0), queue.Output[1]);
     }
@@ -430,7 +430,7 @@ public class UpdateQueueTest
     [DataRow(67)]
     public void CommitMatchesTheMathOfSingleColors(int slotCount)
     {
-        // lengths that end in every tail of the 4- and 2-color steps
+        // Lengths that end in every tail of the 4- and 2-color steps
         TestQueue queue = CreateQueue(slotCount);
         Core.Color[] expectedOutput = [.. queue.Output];
         Random random = new(slotCount);
@@ -482,7 +482,7 @@ public class UpdateQueueTest
     [TestMethod]
     public void FullWordsWithoutKeysInBetweenAreWrittenWithTheirColors()
     {
-        // slot 5 and 150 have no key, so the entries are shifted against the slots
+        // Slot 5 and 150 have no key, the entries are shifted against the slots
         int[] slots = [.. Enumerable.Range(0, 200).Where(x => (x != 5) && (x != 150))];
         TestQueue queue = new();
         queue.Configure(200, slots, [.. slots.Select(x => $"K{x}")]);
@@ -504,7 +504,7 @@ public class UpdateQueueTest
         queue.Commit(colors, queue.Output, false);
         queue.Process(false);
 
-        // entries 64..127 are a full word, 3 and 130 are single bits around it
+        // Entries 64..127 are a full word, 3 and 130 are single bits around it
         int[] changedSlots = [3, .. Enumerable.Range(64, 64), 130];
         Core.Color[] next = [.. colors];
         foreach (int slot in changedSlots)

@@ -21,7 +21,7 @@ public class WriteFailureTest
         await pipeline.StartAsync();
         ConcurrentQueue<DeviceConnectionChangedEventArgs> changes = RecordChanges(pipeline.Device(id));
 
-        // fewer failures than FailuresUntilDisconnected keep the device connected
+        // Fewer failures than FailuresUntilDisconnected keep the device connected
         pipeline.Provider.FailNextWrites(id, 2);
         pipeline.Render(RED);
         pipeline.Render(BLUE);
@@ -62,7 +62,7 @@ public class WriteFailureTest
         pipeline.Provider.FailNextWrites(id, 1, UpdateResult.SessionLost);
         pipeline.Render(RED);
 
-        // the session itself is still there, so the retry connects and the frame is sent again
+        // The session itself is still there, the retry connects and the frame is sent again
         await pipeline.AdvanceUntilAsync(() => (changes.Count == 2) && (pipeline.Provider.GetWrites(id).Length >= 3));
 
         CollectionAssert.AreEqual(new[] { ProviderState.Lost, ProviderState.Connecting, ProviderState.Ready }, states.ToArray());

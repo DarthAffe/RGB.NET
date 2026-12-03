@@ -85,7 +85,7 @@ public class OpenRGBDeviceDescriptorTest
 
         OpenRGBDeviceDescriptor descriptor = Describe(controller).Single();
 
-        // the ISO enter maps to the id the ANSI one already has
+        // The ISO enter maps to the id the ANSI one already has
         CollectionAssert.AreEqual(new[] { LedId.Keyboard_Escape, LedId.Keyboard_Enter, LedId.Keyboard_Custom1, LedId.Keyboard_Custom2, LedId.Keyboard_Custom3 },
                                   descriptor.Leds.Select(x => x.Id).ToArray());
         CollectionAssert.AreEqual(new[] { 0, 1, 2, 3, 4 }, descriptor.Leds.Select(x => x.Index).ToArray());

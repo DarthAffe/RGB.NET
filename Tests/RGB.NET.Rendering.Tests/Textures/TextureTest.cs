@@ -129,7 +129,7 @@ public class TextureTest
 
         ImageTexture texture = new(Image<ColorRGB>.Create(pixels, width, 3));
 
-        // the last two rows
+        // The last two rows
         double r = 0, g = 0, b = 0;
         for (int i = width; i < pixels.Length; i++)
             (r, g, b) = (r + pixels[i].R, g + pixels[i].G, b + pixels[i].B);

@@ -128,7 +128,7 @@ internal abstract class ProviderFixture : IAsyncDisposable
         Surface.Update();
         await WaitUntilAsync(condition, description);
 
-        // the device keeps the colors while it's away and sends them when it's back
+        // The device keeps the colors while it is away and sends them when it is back
         device.Submit([.. Enumerable.Repeat(COLOR, device.Leds.Count)]);
         Surface.Update();
     }

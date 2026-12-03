@@ -54,7 +54,7 @@ public class RgbNetHostingTest
         CollectionAssert.AreEqual(new[] { "A", "B" }, Labels(providers));
         CollectionAssert.AreEqual(providers, serviceProvider.GetServices<IRGBDeviceProvider>().ToArray());
 
-        // the type resolves to the last one added
+        // The type resolves to the last one added
         Assert.AreSame(providers[1], serviceProvider.GetRequiredService<TestProvider>());
     }
 
@@ -151,7 +151,7 @@ public class RgbNetHostingTest
         Assert.IsTrue(providers.All(x => x.State == ProviderState.Ready));
         Assert.AreEqual(3, logger.Entries.Count(x => x.EventId == 15000));
 
-        // the timer starts after the providers
+        // The timer starts after the providers
         Assert.AreEqual(0, triggersDuringStart);
         TimerUpdateTrigger trigger = Assert.IsInstanceOfType<TimerUpdateTrigger>(surface.UpdateTriggers.Single());
         Assert.AreEqual(TimeSpan.FromTicks(166667), trigger.Interval);
@@ -192,7 +192,7 @@ public class RgbNetHostingTest
         await using ServiceProvider serviceProvider = Build(services);
         IHostedService service = serviceProvider.GetRequiredService<IHostedService>();
 
-        // one after another, A would wait for B until its start times out and would be added while still connecting
+        // One after another, A would wait for B until its start times out and would be added while still connecting
         await service.StartAsync(CancellationToken.None);
 
         string[] added = [.. logger.Entries.Where(x => x.EventId == 15000).Select(x => x.Message)];
@@ -229,7 +229,7 @@ public class RgbNetHostingTest
         Assert.AreEqual(ProviderState.Connecting, providers[0].State);
         Assert.AreEqual(ProviderState.Ready, providers[1].State);
 
-        // it stays added and keeps trying
+        // It stays added and keeps trying
         Assert.HasCount(2, surface.Providers);
         Assert.HasCount(1, surface.UpdateTriggers);
 
@@ -352,7 +352,7 @@ public class RgbNetHostingTest
         serviceProvider.GetRequiredService<DebugDeviceProvider>().SimulateArrive(new DeviceLayout { Leds = [new LedLayout { Id = "Keyboard_A" }] }, "keyboard");
         await service.StartAsync(CancellationToken.None);
 
-        // the context runs the posts right away
+        // The context runs the posts right away
         Assert.AreEqual(1, changes);
         Assert.AreEqual(1, context.Posts);
         await service.StopAsync(CancellationToken.None);

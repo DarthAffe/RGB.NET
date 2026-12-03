@@ -34,7 +34,7 @@ internal static class Program
         using IHost host = builder.Build();
         MainWindow window = host.Services.GetRequiredService<MainWindow>();
 
-        // the window shows up right away, the providers start in the background
+        // The window shows up right away, the providers start in the background
         Task start = Task.CompletedTask;
         window.Loaded += (_, _) => start = StartAsync(host, window);
 
@@ -43,7 +43,7 @@ internal static class Program
         {
             if (isStopped) return;
 
-            // the stop is awaited before the window really closes, so the UI thread stays free in the meantime
+            // The stop is awaited before the window closes, the UI thread stays free meanwhile
             e.Cancel = true;
             window.IsEnabled = false;
             window.Status = "Stopping ...";

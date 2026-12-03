@@ -125,7 +125,7 @@ internal sealed class MainWindow : Window
 
     private void Load(string path)
     {
-        // the error contains the file, line and position of the problem
+        // The error contains the file, line and position of the problem
         if (!DeviceLayoutSerializer.TryLoad(path, out DeviceLayout? layout, out LayoutError? error))
         {
             _status.Text = $"Cannot open the layout. {error}";
@@ -163,7 +163,7 @@ internal sealed class MainWindow : Window
             return;
         }
 
-        // loaded again, so the editor shows what's in the file now
+        // Loaded again to show what is in the file now
         int selected = _canvas.SelectedLed != null ? _document.Leds.IndexOf(_canvas.SelectedLed) : -1;
         Load(path);
         if ((selected >= 0) && (selected < _document.Leds.Count))
@@ -185,7 +185,7 @@ internal sealed class MainWindow : Window
         base.OnClosing(e);
         if (_isClosingConfirmed || !_document.IsDirty) return;
 
-        // the dialog can't be awaited here, so closing is canceled and done again once it's confirmed
+        // The dialog cannot be awaited here, closing is canceled and done again once it is confirmed
         e.Cancel = true;
         _ = ConfirmCloseAsync();
     }

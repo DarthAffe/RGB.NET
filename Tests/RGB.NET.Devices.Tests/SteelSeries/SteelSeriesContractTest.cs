@@ -54,7 +54,7 @@ internal sealed class SteelSeriesFixture : ProviderFixture
 
     #region Methods
 
-    // the watcher waits until the device list is quiet, the heartbeat comes every 5 seconds
+    // The watcher waits until the device list is quiet, the heartbeat comes every 5 seconds
     protected override void Step() => _time.Advance(TimeSpan.FromSeconds(1));
 
     public override Task UnplugAsync()
@@ -76,7 +76,7 @@ internal sealed class SteelSeriesFixture : ProviderFixture
         _gameSense.Start();
     }
 
-    // the TKL uses the same device type, so it gets the same id
+    // The TKL uses the same device type and gets the same id
     public override Task ChangeLedsAsync()
     {
         _devices.Remove(_apex7);

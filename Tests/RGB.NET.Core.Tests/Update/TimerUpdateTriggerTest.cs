@@ -82,7 +82,7 @@ public class TimerUpdateTriggerTest
 
         Assert.AreEqual(TimeSpan.Zero, probe.NextFrame());
 
-        // the deadlines at 10 and 20 are missed, the one at 30 is requested right away
+        // The deadlines at 10 and 20 are missed, the one at 30 is requested right away
         Assert.AreEqual(TimeSpan.FromMilliseconds(35), probe.NextFrame());
         Assert.AreEqual(2, trigger.SkippedFrames);
 
@@ -103,7 +103,7 @@ public class TimerUpdateTriggerTest
         probe.NextFrame();
         probe.NextFrame();
 
-        // counted before the frame is requested
+        // Counted before the frame is requested
         TestMeterListener.Measurement[] skipped = listener.OnThread("rgbnet.frames.skipped", triggerThread);
         Assert.AreEqual(2, skipped.Sum(x => x.Value));
         Assert.IsTrue(skipped.All(x => Equals(x.Tags["trigger"], nameof(TimerUpdateTrigger))));
@@ -266,7 +266,7 @@ public class TimerUpdateTriggerTest
     [TestMethod]
     public async Task SystemClockRequestsUpdates()
     {
-        // only checks that the platform wait works, the timing isn't asserted
+        // Only checks that the platform wait works, the timing is not asserted
         await using TimerUpdateTrigger trigger = new(TimeSpan.FromMilliseconds(1));
         using CountdownEvent frames = new(3);
         trigger.UpdateRequested += (IUpdateTrigger _, UpdateRequest _) =>

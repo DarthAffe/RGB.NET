@@ -19,7 +19,7 @@ internal sealed class EditableLed
     public float Width { get; set; }
     public float Height { get; set; }
 
-    // kept as loaded, the serializer only writes them as long as they still give the same values
+    // Kept as loaded, the serializer only writes them as long as they still give the same values
     public string? DescriptiveX { get; init; }
     public string? DescriptiveY { get; init; }
     public string? DescriptiveWidth { get; init; }

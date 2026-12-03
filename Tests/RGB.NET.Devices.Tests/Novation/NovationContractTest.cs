@@ -25,7 +25,7 @@ internal sealed class NovationFixture : ProviderFixture
 
     private const string MK2_PATH = @"\\?\usb#vid_1235&pid_0069&mi_00#7&1&0&0000#{6994ad04-93ef-11d0-a3cc-00a0c9223196}\global";
 
-    // the closest color of the palette to red
+    // The closest color of the palette to red
     private const byte RED_VELOCITY = 5;
 
     #endregion
@@ -67,7 +67,7 @@ internal sealed class NovationFixture : ProviderFixture
         return Task.CompletedTask;
     }
 
-    // another MIDI device moves the port to another index
+    // Another MIDI device moves the port to another index
     public override Task PlugAsync()
     {
         _ports.Add("Some Synth", index: 0);

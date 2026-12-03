@@ -95,7 +95,7 @@ public class OpenRGBDeviceProviderTest
 
         Assert.AreEqual("RGB.NET\0", System.Text.Encoding.UTF8.GetString(server.Packets.Single(x => x.Command == TestOpenRGBServer.SET_CLIENT_NAME).Data));
 
-        // the keyboard is switched to its direct mode, the mainboard already is in it and the fan has none
+        // The keyboard is switched to its direct mode, the mainboard already is in it and the fan has none
         TestOpenRGBServer.Packet mode = server.Packets.Single(x => x.Command == TestOpenRGBServer.UPDATE_MODE);
         Assert.AreEqual(0u, mode.DeviceIndex);
         CollectionAssert.AreEqual(Keyboard().SerializeMode(1, 4), mode.Data.AsSpan(8).ToArray());
@@ -151,7 +151,7 @@ public class OpenRGBDeviceProviderTest
         await surface.AddProviderAsync(provider);
         IRGBDevice keyboard = provider.Devices.Single();
 
-        // the new controller moves the keyboard to index 1
+        // The new controller moves the keyboard to index 1
         server.Controllers = [TestController.Create(6, "Vendor Mouse", "HID: /dev/hidraw2", "", true, new TestZone("Body", 2)), Keyboard()];
         await server.SendDeviceListUpdatedAsync();
         await WaitUntilAsync(() => provider.Devices.Length == 2);

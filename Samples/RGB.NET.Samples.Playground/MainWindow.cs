@@ -98,7 +98,7 @@ internal sealed class MainWindow : Window
         }
     }
 
-    // raised on a thread of the provider
+    // Raised on a thread of the provider
     private void OnConnectionChanged(object? sender, DeviceConnectionChangedEventArgs e)
         => _log.Add($"{e.Device.DeviceInfo.DeviceName}: {e.OldState} -> {e.NewState} ({e.Reason}){(e.Exception != null ? $" {e.Exception.Message}" : "")}");
 

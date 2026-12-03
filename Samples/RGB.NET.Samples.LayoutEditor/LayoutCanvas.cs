@@ -116,7 +116,7 @@ internal sealed class LayoutCanvas : Control
 
             DrawGrid(context, v);
 
-            // the selected LED last, so it's on top
+            // The selected LED last to draw it on top
             foreach (EditableLed led in _document.Leds)
                 if (led != SelectedLed)
                     DrawLed(context, v, led, false, problems.ContainsKey(led));
@@ -125,7 +125,7 @@ internal sealed class LayoutCanvas : Control
                 DrawLed(context, v, SelectedLed, true, problems.ContainsKey(SelectedLed));
         }
 
-        // labels are drawn unscaled, so they stay readable
+        // Labels are drawn unscaled to stay readable
         foreach (EditableLed led in _document.Leds)
             DrawLabel(context, v, led);
     }
@@ -155,7 +155,7 @@ internal sealed class LayoutCanvas : Control
                 break;
 
             case Shape.Custom when LedShapes.Get(led.ShapeData) is { } shape:
-                // the path is in 0..1, so it's stretched to the LED
+                // The path is in 0..1 and stretched to the LED
                 Geometry geometry = shape.Clone();
                 geometry.Transform = new MatrixTransform(Matrix.CreateScale(rect.Width, rect.Height) * Matrix.CreateTranslation(rect.X, rect.Y));
                 context.DrawGeometry(fill, outline, geometry);
@@ -172,7 +172,7 @@ internal sealed class LayoutCanvas : Control
         Rect rect = new Rect(led.X, led.Y, led.Width, led.Height).TransformToAABB(view.Matrix);
         if ((rect.Width < 12) || (rect.Height < 10)) return;
 
-        // the device type is already clear from the layout, so only the rest of the name is shown
+        // The device type is clear from the layout, only the rest of the name is shown
         int separator = led.Id.IndexOf('_', StringComparison.Ordinal);
         string text = separator >= 0 ? led.Id[(separator + 1)..] : led.Id;
 
@@ -180,7 +180,7 @@ internal sealed class LayoutCanvas : Control
         FormattedText label = CreateLabel(text, fontSize);
         if (label.Width > (rect.Width - 4))
         {
-            // shrunk to fit, but not until it's unreadable
+            // Shrunk to fit, but not until it is unreadable
             fontSize *= (rect.Width - 4) / label.Width;
             if (fontSize < 6) return;
 
@@ -206,7 +206,7 @@ internal sealed class LayoutCanvas : Control
         SelectedLed = led;
         if (led == null) return;
 
-        // the view is frozen while dragging, so a LED dragged outside the device doesn't rescale everything
+        // The view is frozen while dragging, a LED dragged outside the device does not rescale everything
         _dragView = view;
         _dragOffsetX = x - led.X;
         _dragOffsetY = y - led.Y;
@@ -278,7 +278,7 @@ internal sealed class LayoutCanvas : Control
         InvalidateVisual();
     }
 
-    // the selected LED first, since it's drawn on top, then the last one drawn
+    // The selected LED first, since it is drawn on top, then the last one drawn
     private EditableLed? HitTest(float x, float y)
     {
         if ((SelectedLed != null) && Contains(SelectedLed, x, y)) return SelectedLed;
@@ -297,7 +297,7 @@ internal sealed class LayoutCanvas : Control
 
     private View? CreateView()
     {
-        // the device and every LED, even those outside of it
+        // The device and every LED, even those outside of it
         Rect content = new(0, 0, Math.Max(1, _document.Width), Math.Max(1, _document.Height));
         foreach (EditableLed led in _document.Leds)
             content = content.Union(new Rect(led.X, led.Y, Math.Max(0, led.Width), Math.Max(0, led.Height)));
@@ -305,7 +305,7 @@ internal sealed class LayoutCanvas : Control
         double scale = Math.Min((Bounds.Width - (2 * MARGIN)) / content.Width, (Bounds.Height - (2 * MARGIN)) / content.Height);
         if (scale <= 0) return null;
 
-        // centered in the control
+        // Centered in the control
         double offsetX = ((Bounds.Width - (content.Width * scale)) / 2) - (content.X * scale);
         double offsetY = ((Bounds.Height - (content.Height * scale)) / 2) - (content.Y * scale);
         return new View(scale, offsetX, offsetY, content);

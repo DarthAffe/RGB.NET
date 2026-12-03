@@ -104,7 +104,7 @@ public class LedTest
             leds.Place(led, new Point(30, 5), new Size(20, 10));
             leds.Place(led, new Point(40, 5), new Size(20, 10));
 
-            // visible right away
+            // Visible right away
             Assert.AreEqual(new Rectangle(40, 5, 20, 10), led.Boundary);
             isConfiguring = false;
         });
@@ -132,7 +132,7 @@ public class LedTest
             leds.Place(removed, new Point(), new Size(1));
         }));
 
-        // a LED added in the same call can be placed
+        // A LED added in the same call can be placed
         device.ConfigureLeds(leds => leds.Place(leds.Add(LedId.Keyboard_A, new Point(), new Size(1)), new Point(50, 0), new Size(5, 5)));
         Assert.AreEqual(new Point(50, 0), device.Leds[LedId.Keyboard_A]!.Location);
 
@@ -185,7 +185,7 @@ public class LedTest
         Assert.IsGreaterThan(version, surface.LayoutVersion);
         Assert.AreEqual(new Size(40, 10), device.Size);
 
-        // no flush and the queue still knows the output
+        // No flush and the queue still knows the output
         device.Commit(false);
         Assert.IsNull(device.TestQueue.Write());
         device.Leds[0].Color = new Core.Color(1f, 0, 1, 0);
@@ -203,7 +203,7 @@ public class LedTest
 
         device.Rotation = new Rotation(90);
 
-        // the device is 20x10, rotated around its center it's 10x20 and starts at its location again
+        // The device is 20x10, rotated around its center it is 10x20 and starts at its location again
         Assert.IsTrue(device.Boundary.IsCloseTo(new Rectangle(0, 0, 10, 20), 0.0001f));
         Assert.IsTrue(led.Boundary.IsCloseTo(new Rectangle(0, 0, 10, 20), 0.0001f));
         Assert.IsTrue(new Rectangle(led.ActualLocation, new Size()).IsCloseTo(new Rectangle(10, 0, 0, 0), 0.0001f));
@@ -257,7 +257,7 @@ public class LedTest
 
         device.Location = new Point(100, 200);
 
-        // the first notification after the lock already sees the new version, so the LEDs have to be placed by then
+        // The first notification after the lock already sees the new version, the LEDs have to be placed by then
         Assert.IsGreaterThan(version, versionOnReport);
         Assert.AreEqual(new Rectangle(101, 202, 10, 10), boundaryOnReport);
     }

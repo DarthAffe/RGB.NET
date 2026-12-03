@@ -37,7 +37,7 @@ internal sealed class CorsairLegacyFixture : ProviderFixture
     public override bool CanReplug => false;
     public override bool CanLoseSession => true;
 
-    // the SDK has no disconnect, the session ends with the library
+    // The SDK has no disconnect, the session ends with the library
     public override bool IsReleased => Sdk.FreeAndCheckUnloaded();
 
     #endregion

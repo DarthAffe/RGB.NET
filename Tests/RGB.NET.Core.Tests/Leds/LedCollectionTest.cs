@@ -113,7 +113,7 @@ public class LedCollectionTest
             Led added = leds.Add(LedId.Keyboard_A, new Point(), new Size(1));
             CollectionAssert.AreEqual(new[] { device.Leds[1], added }, leds.Leds.ToArray());
 
-            // the view can't be used to change the LEDs
+            // The view cannot be used to change the LEDs
             Assert.IsNotInstanceOfType<List<Led>>(leds.Leds);
         });
     }

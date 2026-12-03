@@ -79,7 +79,7 @@ internal sealed class WS281XFixture : ProviderFixture
         return Task.CompletedTask;
     }
 
-    // the sketch is changed while it's unplugged
+    // The sketch is changed while it is unplugged
     public override async Task ChangeLedsAsync()
     {
         IRGBDevice device = Provider.Devices.Single();

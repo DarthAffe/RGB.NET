@@ -87,7 +87,7 @@ internal sealed class WootingGrpcFixture : ProviderFixture
 
     public override void ClearReceived() => _seenCalls = _service.Calls.Count;
 
-    // escape is at the start of the matrix, sent as RGBA
+    // Escape is at the start of the matrix, sent as RGBA
     public override bool HasReceived(IRGBDevice device)
         => _service.Calls.Skip(_seenCalls).Any(x => (x.Method == "SetColors") && (x.Id == _id) && x.Colors is [255, 0, 0, 0, ..]);
 

@@ -330,7 +330,7 @@ internal sealed class TestArduino : TestSerialDevice
         Answer(_firmware.TakeAnswers());
     }
 
-    // the host read the answer of SHOW, so the Arduino is done
+    // The host read the answer of SHOW, the Arduino is done
     protected override void OnAnswersTaken() => _isShowing = false;
 
     public override void Dispose() => _firmware.Dispose();
@@ -352,7 +352,7 @@ internal sealed class TestV1Arduino : TestSerialDevice
 
     #region Methods
 
-    // the sketch prompts when it booted
+    // The sketch prompts when it booted
     protected override void OnOpened() => Answer([PROMPT]);
 
     protected override void Receive(ReadOnlySpan<byte> data)
@@ -372,7 +372,7 @@ internal sealed class TestChattyDevice : TestSerialDevice
 {
     #region Constants
 
-    // a SYNC in it now and then
+    // A SYNC in it now and then
     private static readonly byte[] SENTENCE = [.. Encoding.ASCII.GetBytes("$GPGGA,123519,4807.038,N,01131.000,E*47\r\n"), 0xA5, 0x02];
 
     #endregion

@@ -24,7 +24,7 @@ public class SteelSeriesDeviceProviderTest
     private static SteelSeriesDeviceProviderOptions WithDevice(SteelSeriesDeviceData data)
         => new() { DeviceDefinitions = SteelSeriesDeviceDefinitions.Default.With([new(SteelSeriesDeviceDefinitions.VENDOR_ID, 0xFFFF, RGBDeviceType.Unknown, "Broken", data)]) };
 
-    // no devices are created, so nothing connected to the machine is touched
+    // No devices are created, nothing connected to the machine is touched
     private static SteelSeriesDeviceProviderOptions WithoutDevices(string corePropsPath)
         => new() { CorePropsPath = corePropsPath, DeviceTypes = RGBDeviceType.None, SessionRetry = { Enabled = false } };
 
@@ -146,7 +146,7 @@ public class SteelSeriesDeviceProviderTest
     [TestMethod]
     public async Task AnAddressOfAStoppedSteelSeriesGGMakesTheProviderUnavailable()
     {
-        // SteelSeries GG leaves its coreProps.json behind when it's closed
+        // SteelSeries GG leaves its coreProps.json behind when it is closed
         await using TestGameSense gameSense = new();
         await gameSense.StopAsync();
         await using SteelSeriesDeviceProvider provider = new(WithoutDevices(gameSense.CorePropsPath));
@@ -167,7 +167,7 @@ public class SteelSeriesDeviceProviderTest
         ProviderStartResult result = await provider.StartAsync();
 
         Assert.AreEqual(ProviderState.Unavailable, result.State);
-        // the registration failed, so there is no game to stop
+        // The registration failed, there is no game to stop
         Assert.HasCount(1, gameSense.Requests);
     }
 

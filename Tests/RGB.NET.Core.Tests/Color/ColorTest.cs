@@ -335,7 +335,7 @@ public class ColorTest
         Core.Color background = new(0.5f, 0.2f, 0.4f, 0.6f);
         Core.Color foreground = new(0.25f, 1.0f, 0.5f, 0.0f);
 
-        // source-over: a = fa + ba * (1 - fa), c = (fc * fa + bc * ba * (1 - fa)) / a
+        // Source-over: a = fa + ba * (1 - fa), c = (fc * fa + bc * ba * (1 - fa)) / a
         const float A = 0.25f + (0.5f * 0.75f);
         Core.Color expected = new(A,
                                   ((1.0f * 0.25f) + (0.2f * 0.5f * 0.75f)) / A,

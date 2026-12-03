@@ -16,7 +16,7 @@ public class NoiseTest
     {
         INoise noise = Create(name, 7);
 
-        // not a multiple of the vector size, negative, on grid points and far away
+        // Not a multiple of the vector size, negative, on grid points and far away
         Random random = new(1);
         float[] x = new float[37];
         float[] y = new float[37];

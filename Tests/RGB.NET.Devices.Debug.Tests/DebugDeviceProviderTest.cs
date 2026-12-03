@@ -44,7 +44,7 @@ public class DebugDeviceProviderTest
         CollectionAssert.AreEqual(new[] { LedId.Keyboard_Escape, LedId.Keyboard_F1, LedId.Keyboard_F2 }, keyboard.Leds.Select(x => x.Id).ToArray());
         Assert.AreEqual(new Point(10, 0), keyboard.Leds[LedId.Keyboard_F1].Location);
 
-        // layouts without type, vendor and model still give a device
+        // Layouts without type, vendor and model still give a device
         IRGBDevice other = result.Devices[1];
         Assert.AreEqual(RGBDeviceType.Unknown, other.DeviceInfo.DeviceType);
         Assert.AreEqual("RGB.NET Debug", other.DeviceInfo.DeviceName);
@@ -65,7 +65,7 @@ public class DebugDeviceProviderTest
         provider.SimulateDepart(new DeviceId("Debug", "unknown"));
         await TestTime.AdvanceUntilAsync(time, STEP, () => device.ConnectionState == DeviceConnectionState.Disconnected);
 
-        // the same LEDs reuse the known device, other LEDs replace it
+        // The same LEDs reuse the known device, other LEDs replace it
         provider.SimulateArrive(Keyboard(), "keyboard");
         await TestTime.AdvanceUntilAsync(time, STEP, () => device.ConnectionState == DeviceConnectionState.Connected);
         Assert.AreSame(device, provider.Devices.Single());
@@ -124,8 +124,8 @@ public class DebugDeviceProviderTest
         device.Submit([RED, RED, RED]);
         surface.Update();
 
-        // the device is still present, so it's rebound and the write is sent again
-        // a retry can still succeed before the device is paused, so the rebind might send a second write
+        // The device is still present, it is rebound and the write is sent again
+        // A retry can still succeed before the device is paused, the rebind might send a second write
         await TestTime.AdvanceUntilAsync(time, STEP, () => (provider.GetWrites(id).Length >= 3) && (changes.Count == 2));
 
         CollectionAssert.AreEqual(new[] { ConnectionChangeReason.WriteFailures, ConnectionChangeReason.Rebound }, changes.Select(x => x.Reason).ToArray());
@@ -147,7 +147,7 @@ public class DebugDeviceProviderTest
         ConcurrentQueue<DeviceConnectionChangedEventArgs> changes = new();
         device.ConnectionChanged += (_, args) => changes.Enqueue(args);
 
-        // nothing is watched, so a new device isn't picked up on its own
+        // Nothing is watched, a new device is not picked up on its own
         provider.SimulateArrive(Keyboard(), "other");
         time.Advance(TimeSpan.FromSeconds(10));
         await Task.Delay(50);
@@ -157,7 +157,7 @@ public class DebugDeviceProviderTest
         device.Submit([RED, RED, RED]);
         surface.Update();
 
-        // the failures ask for a snapshot, which brings the device back
+        // The failures ask for a snapshot, which brings the device back
         await TestTime.AdvanceUntilAsync(time, STEP, () => changes.Count == 2);
 
         CollectionAssert.AreEqual(new[] { ConnectionChangeReason.WriteFailures, ConnectionChangeReason.Rebound }, changes.Select(x => x.Reason).ToArray());
@@ -200,7 +200,7 @@ public class DebugDeviceProviderTest
         provider.SimulateSessionLost();
         await TestTime.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected);
 
-        // connecting fails while the session is lost
+        // Connecting fails while the session is lost
         await TestTime.AdvanceUntilAsync(time, STEP, () => provider.State == ProviderState.Unavailable);
         Assert.AreEqual(DeviceConnectionState.Disconnected, device.ConnectionState);
 
@@ -239,7 +239,7 @@ public class DebugDeviceProviderTest
         device.Submit([RED, RED, RED]);
         surface.Update();
 
-        // the failing write comes after the first one
+        // The failing write comes after the first one
         provider.FailNextWrites(id, 1, UpdateResult.DeviceGone);
         device.Submit([BLUE, BLUE, BLUE]);
         surface.Update();

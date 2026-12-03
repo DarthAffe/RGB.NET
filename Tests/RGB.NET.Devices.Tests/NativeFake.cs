@@ -84,7 +84,7 @@ internal abstract unsafe class NativeFake : IDisposable
 
         fixed (byte* path = Encoding.UTF8.GetBytes(Path + '\0'))
         {
-            // only finds the library if it's loaded, but counts the handle like a load
+            // Only finds the library if it is loaded, but counts the handle like a load
             nint handle = dlopen(path, RTLD_LAZY | (OperatingSystem.IsMacOS() ? RTLD_NOLOAD_MACOS : RTLD_NOLOAD_LINUX));
             if (handle == 0) return false;
 
@@ -103,7 +103,7 @@ internal abstract unsafe class NativeFake : IDisposable
         }
         else if (IsLoaded())
         {
-            // someone still holds the fake, the next test would get its state
+            // Someone still holds the fake, the next test would get its state
             _library = NativeLibrary.Load(Path);
             Reset();
             NativeLibrary.Free(_library);

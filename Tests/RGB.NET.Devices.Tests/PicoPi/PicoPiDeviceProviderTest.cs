@@ -54,7 +54,7 @@ public class PicoPiDeviceProviderTest
                SessionRetry = { Enabled = false }
            };
 
-    // the fake time is moved on while waiting, so the debounces of the watcher pass
+    // The fake time is moved on while waiting to let the debounces of the watcher pass
     private static async Task WaitUntilAsync(Func<bool> condition, FakeTimeProvider time, TimeSpan step)
     {
         DateTime end = DateTime.UtcNow + WAIT_TIMEOUT;
@@ -156,7 +156,7 @@ public class PicoPiDeviceProviderTest
         Assert.AreEqual(ProviderState.Ready, result.State);
         IRGBDevice[] loaded = [.. result.Devices.OrderBy(x => ((PicoPiRGBDeviceInfo)x.DeviceInfo).Channel)];
 
-        // numbered from 1 like v1, so the ids stay the same
+        // Numbered from 1 like v1 to keep the ids
         CollectionAssert.AreEqual(new[] { $"PicoPi:{ID}:1", $"PicoPi:{ID}:3" }, loaded.Select(x => x.Id.ToString()).ToArray());
         CollectionAssert.AreEqual(new[] { 3, 2 }, loaded.Select(x => x.Leds.Count).ToArray());
 
@@ -186,7 +186,7 @@ public class PicoPiDeviceProviderTest
 
         await WaitUntilAsync(() => LastShowIs(pico, [255, 0, 0, 0, 255, 0, 0, 0, 255], [255, 255, 255, 255, 0, 255]), time, TimeSpan.Zero);
 
-        // both channels in one show
+        // Both channels in one show
         Assert.IsTrue(pico.Shows.Any(x => x[0].Any(c => c != 0) && x[1].Any(c => c != 0)));
     }
 
@@ -207,7 +207,7 @@ public class PicoPiDeviceProviderTest
 
         await WaitUntilAsync(() => LastShowIs(pico, [0, 255, 0, 0, 255, 0]), time, TimeSpan.FromSeconds(1));
 
-        // the broken one was shown with the wrong color first
+        // The broken one was shown with the wrong color first
         Assert.IsFalse(pico.BreaksNextSet);
         Assert.IsGreaterThanOrEqualTo(2, pico.Shows.Length);
         Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
@@ -249,7 +249,7 @@ public class PicoPiDeviceProviderTest
         Assert.AreEqual(ProviderState.Ready, result.State);
         Assert.IsEmpty(result.Devices);
 
-        // it's described again when it's plugged in again
+        // It is described again when it is plugged in again
         int enumerations = devices.Enumerations;
         devices.Remove(pico);
         await WaitUntilAsync(() => devices.Enumerations > enumerations, time, DEBOUNCE);

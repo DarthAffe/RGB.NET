@@ -82,7 +82,7 @@ public class CorsairDeviceProviderTest
         CollectionAssert.AreEqual(new[] { 0, 12, 28 }, descriptors.Select(x => x.LedOffset).ToArray());
         CollectionAssert.AreEqual(new[] { 12, 16, 10 }, descriptors.Select(x => x.Leds.Length).ToArray());
 
-        // every device gets its own leds of the controller
+        // Every device gets its own leds of the controller
         Assert.AreEqual(new CorsairLedId(CorsairLedGroup.DIY_Channel1, 13), descriptors[1].Leds[0].Id);
         Assert.AreEqual(new CorsairLedId(CorsairLedGroup.DIY_Channel1, 29), descriptors[2].Leds[0].Id);
         Assert.IsTrue(descriptors.All(x => x.SdkDeviceId == "{TEST-ID}"));
@@ -117,7 +117,7 @@ public class CorsairDeviceProviderTest
     [TestMethod]
     public void MissingLedsDontBreakTheDescription()
     {
-        // the SDK reports more leds than it has positions for
+        // The SDK reports more leds than it has positions for
         CorsairSdkDevice controller = Device(CorsairDeviceType.FanLedController, "Commander PRO", Leds(CorsairLedGroup.DIY_Channel1, 10),
                                              Channel((CorsairChannelDeviceType.FanHD, 8), (CorsairChannelDeviceType.FanHD, 8)));
         controller = controller with { LedCount = 16 };
@@ -193,7 +193,7 @@ public class CorsairDeviceProviderTest
         Assert.AreEqual(fan8.LedSignature, fan8Again.LedSignature);
         Assert.AreNotEqual(fan8.LedSignature, fan12.LedSignature);
 
-        // the same LEDs, written with other SDK ids
+        // The same LEDs, written with other SDK ids
         CollectionAssert.AreEquivalent(fan8.LedMapping.LedIds.ToArray(), fan8OnOtherIds.LedMapping.LedIds.ToArray());
         Assert.AreNotEqual(fan8.LedSignature, fan8OnOtherIds.LedSignature);
     }
@@ -242,7 +242,7 @@ public class CorsairDeviceProviderTest
         Assert.AreEqual(8, Unsafe.SizeOf<_CorsairLedColor>());
         Assert.AreEqual(40, Unsafe.SizeOf<_CorsairSessionStateChanged>());
 
-        // the union of 8-byte values and pointers follows the type, aligned to 8
+        // The union of 8-byte values and pointers follows the type, aligned to 8
         Assert.AreEqual(24, Unsafe.SizeOf<_CorsairProperty>());
         Assert.AreEqual(16, Unsafe.SizeOf<_CorsairEvent>());
     }
@@ -295,7 +295,7 @@ public class CorsairDeviceProviderTest
         device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
         fixture.Surface.Update();
 
-        // the failed writes disconnect the device, it asks for the control again when it's rebound
+        // The failed writes disconnect the device, it asks for the control again when it is rebound
         await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
         Assert.AreEqual(requests + 1, fixture.Sdk.ControlRequests);
         Assert.AreSame(device, fixture.Provider.Devices.Single());

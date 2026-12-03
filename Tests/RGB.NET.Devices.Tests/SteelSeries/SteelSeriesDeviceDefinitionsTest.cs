@@ -103,7 +103,7 @@ public class SteelSeriesDeviceDefinitionsTest
     [TestMethod]
     public void EveryZoneAndDeviceTypeHasAnApiName()
     {
-        // the names are looked up by value, a missing one throws when the provider is loaded
+        // The names are looked up by value, a missing one throws when the provider is loaded
         Assert.HasCount(Enum.GetValues<SteelSeriesLedId>().Length, Enum.GetValues<SteelSeriesLedId>().Select(x => x.GetAPIName()).Distinct());
         Assert.HasCount(Enum.GetValues<SteelSeriesDeviceType>().Length, Enum.GetValues<SteelSeriesDeviceType>().Select(x => x.GetAPIName()).Distinct());
 

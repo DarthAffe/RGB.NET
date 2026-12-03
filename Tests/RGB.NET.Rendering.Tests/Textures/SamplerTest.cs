@@ -7,7 +7,7 @@ namespace RGB.NET.Rendering.Tests.Textures;
 [TestClass]
 public class SamplerTest
 {
-    // widths around the vector sizes
+    // Widths around the vector sizes
     private static readonly int[] WIDTHS = [1, 2, 3, 4, 5, 7, 8, 9, 15, 16, 17, 33];
 
     [TestMethod]
@@ -18,7 +18,7 @@ public class SamplerTest
             for (int height = 1; height <= 3; height++)
                 for (int x = 0; x <= 1; x++)
                 {
-                    // the region ends at the last pixel of the data
+                    // The region ends at the last pixel of the data
                     int stride = width + x;
                     int y = 1;
                     Color[] data = new Color[(height + 1) * stride];

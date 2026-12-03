@@ -54,10 +54,10 @@ public class PipelineTest
         for (int i = 0; i < 5; i++)
             pipeline.Surface.Update();
 
-        // rounds to the same 8-bit color
+        // Rounds to the same 8-bit color
         pipeline.Render(new Color(1, 1, 0.001f, 0));
 
-        // the next change is the second write, so nothing was written in between
+        // The next change is the second write, nothing was written in between
         pipeline.Render(RED, BLUE, RED);
         await pipeline.WaitForWritesAsync(id, 4);
 

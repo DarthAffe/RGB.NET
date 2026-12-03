@@ -16,7 +16,7 @@ public class RGBNetMetricsTest
     {
         using TestMeterListener listener = new();
 
-        // the names are public API, dashboards depend on them
+        // The names are public API, dashboards depend on them
         (string, Type, string)[] expected =
         [
             ("rgbnet.frame.duration", typeof(Histogram<double>), "s"),

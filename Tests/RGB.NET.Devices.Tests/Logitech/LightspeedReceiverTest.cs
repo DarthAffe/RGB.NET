@@ -14,7 +14,7 @@ public class LightspeedReceiverTest
     private static byte[] Report(byte deviceIndex, byte subId, byte register, byte data0 = 0, byte data1 = 0, byte data2 = 0)
         => [0x10, deviceIndex, subId, register, data0, data1, data2];
 
-    // a receiver answering with the specified reports, one per read
+    // A receiver answering with the specified reports, one per read
     private sealed class ReceiverStream(params byte[][] reports) : Stream
     {
         private readonly Queue<byte[]> _reports = new(reports);

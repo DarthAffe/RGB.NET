@@ -50,7 +50,7 @@ public class HidLampArrayTest
     [TestMethod]
     public void DevicesWithoutLampArrayHaveNone()
     {
-        // a keyboard collection: Usage Page (Generic Desktop), Usage (Keyboard), Collection (Application), End Collection
+        // A keyboard collection: Usage Page (Generic Desktop), Usage (Keyboard), Collection (Application), End Collection
         TestHidDevice keyboard = new(0x1234, 0x0001, "a", reportDescriptor: [0x05, 0x01, 0x09, 0x06, 0xA1, 0x01, 0xC0]);
 
         Assert.IsFalse(HidLampArray.HasLampArray(keyboard));

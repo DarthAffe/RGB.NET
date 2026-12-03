@@ -51,7 +51,7 @@ public class HidDeviceDefinitionsLoaderTest
     public void TheDevicesAreRead()
     {
         HidDeviceDefinitions<TestData> definitions = Load("""
-                                                          // the devices of the vendor
+                                                          // The devices of the vendor
                                                           {
                                                             "vendorId": "0x1234",
                                                             "devices": [
@@ -135,12 +135,12 @@ public class HidDeviceDefinitionsLoaderTest
 
         Assert.IsInstanceOfType<JsonException>(exception.InnerException);
         Assert.AreEqual(2, exception.Error.Line);
-        Assert.IsTrue(exception.Error.Position is 15 or 16, exception.Error.ToString()); // depending on the error the reader points at or after the character
+        Assert.IsTrue(exception.Error.Position is 15 or 16, exception.Error.ToString()); // Depending on the error the reader points at or after the character
         Assert.IsFalse(exception.Error.Message.Contains("LineNumber"), exception.Error.Message);
     }
 
     [TestMethod]
-    // the file
+    // The file
     [DataRow("""{ "vendorId": 1, "devices": [] } x""", "x", "is invalid after a single JSON value")]
     [DataRow("""[]""", "", "The definitions have to be an object.")]
     [DataRow("""{ "vendorId": 1 }""", "", "The definitions have no 'devices'.")]
@@ -149,7 +149,7 @@ public class HidDeviceDefinitionsLoaderTest
     [DataRow("""{ "vendorId": 1, "devices": {} }""", "{}", "'devices' has to be an array.")]
     [DataRow("""{ "vendorId": 1, "devices": [ 1 ] }""", "1 ]", "A device has to be an object.")]
     [DataRow("""{ "vendorId": "0xZZ", "devices": [] }""", "\"0xZZ\"", "'vendorId' has to be an integer from 0 to 65535")]
-    // the devices
+    // The devices
     [DataRow("""{ "devices": [ { "productId": 1, """ + DEVICE + """ } ] }""", "{ \"productId\"", "The device has no 'vendorId' and the file does not have one for all devices.")]
     [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """} ] }""", "{ \"type\"", "The device has no 'productId'.")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "model": "Test" } ] }""", "{ \"productId\"", "The device has no 'type'.")]
@@ -170,7 +170,7 @@ public class HidDeviceDefinitionsLoaderTest
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "1", "model": "Test" } ] }""", "\"1\"", "'1' is not a device type.")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": 1, "model": "Test" } ] }""", "1, \"model\"", "'type' has to be a string.")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": " " } ] }""", "\" \"", "'model' cannot be empty.")]
-    // the properties of the provider
+    // The properties of the provider
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "endpoint": "Wired" } ] }""", "{ \"productId\"", "The device has no 'mapping'.")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1,""" + DEVICE + """, "colour": "red" } ] }""", "\"colour\"", "Unknown property 'colour'.")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1,""" + DEVICE + """, "extra": {} } ] }""", "{} }", "'extra' has to be a string or a number.")]

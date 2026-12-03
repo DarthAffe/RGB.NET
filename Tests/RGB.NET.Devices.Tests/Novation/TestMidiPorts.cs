@@ -74,7 +74,7 @@ internal sealed class TestMidiPort(string name, string interfacePath)
 
     public volatile bool IsPluggedIn = true;
 
-    // another application has opened the port
+    // Another application has opened the port
     public volatile bool IsUsed;
 
     public int OpenCount { get; private set; }

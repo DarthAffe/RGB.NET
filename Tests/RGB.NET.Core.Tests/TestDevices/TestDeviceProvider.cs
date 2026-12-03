@@ -29,7 +29,7 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
     private int _enumerateCount;
     public int EnumerateCount => Volatile.Read(ref _enumerateCount);
 
-    // not part of Calls, an enumeration of the watcher ended
+    // Not part of Calls, an enumeration of the watcher ended
     private int _enumerationsEnded;
     public int EnumerationsEnded => Volatile.Read(ref _enumerationsEnded);
 
@@ -41,7 +41,7 @@ internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILogg
     public Func<ValueTask> OnRelease { get; set; }
     public Func<ValueTask> OnResume { get; set; }
 
-    // not part of Calls, it runs on the loop thread whenever a write succeeded
+    // Not part of Calls, it runs on the loop thread whenever a write succeeded
     public Action<int> PassCompleted { get; set; }
     public UpdateResult PassResult { get; set; } = UpdateResult.Ok;
 

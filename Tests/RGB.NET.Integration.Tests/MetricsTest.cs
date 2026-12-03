@@ -22,7 +22,7 @@ public class MetricsTest
         ConcurrentQueue<DeviceConnectionChangedEventArgs> changes = RecordChanges(pipeline.Device(id));
         string device = id.ToString();
 
-        // three failures disconnect the device, the fresh snapshot rebinds it and the frame is sent again
+        // Three failures disconnect the device, the fresh snapshot rebinds it and the frame is sent again
         pipeline.Provider.FailNextWrites(id, 3);
         pipeline.Render(RED);
         await pipeline.AdvanceUntilAsync(() => (changes.Count == 2) && (listener.Tagged("rgbnet.device.writes", "device", device).Length == 4));

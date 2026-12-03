@@ -54,7 +54,7 @@ public class NoiseBenchmark
 
         _results = new Color[_areas.Length];
 
-        // both paths have to draw the same colors, or the comparison is meaningless
+        // Both paths have to draw the same colors, or the comparison is meaningless
         Span();
         for (int i = 0; i < _areas.Length; i++)
             if (_texture.Sample(_areas[i]) != _results[i])

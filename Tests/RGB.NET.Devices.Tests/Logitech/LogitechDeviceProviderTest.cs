@@ -55,7 +55,7 @@ public class LogitechDeviceProviderTest
         fixture.Devices.Add(receiver);
         await fixture.Surface.AddProviderAsync(fixture.Provider);
 
-        // another device was plugged in, the receiver isn't bothered
+        // Another device was plugged in, the receiver is not bothered
         fixture.Devices.Add(new TestHidDevice(LogitechDeviceDefinitions.VENDOR_ID, 0xC32B));
         await fixture.WaitUntilAsync(() => ConnectedModels(fixture).Contains("G910"), "the G910 is loaded");
         Assert.AreEqual(1, receiver.OpenCount);
@@ -63,7 +63,7 @@ public class LogitechDeviceProviderTest
         fixture.Devices.Remove(receiver);
         await fixture.WaitUntilAsync(() => !ConnectedModels(fixture).Contains("G Pro Wireless"), "the wireless device is disconnected");
 
-        // a device switched on while the receiver was unplugged is found once it's back
+        // A device switched on while the receiver was unplugged is found once it is back
         receiver.WirelessProductIds = [0x4079, 0x405F];
         fixture.Devices.Add(receiver);
         await fixture.WaitUntilAsync(() => ConnectedModels(fixture).SequenceEqual(["G Pro Wireless", "G213", "G910", "POWERPLAY"]), "the wireless devices are connected");
@@ -119,7 +119,7 @@ public class LogitechDeviceProviderTest
 
         Assert.IsNotNull(g203.LedSignature);
         Assert.AreNotEqual(g203.LedSignature, g502.LedSignature);
-        // one zone as well, but the second one
+        // One zone as well, but the second one
         Assert.AreNotEqual(g203.LedSignature, gProHero.LedSignature);
         Assert.AreEqual(g502.LedSignature, Descriptor(0xC08B).LedSignature);
     }
@@ -208,7 +208,7 @@ public class LogitechDeviceProviderTest
         Assert.AreEqual(100, _LogitechGSDK.ToPercentage(1));
         Assert.AreEqual(50, _LogitechGSDK.ToPercentage(Color.FromRgb(0x80, 0, 0).R));
 
-        // the queue rounds to percentages, so every step it hands over comes back exactly
+        // The queue rounds to percentages, every step it hands over comes back exactly
         foreach (int percentage in Enumerable.Range(0, _LogitechGSDK.COLOR_RESOLUTION + 1))
             Assert.AreEqual(percentage, _LogitechGSDK.ToPercentage(percentage / (float)_LogitechGSDK.COLOR_RESOLUTION));
     }

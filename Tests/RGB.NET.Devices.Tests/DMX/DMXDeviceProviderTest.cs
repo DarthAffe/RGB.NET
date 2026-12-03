@@ -45,7 +45,7 @@ public class DMXDeviceProviderTest
                SessionRetry = { Enabled = false }
            };
 
-    // the fake time is moved on while waiting, so polls and heartbeats happen
+    // The fake time is moved on while waiting to let polls and heartbeats happen
     private static async Task WaitUntilAsync(Func<bool> condition, FakeTimeProvider time, TimeSpan step)
     {
         DateTime end = DateTime.UtcNow + WAIT_TIMEOUT;
@@ -96,7 +96,7 @@ public class DMXDeviceProviderTest
         foreach (int universe in new[] { 0, 64000 })
             Assert.ThrowsExactly<ArgumentException>(() => new DMXDeviceProvider(new DMXDeviceProviderOptions { DeviceDefinitions = [Definition(receiver, 0, universe)] }), universe.ToString());
 
-        // devices of one universe can't share channels, devices of different universes can
+        // Devices of one universe cannot share channels, devices of different universes can
         Assert.ThrowsExactly<ArgumentException>(() => new DMXDeviceProvider(new DMXDeviceProviderOptions { DeviceDefinitions = [Definition(receiver, 0), Definition(receiver, 2)] }));
         using DMXDeviceProvider provider = new(new DMXDeviceProviderOptions { DeviceDefinitions = [Definition(receiver, 0), Definition(receiver, 3), Definition(receiver, 0, 2), Definition(receiver, 0, hostname: "dmx-node.local")] });
         Assert.AreEqual("DMX", provider.Name);
@@ -128,7 +128,7 @@ public class DMXDeviceProviderTest
 
         Assert.HasCount(638, packet);
 
-        // the header v3 sent, without CID, source name and universe
+        // The header v3 sent, without CID, source name and universe
         byte[] header = new byte[126];
         foreach ((int index, byte value) in new (int, byte)[] { (1, 0x10), (4, 0x41), (5, 0x53), (6, 0x43), (7, 0x2D), (8, 0x45), (9, 0x31), (10, 0x2E), (11, 0x31), (12, 0x37),
                                                                (16, 0x72), (17, 0x6E), (21, 0x04), (38, 0x72), (39, 0x58), (43, 0x02), (108, 0x64),
@@ -232,7 +232,7 @@ public class DMXDeviceProviderTest
         SetColor(surface, first, Rgb(1, 0, 0));
         await receiver.ReceiveAsync();
 
-        // the first update flushed the second universe as well, so it's told apart by its color
+        // The first update flushed the second universe as well, it is told apart by its color
         SetColor(surface, second, Rgb(0, 0, 1));
         byte[] packet = await receiver.ReceiveAsync(x => TestE131Receiver.Channel(x, 2) == 255);
 
@@ -294,7 +294,7 @@ public class DMXDeviceProviderTest
         for (int i = 0; i < 3; i++)
             await receiver.ReceiveAsync(TestE131Receiver.IsTerminated);
 
-        // suspended devices aren't sent
+        // Suspended devices are not sent
         SetColor(surface, device, Rgb(0, 1, 0));
         await Task.Delay(100);
         Assert.IsFalse(receiver.HasPacket);
@@ -318,7 +318,7 @@ public class DMXDeviceProviderTest
         IRGBDevice device = provider.Devices.Single();
         Assert.AreEqual($"DMX:address:localhost:{receiver.Port}:1:0", device.Id.ToString());
 
-        // localhost resolves to IPv4 as well, which the receivers listen on
+        // Localhost resolves to IPv4 as well, which the receivers listen on
         SetColor(surface, device, Rgb(0, 1, 0));
         CollectionAssert.AreEqual(new byte[] { 0, 255, 0 }, Channels(await receiver.ReceiveAsync(), 0, 3));
     }

@@ -43,7 +43,7 @@ public class FrameBenchmark
     {
         _surface = new RGBSurface();
 
-        // recording allocates on every write
+        // Recording allocates on every write
         DebugDeviceProvider provider = new(new DebugProviderOptions { RecordWrites = false });
         for (int i = 0; i < DeviceCount; i++)
             provider.SimulateArrive(LAYOUT, $"frame{i}");
@@ -53,7 +53,7 @@ public class FrameBenchmark
         _surface.AlignDevices();
         configure?.Invoke(_surface);
 
-        // the first frame sends everything, the benchmark measures the steady state
+        // The first frame sends everything, only the steady state is measured
         _surface.Update();
     }
 

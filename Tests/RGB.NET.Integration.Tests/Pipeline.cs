@@ -97,7 +97,7 @@ internal sealed class Pipeline : IAsyncDisposable
     {
         await Surface.DisposeAsync();
 
-        // only owned once it was started
+        // Only owned once it was started
         await Provider.DisposeAsync();
     }
 

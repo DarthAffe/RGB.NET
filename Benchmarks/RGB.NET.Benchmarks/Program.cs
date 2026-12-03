@@ -10,7 +10,7 @@ public static class Program
 {
     #region Constants
 
-    // fails the run if a benchmark allocates or doesn't run, every benchmark here is meant to allocate nothing
+    // Fails the run if a benchmark allocates or does not run, no benchmark here may allocate
     private const string ALLOCATION_GATE_ARG = "--allocation-gate";
 
     #endregion

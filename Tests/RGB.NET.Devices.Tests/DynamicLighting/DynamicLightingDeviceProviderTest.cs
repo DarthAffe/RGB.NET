@@ -119,7 +119,7 @@ public class DynamicLightingDeviceProviderTest
         SetColors(surface, provider.Devices.Single(), Rgb(1, 0, 0), Rgb(0, 1, 0), Rgb(0, 0, 1));
         await proxy.WaitForAsync(x => x == $"{{\"type\":\"colors\",\"device\":{handle},\"colors\":\"FF000000FF000000FF\"}}");
 
-        // only one lamp changes, all of them are sent
+        // Only one lamp changes, all of them are sent
         SetColors(surface, provider.Devices.Single(), Rgb(1, 0, 0), Rgb(1, 1, 1), Rgb(0, 0, 1));
         await proxy.WaitForAsync(x => x == $"{{\"type\":\"colors\",\"device\":{handle},\"colors\":\"FF0000FFFFFF0000FF\"}}");
     }
@@ -201,7 +201,7 @@ public class DynamicLightingDeviceProviderTest
         Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
         Assert.AreEqual(CLIENT, proxy.GetOwner(handle));
 
-        // the colors are sent again, nothing changed
+        // The colors are sent again, nothing changed
         surface.Update();
         await WaitUntilAsync(() => proxy.GetColors(handle, seen).Contains("FF0000FF0000FF0000"));
     }
@@ -360,7 +360,7 @@ public class DynamicLightingDeviceProviderTest
             await surface.AddProviderAsync(provider);
             await proxy.WaitForAsync(x => IsRequest(x, "claim", handle));
 
-            // one frame only, nothing renders after it
+            // One frame only, nothing renders after it
             SetColors(surface, provider.Devices.Single(), Rgb(1, 0, 0), Rgb(1, 0, 0), Rgb(1, 0, 0));
             await Task.Delay(50);
             Assert.IsEmpty(proxy.GetColors(handle));
@@ -483,7 +483,7 @@ public class DynamicLightingDeviceProviderTest
         await using TestDynamicLightingProxy proxy = new();
         int handle = await proxy.PlugAsync(Keyboard());
 
-        // another app takes the device while the proxy answers the claim
+        // Another app takes the device while the proxy answers the claim
         bool isTaken = false;
         proxy.Answering = async type =>
         {
@@ -562,7 +562,7 @@ public class DynamicLightingDeviceProviderTest
         await WaitUntilAsync(() => logger.Count(14004) == 2);
         Assert.AreEqual(DeviceConnectionState.Connected, provider.Devices.Single().ConnectionState);
 
-        // shown again, so the warning doesn't come
+        // Shown again, the warning does not come
         await proxy.SetAvailableAsync(handle, false);
         await proxy.SetAvailableAsync(handle, true);
         await WaitUntilAsync(() => logger.Count(14004) == 4);

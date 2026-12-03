@@ -25,7 +25,7 @@ internal sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            // the structural events of the surface are raised on the UI thread
+            // The structural events of the surface are raised on the UI thread
             AvaloniaSynchronizationContext.InstallIfNeeded();
             RGBSurface surface = new(new SurfaceOptions { EventContext = SynchronizationContext.Current });
 

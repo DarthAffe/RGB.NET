@@ -37,7 +37,7 @@ public class NoiseTextureTest
             NoiseTexture texture = new(gradient, noise) { Octaves = octaves, Scale = new Scale(11, 3) };
             texture.Advance(Frame(1, 1.7));
 
-            // more than one chunk of 64
+            // More than one chunk of 64
             Rectangle[] areas = CreateGrid(22, 7);
             Color[] results = new Color[areas.Length];
             ((ITexture)texture).Sample(areas, results);
@@ -68,7 +68,7 @@ public class NoiseTextureTest
 
         texture.Sample(new Rectangle(0.25f, 0, 0.5f, 0.5f));
 
-        // the center (0.5, 0.25), the second octave at twice the frequency
+        // The center (0.5, 0.25), the second octave at twice the frequency
         Assert.AreEqual((2f, 0.5f), noise.Locations[0]);
         Assert.AreEqual((4f, 1f), noise.Locations[1]);
     }

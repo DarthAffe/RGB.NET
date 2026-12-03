@@ -36,7 +36,7 @@ internal sealed class CoolerMasterFixture : ProviderFixture
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanChangeLeds => true;
 
-    // the SDK has no session, the device shows its own effect again
+    // The SDK has no session, the device shows its own effect again
     public override bool IsReleased => !Sdk.IsControlled(KEYBOARD);
 
     #endregion
@@ -74,7 +74,7 @@ internal sealed class CoolerMasterFixture : ProviderFixture
         return Task.CompletedTask;
     }
 
-    // the same keyboard with the EU layout
+    // The same keyboard with the EU layout
     public override Task ChangeLedsAsync()
     {
         Sdk.Plug(KEYBOARD, CoolerMasterPhysicalKeyboardLayout.EU);

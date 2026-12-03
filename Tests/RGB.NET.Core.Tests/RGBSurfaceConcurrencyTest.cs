@@ -154,7 +154,7 @@ public class RGBSurfaceConcurrencyTest
                 else
                     device.ConfigureLeds(leds => leds.Remove(LedId.Custom1));
 
-                // a frame racing the reconfiguration must not use up its flush
+                // A frame racing the reconfiguration must not use up its flush
                 LedCollection leds = device.Leds;
                 Assert.IsTrue(SpinWait.SpinUntil(() => Volatile.Read(ref flushed[worker]) == leds, TIMEOUT));
             }

@@ -95,7 +95,7 @@ public class CorsairLegacyDeviceProviderTest
         CollectionAssert.AreEqual(new[] { 0, 12, 28 }, descriptors.Select(x => x.LedOffset).ToArray());
         CollectionAssert.AreEqual(new[] { 12, 16, 10 }, descriptors.Select(x => x.Leds.Length).ToArray());
 
-        // every device gets its own leds of the controller, numbered from 1
+        // Every device gets its own leds of the controller, numbered from 1
         Assert.AreEqual(CorsairLedId.CustomDeviceChannel1Led1 + 12, descriptors[1].LedMapping[LedId.Fan1]);
         Assert.AreEqual(CorsairLedId.CustomDeviceChannel1Led1 + 28, descriptors[2].LedMapping[LedId.LedStripe1]);
         Assert.IsTrue(descriptors.All(x => (x.SdkDeviceId == "{TEST-ID}") && (x.CorsairDeviceIndex == 3) && (x.CorsairDeviceType == CorsairDeviceType.CommanderPro)));
@@ -129,7 +129,7 @@ public class CorsairLegacyDeviceProviderTest
     [TestMethod]
     public void ChannelDevicesWithoutLedsAreSkipped()
     {
-        // the SDK reports more channel devices than LEDs
+        // The SDK reports more channel devices than LEDs
         CorsairSdkDevice controller = Device(CorsairDeviceType.LightningNodePro, "Lightning Node PRO", Leds(CorsairLedId.CustomDeviceChannel1Led1, 10),
                                              Channel((CorsairChannelDeviceType.Strip, 8), (CorsairChannelDeviceType.Strip, 8), (CorsairChannelDeviceType.Strip, 8)));
         controller = controller with { LedCount = 16 };
@@ -234,7 +234,7 @@ public class CorsairLegacyDeviceProviderTest
         Assert.AreEqual(fan8.LedSignature, fan8Again.LedSignature);
         Assert.AreNotEqual(fan8.LedSignature, fan12.LedSignature);
 
-        // the same LEDs, written with other SDK ids
+        // The same LEDs, written with other SDK ids
         CollectionAssert.AreEquivalent(fan8.LedMapping.LedIds.ToArray(), fan8OnChannel2.LedMapping.LedIds.ToArray());
         Assert.AreNotEqual(fan8.LedSignature, fan8OnChannel2.LedSignature);
     }
@@ -318,7 +318,7 @@ public class CorsairLegacyDeviceProviderTest
 
                 Assert.AreEqual(new CorsairLedPosition(CorsairLedId.CustomDeviceChannel1Led1, new Rectangle(1.5f, 2.5f, 3, 4)), device.Leds[0]);
 
-                // the SDK reports some sizes as 0
+                // The SDK reports some sizes as 0
                 Assert.AreEqual(new CorsairLedPosition(CorsairLedId.CustomDeviceChannel1Led2, new Rectangle(20, 30, 10, 10)), device.Leds[1]);
 
                 Assert.IsEmpty(CorsairSdkDevice.From(7, &info, null)!.Leds);
@@ -438,7 +438,7 @@ public class CorsairLegacyDeviceProviderTest
         await fixture.Surface.AddProviderAsync(fixture.Provider);
         IRGBDevice device = fixture.Provider.Devices.Single();
 
-        // the colors of the failed flush are lost in the SDK, so the device has to write them again
+        // The colors of the failed flush are lost in the SDK, the device has to write them again
         fixture.Sdk.FailFlushes(1, CorsairError.NoControl);
         device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
         fixture.Surface.Update();

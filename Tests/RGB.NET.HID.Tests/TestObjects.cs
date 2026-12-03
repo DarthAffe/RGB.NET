@@ -22,7 +22,7 @@ internal sealed class TestHidDevice(int vendorId, int productId, string path, st
 
     public int OpenCount => Volatile.Read(ref _openCount);
 
-    // the next opens throw like an interface another program holds for a moment
+    // The next opens throw like an interface another program holds for a moment
     public int FailingOpens { set => Volatile.Write(ref _failingOpens, value); }
 
     public override string DevicePath => path;
@@ -162,7 +162,7 @@ internal sealed class CountingTimeProvider : FakeTimeProvider
 
     public override ITimer CreateTimer(TimerCallback callback, object state, TimeSpan dueTime, TimeSpan period)
     {
-        // counted after it's registered, otherwise an advance can happen before the timer exists
+        // Counted after it is registered, otherwise an advance can happen before the timer exists
         ITimer timer = base.CreateTimer(callback, state, dueTime, period);
         Interlocked.Increment(ref _timers);
         return timer;

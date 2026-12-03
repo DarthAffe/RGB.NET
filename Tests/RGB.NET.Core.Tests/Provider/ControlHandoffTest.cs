@@ -37,7 +37,7 @@ public class ControlHandoffTest
         Assert.AreEqual(DeviceConnectionState.Disconnected, b.ConnectionState);
         CollectionAssert.AreEqual(new[] { "Suspended ControlReleased", "release" }, provider.Calls.TakeLast(2).ToArray());
 
-        // nothing is written while the control is released
+        // Nothing is written while the control is released
         a.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         a.Commit(false);
         await Task.Delay(50);

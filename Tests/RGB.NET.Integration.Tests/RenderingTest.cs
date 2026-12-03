@@ -19,7 +19,7 @@ public class RenderingTest
 
     #region Helper
 
-    // only the group draws
+    // Only the group draws
     private static async Task<(DeviceId Id, SurfaceLedGroup Group)> StartAsync(Pipeline pipeline, IBrush brush)
     {
         pipeline.Surface.RemoveRenderer(pipeline.Renderer);

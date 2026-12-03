@@ -64,7 +64,7 @@ public class RazerDeviceDetectionTest
     [DataRow(LampArrayKind.Speaker, RGBDeviceType.Speaker, RazerEndpointType.ChromaLink)]
     public void TheLampArrayKindGivesTheEndpoint(LampArrayKind kind, RGBDeviceType deviceType, RazerEndpointType endpoint)
     {
-        // the product id says mouse, the LampArray wins
+        // The product id says mouse, the LampArray wins
         HidDeviceDefinition<RazerDeviceData> definition = RazerDeviceDetection.FromLampArray(Unknown(0x00FF), LampArray(kind));
 
         Assert.IsNotNull(definition);

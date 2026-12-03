@@ -18,7 +18,7 @@ public class ProviderDependencyTest
     private const string CORE = "RGB.NET.Core";
     private const string PROVIDER_PREFIX = "RGB.NET.Devices.";
 
-    // providers can use any vendor library, but of RGB.NET only these
+    // Providers can use any vendor library, but of RGB.NET only these
     private static readonly string[] PROVIDER_REFERENCES = [CORE, "RGB.NET.HID"];
 
     private static readonly string FRAMEWORK_DIRECTORY = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
@@ -32,7 +32,7 @@ public class ProviderDependencyTest
     private static IEnumerable<string> GetReferences(string assemblyName)
         => Assembly.Load(assemblyName).GetReferencedAssemblies().Where(x => !IsFramework(x)).Select(x => x.Name!);
 
-    // every provider the test project references, without the test assemblies
+    // Every provider the test project references, without the test assemblies
     private static IEnumerable<string> GetProviders()
         => Directory.GetFiles(AppContext.BaseDirectory, $"{PROVIDER_PREFIX}*.dll")
                     .Select(Path.GetFileNameWithoutExtension)

@@ -60,7 +60,7 @@ public class HidDeviceWatcherTest
 
     private async Task WaitForTimersAsync(int count) => await TestTime.WaitUntilAsync(() => _time.Timers >= count);
 
-    // the watcher describes on its own thread, the counts are read after the snapshot it's part of
+    // The watcher describes on its own thread, the counts are read after the snapshot it is part of
     private static Func<HidDevice, HidDeviceDefinition<int>, IEnumerable<TestDescriptor>> CountDescribes(Dictionary<string, int> describes)
         => (device, definition) =>
         {

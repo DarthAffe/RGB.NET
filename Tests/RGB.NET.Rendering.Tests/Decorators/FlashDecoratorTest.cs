@@ -9,7 +9,7 @@ public class FlashDecoratorTest
 {
     private static readonly Color RED = new(1f, 1, 0, 0);
 
-    // every phase is 0.25s and the frames are 0.125s, so all values are exact
+    // Every phase is 0.25s and the frames are 0.125s, all values are exact
     private static FlashDecorator CreateDecorator() => new()
     {
         Attack = 0.25f,
@@ -54,7 +54,7 @@ public class FlashDecoratorTest
         brush.Advance(Frame(1, 0.875));
         Assert.AreEqual(0.25f, RenderAlpha(brush));
 
-        // past the end of the cycle into the attack of the next one
+        // Past the end of the cycle into the attack of the next one
         brush.Advance(Frame(2, 0.5));
         Assert.AreEqual(0.5f, RenderAlpha(brush));
     }
@@ -104,7 +104,7 @@ public class FlashDecoratorTest
         decorator.Repetitions = 2;
         brush.AddDecorator(decorator);
 
-        // a cycle is 1.25s
+        // A cycle is 1.25s
         brush.Advance(Frame(1, 2.375));
         Assert.HasCount(1, brush.Decorators);
 

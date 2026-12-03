@@ -91,7 +91,7 @@ public class DeviceLayoutSaveTest
         LayoutAssert.AreEqual(layout, loaded, compareDescriptive: false);
         Assert.IsNull(loaded.Leds[3].ShapeData);
 
-        // a loaded layout is saved the same way again
+        // A loaded layout is saved the same way again
         Assert.AreEqual(SaveToString(loaded), SaveToString(RoundTrip(loaded)));
     }
 
@@ -117,7 +117,7 @@ public class DeviceLayoutSaveTest
         DeviceLayout layout = CreateRandomLayout(-1000, 0);
         DeviceLayout loaded = RoundTrip(layout);
 
-        // written relative to the previous LED, so they can be off by one float step
+        // Written relative to the previous LED, they can be off by one float step
         for (int i = 0; i < layout.Leds.Length; i++)
         {
             Assert.AreEqual(layout.Leds[i].X, loaded.Leds[i].X, 1e-4f);
@@ -230,7 +230,7 @@ public class DeviceLayoutSaveTest
 
         DeviceLayout loaded = RoundTrip(layout);
 
-        // a negative number would be read as relative, so it's written as a gap to the previous LED
+        // A negative number would be read as relative, it is written as a gap to the previous LED
         Assert.AreEqual("+-17.5", loaded.Leds[1].DescriptiveX);
         Assert.AreEqual("+-6", loaded.Leds[1].DescriptiveY);
         Assert.AreEqual((-2.5f, -1f), (loaded.Leds[1].X, loaded.Leds[1].Y));
@@ -246,7 +246,7 @@ public class DeviceLayoutSaveTest
         string path = Path.Combine(Path.GetTempPath(), $"RGB.NET.Layout.Tests.{Guid.NewGuid():N}.xml");
         try
         {
-            // an existing longer file is replaced completely
+            // An existing longer file is replaced completely
             File.WriteAllText(path, new string('x', 100_000));
 
             DeviceLayout layout = DeviceLayoutSerializer.Load(LayoutPath("Keyboard.xml"));

@@ -62,7 +62,7 @@ public class RGBSurfaceProviderTest
         Assert.IsInstanceOfType<InvalidOperationException>(exception);
         Assert.HasCount(1, surface.Devices);
 
-        // outside of the handler it still works and disposes the provider
+        // Outside of the handler it still works and disposes the provider
         surface.Dispose();
         Assert.AreEqual(ProviderState.Stopped, provider.State);
     }
@@ -93,7 +93,7 @@ public class RGBSurfaceProviderTest
         provider.ChannelWatcher.Arrive(new TestDescriptor("b"));
         await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => surface.Devices.Length == 2);
 
-        // disconnected devices stay attached, removed ones are detached
+        // Disconnected devices stay attached, removed ones are detached
         provider.ChannelWatcher.Depart(a.Id);
         await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => a.ConnectionState == DeviceConnectionState.Disconnected);
         Assert.HasCount(2, surface.Devices);

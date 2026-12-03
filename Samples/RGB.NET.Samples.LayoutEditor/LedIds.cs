@@ -28,7 +28,7 @@ internal static class LedIds
 
     #region Methods
 
-    // the same lookup the layout uses: the name ignoring the case, never a number
+    // The same lookup the layout uses: the name ignoring the case, never a number
     public static bool TryGet(string name, out LedId id) => BY_NAME.TryGetValue(name.Trim(), out id);
 
     /// <summary>

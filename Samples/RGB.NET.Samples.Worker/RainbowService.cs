@@ -24,7 +24,7 @@ internal sealed partial class RainbowService(RGBSurface surface, ILogger<Rainbow
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        // the providers are started already, devices found later are reported through DevicesChanged
+        // The providers are started already, devices found later are reported through DevicesChanged
         foreach (IRGBDevice device in surface.Devices)
             LogDeviceAdded(device.DeviceInfo.DeviceName, device.DeviceInfo.DeviceType, device.Leds.Count);
 

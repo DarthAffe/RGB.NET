@@ -27,7 +27,7 @@ public class FirmwareProtocolTest
 
     private static readonly Lazy<Dictionary<string, byte[]>> _vectors = new(LoadVectors);
 
-    // the bytes the C tests check as well, a copy, so a test can change it
+    // The bytes the C tests check as well, a copy to let a test change it
     private static byte[] Vector(string name) => [.. _vectors.Value[name]];
 
     private static Dictionary<string, byte[]> LoadVectors()
@@ -77,7 +77,7 @@ public class FirmwareProtocolTest
                 continue;
             }
 
-            // the sizes computed from others are only needed by the host if it has them
+            // The sizes computed from others are only needed by the host if it has them
             bool isNumber = Regex.IsMatch(value, @"^(0x[0-9A-F]+|\d+)$");
             if (!isNumber && !values.ContainsKey(name)) continue;
 
@@ -122,13 +122,13 @@ public class FirmwareProtocolTest
     [TestMethod]
     public void TheVersionRequestIsTheOnlyCommandV1FirmwareSees()
     {
-        // the count, show and prompt of the sketch and the set of its channels, the configuration and id of the PicoPi firmware
+        // The count, show and prompt of the sketch and the set of its channels, the configuration and id of the PicoPi firmware
         HashSet<byte> v1Commands = [0x01, 0x02, 0x0A, 0x0B, 0x0E, 0x0F, .. Enumerable.Range(1, 15).SelectMany(c => new[] { 0x01, 0x02, 0x0A, 0x0B }.Select(x => (byte)((c << 4) | x)))];
 
         byte[] request = Vector("VERSION_REQUEST");
         Assert.AreEqual(FirmwareProtocol.TYPE_VERSION, request.Single(v1Commands.Contains));
 
-        // over HID, the count in front of it is the version command
+        // Over HID, the count in front of it is the version command
         using TestHidStream stream = new();
         using HidFirmwareTransport transport = new(stream, REPORT_LENGTH, REPORT_LENGTH);
         transport.Write(request);
@@ -171,7 +171,7 @@ public class FirmwareProtocolTest
         tooManyChannels[21] = FirmwareProtocol.MAX_CHANNELS + 1;
         Assert.ThrowsExactly<InvalidDataException>(() => FirmwareProtocol.ParseIdentity(tooManyChannels));
 
-        // magic, protocol and firmware version, then the length of the id
+        // Magic, protocol and firmware version, then the length of the id
         byte[] withoutId = [.. data[..10], 0, .. data[19..]];
         Assert.IsNull(FirmwareProtocol.ParseIdentity(withoutId).Id);
     }
@@ -212,7 +212,7 @@ public class FirmwareProtocolTest
     {
         using TestHidStream stream = new();
 
-        // only the counted bytes are read
+        // Only the counted bytes are read
         byte[] report = Report(Vector("VERSION_RESPONSE"));
         report[2 + Vector("VERSION_RESPONSE").Length] = FirmwareProtocol.SYNC;
         stream.Reads.Enqueue(report);
@@ -243,7 +243,7 @@ public class FirmwareProtocolTest
     {
         byte[] answer = Vector("VERSION_RESPONSE");
 
-        // a SYNC that starts no frame, then the answer split over two reads
+        // A SYNC that starts no frame, then the answer split over two reads
         TestTransport transport = Transport([0x00, FirmwareProtocol.SYNC, 0x12], answer[..3], answer[3..]);
         using FirmwareClient client = new(transport, TIMEOUT);
 
@@ -285,7 +285,7 @@ public class FirmwareProtocolTest
         Assert.AreEqual(FirmwareProtocol.STATUS_OUT_OF_RANGE, exception.Status);
         CollectionAssert.AreEqual(Vector("SHOW_REQUEST"), transport.Written[1]);
 
-        // the answer of SHOW was taken with it
+        // The answer of SHOW was taken with it
         transport.Reads.Enqueue(Vector("SHOW_RESPONSE"));
         client.PostShow();
         client.WaitForAnswers();
@@ -309,7 +309,7 @@ public class FirmwareProtocolTest
         TestTransport transport = Transport();
         using FirmwareClient client = new(transport, TIMEOUT);
 
-        // like a GPS or a printer on a serial port, with a SYNC now and then
+        // Like a GPS or a printer on a serial port, with a SYNC now and then
         transport.Endless = () => [0x24, 0x47, FirmwareProtocol.SYNC, 0x50, 0x0D, 0x0A];
 
         Assert.ThrowsExactly<TimeoutException>(() => client.GetProtocolVersion());

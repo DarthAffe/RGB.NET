@@ -91,7 +91,7 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
         {
             while (true)
             {
-                // owned by the user like the pipe of the proxy, elevated the default owner would be the administrators
+                // Owned by the user like the pipe of the proxy, elevated the default owner would be the administrators
                 NamedPipeServerStream pipe = NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.InOut, NamedPipeServerStream.MaxAllowedServerInstances, PipeTransmissionMode.Byte,
                                                                              PipeOptions.Asynchronous, 0, 0, CreateSecurity());
                 try
@@ -437,7 +437,7 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
         {
             byte[] line = Encoding.UTF8.GetBytes(message.ToJsonString() + "\n");
 
-            // the replies and the events don't mix
+            // The replies and the events do not mix
             await _writeLock.WaitAsync();
             try
             {
@@ -458,7 +458,7 @@ internal sealed class TestDynamicLightingProxy : IAsyncDisposable
 
         public TestLamp[] Lamps => Definition.Lamps;
 
-        // a session or the name of another app
+        // A session or the name of another app
         public object Owner { get; set; }
 
         public bool IsAvailable { get; set; } = true;

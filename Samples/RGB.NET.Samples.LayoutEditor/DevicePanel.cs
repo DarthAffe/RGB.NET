@@ -102,7 +102,7 @@ internal sealed class DevicePanel : UserControl
         TextBox text = new();
         text.TextChanged += (_, _) =>
         {
-            // TextChanged is raised after the refresh as well, so only real changes count
+            // TextChanged is raised after the refresh as well, only real changes count
             string? value = string.IsNullOrEmpty(text.Text) ? null : text.Text;
             if (value != get())
                 Edit(() => set(value));
@@ -134,7 +134,7 @@ internal sealed class DevicePanel : UserControl
             _vendor.Text = _document.Vendor;
             _model.Text = _document.Model;
 
-            // combined types aren't in the list, but are kept
+            // Combined types are not in the list, but are kept
             _type.ItemsSource = TYPES.Contains(_document.Type) ? TYPES : [.. TYPES, _document.Type];
             _type.SelectedItem = _document.Type;
             _shape.SelectedItem = _document.Shape;

@@ -26,7 +26,7 @@ public class EventContextTest
         DeviceId id = pipeline.Provider.SimulateArrive(Layouts.Keyboard(), "keyboard");
         await pipeline.AdvanceUntilAsync(() => context.Count == 2);
 
-        // attached on the reconciler thread, raised once the context runs them
+        // Attached on the reconciler thread, raised once the context runs them
         Assert.IsNotNull(pipeline.Device(id));
         Assert.IsEmpty(events);
 
@@ -53,7 +53,7 @@ public class EventContextTest
     [TestMethod]
     public async Task ThrowingHandlersDontStopTheReconciler()
     {
-        // without a context the handlers run on the reconciler thread
+        // Without a context the handlers run on the reconciler thread
         await using Pipeline pipeline = new();
         await pipeline.StartAsync();
         pipeline.Surface.DevicesChanged += (_, _) => throw new InvalidOperationException("Handler failed.");
@@ -67,7 +67,7 @@ public class EventContextTest
         DeviceId b = pipeline.Provider.SimulateArrive(Layouts.Keyboard(), "b");
         await pipeline.AdvanceUntilAsync(() => (pipeline.Device(b) != null) && (pipeline.Device(a).ConnectionState == DeviceConnectionState.Disconnected));
 
-        // two surface and two provider DevicesChanged, one ConnectionChanged
+        // Two surface and two provider DevicesChanged, one ConnectionChanged
         await TestTime.WaitUntilAsync(() => (pipeline.Logger.Count(1003) == 2) && (pipeline.Logger.Count(2040) == 3));
         Assert.HasCount(2, pipeline.Surface.Devices);
     }
@@ -80,7 +80,7 @@ public class EventContextTest
         await pipeline.StartAsync();
         pipeline.Surface.DevicesChanged += (_, _) => throw new InvalidOperationException("Handler failed.");
 
-        // only subscribed events are posted
+        // Only subscribed events are posted
         pipeline.Provider.SimulateArrive(Layouts.Keyboard(), "a");
         await pipeline.AdvanceUntilAsync(() => context.Count == 1);
         context.RunPending();

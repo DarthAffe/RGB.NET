@@ -101,7 +101,7 @@ public class ColorSpaceBenchmark
         }
     }
 
-    // a round trip through HSV, like all HSV manipulations
+    // Round trip through HSV, as every HSV manipulation does
     [Benchmark]
     public void WithHue()
     {

@@ -37,7 +37,7 @@ internal sealed class WootingFixture : ProviderFixture
 
     public override IRGBDeviceProvider Provider => _provider;
 
-    // closing the SDK gives the keyboards their own colors back
+    // Closing the SDK gives the keyboards their own colors back
     public override bool IsReleased => !Sdk.IsOpen && Sdk.IsReset(DEVICE_ID);
 
     #endregion
@@ -67,7 +67,7 @@ internal sealed class WootingFixture : ProviderFixture
     {
         IRGBDevice device = Provider.Devices.Single();
 
-        // the SDK still has the keyboard open, so the change of the USB-devices doesn't show it
+        // The SDK still has the keyboard open, the change of the USB-devices does not show it
         Sdk.Unplug(DEVICE_ID);
         _devices.RaiseChanged();
         await WriteUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, "the device is disconnected");

@@ -90,7 +90,7 @@ internal sealed class TestWootingService : IAsyncDisposable
         byte[] frame = body.ToArray();
         ReadOnlySpan<byte> message = frame.AsSpan(5, (int)BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(1)));
 
-        // the path is /package.Service/Method
+        // The path is /package.Service/Method
         string method = context.Request.Path.Value![(context.Request.Path.Value!.LastIndexOf('/') + 1)..];
         IMessage request = method switch
         {

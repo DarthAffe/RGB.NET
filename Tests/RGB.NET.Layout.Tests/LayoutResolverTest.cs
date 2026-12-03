@@ -88,7 +88,7 @@ public class LayoutResolverTest
         Assert.IsNull(new FileSystemLayoutResolver(_root).Resolve(CreateDevice(model: "")));
         Assert.IsNull(new FileSystemLayoutResolver(_root).Resolve(CreateDevice(model: " ")));
 
-        // values that aren't used by the pattern can be empty
+        // Values that are not used by the pattern can be empty
         Assert.AreEqual("Found", new FileSystemLayoutResolver(_root, "{Manufacturer}.xml").Resolve(CreateDevice(model: ""))?.Name);
     }
 
@@ -100,7 +100,7 @@ public class LayoutResolverTest
 
         Assert.IsNull(resolver.Resolve(device));
 
-        // missing files aren't cached
+        // Missing files are not cached
         WriteLayout(Path.Combine("Test", "Keyboard", "Test.xml"), "Found");
         Assert.AreEqual("Found", resolver.Resolve(device)?.Name);
     }
@@ -135,7 +135,7 @@ public class LayoutResolverTest
         Assert.IsNull(resolver.Resolve(device));
         Assert.IsNull(resolver.Resolve(device));
 
-        // logged once per change of the file
+        // Logged once per change of the file
         Assert.AreEqual(1, logger.Count(4000));
         Assert.IsTrue(logger.Entries.TryPeek(out (int EventId, LogLevel Level, string Message) entry));
         Assert.AreEqual(LogLevel.Warning, entry.Level);
@@ -174,7 +174,7 @@ public class LayoutResolverTest
         Assert.AreSame(first, resolver.Resolve(device));
         Assert.IsNull(resolver.Resolve(CreateDevice(hardwareKey: "2")));
 
-        // a new device with the same id gets the same layout
+        // A new device with the same id gets the same layout
         Assert.AreSame(first, resolver.Resolve(CreateDevice(hardwareKey: "1")));
 
         resolver.Set(device.Id, second);
@@ -215,7 +215,7 @@ public class LayoutResolverTest
         defaults.Set(device.Id, defaultLayout);
         Assert.AreSame(defaultLayout, resolver.Resolve(device));
 
-        // the first resolver with a layout wins
+        // The first resolver with a layout wins
         user.Set(device.Id, userLayout);
         Assert.AreSame(userLayout, resolver.Resolve(device));
     }

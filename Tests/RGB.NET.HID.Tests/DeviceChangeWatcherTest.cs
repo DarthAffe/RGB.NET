@@ -46,7 +46,7 @@ public class DeviceChangeWatcherTest
     private DeviceChangeWatcher<TestDescriptor> CreateWatcher(TimeSpan? fallbackInterval = null, Func<CancellationToken, ValueTask<ImmutableArray<TestDescriptor>>> enumerate = null)
         => new(enumerate ?? EnumerateAsync, fallbackInterval ?? Timeout.InfiniteTimeSpan, DEBOUNCE, _time);
 
-    // the watcher enumerates on its own thread, the present devices are set before it's signaled
+    // The watcher enumerates on its own thread, the present devices are set before it is signaled
     private ValueTask<ImmutableArray<TestDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
         Interlocked.Increment(ref _enumerations);

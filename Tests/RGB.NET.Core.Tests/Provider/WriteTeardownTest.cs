@@ -19,7 +19,7 @@ public class WriteTeardownTest
 
     private static readonly Core.Color RED = new(1f, 1, 0, 0);
 
-    // long enough for a teardown that doesn't wait to get through
+    // Long enough for a teardown that does not wait to get through
     private static readonly TimeSpan GRACE = TimeSpan.FromMilliseconds(50);
 
     #endregion
@@ -38,7 +38,7 @@ public class WriteTeardownTest
         return provider;
     }
 
-    // the write of the device blocks until the gate is set
+    // The write of the device blocks until the gate is set
     private static void BlockWrites(TestDeviceProvider provider, TestDevice device, ManualResetEventSlim entered, ManualResetEventSlim gate)
         => device.TestQueue.DuringUpdate = () =>
         {
@@ -116,7 +116,7 @@ public class WriteTeardownTest
         TestDevice a = (TestDevice)provider.Devices[0];
         TestDevice b = (TestDevice)provider.Devices[1];
 
-        // both are on the default loop, a is written first in the pass and loses the session, b is still written after it
+        // Both are on the default loop, a is written first in the pass and loses the session, b is still written after it
         a.TestQueue.Result = UpdateResult.SessionLost;
         BlockWrites(provider, b, entered, gate);
 
@@ -156,7 +156,7 @@ public class WriteTeardownTest
         await Task.Delay(GRACE);
         Assert.DoesNotContain("disconnect", provider.Calls);
 
-        // the write is done, the completion of its pass still uses the SDK
+        // The write is done, the completion of its pass still uses the SDK
         gate.Set();
         Assert.IsTrue(completing.Wait(TestTime.TIMEOUT));
         await Task.Delay(GRACE);

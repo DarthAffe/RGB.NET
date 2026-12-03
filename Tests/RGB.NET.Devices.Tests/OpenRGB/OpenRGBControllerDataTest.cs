@@ -53,7 +53,7 @@ public class OpenRGBControllerDataTest
         CollectionAssert.AreEqual(new[] { 0u, 1u, uint.MaxValue, 2u }, data.Zones[0].Matrix!.Indices.ToArray());
         Assert.IsNull(data.Zones[1].Matrix);
 
-        // segments came with version 4
+        // Segments came with version 4
         Assert.HasCount(version >= 4 ? 2 : 0, data.Zones[2].Segments);
         if (version >= 4)
             Assert.AreEqual(new OpenRGBSegmentData("Right", 1, 2, 2), data.Zones[2].Segments[1]);
@@ -91,7 +91,7 @@ public class OpenRGBControllerDataTest
         controller = controller with { Zones = [new TestZone("Keys", 3, [0, 1, 2], 1)] };
         byte[] data = controller.Serialize(4);
 
-        // the height of the matrix follows the type, LED counts and matrix length of the first zone
+        // The height of the matrix follows the type, LED counts and matrix length of the first zone
         int heightOffset = data.AsSpan().IndexOf("Keys\0"u8) + 5 + 16 + 2;
         BinaryPrimitives.WriteUInt32LittleEndian(data.AsSpan(heightOffset), 0x10000);
 

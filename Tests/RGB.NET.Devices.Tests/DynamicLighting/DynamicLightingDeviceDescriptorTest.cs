@@ -53,14 +53,14 @@ public class DynamicLightingDeviceDescriptorTest
     {
         DynamicLightingDeviceDescriptor descriptor = Describe(Device("keyboard",
                                                                      Lamp(10, 10, 0x04), // A
-                                                                     Lamp(20, 10, 0x04), // a second lamp under A
-                                                                     Lamp(30, 10),       // no key
+                                                                     Lamp(20, 10, 0x04), // A second lamp under A
+                                                                     Lamp(30, 10),       // No key
                                                                      Lamp(40, 10, 0x1D), // Z, wherever the layout puts it
-                                                                     Lamp(50, 10, 0x64), // the ISO key
+                                                                     Lamp(50, 10, 0x64), // The ISO key
                                                                      Lamp(60, 10, 0x1E), // 1
                                                                      Lamp(70, 10, 0x45), // F12
-                                                                     Lamp(80, 10, 0, 0xAD), // mute, only known by its virtual key
-                                                                     Lamp(90, 10, 0x3B0))); // no key RGB.NET knows
+                                                                     Lamp(80, 10, 0, 0xAD), // Mute, only known by its virtual key
+                                                                     Lamp(90, 10, 0x3B0))); // No key RGB.NET knows
 
         CollectionAssert.AreEqual(new[]
                                   {
@@ -133,7 +133,7 @@ public class DynamicLightingDeviceDescriptorTest
         CollectionAssert.AreEqual(new[] { new Point(5, 15), new Point(25, 35) }, inside.Leds.Select(x => x.Location).ToArray());
         Assert.AreEqual(new Size(10), inside.Leds[0].Size);
 
-        // a lamp at the edge would put its LED outside, so all move
+        // A lamp at the edge would put its LED outside, all move
         DynamicLightingDeviceDescriptor atTheEdge = Describe(Device("chassis", Lamp(0, 2), Lamp(20, 30)));
         CollectionAssert.AreEqual(new[] { new Point(0, 0), new Point(20, 28) }, atTheEdge.Leds.Select(x => x.Location).ToArray());
     }

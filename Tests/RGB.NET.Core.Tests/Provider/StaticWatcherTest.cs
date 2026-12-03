@@ -62,7 +62,7 @@ public class StaticWatcherTest
         Assert.AreEqual(a.Id, (await reader.NextAsync<DeviceEvent<TestDescriptor>.Departed>()).Id);
         Assert.AreSame(b, (await reader.NextAsync<DeviceEvent<TestDescriptor>.Arrived>()).Descriptor);
 
-        // unchanged results aren't reported
+        // Unchanged results are not reported
         int calls = probe.Calls;
         await reader.AdvanceUntilAsync(time, INTERVAL, () => probe.Calls >= (calls + 4));
 

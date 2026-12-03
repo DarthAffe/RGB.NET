@@ -17,7 +17,7 @@ public class WS281XDeviceProviderTest
 
     private const string PORT = "COM3";
 
-    // a device that doesn't answer costs this in real time
+    // A device that does not answer costs this in real time
     private static readonly TimeSpan CONNECT_TIMEOUT = TimeSpan.FromMilliseconds(500);
     private static readonly TimeSpan REQUEST_TIMEOUT = TimeSpan.FromMilliseconds(500);
 
@@ -51,7 +51,7 @@ public class WS281XDeviceProviderTest
         return ports;
     }
 
-    // the fake time is moved on while waiting, so heartbeats, debounces and fallback polls happen
+    // The fake time is moved on while waiting to let heartbeats, debounces and fallback polls happen
     private static async Task WaitUntilAsync(Func<bool> condition, FakeTimeProvider time, TimeSpan step)
     {
         DateTime end = DateTime.UtcNow + WAIT_TIMEOUT;
@@ -98,11 +98,11 @@ public class WS281XDeviceProviderTest
         AssertInvalidDefinitions(new ArduinoWS281XDeviceDefinition(PORT, 0));
         AssertInvalidDefinitions(new ArduinoWS281XDeviceDefinition(PORT), new ArduinoWS281XDeviceDefinition(PORT, 9600));
 
-        // ports are only case-insensitive on Windows
+        // Ports are only case-insensitive on Windows
         if (OperatingSystem.IsWindows())
             AssertInvalidDefinitions(new ArduinoWS281XDeviceDefinition("COM3"), new ArduinoWS281XDeviceDefinition("com3"));
 
-        // the rate of the sketch
+        // The rate of the sketch
         Assert.AreEqual(500000, new ArduinoWS281XDeviceDefinition(PORT).BaudRate);
 
         using WS281XDeviceProvider provider = new(new WS281XDeviceProviderOptions
@@ -163,7 +163,7 @@ public class WS281XDeviceProviderTest
         using TestArduino arduino = new(3) { WritesMissedWhileBooting = 2 };
         WS281XDeviceProviderOptions options = Options(new FakeTimeProvider(), new ArduinoWS281XDeviceDefinition(PORT));
 
-        // every missed request is asked again after a quarter of a second
+        // Every missed request is asked again after a quarter of a second
         options.ConnectTimeout = TimeSpan.FromSeconds(2);
         await using WS281XDeviceProvider provider = Provider(options, Ports(arduino));
 
@@ -190,7 +190,7 @@ public class WS281XDeviceProviderTest
 
         await WaitUntilAsync(() => LastShowIs(arduino, [255, 0, 0, 0, 255, 0, 0, 0, 255], [255, 255, 255, 255, 0, 255]), time, TimeSpan.Zero);
 
-        // both channels in one show, and nothing sent while it showed
+        // Both channels in one show, and nothing sent while it showed
         Assert.IsTrue(arduino.Shows.Any(x => x[0].Any(c => c != 0) && x[1].Any(c => c != 0)));
         Assert.AreEqual(0, arduino.WritesWhileShowing);
     }
@@ -211,7 +211,7 @@ public class WS281XDeviceProviderTest
 
         await WaitUntilAsync(() => LastShowIs(arduino, [0, 255, 0, 0, 255, 0]), time, HEARTBEAT_INTERVAL);
 
-        // the broken one was shown with the wrong color first
+        // The broken one was shown with the wrong color first
         Assert.IsFalse(arduino.BreaksNextSet);
         Assert.IsGreaterThanOrEqualTo(2, arduino.Shows.Length);
         Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
@@ -233,7 +233,7 @@ public class WS281XDeviceProviderTest
         SetColors(surface, device, Rgb(0, 0, 1));
         await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, time, HEARTBEAT_INTERVAL);
 
-        // the port stays, so it's opened again with the fallback poll
+        // The port stays and is opened again with the fallback poll
         arduino.IsHung = false;
         await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected, time, FALLBACK_INTERVAL);
 
@@ -272,7 +272,7 @@ public class WS281XDeviceProviderTest
         ProviderStartResult result = await provider.StartAsync();
         Assert.IsEmpty(result.Devices);
 
-        // opening the port restarts the Arduino, so it's left alone
+        // Opening the port restarts the Arduino, it is left alone
         time.Advance(FALLBACK_INTERVAL / 2);
         await Task.Delay(100);
         Assert.AreEqual(1, arduino.OpenCount);

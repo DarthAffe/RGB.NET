@@ -12,7 +12,7 @@ public class DeadlineWaiterTest
 
     private static readonly TimeSpan TIMEOUT = TimeSpan.FromSeconds(10);
 
-    // only used to check that a wait doesn't end, a broken wait ends far earlier
+    // Only used to check that a wait does not end, a broken wait ends far earlier
     private static readonly TimeSpan BLOCK_CHECK = TimeSpan.FromMilliseconds(100);
 
     #endregion
@@ -68,7 +68,7 @@ public class DeadlineWaiterTest
         waiter.Wake();
         waiter.Wait();
 
-        // without a reset in between, like the timer trigger
+        // Without a reset in between, like the timer trigger
         Task wait = Task.Run(waiter.Wait);
         Assert.IsFalse(wait.Wait(BLOCK_CHECK));
 
@@ -103,7 +103,7 @@ public class DeadlineWaiterTest
         waiter.Arm(Timeout.InfiniteTimeSpan);
         int work = 0;
 
-        // like the update loop: reset, take the work, wait if there was none
+        // Like the update loop: reset, take the work, wait if there was none
         Task consumer = Task.Run(() =>
         {
             int done = 0;

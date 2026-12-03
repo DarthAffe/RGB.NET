@@ -8,7 +8,7 @@ namespace RGB.NET.Rendering.Tests.Textures;
 [TestClass]
 public class GradientTextureTest
 {
-    // the color at an offset is (1, offset, 0, 0), so the sampled color tells the offset
+    // The color at an offset is (1, offset, 0, 0), the sampled color tells the offset
     private static LinearGradient CreateOffsetGradient() => new(new GradientStop(0, new Color(1f, 0, 0, 0)), new GradientStop(1, new Color(1f, 1, 0, 0)));
 
     private static float SampleOffset(ITexture texture, float x, float y) => texture.Sample(new Rectangle(x, y, 0, 0)).R;
@@ -62,7 +62,7 @@ public class GradientTextureTest
             new ConicalGradientTexture(new RainbowGradient(), new Point(0.4f, 0.5f), 1.0f)
         ];
 
-        // more than one chunk, spread over the texture
+        // More than one chunk, spread over the texture
         Rectangle[] areas = new Rectangle[150];
         for (int i = 0; i < areas.Length; i++)
             areas[i] = new Rectangle(((i * 37) % 150) / 150.0f, ((i * 11) % 150) / 150.0f, 0.01f, 0.02f);

@@ -116,7 +116,7 @@ public class RGBDeviceProviderTest
         Assert.AreEqual("Test Test", provider.NameOf(new TestDescriptor("a")));
         Assert.AreEqual("Test Test", provider.NameOf(new TestDescriptor("a")));
 
-        // the old name is free again
+        // The old name is free again
         Assert.AreEqual("Test Generic", provider.NameOf(new TestDescriptor("b") with { Model = "Generic" }));
     }
 
@@ -303,7 +303,7 @@ public class RGBDeviceProviderTest
         await TestTime.WaitUntilAsync(() => provider.State == ProviderState.Lost);
         ProviderStartResult result = await provider.StartAsync();
 
-        // the old session was stopped, so its device is gone and a new one is created
+        // The old session was stopped, its device is gone and a new one is created
         Assert.AreEqual(ProviderState.Ready, result.State);
         Assert.AreNotSame(first, result.Devices.Single());
         Assert.AreEqual(DeviceConnectionState.Removed, first.ConnectionState);
@@ -347,7 +347,7 @@ public class RGBDeviceProviderTest
 
         CollectionAssert.AreEquivalent(new[] { nameof(provider.StateChanged), nameof(provider.DevicesChanged), nameof(IRGBDevice.ConnectionChanged) }, failed.ToArray());
 
-        // outside of the handlers it still works
+        // Outside of the handlers it still works
         provider.Dispose();
         Assert.ThrowsExactly<ObjectDisposedException>(() => provider.Loop());
     }
@@ -581,7 +581,7 @@ public class RGBDeviceProviderTest
         ProviderStartResult result = await provider.StartAsync();
         await TestTime.WaitUntilAsync(() => provider.EnumerationsEnded == 1);
 
-        // the watcher is kept for requested snapshots
+        // The watcher is kept for requested snapshots
         Assert.HasCount(1, result.Devices);
         Assert.AreEqual(ProviderState.Ready, provider.State);
         Assert.DoesNotContain("watcher disposed", provider.Calls);

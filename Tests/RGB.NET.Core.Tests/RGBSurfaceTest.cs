@@ -163,7 +163,7 @@ public class RGBSurfaceTest
                                                     colors[1] = RED;
                                                 }));
 
-        // set between frames, so the frame uses it
+        // Set between frames, the frame uses it
         device.Leds[0].Color = RED;
         surface.Update();
         Assert.AreEqual(RED, seen);
@@ -185,7 +185,7 @@ public class RGBSurfaceTest
         surface.Update(UpdateFlags.SkipCommit);
         Assert.AreEqual(RED, device.Leds[0].Color);
 
-        // the next frame commits them
+        // The next frame commits them
         surface.Update(UpdateFlags.SkipRender);
         Assert.AreEqual(RED, device.Leds[0].Output);
         Assert.AreEqual(Core.Color.Transparent, device.Leds[0].Color);

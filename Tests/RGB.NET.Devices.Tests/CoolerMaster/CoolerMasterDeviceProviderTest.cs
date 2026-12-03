@@ -53,7 +53,7 @@ public class CoolerMasterDeviceProviderTest
             RGBDeviceType deviceType = CoolerMasterDeviceDescriptor.GetDeviceType(deviceIndex);
             Assert.IsTrue(deviceType is RGBDeviceType.Keyboard or RGBDeviceType.Mouse, $"{deviceIndex} has the type {deviceType}.");
 
-            // every keyboard has at least the US and EU layout
+            // Every keyboard has at least the US and EU layout
             CoolerMasterPhysicalKeyboardLayout[] layouts = deviceType == RGBDeviceType.Keyboard ? [CoolerMasterPhysicalKeyboardLayout.US, CoolerMasterPhysicalKeyboardLayout.EU] : [CoolerMasterPhysicalKeyboardLayout.UNINIT];
             foreach (CoolerMasterPhysicalKeyboardLayout layout in layouts)
             {
@@ -190,7 +190,7 @@ public class CoolerMasterDeviceProviderTest
         await fixture.Provider.ReleaseControlAsync();
         Assert.IsFalse(fixture.Sdk.IsControlled(CoolerMasterFixture.KEYBOARD));
 
-        // nothing is written while the device shows its own effect
+        // Nothing is written while the device shows its own effect
         device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
         fixture.Surface.Update();
 

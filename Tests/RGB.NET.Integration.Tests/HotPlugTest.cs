@@ -66,7 +66,7 @@ public class HotPlugTest
         pipeline.Provider.SimulateDepart(id);
         await pipeline.AdvanceUntilAsync(() => changes.Count == 1);
 
-        // disconnected devices stay attached and keep the latest frame
+        // Disconnected devices stay attached and keep the latest frame
         pipeline.Render(BLUE);
         Assert.AreSame(device, pipeline.Surface.Devices.Single());
 
@@ -90,7 +90,7 @@ public class HotPlugTest
         pipeline.Surface.DevicesChanged += (_, args) => surfaceChanges.Enqueue(args);
 
         pipeline.Provider.SimulateArrive(Layouts.Keyboard(2), "keyboard");
-        // the old device is detached before the new one is attached
+        // The old device is detached before the new one is attached
         await pipeline.AdvanceUntilAsync(() => surfaceChanges.Count == 2);
         pipeline.Render(RED);
         await pipeline.WaitForWritesAsync(id, 2);
@@ -131,7 +131,7 @@ public class HotPlugTest
         await pipeline.StartAsync();
         IRGBDevice device = pipeline.Device(id);
 
-        // only disconnected devices can be removed
+        // Only disconnected devices can be removed
         Assert.IsFalse(pipeline.Provider.Remove(device));
 
         pipeline.Provider.SimulateDepart(id);
@@ -156,7 +156,7 @@ public class HotPlugTest
         pipeline.Provider.FailNextWrites(id, 3);
         pipeline.Render(RED);
 
-        // the device is still present, so the fresh snapshot rebinds it and the frame is sent again
+        // The device is still present, the fresh snapshot rebinds it and the frame is sent again
         await pipeline.AdvanceUntilAsync(() => (changes.Count == 2) && (pipeline.Provider.GetWrites(id).Length >= 3));
 
         CollectionAssert.AreEqual(new[] { ConnectionChangeReason.WriteFailures, ConnectionChangeReason.Rebound }, changes.Select(x => x.Reason).ToArray());
@@ -180,7 +180,7 @@ public class HotPlugTest
         await pipeline.Provider.ResumeControlAsync();
         await pipeline.WaitForWritesAsync(id, 6);
 
-        // the next change is the third write, so nothing was written while suspended
+        // The next change is the third write, nothing was written while suspended
         pipeline.Render(BLUE, RED, BLUE);
         await pipeline.WaitForWritesAsync(id, 7);
 

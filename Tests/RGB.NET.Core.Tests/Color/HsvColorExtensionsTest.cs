@@ -358,7 +358,7 @@ public class HsvColorExtensionsTest
             for (float saturation = 0; saturation <= 1.0001f; saturation += 0.1f)
                 for (float value = 0; value <= 1.0001f; value += 0.1f)
                 {
-                    // ColorAssert builds its message on every call, that's too slow for this many colors
+                    // ColorAssert builds its message on every call, too slow for this many colors
                     Core.Color expected = FromHsvReference(hue, saturation, value);
                     Core.Color actual = Core.Color.FromHsv(hue, saturation, value);
                     if (!expected.IsCloseTo(actual, 1E-5f))
@@ -366,7 +366,7 @@ public class HsvColorExtensionsTest
                 }
     }
 
-    // the textbook sector formula, with the hue wrapped in double precision
+    // Textbook sector formula, with the hue wrapped in double precision
     private static Core.Color FromHsvReference(float hue, float saturation, float value)
     {
         double h = ((hue % 360.0) + 360.0) % 360.0;

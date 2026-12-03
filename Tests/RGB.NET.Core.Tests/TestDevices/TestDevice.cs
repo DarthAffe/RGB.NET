@@ -60,7 +60,7 @@ internal sealed class TestQueue(DeviceUpdateLoop loop, int colorResolution) : Up
     public Action Disposed { get; set; }
     public Action Rebound { get; set; }
 
-    // runs on the loop thread in every write, after the batch is recorded
+    // Runs on the loop thread in every write, after the batch is recorded
     public Action DuringUpdate { get; set; }
 
     protected override void OnRebind() => Rebound?.Invoke();

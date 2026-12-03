@@ -12,7 +12,7 @@ public class GradientTest
     private static readonly Color GREEN = new(1f, 0, 1, 0);
     private static readonly Color BLUE = new(1f, 0, 0, 1);
 
-    // ascending, jumping back like the next row of LEDs, descending, outside of [0..1] and on the stops
+    // Ascending, jumping back like the next row of LEDs, descending, outside of [0..1] and on the stops
     private static readonly float[] OFFSETS = [0, 0.1f, 0.3f, 0.5f, 0.7f, 0.95f, 0, 0.05f, 0.6f, 0.4f, 0.2f, -0.3f, 1.7f, 0.25f, 0.25f, 1, -2.5f, 0.75f];
 
     [TestMethod]
@@ -81,7 +81,7 @@ public class GradientTest
         gradient.GradientStops.Clear();
         Assert.AreEqual(Color.Transparent, gradient.GetColor(0.5f));
 
-        // the removed stop isn't watched anymore
+        // The removed stop is not watched anymore
         end.Color = RED;
         Assert.AreEqual(3, changes);
     }
@@ -104,11 +104,11 @@ public class GradientTest
     {
         LinearGradient gradient = new(new GradientStop(0, RED), new GradientStop(1, BLUE));
 
-        // moved by 1.5, the stops left [0..1] and are moved back by 1
+        // Moved by 1.5, the stops left [0..1] and are moved back by 1
         gradient.Move(540);
         ColorAssert.AreClose(new Color(1, 0.75f, 0, 0.25f), gradient.GetColor(0.75f));
 
-        // moved to -2.5, the stops left [0..1] and are moved forward by 2
+        // Moved to -2.5, the stops left [0..1] and are moved forward by 2
         gradient.Move(-1080);
         ColorAssert.AreClose(new Color(1, 0.75f, 0, 0.25f), gradient.GetColor(-0.25f));
     }
@@ -208,7 +208,7 @@ public class GradientTest
         Assert.ThrowsExactly<ArgumentException>(() => ((IGradient)new OffsetGradient()).GetColors(OFFSETS, new Color[1]));
     }
 
-    // only implements the interface, so the default GetColors is used
+    // Only implements the interface, the default GetColors is used
     private sealed class OffsetGradient : IGradient
     {
         public event EventHandler GradientChanged { add { } remove { } }

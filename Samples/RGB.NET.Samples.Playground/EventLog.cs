@@ -50,7 +50,7 @@ internal sealed class EventLog : UserControl
     /// <param name="group">Entries of the same group directly after each other are merged into one, e.g. the layout changes while a device is dragged.</param>
     public void Add(string message, string? group = null)
     {
-        // the time is taken here, events of other threads are only shown later
+        // The time is taken here, events of other threads are only shown later
         string entry = $"{DateTime.Now.ToString(TIME_FORMAT, CultureInfo.InvariantCulture)}  {message}";
         if (Dispatcher.UIThread.CheckAccess())
             Append(entry, group);
@@ -60,7 +60,7 @@ internal sealed class EventLog : UserControl
 
     private void Append(string entry, string? group)
     {
-        // entries posted from other threads can be older than the last one, they are sorted in by their time
+        // Entries posted from other threads can be older than the last one, they are sorted in by their time
         int index = _entries.Count;
         while ((index > 0) && (string.CompareOrdinal(_entries[index - 1], 0, entry, 0, TIME_FORMAT.Length) > 0))
             index--;

@@ -70,17 +70,17 @@ public class DeviceReconcileTest
         await provider.StartAsync();
         Assert.AreEqual(1, logger.Count(2031));
 
-        // every new report tries again, but only the first failure is an error
+        // Every new report tries again, but only the first failure is an error
         provider.ChannelWatcher.RequestSnapshot();
         await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => logger.Count(2037) == 1);
         Assert.AreEqual(1, logger.Count(2031));
 
-        // a departure ends the streak
+        // A departure ends the streak
         provider.ChannelWatcher.Depart(new TestDescriptor("a").Id);
         provider.ChannelWatcher.Arrive(new TestDescriptor("a"));
         await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => logger.Count(2031) == 2);
 
-        // so does a new session
+        // So does a new session
         provider.LoseSession();
         await TestTime.AdvanceUntilAsync(time, STEP, () => logger.Count(2031) == 3);
         Assert.AreEqual(1, logger.Count(2037));
@@ -143,7 +143,7 @@ public class DeviceReconcileTest
         provider.ChannelWatcher.Depart(device.Id);
         await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => states.Count == 1);
 
-        // nothing is written while the device is disconnected
+        // Nothing is written while the device is disconnected
         device.Leds[1].Color = new Core.Color(1f, 0, 0, 1);
         device.Commit(false);
         await Task.Delay(50);
@@ -198,7 +198,7 @@ public class DeviceReconcileTest
         await provider.StartAsync();
         IRGBDevice device = provider.Devices.Single();
 
-        // the same LEDs change nothing
+        // The same LEDs change nothing
         provider.ChannelWatcher.Arrive(new TestDescriptor("a") { LedSignature = LedSetSignature.From(LedId.Keyboard_A) });
         provider.ChannelWatcher.Arrive(new TestDescriptor("a") { LedSignature = LedSetSignature.From(LedId.Keyboard_A, LedId.Keyboard_B) });
         await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => provider.Devices.Single() != device);
@@ -282,7 +282,7 @@ public class DeviceReconcileTest
         TestDevice device = (TestDevice)provider.Devices.Single();
         ConcurrentQueue<DeviceConnectionChangedEventArgs> states = Record(device);
 
-        // the device is gone, but the watcher didn't notice
+        // The device is gone, but the watcher did not notice
         provider.Present = [];
         device.TestQueue.Result = UpdateResult.Retry;
         device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
@@ -291,7 +291,7 @@ public class DeviceReconcileTest
         await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => !states.IsEmpty);
         await TestTime.WaitUntilAsync(() => provider.EnumerateCount == 2);
 
-        // the loop may retry once more before the device is paused
+        // The loop may retry once more before the device is paused
         Assert.IsTrue(device.TestQueue.Batches.Count >= provider.CurrentOptions.Watch.FailuresUntilDisconnected);
         Assert.AreEqual(ConnectionChangeReason.WriteFailures, states.Single().Reason);
         Assert.AreSame(device, provider.Devices.Single());
@@ -305,7 +305,7 @@ public class DeviceReconcileTest
         TestDevice device = (TestDevice)provider.Devices.Single();
         ConcurrentQueue<DeviceConnectionChangedEventArgs> states = Record(device);
 
-        // the queue writes into the buffer of the SDK, but its flush fails
+        // The queue writes into the buffer of the SDK, but its flush fails
         provider.Present = [];
         provider.PassResult = UpdateResult.Retry;
         device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
@@ -314,7 +314,7 @@ public class DeviceReconcileTest
         await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => !states.IsEmpty);
         await TestTime.WaitUntilAsync(() => provider.EnumerateCount == 2);
 
-        // every failed flush sends the queue again
+        // Every failed flush sends the queue again
         Assert.IsTrue(device.TestQueue.Batches.Count >= provider.CurrentOptions.Watch.FailuresUntilDisconnected);
         Assert.AreEqual(ConnectionChangeReason.WriteFailures, states.Single().Reason);
     }

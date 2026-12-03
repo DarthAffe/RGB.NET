@@ -143,7 +143,7 @@ public class WootingGrpcDeviceProviderTest
         byte[] colors = LastColors(service, 1)!.Colors!;
         Assert.HasCount(6 * 21 * 4, colors);
 
-        // escape is at (0, 0), the left arrow at (5, 14); (0, 1) has no key
+        // Escape is at (0, 0), the left arrow at (5, 14); (0, 1) has no key
         CollectionAssert.AreEqual(new byte[] { 255, 128, 0, 0 }, colors[..4]);
         CollectionAssert.AreEqual(new byte[] { 0, 0, 0, 0 }, colors[4..8]);
         int arrowLeft = ((5 * 21) + 14) * 4;
@@ -162,7 +162,7 @@ public class WootingGrpcDeviceProviderTest
         await surface.AddProviderAsync(provider);
         IRGBDevice keyboard = provider.Devices.Single();
 
-        // the service restarts and reports the device with another id
+        // The service restarts and reports the device with another id
         await service.StopAsync();
         SetColor(surface, keyboard, new Color(1, 1f, 0, 0));
         await WaitUntilAsync(() => states.Contains(ProviderState.Lost));
@@ -174,7 +174,7 @@ public class WootingGrpcDeviceProviderTest
         Assert.AreSame(keyboard, provider.Devices.Single());
         Assert.AreEqual(1, Count(service, "Initialize", 5));
 
-        // a rebound device sends all its LEDs again, to its new id
+        // A rebound device sends all its LEDs again, to its new id
         await WaitUntilAsync(() => LastColors(service, 5) != null);
         Assert.AreEqual(255, LastColors(service, 5)!.Colors![0]);
     }

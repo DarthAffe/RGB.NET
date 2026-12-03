@@ -21,7 +21,7 @@ internal sealed class LogitechFixture : ProviderFixture
 {
     #region Constants
 
-    // red as the SDK takes it, in percent
+    // Red as the SDK takes it, in percent
     private static readonly (int, int, int) RED = (100, 0, 0);
 
     #endregion
@@ -38,7 +38,7 @@ internal sealed class LogitechFixture : ProviderFixture
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanLoseSession => true;
 
-    // the lighting of G HUB is shown again before the SDK is left
+    // The lighting of G HUB is shown again before the SDK is left
     public override bool IsReleased => !Sdk.IsInitialized && Sdk.IsRestored;
 
     #endregion
@@ -60,7 +60,7 @@ internal sealed class LogitechFixture : ProviderFixture
 
     #region Methods
 
-    // the watcher waits until the device list is quiet
+    // The watcher waits until the device list is quiet
     protected override void Step() => _time.Advance(TimeSpan.FromSeconds(1));
 
     public override Task UnplugAsync()

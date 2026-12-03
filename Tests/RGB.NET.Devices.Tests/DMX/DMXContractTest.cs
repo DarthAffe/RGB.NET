@@ -39,7 +39,7 @@ internal sealed class DMXFixture : ProviderFixture
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanUnplug => false;
 
-    // the universe is terminated
+    // The universe is terminated
     public override bool IsReleased
     {
         get

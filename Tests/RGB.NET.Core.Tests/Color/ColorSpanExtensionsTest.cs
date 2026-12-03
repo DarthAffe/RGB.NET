@@ -20,7 +20,7 @@ public class ColorSpanExtensionsTest
         return colors;
     }
 
-    // values right at, below and above every rounding boundary, plus the special ones
+    // Values right at, below and above every rounding boundary, plus the special ones
     private static Core.Color[] CreateEdgeColors()
     {
         List<float> values = [0, 1, -0.0f, float.NaN, float.Epsilon, 1 - float.Epsilon];
@@ -40,7 +40,7 @@ public class ColorSpanExtensionsTest
         return colors;
     }
 
-    // both the span and the single color conversion need to match the scalar byte conversion
+    // Both the span and the single color conversion need to match the scalar byte conversion
     private static void AssertMatchesScalar(Core.Color[] colors)
     {
         ColorBGRA[] result = new ColorBGRA[colors.Length];

@@ -146,7 +146,7 @@ public class RGBDeviceTest
         }));
         Assert.AreSame(before, device.Leds);
 
-        // the outer call still works if it handles the inner one
+        // The outer call still works if it handles the inner one
         device.ConfigureLeds(leds =>
         {
             leds.Add(LedId.Keyboard_A, new Point(), new Size(1));
@@ -352,7 +352,7 @@ public class RGBDeviceTest
         device.Commit(false);
         Assert.IsFalse(device.TestQueue.HasPendingUpdate);
 
-        // the same byte value after quantization
+        // The same byte value after quantization
         device.Leds[0].Color = new Core.Color(1, 0.999f, 0, 0);
         device.Commit(false);
         Assert.IsFalse(device.TestQueue.HasPendingUpdate);
@@ -362,7 +362,7 @@ public class RGBDeviceTest
     [TestMethod]
     public void OnlyChangedSlotsAreMarked()
     {
-        // long enough for a second bitset word
+        // Long enough for a second bitset word
         TestDevice device = TestDevice.CreateRow(70);
         device.Commit(false);
         device.TestQueue.Write();
@@ -407,7 +407,7 @@ public class RGBDeviceTest
             device.Commit(false);
             device.TestQueue.Write();
 
-            // less than an 8 bit step
+            // Less than an 8 bit step
             device.Leds[0].Color = new Core.Color(1, 0.501f, 0, 0);
             device.Commit(false);
         }
@@ -437,7 +437,7 @@ public class RGBDeviceTest
         device.Leds[2].Color = new Core.Color(0f, 1, 1, 1);
         device.Commit(false);
 
-        // the third one was off already
+        // The third one was off already
         CollectionAssert.AreEqual(new[] { (1, BLACK), (17, BLACK) }, device.TestQueue.Write().Changed.Select(x => (x.Slot, x.Color)).ToArray());
         Assert.AreEqual(BLACK, device.Leds[1].Output);
         Assert.AreEqual(BLACK, device.Leds[17].Output);
@@ -449,7 +449,7 @@ public class RGBDeviceTest
     {
         TestDevice device = TestDevice.CreateRow(2);
 
-        // a heartbeat before the first commit
+        // A heartbeat before the first commit
         Assert.AreEqual(UpdateResult.Ok, device.TestQueue.Process(true));
         CollectionAssert.AreEqual(new[] { BLACK, BLACK }, device.TestQueue.Batches.Single().Colors);
 

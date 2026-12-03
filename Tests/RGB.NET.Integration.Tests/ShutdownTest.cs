@@ -50,7 +50,7 @@ public class ShutdownTest
 
         await provider.DisposeAsync().AsTask().WaitAsync(TestTime.TIMEOUT);
 
-        // the frames go on without the devices
+        // The frames go on without the devices
         await CountFramesAsync(surface, 10);
         Assert.IsEmpty(surface.Devices);
 
@@ -86,7 +86,7 @@ public class ShutdownTest
 
     private static DebugDeviceProvider Create(TestLogger logger)
     {
-        // nothing is read back and recording allocates on every write
+        // Nothing is read back and recording allocates on every write
         DebugDeviceProvider provider = new(new DebugProviderOptions { RecordWrites = false }, logger);
         for (int i = 0; i < 5; i++)
             provider.SimulateArrive(Layouts.Keyboard(20), $"keyboard{i}");
@@ -125,7 +125,7 @@ public class ShutdownTest
     {
         public int Order => 0;
 
-        // every frame changes every LED, so the update loops write all the time
+        // Every frame changes every LED, the update loops write all the time
         public void Render(in FrameContext context)
         {
             Color color = (context.Time.FrameNumber % 2) == 0 ? Pipeline.RED : Pipeline.BLUE;

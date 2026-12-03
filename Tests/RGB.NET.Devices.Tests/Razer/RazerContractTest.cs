@@ -22,7 +22,7 @@ internal sealed class RazerFixture : ProviderFixture
 {
     #region Constants
 
-    // red as the SDK takes it, 0x00BBGGRR
+    // Red as the SDK takes it, 0x00BBGGRR
     public const uint RED = 0x000000FF;
 
     #endregion
@@ -40,7 +40,7 @@ internal sealed class RazerFixture : ProviderFixture
     public override bool CanLoseSession => true;
     public override bool CanChangeLeds => true;
 
-    // the library stays loaded, the provider only leaves the SDK
+    // The library stays loaded, the provider only leaves the SDK
     public override bool IsReleased => !Sdk.IsInitialized && (Sdk.EffectCount == 0);
 
     #endregion
@@ -63,7 +63,7 @@ internal sealed class RazerFixture : ProviderFixture
 
     #region Methods
 
-    // the watcher waits until the device list is quiet
+    // The watcher waits until the device list is quiet
     protected override void Step() => _time.Advance(TimeSpan.FromSeconds(1));
 
     public override Task UnplugAsync()
@@ -85,7 +85,7 @@ internal sealed class RazerFixture : ProviderFixture
         Sdk.IsRunning = true;
     }
 
-    // a Blade with its own layout on the same endpoint
+    // A Blade with its own layout on the same endpoint
     public override Task ChangeLedsAsync()
     {
         _devices.Remove(_blackWidow);
@@ -95,7 +95,7 @@ internal sealed class RazerFixture : ProviderFixture
 
     public override void ClearReceived() => Sdk.ClearShown();
 
-    // the effect has a color for every LED of the endpoint, the ones of the device are set
+    // The effect has a color for every LED of the endpoint, the ones of the device are set
     public override bool HasReceived(IRGBDevice device) => HasShown(device, RED);
 
     public bool HasShown(IRGBDevice device, uint color) => Sdk.GetShown(((RazerRGBDeviceInfo)device.DeviceInfo).EndpointType).Count(x => x == color) == device.Leds.Count;

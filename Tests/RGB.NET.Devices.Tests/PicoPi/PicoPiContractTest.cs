@@ -52,7 +52,7 @@ internal sealed class PicoPiFixture : ProviderFixture
 
     #region Methods
 
-    // the watcher waits until the device list is quiet
+    // The watcher waits until the device list is quiet
     protected override void Step() => _time.Advance(TimeSpan.FromSeconds(1));
 
     public override Task UnplugAsync()
@@ -69,7 +69,7 @@ internal sealed class PicoPiFixture : ProviderFixture
         return Task.CompletedTask;
     }
 
-    // the channel is configured while it's unplugged
+    // The channel is configured while it is unplugged
     public override async Task ChangeLedsAsync()
     {
         IRGBDevice device = Provider.Devices.Single();

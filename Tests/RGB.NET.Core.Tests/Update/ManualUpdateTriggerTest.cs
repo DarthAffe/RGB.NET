@@ -189,7 +189,7 @@ public class ManualUpdateTriggerTest
             thrown.Set();
             throw new InvalidOperationException("Test");
         };
-        // isn't called for the request that throws
+        // Is not called for the request that throws
         Recorder recorder = new(trigger);
         trigger.Start();
 

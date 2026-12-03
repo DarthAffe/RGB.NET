@@ -115,7 +115,7 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
 
     private async Task ServeAsync(Connection connection)
     {
-        // the next connection is accepted on its own
+        // The next connection is accepted on its own
         await Task.Yield();
 
         Stream stream = connection.Stream;
@@ -151,7 +151,7 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
                         break;
 
                     case REQUEST_CONTROLLER_DATA when !IgnoresControllerData:
-                        // the client has to ask in the version both sides speak, or without one on version 0
+                        // The client has to ask in the version both sides speak, or without one on version 0
                         uint? requested = data.Length switch
                         {
                             0 when protocolVersion == 0 => 0,
@@ -189,7 +189,7 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
         BinaryPrimitives.WriteUInt32LittleEndian(packet.AsSpan(12), (uint)data.Length);
         data.CopyTo(packet, 16);
 
-        // the replies and the notifications of the device list don't mix
+        // The replies and the notifications of the device list do not mix
         await connection.WriteLock.WaitAsync();
         try
         {
@@ -295,22 +295,22 @@ internal sealed record TestController(int Type, string Name, string Vendor, stri
         using BinaryWriter writer = new(stream);
 
         WriteString(writer, Modes[index]);
-        writer.Write(index + 100); // value
+        writer.Write(index + 100); // Value
         writer.Write(Modes[index] == "Direct" ? FLAG_HAS_PER_LED_COLOR : 0u);
-        writer.Write(1u); // speed min
-        writer.Write(5u); // speed max
+        writer.Write(1u); // Speed min
+        writer.Write(5u); // Speed max
         if (version >= 3)
         {
-            writer.Write(0u); // brightness min
-            writer.Write(100u); // brightness max
+            writer.Write(0u); // Brightness min
+            writer.Write(100u); // Brightness max
         }
-        writer.Write(0u); // colors min
-        writer.Write(1u); // colors max
-        writer.Write(3u); // speed
+        writer.Write(0u); // Colors min
+        writer.Write(1u); // Colors max
+        writer.Write(3u); // Speed
         if (version >= 3)
-            writer.Write(100u); // brightness
-        writer.Write(0u); // direction
-        writer.Write(1u); // color mode
+            writer.Write(100u); // Brightness
+        writer.Write(0u); // Direction
+        writer.Write(1u); // Color mode
         writer.Write((ushort)1);
         writer.Write(new byte[] { 255, 0, 0, 0 });
 
@@ -323,7 +323,7 @@ internal sealed record TestController(int Type, string Name, string Vendor, stri
         using MemoryStream stream = new();
         using BinaryWriter writer = new(stream);
 
-        writer.Write(0u); // data size, set at the end
+        writer.Write(0u); // Data size, set at the end
         writer.Write(Type);
         WriteString(writer, Name);
         if (version >= 1)
@@ -343,8 +343,8 @@ internal sealed record TestController(int Type, string Name, string Vendor, stri
         {
             WriteString(writer, zone.Name);
             writer.Write(zone.Matrix == null ? 1 : 2);
-            writer.Write(0u); // leds min
-            writer.Write((uint)zone.LedCount); // leds max
+            writer.Write(0u); // Leds min
+            writer.Write((uint)zone.LedCount); // Leds max
             writer.Write((uint)zone.LedCount);
 
             if (zone.Matrix is { } matrix)

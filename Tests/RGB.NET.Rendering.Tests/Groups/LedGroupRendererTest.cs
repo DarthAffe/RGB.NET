@@ -82,7 +82,7 @@ public class LedGroupRendererTest
         (RGBSurface surface, TestDevice device) = CreateSurface(4);
         Led[] leds = [.. ledIndices.Select(x => device.Leds[x])];
 
-        // the color at an offset is (1, offset, 0, 0), absolute mode puts the offset at the position on the surface
+        // The color at an offset is (1, offset, 0, 0), absolute mode puts the offset at the position on the surface
         LinearGradient gradient = new(new GradientStop(0, new Color(1f, 0, 0, 0)), new GradientStop(1, new Color(1f, 1, 0, 0)));
         _ = new ListLedGroup(surface, leds) { Brush = new TextureBrush(new LinearGradientTexture(gradient)) { Mode = RenderMode.Absolute } };
 

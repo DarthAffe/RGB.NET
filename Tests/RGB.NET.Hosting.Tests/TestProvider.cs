@@ -21,7 +21,7 @@ internal sealed class TestProviderOptions : RGBDeviceProviderOptions
     public string Label { get; set; } = "Test";
     public int Number { get; set; }
 
-    // not bound, it runs when the session connects
+    // Not bound, it runs when the session connects
     public Func<TestProvider, CancellationToken, Task> Connect { get; set; }
 }
 

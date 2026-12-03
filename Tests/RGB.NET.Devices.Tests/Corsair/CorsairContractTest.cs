@@ -47,7 +47,7 @@ internal sealed class CorsairFixture : ProviderFixture
     {
         PlugController(10);
 
-        // the provider reads its devices after USB-changes as well, the ones of this machine aren't wanted
+        // The provider reads its devices after USB-changes as well, the ones of this machine are not wanted
         _devices = new TestHidDeviceList();
         _provider = new CorsairDeviceProvider(new CorsairDeviceProviderOptions
                                               {
@@ -87,7 +87,7 @@ internal sealed class CorsairFixture : ProviderFixture
         return Task.CompletedTask;
     }
 
-    // a longer strip on the same channel
+    // A longer strip on the same channel
     public override Task ChangeLedsAsync()
     {
         Sdk.SetChannel(DEVICE_ID, 0, (CorsairChannelDeviceType.Strip, 20));

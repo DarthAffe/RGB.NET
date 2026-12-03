@@ -98,7 +98,7 @@ internal sealed class MainWindow : Window
             provider.StateChanged += OnProviderStateChanged;
         }
 
-        // the surface raises it on the UI thread, since its EventContext is the one of the dispatcher
+        // Raised on the UI thread, the EventContext of the surface is the one of the dispatcher
         _surface.DevicesChanged += OnDevicesChanged;
 
         _group = new SurfaceLedGroup(_surface) { Brush = _brush };
@@ -136,7 +136,7 @@ internal sealed class MainWindow : Window
         }
     }
 
-    // raised on the thread of the provider, so it's handed to the UI thread
+    // Raised on the thread of the provider and handed to the UI thread
     private void OnConnectionChanged(object? sender, DeviceConnectionChangedEventArgs e)
         => Dispatcher.BeginInvoke(() =>
         {
@@ -145,7 +145,7 @@ internal sealed class MainWindow : Window
                     _deviceRows[i] = new DeviceRow(e.Device, e.NewState);
         });
 
-    // raised on the thread of the provider, so it's handed to the UI thread
+    // Raised on the thread of the provider and handed to the UI thread
     private void OnProviderStateChanged(object? sender, ProviderStateChangedEventArgs e)
         => Dispatcher.BeginInvoke(() =>
         {

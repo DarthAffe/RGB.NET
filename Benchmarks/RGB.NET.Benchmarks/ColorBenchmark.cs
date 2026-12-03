@@ -49,7 +49,7 @@ public class ColorBenchmark
             _result[i] = Color.FromRgb((byte)i, (byte)(i * 3), (byte)(i * 7));
     }
 
-    // a moved rainbow, partly outside of [0..360)
+    // A moved rainbow, partly outside of [0..360)
     [Benchmark]
     public void FromHsv()
     {

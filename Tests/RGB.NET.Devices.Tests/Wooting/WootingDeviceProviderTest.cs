@@ -77,7 +77,7 @@ public class WootingDeviceProviderTest
         byte* start = (byte*)&info;
         int pointerSize = sizeof(nint);
 
-        // bools are one byte, enums four, like WOOTING_USB_META in C
+        // Bools are one byte, enums four, like WOOTING_USB_META in C
         Assert.AreEqual(pointerSize, (int)((byte*)&info.model - start));
         Assert.AreEqual(pointerSize * 2, (int)(&info.maxRows - start));
         Assert.AreEqual((pointerSize * 2) + 2, (int)(&info.ledIndexMax - start));
@@ -149,7 +149,7 @@ public class WootingDeviceProviderTest
     {
         WootingNativeDeviceDescriptor descriptor = WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0, "Wooting Future", (WootingDeviceType)42)]).Single();
 
-        // they are still found, so creating them reports that they aren't supported
+        // They are still found, creating them reports that they are not supported
         Assert.AreEqual(RGBDeviceType.Keyboard, descriptor.DeviceType);
         Assert.IsNull(descriptor.LedMapping);
         Assert.IsNull(descriptor.LedSignature);
@@ -210,13 +210,13 @@ public class WootingDeviceProviderTest
         ConcurrentQueue<DeviceConnectionState> secondStates = new();
         second.ConnectionChanged += (_, args) => secondStates.Enqueue(args.NewState);
 
-        // the failed write to the first one closes both in the SDK
+        // The failed write to the first one closes both in the SDK
         fixture.Sdk.Unplug(WootingFixture.DEVICE_ID);
         first.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, first.Leds.Count)]);
         fixture.Surface.Update();
         await fixture.WaitUntilAsync(() => first.ConnectionState == DeviceConnectionState.Disconnected, "the first keyboard is disconnected");
 
-        // the second one moved to the index of the first
+        // The second one moved to the index of the first
         Color color = Color.FromRgb(0, 255, 0);
         second.Submit([.. Enumerable.Repeat(color, second.Leds.Count)]);
         fixture.Surface.Update();

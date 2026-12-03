@@ -47,7 +47,7 @@ public class ProcessBenchmark
     [GlobalCleanup]
     public void Cleanup() => _device.Dispose();
 
-    // only the write pass, every LED is pending
+    // Only the write pass, every LED is pending
     [Benchmark]
     public void Flush()
     {

@@ -106,7 +106,7 @@ public class AsusDeviceProviderTest
         CollectionAssert.AreEqual(new[] { "Motherboard", "Keyboard", "Keyboard", "ROG Strix Scope", "NotebookKeyboard" }, descriptors.Select(x => x.Model).ToArray());
         Assert.IsTrue(descriptors.All(x => x.Manufacturer == "Asus"));
 
-        // the key stays the name of the SDK
+        // The key stays the name of the SDK
         Assert.AreEqual("model:NotebookKeyboard/1", descriptors[2].Id.HardwareKey);
     }
 
@@ -153,7 +153,7 @@ public class AsusDeviceProviderTest
 
         AsusDeviceDescriptor descriptor = Describe(extraMappings, Keyboard(AsusDeviceType.NB_KB_RGB, "Test Notebook", 10, (ushort)AsusLedId.KEY_ESCAPE)).Single();
 
-        // the escape key is already mapped and the notebook has only 10 lights
+        // The escape key is already mapped and the notebook has only 10 lights
         CollectionAssert.AreEqual(new[] { Key(LedId.Keyboard_Escape, AsusLedId.KEY_ESCAPE), Light(LedId.Keyboard_Custom50, 3), Light(LedId.LedStripe1, 9) }, descriptor.Leds.ToArray());
     }
 
@@ -249,7 +249,7 @@ public class AsusDeviceProviderTest
         await fixture.Provider.ReleaseControlAsync();
         Assert.IsFalse(fixture.Sdk.IsControlled);
 
-        // nothing is applied while Aura shows its own effects
+        // Nothing is applied while Aura shows its own effects
         device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
         fixture.Surface.Update();
 
@@ -272,7 +272,7 @@ public class AsusDeviceProviderTest
         keyboard.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, keyboard.Leds.Count)]);
         fixture.Surface.Update();
 
-        // only the keys are written, the lights of the keyboard aren't used
+        // Only the keys are written, the lights of the keyboard are not used
         await fixture.WaitUntilAsync(() => fixture.Sdk.CountShown("Keyboard", ProviderFixture.COLOR) == 2, "the keys are written");
     }
 
@@ -293,7 +293,7 @@ public class AsusDeviceProviderTest
     {
         await using AsusFixture fixture = new();
 
-        // a UI-thread starts the provider and hands the control over
+        // A UI-thread starts the provider and hands the control over
         RunInSta(() =>
         {
             fixture.Surface.AddProviderAsync(fixture.Provider).GetAwaiter().GetResult();

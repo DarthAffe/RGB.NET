@@ -17,21 +17,21 @@ internal static partial class Log
     [LoggerMessage(EventId = 3003, Level = LogLevel.Error, Message = "Update loop '{Loop}' failed unexpectedly and continues.")]
     public static partial void UpdateLoopFailed(this ILogger logger, Exception exception, string loop);
 
-    [LoggerMessage(EventId = 3010, Level = LogLevel.Warning, Message = "Writing '{Queue}' on update loop '{Loop}' failed with {Result}. Further failures are counted until it recovers.")]
+    [LoggerMessage(EventId = 3010, Level = LogLevel.Warning, Message = "Failed to write '{Queue}' on update loop '{Loop}' ({Result}). Further failures are counted until it recovers.")]
     public static partial void QueueUpdateFailed(this ILogger logger, string loop, string queue, Provider.UpdateResult result);
 
-    [LoggerMessage(EventId = 3011, Level = LogLevel.Error, Message = "Writing '{Queue}' on update loop '{Loop}' threw an exception. Further failures are counted until it recovers.")]
+    [LoggerMessage(EventId = 3011, Level = LogLevel.Error, Message = "Failed to write '{Queue}' on update loop '{Loop}'. Further failures are counted until it recovers.")]
     public static partial void QueueUpdateThrew(this ILogger logger, Exception exception, string loop, string queue);
 
     [LoggerMessage(EventId = 3012, Level = LogLevel.Information, Message = "Writing '{Queue}' on update loop '{Loop}' recovered after {Failures} failed attempts.")]
     public static partial void QueueUpdateRecovered(this ILogger logger, string loop, string queue, int failures);
 
-    [LoggerMessage(EventId = 3013, Level = LogLevel.Error, Message = "Completing an update pass on update loop '{Loop}' threw an exception. Further failures are counted until it recovers.")]
+    [LoggerMessage(EventId = 3013, Level = LogLevel.Error, Message = "Failed to complete an update pass on update loop '{Loop}'. Further failures are counted until it recovers.")]
     public static partial void UpdatePassThrew(this ILogger logger, Exception exception, string loop);
 
     [LoggerMessage(EventId = 3014, Level = LogLevel.Information, Message = "Completing an update pass on update loop '{Loop}' recovered after {Failures} failed attempts.")]
     public static partial void UpdatePassRecovered(this ILogger logger, string loop, int failures);
 
-    [LoggerMessage(EventId = 3015, Level = LogLevel.Warning, Message = "Completing an update pass on update loop '{Loop}' failed with {Result}. Further failures are counted until it recovers.")]
+    [LoggerMessage(EventId = 3015, Level = LogLevel.Warning, Message = "Failed to complete an update pass on update loop '{Loop}' ({Result}). Further failures are counted until it recovers.")]
     public static partial void UpdatePassFailed(this ILogger logger, string loop, Provider.UpdateResult result);
 }

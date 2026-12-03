@@ -84,8 +84,8 @@ internal sealed class ProvidersPanel : UserControl
             row.Enable();
     }
 
-    // new devices are placed right of the others, devices placed before keep their location
-    // _nextX covers devices of the same enumeration, which become visible on the surface together
+    // New devices are placed right of the others, devices placed before keep their location
+    // _nextX covers devices of the same enumeration, which become visible together
     private void PlaceDevice(IRGBDevice device)
     {
         lock (_placementLock)
@@ -196,7 +196,7 @@ internal sealed class ProvidersPanel : UserControl
             }
             catch
             {
-                // the surface doesn't own a provider it couldn't add
+                // The surface does not own a provider it could not add
                 Forget(provider);
                 await provider.DisposeAsync();
                 _owner.ProviderRemoved?.Invoke(provider);
@@ -223,7 +223,7 @@ internal sealed class ProvidersPanel : UserControl
             _provider = null;
         }
 
-        // raised on a thread of the provider
+        // Raised on a thread of the provider
         private void OnStateChanged(object? sender, ProviderStateChangedEventArgs e)
         {
             _owner._log.Add($"{_name}: {e.OldState} -> {e.NewState}{(e.Problem != null ? $" ({e.Problem.Kind}: {e.Problem.Message})" : "")}");

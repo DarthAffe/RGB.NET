@@ -24,7 +24,7 @@ public class ProxyPipeTest
     {
         await using TestDynamicLightingProxy proxy = new();
 
-        // the test pipe belongs to the user running the tests, so any other user stands in for a process that took the name
+        // The test pipe belongs to the user running the tests, any other user stands in for a process that took the name
         SecurityIdentifier other = new(WellKnownSidType.LocalSystemSid, null);
         IOException exception = Assert.ThrowsExactly<IOException>(() => ProxyPipe.Connect(proxy.PipeName, TIMEOUT, TIMEOUT, other, CancellationToken.None));
         Assert.Contains("belongs to another user", exception.Message);

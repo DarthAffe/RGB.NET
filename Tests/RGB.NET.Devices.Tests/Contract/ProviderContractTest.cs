@@ -88,7 +88,7 @@ public abstract class ProviderContractTest
         IRGBDevice device = await StartAsync(fixture);
         await UnplugAsync(fixture, device);
 
-        // the colors don't change, the hardware lost them
+        // The colors do not change, the hardware lost them
         fixture.ClearReceived();
         await fixture.PlugAsync();
         await fixture.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected, "the device is connected again");

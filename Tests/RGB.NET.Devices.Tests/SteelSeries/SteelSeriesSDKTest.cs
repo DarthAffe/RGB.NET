@@ -187,7 +187,7 @@ public class SteelSeriesSDKTest
         Assert.AreEqual("/stop_game", gameSense.Requests[^1].Path);
         Assert.AreEqual(UpdateResult.SessionLost, sdk.SendHeartbeat());
 
-        // a second disconnect has nothing to stop
+        // A second disconnect has nothing to stop
         await sdk.DisconnectAsync(CancellationToken.None);
         Assert.HasCount(3, gameSense.Requests);
     }

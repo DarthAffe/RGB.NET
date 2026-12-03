@@ -16,7 +16,7 @@ public class DeviceUpdateLoopTest
 {
     #region Constants
 
-    // only a safety net against hanging tests, nothing waits for it to pass
+    // Only a safety net against hanging tests, nothing waits for it to pass
     private static readonly TimeSpan TEST_TIMEOUT = TimeSpan.FromSeconds(10);
 
     private const int SLOT_COUNT = 4;
@@ -31,7 +31,7 @@ public class DeviceUpdateLoopTest
 
     #region Setup
 
-    // the loops aren't disposable outside of Core, providers own them
+    // The loops are not disposable outside of Core, providers own them
     private DeviceUpdateLoop Own(DeviceUpdateLoop loop)
     {
         _ownedLoops.Add(loop);
@@ -221,7 +221,7 @@ public class DeviceUpdateLoopTest
         queue.Pause();
         queue.Resume();
 
-        // without the reset the retry would wait for the retry delay
+        // Without the reset the retry would wait for the retry delay
         queue.NextWrite();
         CollectionAssert.AreEqual(new[] { 1, 1 }, failures.ToArray());
     }
@@ -391,7 +391,7 @@ public class DeviceUpdateLoopTest
         Assert.IsNull(probe.NextWait());
         Assert.AreEqual(1, passes);
 
-        // a signal without changes writes nothing
+        // A signal without changes writes nothing
         first.Signal();
         Assert.IsNull(probe.NextWait());
         Assert.AreEqual(1, passes);
@@ -434,7 +434,7 @@ public class DeviceUpdateLoopTest
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
 
-        // an exception counts as a retry, the queue is sent again
+        // An exception counts as a retry, the queue is sent again
         queue.CommitAndSignal();
         for (int i = 0; i < 2; i++)
         {
@@ -474,7 +474,7 @@ public class DeviceUpdateLoopTest
         queue.NextWrite();
         Assert.IsNull(probe.NextWait());
 
-        // the pass logs it, the queue itself never failed
+        // The pass logs it, the queue itself never failed
         Assert.AreEqual(1, logger.Count(3015));
         Assert.AreEqual(1, logger.Count(3014));
         Assert.AreEqual(0, logger.Count(3010));
@@ -493,7 +493,7 @@ public class DeviceUpdateLoopTest
         LoopProbe probe = new(loop);
         LoopQueue queue = new(loop);
 
-        // the writes succeed, but they only count once their pass completed
+        // The writes succeed, but they only count once their pass completed
         queue.CommitAndSignal();
         for (int i = 0; i < 3; i++)
         {
@@ -534,7 +534,7 @@ public class DeviceUpdateLoopTest
         failed.NextWrite();
         probe.NextWait();
 
-        // the failed queue only counts its own failure
+        // The failed queue only counts its own failure
         CollectionAssert.AreEquivalent(new (UpdateQueue, UpdateResult)[] { (failed, UpdateResult.Retry), (written, UpdateResult.SessionLost) }, failures.ToArray());
         Assert.IsEmpty(untouched.Writes);
     }
@@ -727,7 +727,7 @@ public class DeviceUpdateLoopTest
         queue.NextWrite();
         probe.NextWait();
 
-        // a signal without changes writes nothing
+        // A signal without changes writes nothing
         queue.Signal();
         probe.NextWait();
 
@@ -777,7 +777,7 @@ public class DeviceUpdateLoopTest
         queue.NextWrite();
         Assert.IsNull(probe.NextWait());
 
-        // failed writes are writes too
+        // Failed writes are writes too
         Assert.HasCount(3, listener.Tagged("rgbnet.device.writes", "device", "metrics:failure"));
         CollectionAssert.AreEqual(new[] { "Retry", "Exception" }, listener.Tagged("rgbnet.device.write.failures", "device", "metrics:failure").Select(x => x.Tags["result"]).ToArray());
     }

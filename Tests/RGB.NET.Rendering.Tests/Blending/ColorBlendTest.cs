@@ -114,7 +114,7 @@ public class ColorBlendTest
     [TestMethod]
     public void NormalWithOpaqueSpansReplaces()
     {
-        // odd length, so the last color isn't part of a vector
+        // Odd length, the last color is not part of a vector
         Color[] sources = [new(1f, 0.1f, 0.2f, 0.3f), new(1f, 0.4f, 0.5f, 0.6f), new(1f, 0.7f, 0.8f, 0.9f), new(1f, 1, 0, 0), new(1f, 0, 0, 1)];
         Color[] destination = [.. DESTINATIONS, BACKGROUND];
 

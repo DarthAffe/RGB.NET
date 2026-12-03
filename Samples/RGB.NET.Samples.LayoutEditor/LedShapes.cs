@@ -31,7 +31,7 @@ internal static class LedShapes
         }
         catch (Exception)
         {
-            // invalid paths are shown as a problem of the LED
+            // Invalid paths are shown as a problem of the LED
             geometry = null;
         }
 

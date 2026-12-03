@@ -30,7 +30,7 @@ Console.CancelKeyPress += (_, e) =>
 
 await using RGBSurface surface = new();
 
-// the providers start concurrently, the surface disposes them since it owns them
+// The providers start concurrently, the surface owns and disposes them
 IRGBDeviceProvider[] providers = [.. names.Select(name => knownProviders[name]())];
 ProviderStartResult[] results = await Task.WhenAll(providers.Select(provider => surface.AddProviderAsync(provider, options => options.OwnsProvider = true)));
 

@@ -23,7 +23,7 @@ internal sealed class TestMeterListener : IDisposable
 
     public TestMeterListener()
     {
-        // the instruments exist from here on, so all of them are published on start
+        // The instruments exist from here on, all of them are published on start
         RuntimeHelpers.RunClassConstructor(typeof(RGBNetMetrics).TypeHandle);
 
         _listener.InstrumentPublished = (instrument, listener) =>

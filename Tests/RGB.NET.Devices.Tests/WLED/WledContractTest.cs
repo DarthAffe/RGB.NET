@@ -30,7 +30,7 @@ internal sealed class WledFixture : ProviderFixture
     public override IRGBDeviceProvider Provider => _provider;
     public override bool CanChangeLeds => true;
 
-    // nothing is held open
+    // Nothing is held open
     public override bool IsReleased => true;
 
     #endregion
@@ -42,7 +42,7 @@ internal sealed class WledFixture : ProviderFixture
         _provider = new WledDeviceProvider(new WledDeviceProviderOptions
                                            {
                                                DeviceDefinitions = [new WledDeviceDefinition(_wled.Address)],
-                                               // a device that is switched off doesn't answer, Windows refuses the closed port only after seconds
+                                               // A device that is switched off does not answer, Windows refuses the closed port only after seconds
                                                RequestTimeout = TimeSpan.FromMilliseconds(500),
                                                TimeProvider = _time,
                                                Watch = { PollInterval = TimeSpan.FromSeconds(2), Debounce = TimeSpan.Zero },
@@ -78,7 +78,7 @@ internal sealed class WledFixture : ProviderFixture
 
     public override bool HasReceived(IRGBDevice device)
     {
-        // one DDP packet with the push flag: the header and the colors
+        // One DDP packet with the push flag: the header and the colors
         _hasReceived |= _wled.ReceiveAvailable().Any(x => (x.Length == (10 + (device.Leds.Count * 3))) && (x[0] == 0x41) && x.Skip(10).Chunk(3).All(c => c is [255, 0, 0]));
         return _hasReceived;
     }

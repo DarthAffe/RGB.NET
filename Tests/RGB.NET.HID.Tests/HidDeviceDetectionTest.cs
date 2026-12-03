@@ -52,7 +52,7 @@ public class HidDeviceDetectionTest
 
     #region Helper
 
-    // the key tells which definition every interface got
+    // The key tells which definition every interface got
     private static IEnumerable<TestDescriptor> Describe(HidDevice device, HidDeviceDefinition<string> definition)
         => [new TestDescriptor($"{device.DevicePath}:{definition.ProviderData}:{definition.Model}")];
 
@@ -82,7 +82,7 @@ public class HidDeviceDetectionTest
 
     private async Task<string[]> SnapshotAfterChangeAsync(WatchReader reader)
     {
-        // the read has to wait for the change, otherwise the watcher doesn't start the debounce
+        // The read has to wait for the change, otherwise the watcher does not start the debounce
         Assert.IsTrue(reader.IsPending);
         int timers = _time.Timers;
         _deviceList.RaiseChanged();
@@ -145,7 +145,7 @@ public class HidDeviceDetectionTest
     [TestMethod]
     public async Task AFailedLampArrayReadFallsBackToTheProductId()
     {
-        // the descriptor has a LampArray, but the interface can't be opened
+        // The descriptor has a LampArray, but the interface cannot be opened
         _deviceList.Set(new TestHidDevice(VENDOR, UNKNOWN, "a", reportDescriptor: TestLampArray.Descriptor));
 
         CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await FirstSnapshotAsync());
@@ -160,7 +160,7 @@ public class HidDeviceDetectionTest
         _deviceList.Set(device);
         await using WatchReader reader = new(CreateWatcher());
 
-        // the product id stands in until the LampArray can be read
+        // The product id stands in until the LampArray can be read
         CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await reader.NextSnapshotAsync());
         CollectionAssert.AreEqual(new[] { "a:lamparray-Keyboard:Test" }, await SnapshotAfterChangeAsync(reader));
         CollectionAssert.AreEqual(new[] { "a:lamparray-Keyboard:Test" }, await SnapshotAfterChangeAsync(reader));
@@ -271,7 +271,7 @@ public class HidDeviceDetectionTest
     [TestMethod]
     public async Task VirtualDevicesAreNeverReported()
     {
-        // like the Dynamic Lighting device G HUB creates
+        // Like the Dynamic Lighting device G HUB creates
         const string VIRTUAL = @"\\?\hid#hid_device_system_vhf#8&2992dd6c&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
         _deviceList.Set(TestLampArray.Device(VENDOR, 0x4099, VIRTUAL, LampArrayKind.Mouse, "HID VHF Driver"),
                         new TestHidDevice(VENDOR, KEYBOARD, VIRTUAL.ToUpperInvariant()),

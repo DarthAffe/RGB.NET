@@ -150,7 +150,7 @@ public class DeviceLayoutLoadTest
         Assert.AreEqual((0f, 0f, 19f, 19f), (first.X, first.Y, first.Width, first.Height));
         Assert.AreEqual(("+", "=", "1.0", "1.0"), (first.DescriptiveX, first.DescriptiveY, first.DescriptiveWidth, first.DescriptiveHeight));
 
-        // the default x is "+", so LEDs without a position are placed in a row
+        // The default x is "+", LEDs without a position are placed in a row
         LedLayout second = layout.Leds[1];
         Assert.AreEqual((19f, 0f), (second.X, second.Y));
     }
@@ -179,7 +179,7 @@ public class DeviceLayoutLoadTest
     [DataRow("", 0f)]
     public void RelativePositionTest(string x, float expected)
     {
-        // the previous LED is at 10 with a width of 20, this one is 5 wide
+        // The previous LED is at 10 with a width of 20, this one is 5 wide
         LedLayout led = LoadSecondLed(x);
 
         Assert.AreEqual(expected, led.X);

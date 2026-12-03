@@ -14,7 +14,7 @@ internal sealed class TestLightspeedReceiver(int productId, params int[] wireles
     private const byte SHORT_MESSAGE = 0x10;
     private const byte RECEIVER_INDEX = 0xFF;
 
-    // a vendor collection with the usage 1, like the one taking the short messages
+    // A vendor collection with the usage 1, like the one taking the short messages
     private static readonly byte[] DESCRIPTOR =
     [
         0x06, 0x00, 0xFF,       // Usage Page (Vendor 0xFF00)
@@ -57,7 +57,7 @@ internal sealed class TestLightspeedReceiver(int productId, params int[] wireles
         byte register = report[3];
         switch (subId, register)
         {
-            // the wireless notifications are on
+            // The wireless notifications are on
             case (0x81, 0x00):
                 answers.Enqueue([SHORT_MESSAGE, RECEIVER_INDEX, 0x81, 0x00, 0x00, 0x01, 0x00]);
                 break;
@@ -66,7 +66,7 @@ internal sealed class TestLightspeedReceiver(int productId, params int[] wireles
                 answers.Enqueue([SHORT_MESSAGE, RECEIVER_INDEX, 0x81, 0x02, 0x00, (byte)WirelessProductIds.Length, 0x00]);
                 break;
 
-            // every device is reported as if it was just connected, then the request is answered
+            // Every device is reported as if it was just connected, then the request is answered
             case (0x80, 0x02):
                 for (int i = 0; i < WirelessProductIds.Length; i++)
                     answers.Enqueue([SHORT_MESSAGE, (byte)(i + 1), 0x41, 0x04, 0x00, (byte)WirelessProductIds[i], (byte)(WirelessProductIds[i] >> 8)]);

@@ -108,7 +108,7 @@ internal sealed class SurfacePreview : Control
         RequestRedraw();
     }
 
-    // called on the update thread with every commit, so only one redraw is queued at a time
+    // Called on the update thread with every commit, only one redraw is queued at a time
     private void RequestRedraw()
     {
         if (Interlocked.Exchange(ref _isRedrawPending, 1) == 0)
@@ -126,14 +126,14 @@ internal sealed class SurfacePreview : Control
     {
         context.FillRectangle(BACKGROUND, new Rect(Bounds.Size));
 
-        // while dragging the view stays as it is, otherwise it would follow the growing surface
+        // The view stays as it is while dragging, otherwise it would follow the growing surface
         if ((_dragView ?? CreateView()) is not { } view) return;
 
         foreach ((IRGBDevice device, DeviceFrame frame) in _frames)
             if (device != SelectedDevice)
                 frame.Render(context, view, false);
 
-        // the selected device is drawn last, so it's on top
+        // The selected device is drawn last to be on top
         if ((SelectedDevice != null) && _frames.TryGetValue(SelectedDevice, out DeviceFrame? selected))
             selected.Render(context, view, true);
     }
@@ -190,7 +190,7 @@ internal sealed class SurfacePreview : Control
         InvalidateVisual();
     }
 
-    // the selected device first, since it's drawn on top
+    // The selected device first, since it is drawn on top
     private IRGBDevice? HitTest(Point location)
     {
         if ((SelectedDevice != null) && Contains(SelectedDevice.Boundary, location)) return SelectedDevice;
@@ -215,7 +215,7 @@ internal sealed class SurfacePreview : Control
         double scale = Math.Min((Bounds.Width - (2 * MARGIN)) / boundary.Size.Width, (Bounds.Height - (2 * MARGIN)) / boundary.Size.Height);
         if (scale <= 0) return null;
 
-        // centered in the control
+        // Centered in the control
         double offsetX = ((Bounds.Width - (boundary.Size.Width * scale)) / 2) - (boundary.Location.X * scale);
         double offsetY = ((Bounds.Height - (boundary.Size.Height * scale)) / 2) - (boundary.Location.Y * scale);
         return new View(scale, offsetX, offsetY);
@@ -281,7 +281,7 @@ internal sealed class SurfacePreview : Control
             Matrix transform = GetDeviceTransform() * view.Matrix;
             double unit = 1 / (view.Scale * Math.Max(_device.Scale.Horizontal, _device.Scale.Vertical));
 
-            // a disconnected device still gets its frames, so it's up to date once it returns
+            // A disconnected device still gets its frames to be up to date once it returns
             bool isConnected = _device.ConnectionState == DeviceConnectionState.Connected;
             IBrush outline = !isConnected ? DISCONNECTED_OUTLINE : isSelected ? SELECTED_OUTLINE : DEVICE_OUTLINE;
 
@@ -292,7 +292,7 @@ internal sealed class SurfacePreview : Control
 
                 lock (_lock)
                 {
-                    // before the first frame the LEDs are drawn black
+                    // Before the first frame the LEDs are drawn black
                     LedCollection leds = _leds.Count > 0 ? _leds : _device.Leds;
                     for (int i = 0; i < leds.Count; i++)
                     {
@@ -310,7 +310,7 @@ internal sealed class SurfacePreview : Control
             }
         }
 
-        // the same placement the LEDs get: scaled, rotated around the center of the scaled device and moved so the rotated device starts at its location
+        // Same placement as the LEDs: scaled, rotated around the center of the scaled device and moved to start at its location
         private Matrix GetDeviceTransform()
         {
             Size actualSize = _device.ActualSize;

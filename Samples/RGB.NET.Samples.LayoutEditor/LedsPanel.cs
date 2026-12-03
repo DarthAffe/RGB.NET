@@ -77,7 +77,7 @@ internal sealed class LedsPanel : UserControl
             MinimumPrefixLength = 2,
             MaxDropDownHeight = 300
         };
-        // TextChanged is raised after the refresh as well, so only real changes count
+        // TextChanged is raised after the refresh as well, only real changes count
         _id.TextChanged += (_, _) => EditText(_id.Text?.Trim() ?? string.Empty, led => led.Id, (led, text) => led.Id = text);
 
         _x = Millimeters(-10000, (led, value) => led.X = value);
@@ -147,7 +147,7 @@ internal sealed class LedsPanel : UserControl
         _isRefreshing = true;
         try
         {
-            // rebuilt only if LEDs were added, removed or moved, otherwise the texts are updated
+            // Rebuilt only if LEDs were added, removed or moved, otherwise the texts are updated
             List<TextBlock> items = [.. _list.Items.OfType<TextBlock>()];
             if (!items.Select(item => item.Tag).SequenceEqual(_document.Leds))
             {

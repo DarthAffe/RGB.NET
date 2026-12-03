@@ -77,10 +77,10 @@ internal sealed class TestPico : ScriptedHidDevice, IDisposable
 
     protected override void Receive(byte[] report, Queue<byte[]> answers)
     {
-        // without the report id
+        // Without the report id
         byte[] data = report[1..];
 
-        // the host starts every frame in a new report: count, SYNC, length, type, channel, offset, count, colors
+        // The host starts every frame in a new report: count, SYNC, length, type, channel, offset, count, colors
         if (_breaksNextSet && (data.Length > 10) && (data[0] > 10) && (data[1] == 0xA5) && (data[4] == 0x02))
         {
             _breaksNextSet = false;
@@ -105,7 +105,7 @@ internal sealed class TestPico : ScriptedHidDevice, IDisposable
             _shows.Add(channels);
         }
 
-        // like the firmware, one report per answer
+        // Like the firmware, one report per answer
         byte[] written = _firmware.TakeAnswers();
         for (int position = 0; position < written.Length;)
         {
