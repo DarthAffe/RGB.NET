@@ -1,11 +1,15 @@
 using System;
+using System.Collections.Generic;
 
 namespace RGB.NET.Core.Provider;
 
 /// <summary>
-/// Represents a compact fingerprint of the set of LEDs a device has.
+/// Represents a compact fingerprint of the set of LEDs a device has, and optionally the keys the SDK addresses them with.
 /// If a device returns with a different signature it's replaced instead of being reused.
 /// </summary>
+/// <remarks>
+/// Signatures are only compared within a process. The hash of a key can differ between processes.
+/// </remarks>
 public readonly record struct LedSetSignature
 {
     #region Properties & Fields
@@ -16,7 +20,7 @@ public readonly record struct LedSetSignature
     public int Count { get; }
 
     /// <summary>
-    /// Gets the hash of the LED ids. It doesn't depend on their order.
+    /// Gets the hash of the LED ids and their keys. It doesn't depend on their order.
     /// </summary>
     public ulong Hash { get; }
 
@@ -41,12 +45,32 @@ public readonly record struct LedSetSignature
     /// <returns>The signature of the LEDs.</returns>
     public static LedSetSignature From(params ReadOnlySpan<LedId> ids)
     {
-        // a sum of well mixed values doesn't depend on the order and is the same in every process
+        // a sum of well mixed values doesn't depend on the order
         ulong hash = 0;
         foreach (LedId id in ids)
             hash += Mix((ulong)(uint)id);
 
         return new LedSetSignature(ids.Length, hash);
+    }
+
+    /// <summary>
+    /// Creates the signature of the LEDs of the specified mapping, including the keys the SDK addresses them with.
+    /// A device whose LEDs got other keys gets another signature, so it's replaced instead of being written with the old keys.
+    /// </summary>
+    /// <typeparam name="TKey">The type of the keys.</typeparam>
+    /// <param name="mapping">The LEDs and their keys.</param>
+    /// <returns>The signature of the LEDs and their keys.</returns>
+    public static LedSetSignature From<TKey>(LedMapping<TKey> mapping)
+        where TKey : notnull
+    {
+        ArgumentNullException.ThrowIfNull(mapping);
+
+        // the key is mixed in with its id, so the same keys on other LEDs give another signature
+        ulong hash = 0;
+        foreach ((LedId id, TKey key) in mapping)
+            hash += Mix(((ulong)(uint)id << 32) | (uint)EqualityComparer<TKey>.Default.GetHashCode(key));
+
+        return new LedSetSignature(mapping.Count, hash);
     }
 
     // splitmix64 finalizer

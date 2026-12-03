@@ -333,6 +333,22 @@ public class DynamicLightingDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ADeviceWhoseKeysMovedToOtherLampsIsReplaced()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        await using DynamicLightingDeviceProvider provider = new(Options(proxy));
+        await provider.StartAsync();
+        IRGBDevice before = provider.Devices.Single();
+
+        await proxy.UnplugAsync(handle);
+        await WaitUntilAsync(() => before.ConnectionState == DeviceConnectionState.Disconnected);
+        await proxy.PlugAsync(Keyboard() with { Lamps = [new TestLamp(30, 10, 0x05), new TestLamp(10, 10, 0x04), new TestLamp(50, 10)] });
+
+        await WaitUntilAsync(() => provider.Devices is [{ ConnectionState: DeviceConnectionState.Connected } device] && (device != before));
+    }
+
+    [TestMethod]
     public async Task ADeviceThatIsNotShownIsLogged()
     {
         await using TestDynamicLightingProxy proxy = new();

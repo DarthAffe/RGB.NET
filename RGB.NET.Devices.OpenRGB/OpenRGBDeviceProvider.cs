@@ -249,13 +249,13 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
 
     /// <inheritdoc />
     /// <remarks>
-    /// The device is only rebound if it's the same model with the same LEDs, otherwise it gets a new device so its device-info fits.
+    /// The device is only rebound if it's the same model, otherwise it gets a new device so its device-info fits.
+    /// Other LEDs or LED indices give another <see cref="DeviceDescriptor.LedSignature"/>, so such a device is replaced before.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, OpenRGBDeviceDescriptor descriptor)
     {
         if ((device is not OpenRGBDevice openRGBDevice)
-         || (openRGBDevice.DeviceInfo.Model != descriptor.Model)
-         || !openRGBDevice.HasSameLeds(descriptor))
+         || (openRGBDevice.DeviceInfo.Model != descriptor.Model))
             return false;
 
         // a restarted server starts with the modes it saved

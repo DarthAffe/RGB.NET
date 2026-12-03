@@ -286,14 +286,14 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
 
     /// <inheritdoc />
     /// <remarks>
-    /// The device is only rebound if it's the same model with the same SDK id and the same LEDs, otherwise it gets a new device so its device-info fits.
+    /// The device is only rebound if it's the same model with the same SDK id, otherwise it gets a new device so its device-info fits.
+    /// Other LEDs or SDK ids of the LEDs give another <see cref="DeviceDescriptor.LedSignature"/>, so such a device is replaced before.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, CorsairDeviceDescriptor descriptor)
     {
         if ((device is not CorsairRGBDevice corsairDevice)
          || (corsairDevice.DeviceInfo.Model != descriptor.Model)
-         || (corsairDevice.DeviceInfo.DeviceId != descriptor.SdkDeviceId)
-         || !corsairDevice.HasSameLeds(descriptor))
+         || (corsairDevice.DeviceInfo.DeviceId != descriptor.SdkDeviceId))
             return false;
 
         // the control is gone with a lost session or another application taking it

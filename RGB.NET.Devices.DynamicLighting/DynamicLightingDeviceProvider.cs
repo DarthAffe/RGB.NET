@@ -170,13 +170,13 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
     /// <inheritdoc />
     /// <remarks>
-    /// The device is only rebound if it has the same name and the same LEDs on the same lamps, otherwise it gets a new device.
+    /// The device is only rebound if it has the same name, otherwise it gets a new device.
+    /// Other LEDs or lamps give another <see cref="DeviceDescriptor.LedSignature"/>, so such a device is replaced before.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, DynamicLightingDeviceDescriptor descriptor)
     {
         // Windows names a new device generically until it read its strings
-        if ((device is not DynamicLightingDevice dynamicLightingDevice) || (dynamicLightingDevice.DeviceInfo.Model != descriptor.Model)
-         || !dynamicLightingDevice.HasSameLeds(descriptor)) return false;
+        if ((device is not DynamicLightingDevice dynamicLightingDevice) || (dynamicLightingDevice.DeviceInfo.Model != descriptor.Model)) return false;
 
         ProxyClient client = _client ?? throw new InvalidOperationException("The Dynamic Lighting proxy isn't connected.");
         DynamicLightingBinding binding = Bind(descriptor);

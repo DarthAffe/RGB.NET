@@ -149,6 +149,17 @@ public class OpenRGBDeviceDescriptorTest
     }
 
     [TestMethod]
+    public void LedsWithOtherIndicesChangeTheSignature()
+    {
+        TestController controller = TestController.Create(5, "Vendor Keyboard", "HID: /dev/hidraw1", "", true, new TestZone("Keys", 2, [0, 1], 1));
+        OpenRGBDeviceDescriptor descriptor = Describe(controller with { LedNames = ["Key: Escape", "Key: Enter"] }).Single();
+        OpenRGBDeviceDescriptor swapped = Describe(controller with { LedNames = ["Key: Enter", "Key: Escape"] }).Single();
+
+        CollectionAssert.AreEquivalent(descriptor.Leds.Select(x => x.Id).ToArray(), swapped.Leds.Select(x => x.Id).ToArray());
+        Assert.AreNotEqual(descriptor.LedSignature, swapped.LedSignature);
+    }
+
+    [TestMethod]
     public void ResizedZonesChangeTheSignature()
     {
         TestController controller = TestController.Create(6, "Vendor Mouse", "HID: /dev/hidraw2", "", true, new TestZone("Body", 2));

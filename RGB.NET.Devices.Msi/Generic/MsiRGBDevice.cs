@@ -27,14 +27,6 @@ public sealed class MsiRGBDevice : RGBDevice<MsiRGBDeviceInfo, int>
 
     #region Methods
 
-    /// <summary>
-    /// Gets a value indicating whether the specified description has the same LEDs as this device, so the device can be rebound to it.
-    /// </summary>
-    /// <param name="descriptor">The description.</param>
-    /// <returns><c>true</c> if it's the same SDK type with the same number of LEDs; otherwise, <c>false</c>.</returns>
-    internal bool HasSameLeds(MsiDeviceDescriptor descriptor)
-        => (descriptor.MsiDeviceType == _descriptor.MsiDeviceType) && (descriptor.LedCount == _descriptor.LedCount);
-
     /// <inheritdoc />
     /// <remarks>
     /// The SDK reports no positions, so the LEDs are placed in a row.

@@ -96,8 +96,8 @@ public sealed record DynamicLightingDeviceDescriptor : DeviceDescriptor
             mapping.Add(led.Id, led.Index);
         LedMapping = mapping.Freeze();
 
-        // a device that comes back with other lamps gets a new device
-        LedSignature = LedSetSignature.From([.. mapping.LedIds]);
+        // a device that comes back with other lamps or other lamp indices gets a new device
+        LedSignature = LedSetSignature.From(LedMapping);
     }
 
     #endregion

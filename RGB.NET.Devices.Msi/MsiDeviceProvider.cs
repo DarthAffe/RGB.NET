@@ -118,9 +118,9 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
 
     /// <inheritdoc />
     /// <remarks>
-    /// The device is only rebound if it's the same SDK type with the same number of LEDs, otherwise it gets a new device so its device-info fits.
+    /// The SDK type is part of the id and the number of LEDs part of the <see cref="DeviceDescriptor.LedSignature"/>, so a device with another number of LEDs is replaced before.
     /// </remarks>
-    protected override bool TryRebind(RGBDevice device, MsiDeviceDescriptor descriptor) => (device is MsiRGBDevice msiDevice) && msiDevice.HasSameLeds(descriptor);
+    protected override bool TryRebind(RGBDevice device, MsiDeviceDescriptor descriptor) => device is MsiRGBDevice;
 
     #endregion
 }

@@ -139,13 +139,13 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
 
     /// <inheritdoc />
     /// <remarks>
-    /// The device is only rebound if it's the same model at the same SDK index with the same LEDs, otherwise it gets a new device so its device-info and queue fit.
+    /// The device is only rebound if it's the same model at the same SDK index, otherwise it gets a new device so its device-info and queue fit.
+    /// Other LEDs or SDK ids of the LEDs give another <see cref="DeviceDescriptor.LedSignature"/>, so such a device is replaced before.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, CorsairDeviceDescriptor descriptor)
         => (device is CorsairRGBDevice corsairDevice)
         && (corsairDevice.DeviceInfo.Model == descriptor.Model)
-        && (corsairDevice.DeviceInfo.CorsairDeviceIndex == descriptor.CorsairDeviceIndex)
-        && corsairDevice.HasSameLeds(descriptor);
+        && (corsairDevice.DeviceInfo.CorsairDeviceIndex == descriptor.CorsairDeviceIndex);
 
     /// <inheritdoc />
     protected override UpdateResult OnUpdatePassCompleted(int group)

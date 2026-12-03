@@ -153,5 +153,15 @@ public class DynamicLightingDeviceDescriptorTest
         Assert.AreNotEqual(three.LedSignature, four.LedSignature);
     }
 
+    [TestMethod]
+    public void LampsInAnotherOrderChangeTheSignature()
+    {
+        DynamicLightingDeviceDescriptor descriptor = Describe(Device("keyboard", Lamp(0, 0, 0x04), Lamp(10, 0, 0x05)));
+        DynamicLightingDeviceDescriptor reordered = Describe(Device("keyboard", Lamp(10, 0, 0x05), Lamp(0, 0, 0x04)));
+
+        CollectionAssert.AreEquivalent(descriptor.Leds.Select(x => x.Id).ToArray(), reordered.Leds.Select(x => x.Id).ToArray());
+        Assert.AreNotEqual(descriptor.LedSignature, reordered.LedSignature);
+    }
+
     #endregion
 }

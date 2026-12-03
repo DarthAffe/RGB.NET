@@ -99,8 +99,8 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
             mapping.Add(led.Id, led.Index);
         LedMapping = mapping.Freeze();
 
-        // a resized zone gets a new device
-        LedSignature = LedSetSignature.From([.. mapping.LedIds]);
+        // a resized zone or LEDs with other indices get a new device
+        LedSignature = LedSetSignature.From(LedMapping);
     }
 
     #endregion

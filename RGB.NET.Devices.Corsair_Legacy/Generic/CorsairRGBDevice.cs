@@ -40,14 +40,6 @@ public sealed class CorsairRGBDevice : RGBDevice<CorsairRGBDeviceInfo, CorsairLe
             _ => new CorsairRGBDeviceInfo(descriptor, deviceName)
         };
 
-    /// <summary>
-    /// Gets a value indicating whether the specified description has the same LEDs as this device, so the device can be rebound to it.
-    /// </summary>
-    /// <param name="descriptor">The description.</param>
-    /// <returns><c>true</c> if the LEDs and the ids the SDK uses for them are the same; otherwise, <c>false</c>.</returns>
-    internal bool HasSameLeds(CorsairDeviceDescriptor descriptor)
-        => (descriptor.LedMapping.Count == _ledMapping.Count) && _ledMapping.All(x => descriptor.LedMapping.TryGetValue(x.ledId, out CorsairLedId id) && (id == x.mapping));
-
     /// <inheritdoc />
     /// <remarks>
     /// The LEDs are placed where the SDK reports them. Devices connected to a channel are moved to the top left, since their LEDs follow the ones of their controller.

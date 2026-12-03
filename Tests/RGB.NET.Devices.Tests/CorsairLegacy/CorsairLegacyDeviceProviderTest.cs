@@ -223,15 +223,20 @@ public class CorsairLegacyDeviceProviderTest
     }
 
     [TestMethod]
-    public void AnotherLedSetHasAnotherSignature()
+    public void AnotherLedSetOrOtherSdkIdsHaveAnotherSignature()
     {
         CorsairDeviceDescriptor fan8 = Describe(Device(CorsairDeviceType.Cooler, "Fan", Leds(CorsairLedId.CustomDeviceChannel1Led1, 8))).Single();
-        CorsairDeviceDescriptor fan8Again = Describe(Device(CorsairDeviceType.Cooler, "Fan", Leds(CorsairLedId.CustomDeviceChannel2Led1, 8))).Single();
+        CorsairDeviceDescriptor fan8Again = Describe(Device(CorsairDeviceType.Cooler, "Fan", Leds(CorsairLedId.CustomDeviceChannel1Led1, 8))).Single();
+        CorsairDeviceDescriptor fan8OnChannel2 = Describe(Device(CorsairDeviceType.Cooler, "Fan", Leds(CorsairLedId.CustomDeviceChannel2Led1, 8))).Single();
         CorsairDeviceDescriptor fan12 = Describe(Device(CorsairDeviceType.Cooler, "Fan", Leds(CorsairLedId.CustomDeviceChannel1Led1, 12))).Single();
 
         Assert.IsNotNull(fan8.LedSignature);
         Assert.AreEqual(fan8.LedSignature, fan8Again.LedSignature);
         Assert.AreNotEqual(fan8.LedSignature, fan12.LedSignature);
+
+        // the same LEDs, written with other SDK ids
+        CollectionAssert.AreEquivalent(fan8.LedMapping.LedIds.ToArray(), fan8OnChannel2.LedMapping.LedIds.ToArray());
+        Assert.AreNotEqual(fan8.LedSignature, fan8OnChannel2.LedSignature);
     }
 
     [TestMethod]

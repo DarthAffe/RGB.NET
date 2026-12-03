@@ -82,8 +82,8 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
         this.Leds = leds;
         this.LedMapping = LedMappings.Create(device.Type, deviceType, leds.Select(x => x.Id));
 
-        // a keyboard with other keys or a fan with another LED count gets a new device
-        LedSignature = LedSetSignature.From([.. LedMapping.LedIds]);
+        // a keyboard with other keys, a fan with another LED count or LEDs with other SDK ids get a new device
+        LedSignature = LedSetSignature.From(LedMapping);
     }
 
     #endregion
