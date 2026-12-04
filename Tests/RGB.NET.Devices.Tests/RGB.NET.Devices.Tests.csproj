@@ -40,6 +40,7 @@
     <ProjectReference Include="..\..\RGB.NET.Devices.LIFX\RGB.NET.Devices.LIFX.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Logitech\RGB.NET.Devices.Logitech.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Msi\RGB.NET.Devices.Msi.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.Nanoleaf\RGB.NET.Devices.Nanoleaf.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Novation\RGB.NET.Devices.Novation.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.OpenRGB\RGB.NET.Devices.OpenRGB.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.PicoPi\RGB.NET.Devices.PicoPi.csproj" />

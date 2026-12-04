@@ -13,6 +13,7 @@
     <Project Path="RGB.NET.Devices.LIFX/RGB.NET.Devices.LIFX.csproj" />
     <Project Path="RGB.NET.Devices.Logitech/RGB.NET.Devices.Logitech.csproj" />
     <Project Path="RGB.NET.Devices.Msi/RGB.NET.Devices.Msi.csproj" />
+    <Project Path="RGB.NET.Devices.Nanoleaf/RGB.NET.Devices.Nanoleaf.csproj" />
     <Project Path="RGB.NET.Devices.Novation/RGB.NET.Devices.Novation.csproj" />
     <Project Path="RGB.NET.Devices.OpenRGB/RGB.NET.Devices.OpenRGB.csproj" />
     <Project Path="RGB.NET.Devices.PicoPi/RGB.NET.Devices.PicoPi.csproj" />
