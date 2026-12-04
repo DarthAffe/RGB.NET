@@ -17,6 +17,10 @@
     <PackageVersion Include="System.IO.Ports" Version="10.0.15" />
   </ItemGroup>
 
+  <ItemGroup Label="Tools">
+    <PackageVersion Include="System.CommandLine" Version="2.0.15" />
+  </ItemGroup>
+
   <ItemGroup Label="Benchmarks">
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
   </ItemGroup>

@@ -4,6 +4,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
 
@@ -74,14 +75,29 @@ public static class DeviceLayoutSerializer
     {
         using MemoryStream content = new();
         stream.CopyTo(content);
-        ReadOnlyMemory<byte> data = content.GetBuffer().AsMemory(0, (int)content.Length);
 
+        return Load(content.GetBuffer().AsMemory(0, (int)content.Length), sourceName, null, out isXml);
+    }
+
+    /// <summary>
+    /// Loads a <see cref="DeviceLayout"/> from the specified content.
+    /// </summary>
+    /// <param name="data">The content of the layout file.</param>
+    /// <param name="sourceName">The file or source name used in errors.</param>
+    /// <param name="locations">Collects where the properties and LEDs of a JSON layout are written, if not <c>null</c>.</param>
+    /// <param name="isXml"><c>true</c> if the layout is in the deprecated XML format; otherwise, <c>false</c>.</param>
+    /// <returns>The loaded layout.</returns>
+    /// <exception cref="LayoutException">The content is not a valid layout.</exception>
+    internal static DeviceLayout Load(ReadOnlyMemory<byte> data, string? sourceName, LayoutLocations? locations, out bool isXml)
+    {
         isXml = IsXml(data.Span);
-        if (!isXml) return DeviceLayoutJsonReader.Read(data, sourceName);
+        if (!isXml) return DeviceLayoutJsonReader.Read(data, sourceName, locations);
 
         try
         {
-            content.Position = 0;
+            using MemoryStream content = MemoryMarshal.TryGetArray(data, out ArraySegment<byte> segment)
+                                             ? new MemoryStream(segment.Array!, segment.Offset, segment.Count, false)
+                                             : new MemoryStream(data.ToArray(), false);
             using XmlReader reader = XmlReader.Create(content, READER_SETTINGS);
             return new DeviceLayoutXmlReader(reader, sourceName).Read();
         }

@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Description>The rgbnet-layout tool checks, converts and inspects RGB.NET device layouts</Description>
+    <Summary>The rgbnet-layout tool checks, converts and inspects RGB.NET device layouts</Summary>
+    <AssemblyName>rgbnet-layout</AssemblyName>
+    <PackageId>RGB.NET.Layout.Tool</PackageId>
+    <RootNamespace>RGB.NET.Layout.Tool</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>rgbnet-layout</ToolCommandName>
+    <RollForward>Major</RollForward>
+    <!-- The messages are English, so are the ones of System.CommandLine -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <!-- Not one of the libraries, so it stays out of the shared output that is attached to releases, the package still goes next to the others -->
+    <OutputPath>bin\</OutputPath>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)..\..\bin\</PackageOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RGB.NET.Layout.Tool.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RGB.NET.Layout.Authoring\RGB.NET.Layout.Authoring.csproj" />
+  </ItemGroup>
+</Project>

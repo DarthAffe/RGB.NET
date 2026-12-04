@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>Checks, converts and inspects RGB.NET layouts for the rgbnet-layout tool and the layout editor</Description>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+    <IsPackable>false</IsPackable>
+
+    <!-- Not one of the libraries, so it stays out of the shared output that is attached to releases -->
+    <OutputPath>bin\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\RGB.NET.Layout\RGB.NET.Layout.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\RGB.NET.Layout\DeviceLayout.schema.json" Link="DeviceLayout.schema.json" LogicalName="DeviceLayout.schema.json" />
+  </ItemGroup>
+</Project>

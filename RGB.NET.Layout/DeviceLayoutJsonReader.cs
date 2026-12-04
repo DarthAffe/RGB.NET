@@ -122,15 +122,17 @@ internal sealed class DeviceLayoutJsonReader
 
     private readonly ReadOnlyMemory<byte> _json;
     private readonly string? _source;
+    private readonly LayoutLocations? _locations;
 
     #endregion
 
     #region Constructors
 
-    private DeviceLayoutJsonReader(ReadOnlyMemory<byte> json, string? source)
+    private DeviceLayoutJsonReader(ReadOnlyMemory<byte> json, string? source, LayoutLocations? locations)
     {
         this._json = json.Span.StartsWith(BOM) ? json[BOM.Length..] : json;
         this._source = source;
+        this._locations = locations;
     }
 
     #endregion
@@ -142,9 +144,11 @@ internal sealed class DeviceLayoutJsonReader
     /// </summary>
     /// <param name="json">The UTF-8 encoded JSON.</param>
     /// <param name="source">The file or source name used in errors and as <see cref="DeviceLayout.Source"/>.</param>
+    /// <param name="locations">Collects where the properties and LEDs are written, if not <c>null</c>.</param>
     /// <returns>The layout.</returns>
     /// <exception cref="LayoutException">The JSON is not a valid layout.</exception>
-    internal static DeviceLayout Read(ReadOnlyMemory<byte> json, string? source) => new DeviceLayoutJsonReader(json, source).Read();
+    internal static DeviceLayout Read(ReadOnlyMemory<byte> json, string? source, LayoutLocations? locations = null)
+        => new DeviceLayoutJsonReader(json, source, locations).Read();
 
     private DeviceLayout Read()
     {
@@ -205,6 +209,7 @@ internal sealed class DeviceLayoutJsonReader
         while (Next(ref reader) == JsonTokenType.PropertyName)
         {
             (string name, long nameOffset) = ReadName(ref reader, names);
+            _locations?.AddProperty(name, GetLocation(nameOffset));
             Next(ref reader);
 
             switch (name)
@@ -812,6 +817,8 @@ internal sealed class DeviceLayoutJsonReader
         Size unit = device.Unit ?? new Size(DeviceLayout.DEFAULT_UNIT_SIZE, DeviceLayout.DEFAULT_UNIT_SIZE);
 
         List<ResolvedLed> leds = ResolveEntries(device.Leds, unit);
+        AddLocations(KeyboardLayoutType.Unknown, leds);
+
         Dictionary<string, ResolvedLed> ids = new(StringComparer.OrdinalIgnoreCase);
         foreach (ResolvedLed led in leds)
             if (!ids.TryAdd(led.Layout.Id, led))
@@ -819,7 +826,7 @@ internal sealed class DeviceLayoutJsonReader
 
         ImmutableDictionary<KeyboardLayoutType, LayoutVariant>.Builder variants = ImmutableDictionary.CreateBuilder<KeyboardLayoutType, LayoutVariant>();
         foreach ((KeyboardLayoutType type, VariantData variant) in device.Variants)
-            variants[type] = ResolveVariant(variant, unit, ids);
+            variants[type] = ResolveVariant(variant, type, unit, ids);
 
         return new DeviceLayout
         {
@@ -844,7 +851,7 @@ internal sealed class DeviceLayoutJsonReader
         };
     }
 
-    private LayoutVariant ResolveVariant(VariantData variant, Size unit, Dictionary<string, ResolvedLed> baseIds)
+    private LayoutVariant ResolveVariant(VariantData variant, KeyboardLayoutType type, Size unit, Dictionary<string, ResolvedLed> baseIds)
     {
         HashSet<string> removed = new(StringComparer.OrdinalIgnoreCase);
         foreach ((string id, long offset) in variant.Removed)
@@ -856,6 +863,8 @@ internal sealed class DeviceLayoutJsonReader
         }
 
         List<ResolvedLed> leds = ResolveEntries(variant.Leds, unit);
+        AddLocations(type, leds);
+
         HashSet<string> ids = new(StringComparer.OrdinalIgnoreCase);
         foreach (ResolvedLed led in leds)
         {
@@ -871,6 +880,14 @@ internal sealed class DeviceLayoutJsonReader
             Leds = [.. leds.Select(x => x.Layout)],
             RemovedLeds = [.. variant.Removed.Select(x => x.Id)]
         };
+    }
+
+    private void AddLocations(KeyboardLayoutType variant, List<ResolvedLed> leds)
+    {
+        if (_locations == null) return;
+
+        foreach (ResolvedLed led in leds)
+            _locations.AddLed(variant, led.Layout.Id, GetLocation(led.Offset));
     }
 
     private static List<ResolvedLed> ResolveEntries(List<EntryData> entries, Size unit)

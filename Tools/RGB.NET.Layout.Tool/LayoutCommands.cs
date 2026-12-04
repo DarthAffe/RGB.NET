@@ -1,0 +1,266 @@
+﻿using System;
+using System.Collections.Generic;
+using System.CommandLine;
+using System.Collections.Immutable;
+using System.IO;
+using System.Linq;
+using RGB.NET.Core;
+using RGB.NET.Layout.Authoring;
+
+namespace RGB.NET.Layout.Tool;
+
+/// <summary>
+/// Defines the commands of the rgbnet-layout tool.
+/// </summary>
+internal static class LayoutCommands
+{
+    #region Constants
+
+    private static readonly string[] LAYOUT_PATTERNS = ["*.json", "*.xml"];
+    private static readonly string[] XML_PATTERNS = ["*.xml"];
+
+    private static readonly string KEYBOARD_LAYOUTS = string.Join(", ", Enum.GetNames<KeyboardLayoutType>().Where(x => x != nameof(KeyboardLayoutType.Unknown)));
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Creates the root command with all commands of the tool.
+    /// </summary>
+    /// <returns>The root command.</returns>
+    public static RootCommand Create()
+    {
+        RootCommand root = new("Checks, converts and inspects RGB.NET device layouts.");
+        root.Subcommands.Add(CreateCheck());
+        root.Subcommands.Add(CreateInspect());
+        root.Subcommands.Add(CreateIds());
+        root.Subcommands.Add(CreateSchema());
+        root.Subcommands.Add(CreateConvert());
+        return root;
+    }
+
+    #region Check
+
+    private static Command CreateCheck()
+    {
+        Argument<string[]> files = new("files") { Description = "The layout files or directories with layout files to check.", Arity = ArgumentArity.OneOrMore };
+        Option<bool> json = new("--json") { Description = "Writes the problems as JSON." };
+
+        Command command = new("check", "Checks layouts for errors and likely mistakes like overlapping LEDs or unknown LED ids. Exits with 1 if there are errors.") { files, json };
+        command.SetAction(result => Check(result.GetValue(files)!, result.GetValue(json), result.InvocationConfiguration.Output));
+        return command;
+    }
+
+    private static int Check(string[] paths, bool json, TextWriter output)
+    {
+        List<LayoutProblem> problems = [];
+        List<string> files = GetFiles(paths, LAYOUT_PATTERNS, problems);
+        foreach (string file in files)
+            problems.AddRange(LayoutChecker.Check(file).Problems);
+
+        int errors = problems.Count(x => x.Severity == LayoutProblemSeverity.Error);
+        if (json)
+            output.WriteLine(LayoutProblemJson.Write(problems));
+        else
+        {
+            foreach (LayoutProblem problem in problems)
+                output.WriteLine(problem);
+
+            output.WriteLine($"Checked {Count(files.Count, "file")}: {Count(errors, "error")}, {Count(problems.Count - errors, "warning")}.");
+        }
+
+        return errors > 0 ? 1 : 0;
+    }
+
+    #endregion
+
+    #region Inspect
+
+    private static Command CreateInspect()
+    {
+        Argument<string> file = new("file") { Description = "The layout file." };
+        Option<string?> variant = new("--variant") { Description = $"Applies the variant for a physical keyboard layout: {KEYBOARD_LAYOUTS}." };
+
+        Command command = new("inspect", "Lists the LEDs of a layout with their resolved position, size and shape in mm as tab-separated values.") { file, variant };
+        command.SetAction(result => Inspect(result.GetValue(file)!, result.GetValue(variant), result.InvocationConfiguration.Output, result.InvocationConfiguration.Error));
+        return command;
+    }
+
+    private static int Inspect(string path, string? variant, TextWriter output, TextWriter error)
+    {
+        KeyboardLayoutType type = KeyboardLayoutType.Unknown;
+        if ((variant != null) && !TryParseLayoutType(variant, out type))
+        {
+            error.WriteLine($"'{variant}' is not a keyboard layout. Valid layouts are: {KEYBOARD_LAYOUTS}.");
+            return 1;
+        }
+
+        if (!DeviceLayoutSerializer.TryLoad(path, out DeviceLayout? layout, out LayoutError? loadError))
+        {
+            error.WriteLine(ToProblem(loadError));
+            return 1;
+        }
+
+        if ((type != KeyboardLayoutType.Unknown) && !layout.Variants.ContainsKey(type))
+            error.WriteLine($"The layout has no variant for {type}, the LEDs of the layout are listed.");
+
+        output.Write(LayoutInspector.ToTable(layout.GetVariant(type)));
+        return 0;
+    }
+
+    #endregion
+
+    #region Ids
+
+    private static Command CreateIds()
+    {
+        Argument<string?> filter = new("filter") { Description = "Lists only ids containing this text, the case is ignored.", Arity = ArgumentArity.ZeroOrOne };
+        Option<bool> all = new("--all") { Description = "Lists numbered ids one by one instead of as ranges like LedStripe1..LedStripe2048." };
+
+        Command command = new("ids", "Lists the LED ids a layout can use.") { filter, all };
+        command.SetAction(result =>
+        {
+            TextWriter output = result.InvocationConfiguration.Output;
+            foreach (string name in LedIdCatalog.List(result.GetValue(filter), result.GetValue(all)))
+                output.WriteLine(name);
+        });
+        return command;
+    }
+
+    #endregion
+
+    #region Schema
+
+    private static Command CreateSchema()
+    {
+        Option<string?> file = new("--output", "-o") { Description = "The file to write the schema to instead of the output." };
+
+        Command command = new("schema", "Writes the JSON schema of the layout format.") { file };
+        command.SetAction(result =>
+        {
+            string? path = result.GetValue(file);
+            if (path == null)
+                result.InvocationConfiguration.Output.Write(LayoutSchema.Text);
+            else
+                File.WriteAllText(path, LayoutSchema.Text);
+        });
+        return command;
+    }
+
+    #endregion
+
+    #region Convert
+
+    private static Command CreateConvert()
+    {
+        Argument<string[]> files = new("files") { Description = "The XML layout files or directories with XML layout files to convert.", Arity = ArgumentArity.OneOrMore };
+        Option<string?> output = new("--output", "-o") { Description = "The directory to write the JSON layouts to. Next to the XML files if not set." };
+        Option<bool> force = new("--force") { Description = "Overwrites existing JSON layouts." };
+
+        Command command = new("convert", "Converts layouts of the deprecated XML format to JSON. Images in the custom data become images of the layout "
+                                       + "and files for different physical layouts like \"K95-ANSI.xml\" and \"K95-ISO.xml\" are merged into one layout with variants.")
+        {
+            files, output, force
+        };
+        command.SetAction(result => Convert(result.GetValue(files)!, result.GetValue(output), result.GetValue(force),
+                                            result.InvocationConfiguration.Output, result.InvocationConfiguration.Error));
+        return command;
+    }
+
+    private static int Convert(string[] paths, string? outputDirectory, bool force, TextWriter output, TextWriter error)
+    {
+        List<LayoutProblem> problems = [];
+        List<string> files = GetFiles(paths, XML_PATTERNS, problems);
+        int errors = problems.Count;
+        foreach (LayoutProblem problem in problems)
+            error.WriteLine(problem);
+
+        // Only files of the same directory are merged
+        foreach (IGrouping<string, string> directory in files.GroupBy(x => Path.GetDirectoryName(Path.GetFullPath(x)) ?? string.Empty))
+        {
+            List<LegacyLayoutFile> layouts = [];
+            foreach (string file in directory)
+            {
+                if (!LayoutFiles.TryLoad(file, out DeviceLayout? layout, out LayoutError? loadError, out bool isXml))
+                {
+                    error.WriteLine(ToProblem(loadError));
+                    errors++;
+                }
+                else if (!isXml)
+                {
+                    error.WriteLine($"{file}: error: The layout is already in the JSON format.");
+                    errors++;
+                }
+                else
+                    layouts.Add(new LegacyLayoutFile(Path.GetFileNameWithoutExtension(file), layout));
+            }
+
+            string target = outputDirectory ?? directory.Key;
+            foreach (ConvertedLayout converted in LegacyLayoutConverter.Convert(layouts))
+                if (!Save(converted, target, force, output, error))
+                    errors++;
+        }
+
+        return errors > 0 ? 1 : 0;
+    }
+
+    private static bool Save(ConvertedLayout converted, string directory, bool force, TextWriter output, TextWriter error)
+    {
+        string path = Path.Combine(directory, converted.Name + ".json");
+        if (!force && File.Exists(path))
+        {
+            error.WriteLine($"{path}: error: The file exists already. Use --force to overwrite it.");
+            return false;
+        }
+
+        try
+        {
+            Directory.CreateDirectory(directory);
+            DeviceLayoutSerializer.Save(converted.Layout, path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
+        {
+            error.WriteLine($"{path}: error: {ex.Message}");
+            return false;
+        }
+
+        output.WriteLine($"{string.Join(", ", converted.Sources.Select(x => x + ".xml"))} -> {path}");
+        foreach (string note in converted.Notes)
+            output.WriteLine($"  {note}");
+
+        return true;
+    }
+
+    #endregion
+
+    // Directories are searched for the patterns, not recursively
+    private static List<string> GetFiles(string[] paths, string[] patterns, List<LayoutProblem> problems)
+    {
+        List<string> files = [];
+        foreach (string path in paths)
+        {
+            if (Directory.Exists(path))
+                files.AddRange(patterns.SelectMany(x => Directory.EnumerateFiles(path, x, new EnumerationOptions { MatchCasing = MatchCasing.CaseInsensitive, MatchType = MatchType.Simple }))
+                                       .Order(StringComparer.Ordinal));
+            else if (File.Exists(path))
+                files.Add(path);
+            else
+                problems.Add(new LayoutProblem(LayoutProblemSeverity.Error, "The file does not exist.", path, 0, 0));
+        }
+
+        return files;
+    }
+
+    private static LayoutProblem ToProblem(LayoutError error) => new(LayoutProblemSeverity.Error, error.Message, error.Source, error.Line, error.Position);
+
+    private static bool TryParseLayoutType(string text, out KeyboardLayoutType type)
+    {
+        type = Enum.GetValues<KeyboardLayoutType>().FirstOrDefault(x => (x != KeyboardLayoutType.Unknown) && string.Equals(x.ToString(), text, StringComparison.OrdinalIgnoreCase));
+        return type != KeyboardLayoutType.Unknown;
+    }
+
+    private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+
+    #endregion
+}

@@ -14,4 +14,9 @@
   <ItemGroup>
     <ProjectReference Include="..\RGB.NET.Core\RGB.NET.Core.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <!-- The authoring tools are released with the same version and point to the LEDs of a layout -->
+    <InternalsVisibleTo Include="RGB.NET.Layout.Authoring" />
+  </ItemGroup>
 </Project>
