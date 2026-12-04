@@ -319,12 +319,20 @@ public class DeviceLayoutJsonLoadTest
     }
 
     [TestMethod]
-    public void LongRowDoesNotDriftTest()
+    public void RowAddsUpLikeFloatsTest()
     {
         string ids = string.Join(", ", Enumerable.Range(1, 100).Select(x => $"\"LedStripe{x}\""));
-        DeviceLayout layout = Load($$"""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "leds": [ {{ids}} ] } ] }""");
+        DeviceLayout layout = Load($$"""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "gap": "0.1u", "leds": [ {{ids}} ] } ] }""");
 
-        Assert.AreEqual((float)(99 * (double)19.05f), layout.Leds[99].X);
+        // Like code that places each LED after the one before it, the drift of float sums is far below 0.01mm
+        float x = 0;
+        for (int i = 0; i < 100; i++)
+        {
+            Assert.AreEqual(x, layout.Leds[i].X, layout.Leds[i].Id);
+            x = (x + 19.05f) + (float)(0.1 * 19.05f);
+        }
+
+        Assert.AreEqual(1885.95 + (99 * 1.905), layout.Leds[99].X, 0.01);
     }
 
     [TestMethod]

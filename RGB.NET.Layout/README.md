@@ -26,16 +26,16 @@ A layout can also be applied by hand with `layout.ApplyTo(device)`.
 
 ## Loading and Saving
 ```csharp
-DeviceLayout layout = DeviceLayoutSerializer.Load("keyboard.xml");
-DeviceLayoutSerializer.Save(layout, "keyboard-copy.xml");
+DeviceLayout layout = DeviceLayoutSerializer.Load("keyboard.json");
+DeviceLayoutSerializer.Save(layout, "keyboard-copy.json");
 
-if (!DeviceLayoutSerializer.TryLoad("keyboard.xml", out DeviceLayout? loaded, out LayoutError? error))
+if (!DeviceLayoutSerializer.TryLoad("keyboard.json", out DeviceLayout? loaded, out LayoutError? error))
     Console.WriteLine(error);
 ```
 
 Invalid files throw a `LayoutException` that contains the file, line and position of the problem.
 
-`Load` reads JSON layouts and the deprecated XML layouts, the format is detected from the content. JSON layouts are described by the schema [DeviceLayout.schema.json](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.schema.json).
+`Load` reads JSON layouts and the deprecated XML layouts, the format is detected from the content. `Save` always writes JSON, so an XML layout is converted by loading and saving it. JSON layouts are described by the schema [DeviceLayout.schema.json](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.schema.json).
 
 ## File Format
 ```xml

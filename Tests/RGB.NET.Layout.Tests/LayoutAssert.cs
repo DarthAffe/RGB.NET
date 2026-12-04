@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Linq;
+using System.Text.Json;
 using System.Xml.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
@@ -10,7 +11,7 @@ internal static class LayoutAssert
 {
     #region Methods
 
-    public static void AreEqual(DeviceLayout expected, DeviceLayout actual)
+    public static void AreEqual(DeviceLayout expected, DeviceLayout actual, bool compareCustomData = true)
     {
         Assert.AreEqual(expected.Name, actual.Name);
         Assert.AreEqual(expected.Description, actual.Description);
@@ -26,19 +27,19 @@ internal static class LayoutAssert
         Assert.AreEqual(expected.Unit, actual.Unit);
         Assert.AreEqual(expected.Image, actual.Image);
         AreEqual(expected.Images, actual.Images);
-        AreEqual(expected.CustomData, actual.CustomData);
-        AreEqual(expected.Leds, actual.Leds);
+        if (compareCustomData) AreEqual(expected.CustomData, actual.CustomData);
+        AreEqual(expected.Leds, actual.Leds, compareCustomData);
 
         Assert.HasCount(expected.Variants.Count, actual.Variants);
         foreach ((KeyboardLayoutType type, LayoutVariant expectedVariant) in expected.Variants)
         {
             LayoutVariant actualVariant = actual.Variants[type];
             CollectionAssert.AreEqual(expectedVariant.RemovedLeds, actualVariant.RemovedLeds, type.ToString());
-            AreEqual(expectedVariant.Leds, actualVariant.Leds);
+            AreEqual(expectedVariant.Leds, actualVariant.Leds, compareCustomData);
         }
     }
 
-    public static void AreEqual(ImmutableArray<LedLayout> expected, ImmutableArray<LedLayout> actual)
+    public static void AreEqual(ImmutableArray<LedLayout> expected, ImmutableArray<LedLayout> actual, bool compareCustomData = true)
     {
         Assert.HasCount(expected.Length, actual);
         for (int i = 0; i < expected.Length; i++)
@@ -56,7 +57,7 @@ internal static class LayoutAssert
             Assert.AreEqual(expectedLed.Height, actualLed.Height, message);
             Assert.AreEqual(expectedLed.Image, actualLed.Image, message);
             AreEqual(expectedLed.Images, actualLed.Images);
-            AreEqual(expectedLed.CustomData, actualLed.CustomData);
+            if (compareCustomData) AreEqual(expectedLed.CustomData, actualLed.CustomData);
         }
     }
 
@@ -64,6 +65,8 @@ internal static class LayoutAssert
     {
         if ((expected is XElement expectedElement) && (actual is XElement actualElement))
             Assert.IsTrue(XNode.DeepEquals(expectedElement, actualElement), $"Expected {expectedElement} but was {actualElement}");
+        else if ((expected is JsonElement expectedJson) && (actual is JsonElement actualJson))
+            Assert.IsTrue(JsonElement.DeepEquals(expectedJson, actualJson), $"Expected {expectedJson.GetRawText()} but was {actualJson.GetRawText()}");
         else
             Assert.AreSame(expected, actual);
     }

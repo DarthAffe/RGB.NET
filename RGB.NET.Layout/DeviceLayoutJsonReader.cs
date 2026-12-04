@@ -904,20 +904,21 @@ internal sealed class DeviceLayoutJsonReader
         float y = entry.Group.Y.Resolve(unit.Height);
         float flowUnit = isRow ? unit.Width : unit.Height;
 
-        // Summed up as double, long rows do not drift
-        double position = isRow ? x : y;
+        // Summed up as float like the "+" of the XML format and like code does it, so the writer finds rows with exact gaps
+        float position = isRow ? x : y;
         for (int i = 0; i < entry.Items!.Count; i++)
         {
             LedData item = entry.Items[i];
 
             // The gap of the group is only between the LEDs, the gap of a LED is before it
             Length? gap = item.Gap ?? (i > 0 ? group.Gap : null);
-            position += gap?.Resolve(flowUnit) ?? 0;
+            if (gap != null)
+                position += gap.Value.Resolve(flowUnit);
 
             (float width, float height) = GetSize(item, group, unit);
             leds.Add(isRow
-                         ? CreateLed(item, (float)position, y, width, height, item.Shape ?? group.Shape)
-                         : CreateLed(item, x, (float)position, width, height, item.Shape ?? group.Shape));
+                         ? CreateLed(item, position, y, width, height, item.Shape ?? group.Shape)
+                         : CreateLed(item, x, position, width, height, item.Shape ?? group.Shape));
 
             position += isRow ? width : height;
         }
@@ -1087,7 +1088,10 @@ internal sealed class DeviceLayoutJsonReader
     /// <summary>
     /// Represents a length in mm or in units.
     /// </summary>
-    private readonly record struct Length(float Value, bool IsUnits)
+    /// <remarks>
+    /// The writer resolves units the same way to write only values that are read back exactly.
+    /// </remarks>
+    internal readonly record struct Length(float Value, bool IsUnits)
     {
         public float Resolve(float unit) => IsUnits ? (float)((double)Value * unit) : Value;
     }

@@ -26,12 +26,6 @@ public static class DeviceLayoutSerializer
         DtdProcessing = DtdProcessing.Prohibit
     };
 
-    private static readonly XmlWriterSettings WRITER_SETTINGS = new()
-    {
-        Encoding = new UTF8Encoding(false),
-        Indent = true
-    };
-
     #endregion
 
     #region Methods
@@ -124,45 +118,48 @@ public static class DeviceLayoutSerializer
     }
 
     /// <summary>
-    /// Saves a <see cref="DeviceLayout"/> to the specified file.
+    /// Saves a <see cref="DeviceLayout"/> as a JSON layout to the specified file.
     /// </summary>
     /// <remarks>
-    /// An existing file is overwritten.
-    /// Loading it again gives the same positions and sizes. The only exception are negative positions:
-    /// the format can only write them relative to the previous LED, which can round them by one float step.
-    /// Images, variants and other model names are not saved.
+    /// An existing file is overwritten. Nothing is written if the layout cannot be saved.
+    /// <inheritdoc cref="Save(DeviceLayout, Stream)" path="/remarks/para"/>
     /// </remarks>
     /// <param name="layout">The layout to save.</param>
     /// <param name="path">The path to the layout file.</param>
-    /// <exception cref="NotSupportedException">The custom data of the layout or of a LED is not an <see cref="System.Xml.Linq.XElement"/>.</exception>
+    /// <exception cref="ArgumentException">The layout contains a value a layout file cannot hold, for example a LED id that is used twice or a size that is not a finite number.</exception>
+    /// <exception cref="NotSupportedException">The custom data of the layout or of a LED is not a <see cref="System.Text.Json.JsonElement"/> or an <see cref="System.Xml.Linq.XElement"/>.</exception>
+    /// <exception cref="IOException">The file cannot be written.</exception>
     public static void Save(DeviceLayout layout, string path)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(path);
 
-        using FileStream stream = new(path, FileMode.Create, FileAccess.Write);
-        Save(layout, stream);
+        File.WriteAllBytes(path, Encoding.UTF8.GetBytes(DeviceLayoutJsonWriter.Write(layout)));
     }
 
     /// <summary>
-    /// Saves a <see cref="DeviceLayout"/> to the specified stream.
+    /// Saves a <see cref="DeviceLayout"/> as a JSON layout to the specified stream.
     /// </summary>
     /// <remarks>
     /// The stream is left open.
-    /// Loading it again gives the same positions and sizes. The only exception are negative positions:
-    /// the format can only write them relative to the previous LED, which can round them by one float step.
-    /// Images, variants and other model names are not saved.
+    /// <para>
+    /// LEDs that follow each other on a line are written as rows and columns, lengths are written in units where that is exact.
+    /// Loading the layout again gives exactly the same values with a few exceptions: <see cref="DeviceLayout.Source"/> is not saved,
+    /// a custom shape without <see cref="LedLayout.ShapeData"/> is saved as a rectangle and removed LEDs of a variant that change nothing are left out.
+    /// Custom data that is an <see cref="System.Xml.Linq.XElement"/> is converted: attributes and child elements become properties,
+    /// repeated elements an array and an element with only text a string. It is loaded as a <see cref="System.Text.Json.JsonElement"/>.
+    /// </para>
     /// </remarks>
     /// <param name="layout">The layout to save.</param>
     /// <param name="stream">The stream to save to.</param>
-    /// <exception cref="NotSupportedException">The custom data of the layout or of a LED is not an <see cref="System.Xml.Linq.XElement"/>.</exception>
+    /// <exception cref="ArgumentException">The layout contains a value a layout file cannot hold, for example a LED id that is used twice or a size that is not a finite number.</exception>
+    /// <exception cref="NotSupportedException">The custom data of the layout or of a LED is not a <see cref="System.Text.Json.JsonElement"/> or an <see cref="System.Xml.Linq.XElement"/>.</exception>
     public static void Save(DeviceLayout layout, Stream stream)
     {
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(stream);
 
-        using XmlWriter writer = XmlWriter.Create(stream, WRITER_SETTINGS);
-        DeviceLayoutWriter.Write(writer, layout);
+        stream.Write(Encoding.UTF8.GetBytes(DeviceLayoutJsonWriter.Write(layout)));
     }
 
     // XML layouts start with '<', everything else is read as JSON, which allows comments before the object

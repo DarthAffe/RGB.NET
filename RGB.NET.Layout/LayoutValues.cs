@@ -4,7 +4,7 @@ using System.Globalization;
 namespace RGB.NET.Layout;
 
 /// <summary>
-/// Resolves the values of a layout file, including the relative syntax of LED positions and sizes.
+/// Resolves the values of a XML layout file, including the relative syntax of LED positions and sizes.
 /// </summary>
 internal static class LayoutValues
 {
@@ -82,63 +82,6 @@ internal static class LayoutValues
         size = unitSize * units;
         return true;
     }
-
-    /// <summary>
-    /// Gets the text a position is written as.
-    /// </summary>
-    /// <remarks>
-    /// That is the descriptive value as long as it still resolves to <paramref name="value"/>, otherwise the absolute position.
-    /// </remarks>
-    /// <param name="descriptive">The descriptive value of the LED, if any.</param>
-    /// <param name="value">The position of the LED.</param>
-    /// <param name="lastPosition">The position of the previous LED.</param>
-    /// <param name="lastSize">The size of the previous LED.</param>
-    /// <param name="size">The size of the LED.</param>
-    /// <param name="resolved">The position the text resolves to on load. It is only different from <paramref name="value"/> if a negative position cannot be written exactly.</param>
-    /// <returns>The text that resolves to <paramref name="value"/> on load.</returns>
-    internal static string DescribePosition(string? descriptive, float value, float lastPosition, float lastSize, float size, out float resolved)
-    {
-        resolved = value;
-
-        if ((descriptive != null) && TryResolvePosition(descriptive, lastPosition, lastSize, size, out float descriptiveValue) && descriptiveValue.Equals(value))
-            return descriptive;
-
-        if (!float.IsNegative(value)) return Format(value);
-
-        // A negative number would be read as "-n", so it is written as a gap to the previous LED
-        float end = lastPosition + lastSize;
-        float gap = value - end;
-        for (int i = 0; (i < 4) && ((end + gap) != value); i++)
-            gap = (end + gap) < value ? float.BitIncrement(gap) : float.BitDecrement(gap);
-
-        resolved = end + gap;
-        return $"+{Format(gap)}";
-    }
-
-    /// <summary>
-    /// Gets the text a size is written as.
-    /// </summary>
-    /// <remarks>
-    /// That is the descriptive value as long as it still resolves to <paramref name="value"/>, otherwise the size in mm.
-    /// </remarks>
-    /// <param name="descriptive">The descriptive value of the LED, if any.</param>
-    /// <param name="value">The size of the LED in mm.</param>
-    /// <param name="unitSize">The size of one unit in mm.</param>
-    /// <returns>The text that resolves to <paramref name="value"/> on load.</returns>
-    internal static string DescribeSize(string? descriptive, float value, float unitSize)
-    {
-        if ((descriptive != null) && TryResolveSize(descriptive, unitSize, out float resolved) && resolved.Equals(value))
-            return descriptive;
-
-        return $"{Format(value)}mm";
-    }
-
-    /// <summary>
-    /// Formats a number in the invariant culture to parse back to the same value.
-    /// </summary>
-    /// <param name="value">The number to format.</param>
-    /// <returns>The formatted number.</returns>
-    internal static string Format(float value) => value.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
     /// Parses a finite number in the invariant culture.

@@ -31,6 +31,8 @@ public class LayoutSchemaTest
 
     private static bool IsValidLedId(string id) => IsValid(LED_ID_SCHEMA, JsonSerializer.Serialize(id));
 
+    internal static bool MatchesSchema(string json) => IsValid(SCHEMA, json);
+
     #endregion
 
     #region Tests
