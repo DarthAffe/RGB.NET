@@ -213,8 +213,13 @@ public class DynamicLightingDeviceProviderTest
         int handle = await proxy.PlugAsync(Keyboard());
         await using DynamicLightingDeviceProvider provider = new(Options(proxy));
         await provider.StartAsync();
+
+        // The devices are claimed in the background
+        await WaitUntilAsync(() => proxy.GetOwner(handle) == CLIENT);
         await provider.ReleaseControlAsync();
-        Assert.IsNull(proxy.GetOwner(handle));
+
+        // A claim answered during the release is released once the answer arrives
+        await WaitUntilAsync(() => proxy.GetOwner(handle) == null);
 
         await provider.StopAsync();
         ProviderStartResult result = await provider.StartAsync();
