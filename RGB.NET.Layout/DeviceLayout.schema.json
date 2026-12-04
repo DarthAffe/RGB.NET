@@ -1,0 +1,774 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "title": "RGB.NET device layout",
+  "description": "The size of a device and the position, size and shape of its LEDs. Lengths are a number in mm or a string in units like \"1.5u\" (see 'unit'). Positions are relative to the top left corner of the device, x grows to the right and y down. Comments and trailing commas are allowed.",
+  "type": "object",
+  "required": [
+    "format"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "The schema of the layout, for editors."
+    },
+    "format": {
+      "const": 2,
+      "description": "The version of the layout format. Always 2."
+    },
+    "name": {
+      "type": "string",
+      "description": "The name of the layout."
+    },
+    "description": {
+      "type": "string",
+      "description": "The description of the layout."
+    },
+    "author": {
+      "type": "string",
+      "description": "The author of the layout."
+    },
+    "vendor": {
+      "type": "string",
+      "description": "The vendor of the device.",
+      "examples": [
+        "Corsair"
+      ]
+    },
+    "model": {
+      "type": "string",
+      "description": "The model of the device as the device provider reports it. Layout files are usually named after it.",
+      "examples": [
+        "K95 RGB PLATINUM"
+      ]
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/text"
+      },
+      "description": "Other models this layout fits, for example the wireless version of a mouse."
+    },
+    "type": {
+      "description": "The type of the device, or several types for a combined device.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/deviceType"
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/deviceType"
+          }
+        }
+      ],
+      "examples": [
+        "Keyboard",
+        [
+          "Keyboard",
+          "Mousepad"
+        ]
+      ]
+    },
+    "w": {
+      "$ref": "#/$defs/size",
+      "description": "The width of the device."
+    },
+    "h": {
+      "$ref": "#/$defs/size",
+      "description": "The height of the device."
+    },
+    "unit": {
+      "description": "The size of one unit (\"1u\") in mm, as a number or as [width, height]. Defaults to 19.05, the size of a standard key.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/positive"
+        },
+        {
+          "type": "array",
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/positive"
+            },
+            {
+              "$ref": "#/$defs/positive"
+            }
+          ],
+          "items": false,
+          "minItems": 2
+        }
+      ],
+      "examples": [
+        19.05,
+        [
+          20,
+          18
+        ]
+      ]
+    },
+    "shape": {
+      "$ref": "#/$defs/shape",
+      "description": "The shape of the device. Defaults to \"Rectangle\"."
+    },
+    "image": {
+      "$ref": "#/$defs/text",
+      "description": "The path of the image of the device. A relative path is relative to the layout file."
+    },
+    "images": {
+      "$ref": "#/$defs/images",
+      "description": "Images of the device by a name the app chooses, for example per color or language."
+    },
+    "data": {
+      "description": "Custom data of the layout for apps. Any JSON value, RGB.NET does not read it."
+    },
+    "leds": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      },
+      "description": "The LEDs: single LEDs, rows and columns. Every LED id is used once."
+    },
+    "variants": {
+      "type": "object",
+      "description": "Changes of the LEDs for keyboards with a specific physical layout. Keyboards with another or an unknown layout use 'leds' as they are.",
+      "propertyNames": {
+        "enum": [
+          "ANSI",
+          "ISO",
+          "JIS",
+          "ABNT",
+          "KS"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/variant"
+      },
+      "examples": [
+        {
+          "ISO": {
+            "leds": [
+              {
+                "id": "Keyboard_Enter",
+                "x": "13.75u",
+                "y": "1.5u",
+                "w": "1.5u",
+                "h": "2u"
+              }
+            ],
+            "remove": [
+              "Keyboard_Backslash"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "length": {
+      "description": "A length: a number in mm or a string in units like \"1.5u\" (see 'unit').",
+      "oneOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string",
+          "pattern": "^[+-]?([0-9]+\\.?[0-9]*|\\.[0-9]+)u$"
+        }
+      ],
+      "examples": [
+        12.5,
+        "1.25u",
+        "-0.5u"
+      ]
+    },
+    "size": {
+      "description": "A size: a number in mm or a string in units like \"1.5u\" (see 'unit'). It cannot be negative.",
+      "oneOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^\\+?([0-9]+\\.?[0-9]*|\\.[0-9]+)u$"
+        }
+      ],
+      "examples": [
+        12.5,
+        "2.25u"
+      ]
+    },
+    "positive": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "text": {
+      "type": "string",
+      "pattern": "\\S"
+    },
+    "shape": {
+      "description": "\"Rectangle\", \"Circle\" or an SVG path. The path is scaled from 0..1 to the size of the LED or device.",
+      "anyOf": [
+        {
+          "enum": [
+            "Rectangle",
+            "Circle"
+          ]
+        },
+        {
+          "type": "string",
+          "pattern": "^\\s*[Mm]"
+        }
+      ],
+      "examples": [
+        "Circle",
+        "M 0,0 L 1,0 L 1,1 L 0.25,1 L 0.25,0.5 L 0,0.5 Z"
+      ]
+    },
+    "images": {
+      "type": "object",
+      "propertyNames": {
+        "pattern": "\\S"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/text"
+      },
+      "examples": [
+        {
+          "DE": "Images/DE/Z.png",
+          "US": "Images/US/Y.png"
+        }
+      ]
+    },
+    "deviceType": {
+      "enum": [
+        "Keyboard",
+        "Mouse",
+        "Headset",
+        "Mousepad",
+        "LedStripe",
+        "LedMatrix",
+        "Mainboard",
+        "GraphicsCard",
+        "DRAM",
+        "HeadsetStand",
+        "Keypad",
+        "Fan",
+        "Speaker",
+        "Cooler",
+        "Monitor",
+        "LedController",
+        "GameController",
+        "Chassis",
+        "Furniture",
+        "Wearable",
+        "Art",
+        "Unknown"
+      ]
+    },
+    "ledId": {
+      "description": "The name of a LedId of RGB.NET.",
+      "type": "string",
+      "anyOf": [
+        {
+          "enum": [
+            "Logo",
+            "Keyboard_Escape",
+            "Keyboard_F1",
+            "Keyboard_F2",
+            "Keyboard_F3",
+            "Keyboard_F4",
+            "Keyboard_F5",
+            "Keyboard_F6",
+            "Keyboard_F7",
+            "Keyboard_F8",
+            "Keyboard_F9",
+            "Keyboard_F10",
+            "Keyboard_F11",
+            "Keyboard_F12",
+            "Keyboard_GraveAccentAndTilde",
+            "Keyboard_1",
+            "Keyboard_2",
+            "Keyboard_3",
+            "Keyboard_4",
+            "Keyboard_5",
+            "Keyboard_6",
+            "Keyboard_7",
+            "Keyboard_8",
+            "Keyboard_9",
+            "Keyboard_0",
+            "Keyboard_MinusAndUnderscore",
+            "Keyboard_EqualsAndPlus",
+            "Keyboard_Backspace",
+            "Keyboard_Tab",
+            "Keyboard_Q",
+            "Keyboard_W",
+            "Keyboard_E",
+            "Keyboard_R",
+            "Keyboard_T",
+            "Keyboard_Y",
+            "Keyboard_U",
+            "Keyboard_I",
+            "Keyboard_O",
+            "Keyboard_P",
+            "Keyboard_BracketLeft",
+            "Keyboard_BracketRight",
+            "Keyboard_Backslash",
+            "Keyboard_Enter",
+            "Keyboard_CapsLock",
+            "Keyboard_A",
+            "Keyboard_S",
+            "Keyboard_D",
+            "Keyboard_F",
+            "Keyboard_G",
+            "Keyboard_H",
+            "Keyboard_J",
+            "Keyboard_K",
+            "Keyboard_L",
+            "Keyboard_SemicolonAndColon",
+            "Keyboard_ApostropheAndDoubleQuote",
+            "Keyboard_NonUsTilde",
+            "Keyboard_LeftShift",
+            "Keyboard_NonUsBackslash",
+            "Keyboard_Z",
+            "Keyboard_X",
+            "Keyboard_C",
+            "Keyboard_V",
+            "Keyboard_B",
+            "Keyboard_N",
+            "Keyboard_M",
+            "Keyboard_CommaAndLessThan",
+            "Keyboard_PeriodAndBiggerThan",
+            "Keyboard_SlashAndQuestionMark",
+            "Keyboard_RightShift",
+            "Keyboard_LeftCtrl",
+            "Keyboard_LeftGui",
+            "Keyboard_LeftAlt",
+            "Keyboard_Lang2",
+            "Keyboard_Space",
+            "Keyboard_Lang1",
+            "Keyboard_RightAlt",
+            "Keyboard_RightGui",
+            "Keyboard_Application",
+            "Keyboard_RightCtrl",
+            "Keyboard_International1",
+            "Keyboard_International2",
+            "Keyboard_International3",
+            "Keyboard_International5",
+            "Keyboard_International4",
+            "Keyboard_Function",
+            "Keyboard_F13",
+            "Keyboard_F14",
+            "Keyboard_F15",
+            "Keyboard_F16",
+            "Keyboard_F17",
+            "Keyboard_F18",
+            "Keyboard_F19",
+            "Keyboard_F20",
+            "Keyboard_F21",
+            "Keyboard_F22",
+            "Keyboard_F23",
+            "Keyboard_F24",
+            "Keyboard_PrintScreen",
+            "Keyboard_ScrollLock",
+            "Keyboard_PauseBreak",
+            "Keyboard_Insert",
+            "Keyboard_Home",
+            "Keyboard_PageUp",
+            "Keyboard_Delete",
+            "Keyboard_End",
+            "Keyboard_PageDown",
+            "Keyboard_ArrowUp",
+            "Keyboard_ArrowLeft",
+            "Keyboard_ArrowDown",
+            "Keyboard_ArrowRight",
+            "Keyboard_NumLock",
+            "Keyboard_NumSlash",
+            "Keyboard_NumAsterisk",
+            "Keyboard_NumMinus",
+            "Keyboard_Num7",
+            "Keyboard_Num8",
+            "Keyboard_Num9",
+            "Keyboard_NumComma",
+            "Keyboard_NumPlus",
+            "Keyboard_Num4",
+            "Keyboard_Num5",
+            "Keyboard_Num6",
+            "Keyboard_Num1",
+            "Keyboard_Num2",
+            "Keyboard_Num3",
+            "Keyboard_NumEnter",
+            "Keyboard_Num0",
+            "Keyboard_Num00",
+            "Keyboard_NumPeriodAndDelete",
+            "Keyboard_MediaMute",
+            "Keyboard_MediaVolumeDown",
+            "Keyboard_MediaVolumeUp",
+            "Keyboard_MediaStop",
+            "Keyboard_MediaPreviousTrack",
+            "Keyboard_MediaPlay",
+            "Keyboard_MediaNextTrack",
+            "Keyboard_WinLock",
+            "Keyboard_Brightness",
+            "Keyboard_LedProgramming",
+            "Keyboard_Profile",
+            "Keyboard_MacroRecording",
+            "Keyboard_IndicatorNumLock",
+            "Keyboard_IndicatorCapsLock",
+            "Keyboard_IndicatorScrollLock",
+            "Keyboard_IndicatorWinLock",
+            "Keyboard_IndicatorPower",
+            "Keyboard_IndicatorMuted",
+            "Keyboard_IndicatorMacro"
+          ]
+        },
+        {
+          "pattern": "^Keyboard_Macro(3[0-2]|[1-2][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Keyboard_Programmable(6[0-4]|[1-5][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Keyboard_Custom(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Mouse(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Headset(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Mousepad(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^LedStripe(204[0-8]|20[0-3][0-9]|1[0-9]{3}|[1-9][0-9]{2}|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^LedMatrix(204[0-8]|20[0-3][0-9]|1[0-9]{3}|[1-9][0-9]{2}|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Mainboard(51[0-2]|50[0-9]|[1-4][0-9]{2}|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^GraphicsCard(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^DRAM(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^HeadsetStand(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Keypad(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Fan(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Speaker(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Cooler(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^GameController(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Chassis(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Furniture(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Wearable(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Art(12[0-8]|1[0-1][0-9]|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Custom(102[0-4]|10[0-1][0-9]|[1-9][0-9]{2}|[1-9][0-9]|[1-9])$"
+        },
+        {
+          "pattern": "^Unknown(102[0-4]|10[0-1][0-9]|[1-9][0-9]{2}|[1-9][0-9]|[1-9])$"
+        }
+      ]
+    },
+    "entry": {
+      "description": "A single LED ('id') or a group of LEDs ('row' or 'column').",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/single"
+        },
+        {
+          "$ref": "#/$defs/row"
+        },
+        {
+          "$ref": "#/$defs/column"
+        }
+      ]
+    },
+    "single": {
+      "type": "object",
+      "description": "A single LED at a position.",
+      "required": [
+        "id",
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ledId",
+          "description": "The id of the LED."
+        },
+        "x": {
+          "$ref": "#/$defs/length",
+          "description": "The position of the left edge of the LED."
+        },
+        "y": {
+          "$ref": "#/$defs/length",
+          "description": "The position of the top edge of the LED."
+        },
+        "w": {
+          "$ref": "#/$defs/size",
+          "description": "The width of the LED. Defaults to 1 unit (\"1u\")."
+        },
+        "h": {
+          "$ref": "#/$defs/size",
+          "description": "The height of the LED. Defaults to 1 unit (\"1u\")."
+        },
+        "shape": {
+          "$ref": "#/$defs/shape",
+          "description": "The shape of the LED. Defaults to \"Rectangle\"."
+        },
+        "image": {
+          "$ref": "#/$defs/text",
+          "description": "The path of the image of the LED, for example the legend of a key. A relative path is relative to the layout file."
+        },
+        "images": {
+          "$ref": "#/$defs/images",
+          "description": "Images of the LED by a name the app chooses, for example the legends of a key per language."
+        },
+        "data": {
+          "description": "Custom data of the LED for apps. Any JSON value, RGB.NET does not read it."
+        }
+      },
+      "examples": [
+        {
+          "id": "Keyboard_Escape",
+          "x": "0.25u",
+          "y": "0.25u"
+        }
+      ]
+    },
+    "row": {
+      "type": "object",
+      "description": "LEDs placed from left to right, aligned at the top. Each LED starts where the one before it ends, plus the gap.",
+      "required": [
+        "row",
+        "leds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "row": {
+          "$ref": "#/$defs/header",
+          "description": "The position of the first LED of the row."
+        },
+        "leds": {
+          "$ref": "#/$defs/items"
+        },
+        "w": {
+          "$ref": "#/$defs/size",
+          "description": "The width of the LEDs that do not have one. Defaults to \"1u\"."
+        },
+        "h": {
+          "$ref": "#/$defs/size",
+          "description": "The height of the LEDs that do not have one. Defaults to \"1u\"."
+        },
+        "shape": {
+          "$ref": "#/$defs/shape",
+          "description": "The shape of the LEDs that do not have one. Defaults to \"Rectangle\"."
+        },
+        "gap": {
+          "$ref": "#/$defs/length",
+          "description": "The space between two LEDs, a LED with its own 'gap' uses that instead. Defaults to 0."
+        }
+      },
+      "examples": [
+        {
+          "row": {
+            "x": "0.25u",
+            "y": "1.5u"
+          },
+          "leds": [
+            "Keyboard_GraveAccentAndTilde",
+            "Keyboard_1",
+            "Keyboard_2",
+            {
+              "id": "Keyboard_Backspace",
+              "w": "2u"
+            }
+          ]
+        }
+      ]
+    },
+    "column": {
+      "type": "object",
+      "description": "LEDs placed from top to bottom, aligned at the left. Each LED starts where the one before it ends, plus the gap.",
+      "required": [
+        "column",
+        "leds"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "column": {
+          "$ref": "#/$defs/header",
+          "description": "The position of the first LED of the column."
+        },
+        "leds": {
+          "$ref": "#/$defs/items"
+        },
+        "w": {
+          "$ref": "#/$defs/size",
+          "description": "The width of the LEDs that do not have one. Defaults to \"1u\"."
+        },
+        "h": {
+          "$ref": "#/$defs/size",
+          "description": "The height of the LEDs that do not have one. Defaults to \"1u\"."
+        },
+        "shape": {
+          "$ref": "#/$defs/shape",
+          "description": "The shape of the LEDs that do not have one. Defaults to \"Rectangle\"."
+        },
+        "gap": {
+          "$ref": "#/$defs/length",
+          "description": "The space between two LEDs, a LED with its own 'gap' uses that instead. Defaults to 0."
+        }
+      },
+      "examples": [
+        {
+          "column": {
+            "x": 5,
+            "y": 5
+          },
+          "leds": [
+            "Keyboard_Programmable1",
+            "Keyboard_Programmable2",
+            "Keyboard_Programmable3"
+          ],
+          "gap": 2
+        }
+      ]
+    },
+    "header": {
+      "type": "object",
+      "required": [
+        "x",
+        "y"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/length",
+          "description": "The position of the left edge of the first LED."
+        },
+        "y": {
+          "$ref": "#/$defs/length",
+          "description": "The position of the top edge of the first LED."
+        }
+      }
+    },
+    "items": {
+      "type": "array",
+      "description": "The LEDs of the group in order: an id, or an object with 'id' for a LED with its own values.",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/ledId"
+          },
+          {
+            "$ref": "#/$defs/item"
+          }
+        ]
+      }
+    },
+    "item": {
+      "type": "object",
+      "description": "A LED of a group with its own values.",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ledId",
+          "description": "The id of the LED."
+        },
+        "gap": {
+          "$ref": "#/$defs/length",
+          "description": "The space before this LED instead of the gap of the group. For the first LED it is the space after the start of the group."
+        },
+        "w": {
+          "$ref": "#/$defs/size",
+          "description": "The width of the LED. Defaults to 1 unit (\"1u\")."
+        },
+        "h": {
+          "$ref": "#/$defs/size",
+          "description": "The height of the LED. Defaults to 1 unit (\"1u\")."
+        },
+        "shape": {
+          "$ref": "#/$defs/shape",
+          "description": "The shape of the LED. Defaults to \"Rectangle\"."
+        },
+        "image": {
+          "$ref": "#/$defs/text",
+          "description": "The path of the image of the LED, for example the legend of a key. A relative path is relative to the layout file."
+        },
+        "images": {
+          "$ref": "#/$defs/images",
+          "description": "Images of the LED by a name the app chooses, for example the legends of a key per language."
+        },
+        "data": {
+          "description": "Custom data of the LED for apps. Any JSON value, RGB.NET does not read it."
+        }
+      },
+      "examples": [
+        {
+          "id": "Keyboard_Space",
+          "w": "6.25u"
+        },
+        {
+          "id": "Keyboard_PrintScreen",
+          "gap": "0.25u"
+        }
+      ]
+    },
+    "variant": {
+      "type": "object",
+      "description": "The changes for one physical keyboard layout. LEDs in 'remove' are taken out, LEDs in 'leds' replace the LED with the same id or are added.",
+      "minProperties": 1,
+      "additionalProperties": false,
+      "properties": {
+        "leds": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          },
+          "description": "LEDs replacing the LED with the same id or added to the layout."
+        },
+        "remove": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/ledId"
+          },
+          "description": "The ids of the LEDs this layout does not have."
+        }
+      }
+    }
+  }
+}

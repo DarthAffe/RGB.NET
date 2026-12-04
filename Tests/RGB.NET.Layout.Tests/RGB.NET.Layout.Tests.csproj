@@ -10,6 +10,7 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="MSTest.TestAdapter" />
     <PackageReference Include="MSTest.TestFramework" />
+    <PackageReference Include="JsonSchema.Net" />
   </ItemGroup>
 
   <ItemGroup>
@@ -18,6 +19,8 @@
 
   <ItemGroup>
     <None Update="Layouts\**\*.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Layouts\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\RGB.NET.Layout\DeviceLayout.schema.json" Link="DeviceLayout.schema.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

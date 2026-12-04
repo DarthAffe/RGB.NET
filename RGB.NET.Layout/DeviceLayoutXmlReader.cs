@@ -13,7 +13,7 @@ namespace RGB.NET.Layout;
 /// <remarks>
 /// Elements can be in any order, unknown elements are skipped.
 /// </remarks>
-internal sealed class DeviceLayoutReader
+internal sealed class DeviceLayoutXmlReader
 {
     #region Constants
 
@@ -36,11 +36,11 @@ internal sealed class DeviceLayoutReader
     #region Constructors
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="DeviceLayoutReader"/> class.
+    /// Initializes a new instance of the <see cref="DeviceLayoutXmlReader"/> class.
     /// </summary>
     /// <param name="reader">The reader to read the layout from.</param>
     /// <param name="source">The file or source name used in errors.</param>
-    internal DeviceLayoutReader(XmlReader reader, string? source)
+    internal DeviceLayoutXmlReader(XmlReader reader, string? source)
     {
         this._reader = reader;
         this._lineInfo = reader as IXmlLineInfo;

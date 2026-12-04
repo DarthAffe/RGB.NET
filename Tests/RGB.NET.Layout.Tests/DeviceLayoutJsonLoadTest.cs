@@ -1,0 +1,526 @@
+﻿using System;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.Json;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core;
+
+namespace RGB.NET.Layout.Tests;
+
+[TestClass]
+public class DeviceLayoutJsonLoadTest
+{
+    #region Helper
+
+    private static string LayoutPath(string name) => Path.Combine(AppContext.BaseDirectory, "Layouts", name);
+
+    private static DeviceLayout Load(string json, string sourceName = "test.json")
+    {
+        using MemoryStream stream = new(Encoding.UTF8.GetBytes(json));
+        return DeviceLayoutSerializer.Load(stream, sourceName);
+    }
+
+    // Wraps the entries into a layout with a unit of 20mm
+    private static DeviceLayout LoadLeds(string leds) => Load($$"""{ "format": 2, "unit": 20, "leds": [ {{leds}} ] }""");
+
+    private static LayoutError LoadError(string json)
+        => Assert.ThrowsExactly<LayoutException>(() => Load(json)).Error;
+
+    private static LayoutError LoadLedsError(string leds)
+        => Assert.ThrowsExactly<LayoutException>(() => LoadLeds(leds)).Error;
+
+    private static (float X, float Y, float Width, float Height) Bounds(LedLayout led) => (led.X, led.Y, led.Width, led.Height);
+
+    #endregion
+
+    #region Files
+
+    [TestMethod]
+    public void LoadFileTest()
+    {
+        DeviceLayout layout = DeviceLayoutSerializer.Load(LayoutPath("Keyboard.json"));
+
+        Assert.AreEqual(LayoutPath("Keyboard.json"), layout.Source);
+        Assert.AreEqual("Test Keyboard", layout.Name);
+        Assert.AreEqual("Hand-written keyboard layout for the layout tests", layout.Description);
+        Assert.AreEqual("RGB.NET", layout.Author);
+        Assert.AreEqual("RGB.NET", layout.Vendor);
+        Assert.AreEqual("Test Keyboard", layout.Model);
+        CollectionAssert.AreEqual(new[] { "Test Keyboard Wireless" }, layout.Models.ToArray());
+        Assert.AreEqual(RGBDeviceType.Keyboard, layout.Type);
+        Assert.AreEqual(Shape.Rectangle, layout.Shape);
+        Assert.AreEqual(new Size(20, 20), layout.Unit);
+        Assert.AreEqual(100, layout.Width);
+        Assert.AreEqual(60, layout.Height);
+        Assert.AreEqual("Keyboard.png", layout.Image);
+        Assert.AreEqual("Keyboard_White.png", layout.Images["White"]);
+
+        JsonElement data = Assert.IsInstanceOfType<JsonElement>(layout.CustomData);
+        Assert.AreEqual("Key", data.GetProperty("Lighting").GetString());
+        Assert.AreEqual(2, data.GetProperty("Zones").GetArrayLength());
+
+        string[] ids = ["Keyboard_Escape", "Keyboard_F1", "Keyboard_F2", "Keyboard_1", "Keyboard_2", "Keyboard_Backspace", "Keyboard_Programmable1", "Keyboard_Programmable2", "Keyboard_Enter"];
+        CollectionAssert.AreEqual(ids, layout.Leds.Select(x => x.Id).ToArray());
+
+        (float, float, float, float)[] bounds = [(5, 5, 20, 20), (35, 5, 20, 20), (56, 5, 20, 20), (5, 30, 20, 20), (25, 30, 20, 20), (50, 30, 40, 20), (-10, 0, 8, 8), (-10, 10, 8, 8), (80, 50, 25, 40)];
+        for (int i = 0; i < bounds.Length; i++)
+            Assert.AreEqual(bounds[i], Bounds(layout.Leds[i]), layout.Leds[i].Id);
+
+        Assert.AreEqual("Escape.png", layout.Leds[0].Image);
+        Assert.IsEmpty(layout.Leds[0].Images);
+        Assert.IsNull(layout.Leds[0].CustomData);
+        Assert.AreEqual("2_DE.png", layout.Leds[4].Images["DE"]);
+        Assert.AreEqual("2_US.png", layout.Leds[4].Images["US"]);
+        Assert.AreEqual(Shape.Circle, layout.Leds[6].Shape);
+        Assert.AreEqual(Shape.Custom, layout.Leds[8].Shape);
+        Assert.AreEqual("M 0,0 L 1,0 L 1,1 L 0.25,1 L 0.25,0.5 L 0,0.5 Z", layout.Leds[8].ShapeData);
+        Assert.AreEqual("test", ((JsonElement)layout.Leds[8].CustomData!).GetProperty("Note").GetString());
+
+        LayoutVariant iso = layout.Variants[KeyboardLayoutType.ISO];
+        CollectionAssert.AreEqual(new[] { "Keyboard_F2" }, iso.RemovedLeds.ToArray());
+        CollectionAssert.AreEqual(new[] { "Keyboard_Backspace", "Keyboard_NonUsBackslash" }, iso.Leds.Select(x => x.Id).ToArray());
+        Assert.AreEqual((45f, 30f, 20f, 20f), Bounds(iso.Leds[0]));
+        Assert.AreEqual((65f, 30f, 20f, 20f), Bounds(iso.Leds[1]));
+
+        DeviceLayout isoLayout = layout.GetVariant(KeyboardLayoutType.ISO);
+        Assert.AreEqual("Keyboard_F1,Keyboard_1,Keyboard_2,Keyboard_Backspace,Keyboard_Programmable1,Keyboard_Programmable2,Keyboard_Enter,Keyboard_NonUsBackslash",
+                        string.Join(",", isoLayout.Leds.Skip(1).Select(x => x.Id)));
+    }
+
+    [TestMethod]
+    public void LoadInvalidFileTest()
+    {
+        string path = LayoutPath("Invalid.json");
+
+        Assert.IsFalse(DeviceLayoutSerializer.TryLoad(path, out DeviceLayout layout, out LayoutError error));
+        Assert.IsNull(layout);
+        Assert.AreEqual(path, error.Source);
+        Assert.AreEqual(6, error.Line);
+        Assert.AreEqual(45, error.Position);
+        Assert.AreEqual("Unknown property 'wdth' in a LED entry. Did you mean 'w'?", error.Message);
+    }
+
+    [TestMethod]
+    public void XmlIsStillLoadedTest()
+    {
+        Assert.AreEqual("Test Keyboard", DeviceLayoutSerializer.Load(LayoutPath("Keyboard.xml")).Name);
+        Assert.AreEqual(1, Load("""  <Device><Leds><Led Id="Led1" /></Leds></Device>""").Leds.Length);
+    }
+
+    #endregion
+
+    #region Values
+
+    [TestMethod]
+    public void DefaultsTest()
+    {
+        DeviceLayout layout = Load("""{ "format": 2 }""");
+
+        Assert.AreEqual("test.json", layout.Source);
+        Assert.IsNull(layout.Name);
+        Assert.AreEqual(RGBDeviceType.None, layout.Type);
+        Assert.AreEqual(Shape.Rectangle, layout.Shape);
+        Assert.IsNull(layout.ShapeData);
+        Assert.AreEqual((0f, 0f), (layout.Width, layout.Height));
+        Assert.AreEqual(new Size(19.05f, 19.05f), layout.Unit);
+        Assert.IsNull(layout.Image);
+        Assert.IsEmpty(layout.Images);
+        Assert.IsNull(layout.CustomData);
+        Assert.IsTrue(layout.Models.IsEmpty);
+        Assert.IsTrue(layout.Leds.IsEmpty);
+        Assert.IsEmpty(layout.Variants);
+    }
+
+    [TestMethod]
+    public void DefaultUnitTest()
+    {
+        DeviceLayout layout = Load("""{ "format": 2, "w": "2u", "leds": [ { "id": "Keyboard_A", "x": "1.5u", "y": "-0.25u" } ] }""");
+
+        // The unit is the float 19.05f, which is a bit smaller than 19.05
+        Assert.AreEqual(new Size(19.05f, 19.05f), layout.Unit);
+        Assert.AreEqual((float)(2 * 19.05f), layout.Width);
+        Assert.AreEqual(((float)(1.5 * 19.05f), (float)(-0.25 * 19.05f), 19.05f, 19.05f), Bounds(layout.Leds[0]));
+    }
+
+    [TestMethod]
+    public void UnitTest()
+    {
+        DeviceLayout layout = Load("""{ "format": 2, "unit": [ 10, 5 ], "w": "3u", "h": "3u", "leds": [ { "id": "Led1", "x": "1u", "y": "1u", "w": "2u", "h": "2u" } ] }""");
+
+        Assert.AreEqual(new Size(10, 5), layout.Unit);
+        Assert.AreEqual((30f, 15f), (layout.Width, layout.Height));
+        Assert.AreEqual((10f, 5f, 20f, 10f), Bounds(layout.Leds[0]));
+    }
+
+    [TestMethod]
+    public void UnitAfterLedsTest()
+    {
+        DeviceLayout layout = Load("""{ "format": 2, "leds": [ { "id": "Led1", "x": 0, "y": 0, "w": "2u" } ], "unit": 10 }""");
+
+        Assert.AreEqual(20, layout.Leds[0].Width);
+    }
+
+    [TestMethod]
+    [DataRow("12.5", 12.5f)]
+    [DataRow("-3", -3f)]
+    [DataRow("1e1", 10f)]
+    [DataRow("\"1u\"", 20f)]
+    [DataRow("\"1.25u\"", 25f)]
+    [DataRow("\".5u\"", 10f)]
+    [DataRow("\"-0.5u\"", -10f)]
+    [DataRow("\"+2u\"", 40f)]
+    public void LengthTest(string x, float expected)
+    {
+        DeviceLayout layout = LoadLeds($$"""{ "id": "Led1", "x": {{x}}, "y": 0 }""");
+
+        Assert.AreEqual(expected, layout.Leds[0].X);
+    }
+
+    [TestMethod]
+    public void SingleLedTest()
+    {
+        DeviceLayout layout = LoadLeds("""
+                                       { "id": "Led1", "x": 1, "y": 2 },
+                                       { "id": "Led2", "x": 3, "y": 4, "w": 5, "h": 6, "shape": "Circle" }
+                                       """);
+
+        Assert.AreEqual((1f, 2f, 20f, 20f), Bounds(layout.Leds[0]));
+        Assert.AreEqual(Shape.Rectangle, layout.Leds[0].Shape);
+        Assert.AreEqual((3f, 4f, 5f, 6f), Bounds(layout.Leds[1]));
+        Assert.AreEqual(Shape.Circle, layout.Leds[1].Shape);
+    }
+
+    [TestMethod]
+    public void RowTest()
+    {
+        DeviceLayout layout = LoadLeds("""
+                                       {
+                                         "row": { "x": 10, "y": 5 },
+                                         "leds": [ { "id": "Led1", "gap": 1 }, "Led2", { "id": "Led3", "gap": "0.5u", "w": "2u", "h": "2u" }, "Led4" ],
+                                         "gap": 2,
+                                         "h": 8
+                                       }
+                                       """);
+
+        // The gap of the group is only between LEDs, the first LED is moved by its own gap. The LEDs are aligned at the top.
+        (float, float, float, float)[] bounds = [(11, 5, 20, 8), (33, 5, 20, 8), (63, 5, 40, 40), (105, 5, 20, 8)];
+        for (int i = 0; i < bounds.Length; i++)
+            Assert.AreEqual(bounds[i], Bounds(layout.Leds[i]), layout.Leds[i].Id);
+    }
+
+    [TestMethod]
+    public void ColumnTest()
+    {
+        DeviceLayout layout = LoadLeds("""
+                                       { "column": { "x": 10, "y": "1u" }, "leds": [ "Led1", { "id": "Led2", "h": 5, "w": 3 }, "Led3" ], "w": 10, "gap": -1 }
+                                       """);
+
+        (float, float, float, float)[] bounds = [(10, 20, 10, 20), (10, 39, 3, 5), (10, 43, 10, 20)];
+        for (int i = 0; i < bounds.Length; i++)
+            Assert.AreEqual(bounds[i], Bounds(layout.Leds[i]), layout.Leds[i].Id);
+    }
+
+    [TestMethod]
+    public void LongRowDoesNotDriftTest()
+    {
+        string ids = string.Join(", ", Enumerable.Range(1, 100).Select(x => $"\"LedStripe{x}\""));
+        DeviceLayout layout = Load($$"""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "leds": [ {{ids}} ] } ] }""");
+
+        Assert.AreEqual((float)(99 * (double)19.05f), layout.Leds[99].X);
+    }
+
+    [TestMethod]
+    public void GroupDefaultsTest()
+    {
+        DeviceLayout layout = LoadLeds("""
+                                       { "row": { "x": 0, "y": 0 }, "leds": [ "Led1", { "id": "Led2", "shape": "Rectangle" }, { "id": "Led3", "image": "3.png", "data": 3 } ], "shape": "Circle", "w": 5 }
+                                       """);
+
+        Assert.AreEqual(Shape.Circle, layout.Leds[0].Shape);
+        Assert.AreEqual(Shape.Rectangle, layout.Leds[1].Shape);
+        Assert.AreEqual(Shape.Circle, layout.Leds[2].Shape);
+        Assert.AreEqual(5, layout.Leds[2].Width);
+        Assert.AreEqual("3.png", layout.Leds[2].Image);
+        Assert.AreEqual(3, ((JsonElement)layout.Leds[2].CustomData!).GetInt32());
+    }
+
+    [TestMethod]
+    [DataRow("Rectangle", Shape.Rectangle, null)]
+    [DataRow("Circle", Shape.Circle, null)]
+    [DataRow("M 0,0 L 1,1 Z", Shape.Custom, "M 0,0 L 1,1 Z")]
+    [DataRow(" m0,0 l1,1 z", Shape.Custom, " m0,0 l1,1 z")]
+    public void ShapeTest(string value, Shape expectedShape, string expectedData)
+    {
+        DeviceLayout layout = Load($$"""{ "format": 2, "shape": "{{value}}", "leds": [ { "id": "Led1", "x": 0, "y": 0, "shape": "{{value}}" } ] }""");
+
+        Assert.AreEqual((expectedShape, expectedData), (layout.Shape, layout.ShapeData));
+        Assert.AreEqual((expectedShape, expectedData), (layout.Leds[0].Shape, layout.Leds[0].ShapeData));
+    }
+
+    [TestMethod]
+    public void DeviceTypesTest()
+    {
+        Assert.AreEqual(RGBDeviceType.Mouse, Load("""{ "format": 2, "type": "Mouse" }""").Type);
+        Assert.AreEqual(RGBDeviceType.Keyboard | RGBDeviceType.Mousepad, Load("""{ "format": 2, "type": [ "Keyboard", "Mousepad" ] }""").Type);
+    }
+
+    [TestMethod]
+    public void CustomDataTest()
+    {
+        DeviceLayout layout = Load("""
+                                   {
+                                     "format": 2,
+                                     // Anything goes in data, even unknown names
+                                     "data": { "anything": [ 1, "two", { "three": null } ] },
+                                     "leds": [ { "id": "Led1", "x": 0, "y": 0, "data": "text" } ]
+                                   }
+                                   """);
+
+        JsonElement data = (JsonElement)layout.CustomData!;
+        Assert.AreEqual("two", data.GetProperty("anything")[1].GetString());
+        Assert.AreEqual(JsonValueKind.Null, data.GetProperty("anything")[2].GetProperty("three").ValueKind);
+        Assert.AreEqual("text", ((JsonElement)layout.Leds[0].CustomData!).GetString());
+    }
+
+    [TestMethod]
+    public void CommentsAndTrailingCommasTest()
+    {
+        DeviceLayout layout = Load("""
+                                   // A comment before the layout
+                                   /* and a block comment */
+                                   {
+                                     "format": 2, // after a value
+                                     "leds": [ { "id": "Led1", "x": 0, "y": 0, }, ],
+                                   }
+                                   // and one after it
+                                   """);
+
+        Assert.AreEqual(1, layout.Leds.Length);
+    }
+
+    [TestMethod]
+    public void ByteOrderMarkTest()
+    {
+        byte[] json = [0xEF, 0xBB, 0xBF, .. """{ "format": 2, "name": "Ä" }"""u8];
+        using MemoryStream stream = new(json);
+
+        Assert.AreEqual("Ä", DeviceLayoutSerializer.Load(stream).Name);
+    }
+
+    [TestMethod]
+    public void UnknownLedIdTest()
+    {
+        // Layouts with ids of newer versions still load, the LEDs are skipped when the layout is applied
+        DeviceLayout layout = LoadLeds("""{ "id": "Keyboard_Future", "x": 0, "y": 0 }""");
+
+        Assert.AreEqual("Keyboard_Future", layout.Leds[0].Id);
+        Assert.IsNull(layout.Leds[0].LedId);
+    }
+
+    [TestMethod]
+    public void VariantsTest()
+    {
+        DeviceLayout layout = Load("""
+                                   {
+                                     "format": 2,
+                                     "unit": 10,
+                                     "leds": [ { "row": { "x": 0, "y": 0 }, "leds": [ "Keyboard_A", "Keyboard_B", "Keyboard_C" ] } ],
+                                     "variants": {
+                                       "ANSI": { "remove": [ "keyboard_b" ] },
+                                       "JIS": { "leds": [ { "row": { "x": 0, "y": "1u" }, "leds": [ "Keyboard_B", "Keyboard_D" ] } ] }
+                                     }
+                                   }
+                                   """);
+
+        Assert.HasCount(2, layout.Variants);
+        Assert.AreEqual("Keyboard_A,Keyboard_C", string.Join(",", layout.GetVariant(KeyboardLayoutType.ANSI).Leds.Select(x => x.Id)));
+
+        DeviceLayout jis = layout.GetVariant(KeyboardLayoutType.JIS);
+        Assert.AreEqual("Keyboard_A,Keyboard_B,Keyboard_C,Keyboard_D", string.Join(",", jis.Leds.Select(x => x.Id)));
+        Assert.AreEqual((0f, 10f), (jis.Leds[1].X, jis.Leds[1].Y));
+        Assert.AreEqual((10f, 10f), (jis.Leds[3].X, jis.Leds[3].Y));
+    }
+
+    #endregion
+
+    #region Errors
+
+    [TestMethod]
+    [DataRow("", "The layout is empty.")]
+    [DataRow(" \r\n ", "The layout is empty.")]
+    [DataRow("[]", "The layout has to be a JSON object.")]
+    [DataRow("{ }", "The layout has no 'format'. Add \"format\": 2.")]
+    [DataRow("""{ "format": "2" }""", "'format' has to be 2.")]
+    [DataRow("""{ "format": 1 }""", "'format' has to be 2.")]
+    [DataRow("""{ "format": 2.5 }""", "'format' has to be 2.")]
+    [DataRow("""{ "format": 3 }""", "The layout has the format 3, but this version of RGB.NET only reads format 2. Update RGB.NET to load it.")]
+    public void FormatTest(string json, string expectedMessage)
+    {
+        Assert.AreEqual(expectedMessage, LoadError(json).Message);
+    }
+
+    [TestMethod]
+    public void NewerFormatWinsOverUnknownPropertiesTest()
+    {
+        LayoutError error = LoadError("""{ "newThing": 1, "format": 3 }""");
+
+        Assert.StartsWith("The layout has the format 3", error.Message);
+        Assert.AreEqual((1, 28), (error.Line, error.Position));
+    }
+
+    [TestMethod]
+    public void MalformedJsonTest()
+    {
+        LayoutError error = LoadError("""
+                                      {
+                                        "format": 2,
+                                        "name": "Test"
+                                        "author": "Test"
+                                      }
+                                      """);
+
+        Assert.AreEqual("test.json", error.Source);
+        Assert.AreEqual(4, error.Line);
+        Assert.AreEqual(3, error.Position);
+        Assert.DoesNotContain("LineNumber", error.Message);
+    }
+
+    [TestMethod]
+    public void ContentAfterTheLayoutTest()
+    {
+        LayoutError error = LoadError("""{ "format": 2 } { }""");
+
+        Assert.AreEqual((1, 17), (error.Line, error.Position));
+    }
+
+    [TestMethod]
+    public void PositionCountsCharactersTest()
+    {
+        LayoutError error = LoadError("""{ "format": 2, "name": "ÄÖÜ", "nme": "" }""");
+
+        Assert.AreEqual((1, 31), (error.Line, error.Position));
+    }
+
+    [TestMethod]
+    [DataRow("""{ "format": 2, "nmae": "Test" }""", "Unknown property 'nmae' in the layout. Did you mean 'name'?")]
+    [DataRow("""{ "format": 2, "width": 10 }""", "Unknown property 'width' in the layout. Did you mean 'w'?")]
+    [DataRow("""{ "format": 2, "Leds": [] }""", "Unknown property 'Leds' in the layout. Did you mean 'leds'?")]
+    [DataRow("""{ "format": 2, "lighting": "Key" }""", "Unknown property 'lighting' in the layout.")]
+    [DataRow("""{ "format": 2, "leds": [ { "Id": "Led1", "x": 0, "y": 0 } ] }""", "Unknown property 'Id' in a LED entry. Did you mean 'id'?")]
+    [DataRow("""{ "format": 2, "leds": [ { "colum": { "x": 0, "y": 0 }, "leds": [ "Led1" ] } ] }""", "Unknown property 'colum' in a LED entry. Did you mean 'column'?")]
+    [DataRow("""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0, "z": 0 }, "leds": [ "Led1" ] } ] }""", "Unknown property 'z' in 'row'.")]
+    [DataRow("""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "leds": [ { "id": "Led1", "height": 5 } ] } ] }""", "Unknown property 'height' in a LED of a group. Did you mean 'h'?")]
+    [DataRow("""{ "format": 2, "variants": { "ISO": { "remve": [] } } }""", "Unknown property 'remve' in the variant 'ISO'. Did you mean 'remove'?")]
+    [DataRow("""{ "format": 2, "name": "A", "name": "B" }""", "The property 'name' is defined more than once.")]
+    public void UnknownPropertyTest(string json, string expectedMessage)
+    {
+        Assert.AreEqual(expectedMessage, LoadError(json).Message);
+    }
+
+    [TestMethod]
+    public void UnknownPropertyPositionTest()
+    {
+        LayoutError error = LoadError("""
+                                      {
+                                        "format": 2,
+                                        "leds": [
+                                          { "id": "Led1", "x": 0, "y": 0, "colour": "red" }
+                                        ]
+                                      }
+                                      """);
+
+        Assert.AreEqual((4, 37), (error.Line, error.Position));
+    }
+
+    [TestMethod]
+    [DataRow("""{ "format": 2, "name": 5 }""", "'name' has to be a string.")]
+    [DataRow("""{ "format": 2, "name": null }""", "'name' has to be a string.")]
+    [DataRow("""{ "format": 2, "image": " " }""", "'image' cannot be empty.")]
+    [DataRow("""{ "format": 2, "models": "A" }""", "'models' has to be an array of model names.")]
+    [DataRow("""{ "format": 2, "models": [ "" ] }""", "'models' cannot be empty.")]
+    [DataRow("""{ "format": 2, "type": "Keybaord" }""", "'Keybaord' is not a device type. Valid types are: Keyboard, Mouse, Headset, Mousepad, LedStripe, LedMatrix, Mainboard, GraphicsCard, DRAM, HeadsetStand, Keypad, Fan, Speaker, Cooler, Monitor, LedController, GameController, Chassis, Furniture, Wearable, Art, Unknown. Did you mean 'Keyboard'?")]
+    [DataRow("""{ "format": 2, "type": "All" }""", "'All' is not a device type.")]
+    [DataRow("""{ "format": 2, "type": [] }""", "'type' cannot be empty.")]
+    [DataRow("""{ "format": 2, "type": 1 }""", "'type' has to be the name of a device type or an array of names.")]
+    [DataRow("""{ "format": 2, "unit": 0 }""", "'unit' has to be a number in mm or an array [width, height] in mm, bigger than 0.")]
+    [DataRow("""{ "format": 2, "unit": [ 19 ] }""", "'unit' has to be a number in mm or an array [width, height] in mm, bigger than 0.")]
+    [DataRow("""{ "format": 2, "unit": "19mm" }""", "'unit' has to be a number in mm or an array [width, height] in mm, bigger than 0.")]
+    [DataRow("""{ "format": 2, "w": "12mm" }""", "'12mm' is not a valid value for 'w'. Use a number in mm or a string in units like \"1.5u\".")]
+    [DataRow("""{ "format": 2, "w": "1.5 u" }""", "'1.5 u' is not a valid value for 'w'.")]
+    [DataRow("""{ "format": 2, "w": "1,5u" }""", "'1,5u' is not a valid value for 'w'.")]
+    [DataRow("""{ "format": 2, "w": "u" }""", "'u' is not a valid value for 'w'.")]
+    [DataRow("""{ "format": 2, "w": -1 }""", "'w' cannot be negative.")]
+    [DataRow("""{ "format": 2, "h": "-1u" }""", "'h' cannot be negative.")]
+    [DataRow("""{ "format": 2, "h": 1e40 }""", "'h' is too big.")]
+    [DataRow("""{ "format": 2, "h": true }""", "'h' has to be a length. Use a number in mm or a string in units like \"1.5u\".")]
+    [DataRow("""{ "format": 2, "shape": "Circel" }""", "'Circel' is not a shape. Use \"Rectangle\", \"Circle\" or an SVG path starting with 'M'. Did you mean 'Circle'?")]
+    [DataRow("""{ "format": 2, "shape": "Custom" }""", "'Custom' is not a shape.")]
+    [DataRow("""{ "format": 2, "images": { "": "a.png" } }""", "The names in 'images' cannot be empty.")]
+    [DataRow("""{ "format": 2, "images": { "A": 1 } }""", "'images' has to be a string.")]
+    [DataRow("""{ "format": 2, "leds": {} }""", "'leds' has to be an array.")]
+    public void InvalidValueTest(string json, string expectedMessage)
+    {
+        Assert.StartsWith(expectedMessage, LoadError(json).Message);
+    }
+
+    [TestMethod]
+    [DataRow("""5""", "A LED entry has to be an object.")]
+    [DataRow("""{ "w": 5 }""", "A LED entry needs 'id' for a single LED or 'row' or 'column' for a group of LEDs.")]
+    [DataRow("""{ "id": "Led1", "row": { "x": 0, "y": 0 } }""", "A LED entry can only have one of 'id', 'row' and 'column'.")]
+    [DataRow("""{ "id": "Led1", "y": 0 }""", "The LED 'Led1' has no 'x'.")]
+    [DataRow("""{ "id": "Led1", "x": 0 }""", "The LED 'Led1' has no 'y'.")]
+    [DataRow("""{ "id": "", "x": 0, "y": 0 }""", "'id' cannot be empty.")]
+    [DataRow("""{ "id": "Led1", "x": 0, "y": 0, "gap": 1 }""", "'gap' is only allowed in an entry with 'row' or 'column'.")]
+    [DataRow("""{ "id": "Led1", "x": 0, "y": 0, "leds": [ "Led2" ] }""", "'leds' is only allowed in an entry with 'row' or 'column'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "x": 0, "leds": [ "Led1" ] }""", "'x' is not allowed in a row. The position goes into 'row': { \"x\": …, \"y\": … }.")]
+    [DataRow("""{ "column": { "x": 0, "y": 0 }, "image": "a.png", "leds": [ "Led1" ] }""", "'image' is not allowed in a column. Write the LED in 'leds' as an object with 'id' and 'image'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 } }""", "The row has no 'leds'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "leds": [] }""", "'leds' of a group cannot be empty.")]
+    [DataRow("""{ "row": { "x": 0 }, "leds": [ "Led1" ] }""", "'row' has no 'y'.")]
+    [DataRow("""{ "row": [ 0, 0 ], "leds": [ "Led1" ] }""", "'row' has to be an object with 'x' and 'y'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "leds": [ { "w": 5 } ] }""", "A LED in 'leds' has no 'id'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "leds": [ 5 ] }""", "A LED in 'leds' has to be an id or an object with 'id'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "leds": [ "Led1", "led1" ] }""", "The LED 'led1' is defined more than once.")]
+    [DataRow("""{ "id": "Led1", "x": 0, "y": 0 }, { "row": { "x": 0, "y": 0 }, "leds": [ "Led1" ] }""", "The LED 'Led1' is defined more than once.")]
+    public void InvalidEntryTest(string leds, string expectedMessage)
+    {
+        Assert.AreEqual(expectedMessage, LoadLedsError(leds).Message);
+    }
+
+    [TestMethod]
+    public void DuplicateLedPositionTest()
+    {
+        LayoutError error = LoadError("""
+                                      {
+                                        "format": 2,
+                                        "leds": [
+                                          { "row": { "x": 0, "y": 0 }, "leds": [ "Led1", "Led2" ] },
+                                          { "id": "Led2", "x": 0, "y": 20 }
+                                        ]
+                                      }
+                                      """);
+
+        Assert.AreEqual((5, 13), (error.Line, error.Position));
+    }
+
+    [TestMethod]
+    [DataRow("""{ "Iso": { "remove": [ "Led1" ] } }""", "'Iso' is not a keyboard layout. Valid layouts are: ANSI, ISO, JIS, ABNT, KS. Did you mean 'ISO'?")]
+    [DataRow("""{ "Unknown": { "remove": [ "Led1" ] } }""", "There is no variant for 'Unknown' keyboards, they use the LEDs of the layout.")]
+    [DataRow("""{ "ISO": [] }""", "The variant 'ISO' has to be an object.")]
+    [DataRow("""{ "ISO": { } }""", "The variant 'ISO' changes nothing. Add 'leds' or 'remove'.")]
+    [DataRow("""{ "ISO": { "remove": "Led1" } }""", "'remove' has to be an array of LED ids.")]
+    [DataRow("""{ "ISO": { "remove": [ "Led3" ] } }""", "The variant 'ISO' removes 'Led3', but the layout has no such LED. Did you mean 'Led1'?")]
+    [DataRow("""{ "ISO": { "remove": [ "Led1", "LED1" ] } }""", "The variant 'ISO' removes 'LED1' more than once.")]
+    [DataRow("""{ "ISO": { "remove": [ "Led1" ], "leds": [ { "id": "Led1", "x": 0, "y": 0 } ] } }""", "The variant 'ISO' removes 'Led1' and defines it again. Leave it out of 'remove' to replace it.")]
+    [DataRow("""{ "ISO": { "leds": [ { "id": "Led3", "x": 0, "y": 0 }, { "id": "Led3", "x": 0, "y": 0 } ] } }""", "The LED 'Led3' is defined more than once in the variant 'ISO'.")]
+    [DataRow("""[]""", "'variants' has to be an object with the keyboard layouts as names.")]
+    public void InvalidVariantTest(string variants, string expectedMessage)
+    {
+        LayoutError error = LoadError($$"""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "leds": [ "Led1", "Led2" ] } ], "variants": {{variants}} }""");
+
+        Assert.AreEqual(expectedMessage, error.Message);
+    }
+
+    #endregion
+}

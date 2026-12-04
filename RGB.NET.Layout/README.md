@@ -35,6 +35,8 @@ if (!DeviceLayoutSerializer.TryLoad("keyboard.xml", out DeviceLayout? loaded, ou
 
 Invalid files throw a `LayoutException` that contains the file, line and position of the problem.
 
+`Load` reads JSON layouts and the deprecated XML layouts, the format is detected from the content. JSON layouts are described by the schema [DeviceLayout.schema.json](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.schema.json).
+
 ## File Format
 ```xml
 <Device>

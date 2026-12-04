@@ -42,9 +42,9 @@ internal static class DeviceLayoutWriter
             writer.WriteElementString("Shape", layout.Shape.ToString());
         writer.WriteElementString("Width", LayoutValues.Format(layout.Width));
         writer.WriteElementString("Height", LayoutValues.Format(layout.Height));
-        if (!layout.Unit.Width.Equals(DeviceLayoutReader.DEFAULT_UNIT_SIZE))
+        if (!layout.Unit.Width.Equals(DeviceLayoutXmlReader.DEFAULT_UNIT_SIZE))
             writer.WriteElementString("LedUnitWidth", LayoutValues.Format(layout.Unit.Width));
-        if (!layout.Unit.Height.Equals(DeviceLayoutReader.DEFAULT_UNIT_SIZE))
+        if (!layout.Unit.Height.Equals(DeviceLayoutXmlReader.DEFAULT_UNIT_SIZE))
             writer.WriteElementString("LedUnitHeight", LayoutValues.Format(layout.Unit.Height));
 
         writer.WriteStartElement("Leds");

@@ -16,6 +16,8 @@ public static class DeviceLayoutSerializer
 {
     #region Constants
 
+    private static ReadOnlySpan<byte> BOM => [0xEF, 0xBB, 0xBF];
+
     private static readonly XmlReaderSettings READER_SETTINGS = new()
     {
         IgnoreComments = true,
@@ -37,6 +39,9 @@ public static class DeviceLayoutSerializer
     /// <summary>
     /// Loads a <see cref="DeviceLayout"/> from the specified file.
     /// </summary>
+    /// <remarks>
+    /// JSON layouts and the deprecated XML layouts are read, the format is detected from the content.
+    /// </remarks>
     /// <param name="path">The path to the layout file.</param>
     /// <returns>The loaded layout.</returns>
     /// <exception cref="LayoutException">The file is not a valid layout. The error contains the file, line and position.</exception>
@@ -52,6 +57,9 @@ public static class DeviceLayoutSerializer
     /// <summary>
     /// Loads a <see cref="DeviceLayout"/> from the specified stream.
     /// </summary>
+    /// <remarks>
+    /// JSON layouts and the deprecated XML layouts are read, the format is detected from the content.
+    /// </remarks>
     /// <param name="stream">The stream containing the layout.</param>
     /// <param name="sourceName">The file or source name used in errors.</param>
     /// <returns>The loaded layout.</returns>
@@ -60,10 +68,17 @@ public static class DeviceLayoutSerializer
     {
         ArgumentNullException.ThrowIfNull(stream);
 
+        using MemoryStream content = new();
+        stream.CopyTo(content);
+        ReadOnlyMemory<byte> data = content.GetBuffer().AsMemory(0, (int)content.Length);
+
+        if (!IsXml(data.Span)) return DeviceLayoutJsonReader.Read(data, sourceName);
+
         try
         {
-            using XmlReader reader = XmlReader.Create(stream, READER_SETTINGS);
-            return new DeviceLayoutReader(reader, sourceName).Read();
+            content.Position = 0;
+            using XmlReader reader = XmlReader.Create(content, READER_SETTINGS);
+            return new DeviceLayoutXmlReader(reader, sourceName).Read();
         }
         catch (XmlException ex)
         {
@@ -74,6 +89,9 @@ public static class DeviceLayoutSerializer
     /// <summary>
     /// Tries to load a <see cref="DeviceLayout"/> from the specified file.
     /// </summary>
+    /// <remarks>
+    /// JSON layouts and the deprecated XML layouts are read, the format is detected from the content.
+    /// </remarks>
     /// <param name="path">The path to the layout file.</param>
     /// <param name="layout">The loaded layout if loading succeeded; otherwise <c>null</c>.</param>
     /// <param name="error">The reason loading failed, for example a missing file or the line of an invalid value; otherwise <c>null</c>.</param>
@@ -145,6 +163,15 @@ public static class DeviceLayoutSerializer
 
         using XmlWriter writer = XmlWriter.Create(stream, WRITER_SETTINGS);
         DeviceLayoutWriter.Write(writer, layout);
+    }
+
+    // XML layouts start with '<', everything else is read as JSON, which allows comments before the object
+    private static bool IsXml(ReadOnlySpan<byte> data)
+    {
+        if (data.StartsWith(BOM)) data = data[BOM.Length..];
+
+        int start = data.IndexOfAnyExcept(" \t\r\n"u8);
+        return (start >= 0) && (data[start] == '<');
     }
 
     #endregion

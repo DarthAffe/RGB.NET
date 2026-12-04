@@ -1,0 +1,50 @@
+﻿// Hand-written keyboard layout for the layout tests
+{
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "format": 2,
+  "name": "Test Keyboard",
+  "description": "Hand-written keyboard layout for the layout tests",
+  "author": "RGB.NET",
+  "type": "Keyboard",
+  "vendor": "RGB.NET",
+  "model": "Test Keyboard",
+  "models": [ "Test Keyboard Wireless" ],
+  "w": "5u",
+  "h": 60,
+  "unit": 20,
+  "image": "Keyboard.png",
+  "images": { "White": "Keyboard_White.png" },
+  "data": { "Lighting": "Key", "Zones": [ 1, 2 ] },
+  "leds": [
+    { "id": "Keyboard_Escape", "x": "0.25u", "y": "0.25u", "image": "Escape.png" },
+    // The F-keys start half a unit after the escape key
+    { "row": { "x": "1.75u", "y": "0.25u" }, "leds": [ "Keyboard_F1", "Keyboard_F2" ], "gap": 1 },
+    {
+      "row": { "x": "0.25u", "y": "1.5u" },
+      "leds": [
+        "Keyboard_1",
+        { "id": "Keyboard_2", "images": { "DE": "2_DE.png", "US": "2_US.png" } },
+        { "id": "Keyboard_Backspace", "w": "2u", "gap": "0.25u" },
+      ],
+    },
+    { "column": { "x": -10, "y": 0 }, "leds": [ "Keyboard_Programmable1", "Keyboard_Programmable2" ], "w": 8, "h": 8, "gap": 2, "shape": "Circle" },
+    {
+      "id": "Keyboard_Enter",
+      "x": "4u",
+      "y": "2.5u",
+      "w": "1.25u",
+      "h": "2u",
+      "shape": "M 0,0 L 1,0 L 1,1 L 0.25,1 L 0.25,0.5 L 0,0.5 Z",
+      "data": { "Note": "test" }
+    }
+  ],
+  "variants": {
+    "ISO": {
+      "leds": [
+        { "id": "Keyboard_Backspace", "x": "2.25u", "y": "1.5u" },
+        { "id": "Keyboard_NonUsBackslash", "x": "3.25u", "y": "1.5u" }
+      ],
+      "remove": [ "Keyboard_F2" ]
+    }
+  }
+}
