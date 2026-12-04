@@ -131,6 +131,7 @@ internal static class LedMappings
             0x63 => LedId.Keyboard_NumPeriodAndDelete,
             0x64 => LedId.Keyboard_NonUsBackslash,
             0x65 => LedId.Keyboard_Application,
+            >= 0x68 and <= 0x73 => LedId.Keyboard_F13 + (usage - 0x68),
             0x7F => LedId.Keyboard_MediaMute,
             0x80 => LedId.Keyboard_MediaVolumeUp,
             0x81 => LedId.Keyboard_MediaVolumeDown,

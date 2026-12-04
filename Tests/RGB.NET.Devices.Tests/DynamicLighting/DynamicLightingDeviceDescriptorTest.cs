@@ -59,16 +59,17 @@ public class DynamicLightingDeviceDescriptorTest
                                                                      Lamp(50, 10, 0x64), // The ISO key
                                                                      Lamp(60, 10, 0x1E), // 1
                                                                      Lamp(70, 10, 0x45), // F12
-                                                                     Lamp(80, 10, 0, 0xAD), // Mute, only known by its virtual key
-                                                                     Lamp(90, 10, 0x3B0))); // No key RGB.NET knows
+                                                                     Lamp(80, 10, 0x73), // F24
+                                                                     Lamp(90, 10, 0, 0xAD), // Mute, only known by its virtual key
+                                                                     Lamp(100, 10, 0x3B0))); // No key RGB.NET knows
 
         CollectionAssert.AreEqual(new[]
                                   {
                                       LedId.Keyboard_A, LedId.Keyboard_Custom1, LedId.Keyboard_Custom2, LedId.Keyboard_Z, LedId.Keyboard_NonUsBackslash, LedId.Keyboard_1,
-                                      LedId.Keyboard_F12, LedId.Keyboard_MediaMute, LedId.Keyboard_Custom3
+                                      LedId.Keyboard_F12, LedId.Keyboard_F24, LedId.Keyboard_MediaMute, LedId.Keyboard_Custom3
                                   },
                                   descriptor.Leds.Select(x => x.Id).ToArray());
-        CollectionAssert.AreEqual(Enumerable.Range(0, 9).ToArray(), descriptor.Leds.Select(x => x.Index).ToArray());
+        CollectionAssert.AreEqual(Enumerable.Range(0, 10).ToArray(), descriptor.Leds.Select(x => x.Index).ToArray());
     }
 
     [TestMethod]
