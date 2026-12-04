@@ -1,4 +1,4 @@
-# The fakes of the native vendor SDKs, built against their official headers. RGB.NET.Devices.Tests builds them into its output.
+# The fakes of the native vendor SDKs. RGB.NET.Devices.Tests builds them into its output.
 cmake_minimum_required(VERSION 3.15)
 project(RGBNetNativeFakes LANGUAGES C CXX)
 
@@ -40,10 +40,8 @@ add_fake(rgbnet_firmware Firmware/FakeFirmware.cpp "${PROTOCOL_DIR}/rgbnet_proto
 target_include_directories(rgbnet_firmware PRIVATE "${PROTOCOL_DIR}")
 
 add_fake(iCUESDK Corsair/FakeICUESDK.cpp)
-target_include_directories(iCUESDK PRIVATE Corsair/include)
 
 add_fake(CUESDK CorsairLegacy/FakeCUESDK.cpp)
-target_include_directories(CUESDK PRIVATE CorsairLegacy/include)
 
 add_fake(wooting-rgb-sdk Wooting/FakeWootingRgbSdk.cpp)
 target_include_directories(wooting-rgb-sdk PRIVATE Wooting/include)
@@ -51,14 +49,8 @@ target_include_directories(wooting-rgb-sdk PRIVATE Wooting/include)
 set_target_properties(wooting-rgb-sdk PROPERTIES CXX_VISIBILITY_PRESET default)
 
 add_fake(LogitechLedEnginesWrapper Logitech/FakeLogitechLedSdk.cpp)
-target_include_directories(LogitechLedEnginesWrapper PRIVATE Logitech/include)
-# The header does not mark the exports, on Windows they are listed like in the SDK
-set_target_properties(LogitechLedEnginesWrapper PROPERTIES CXX_VISIBILITY_PRESET default)
-if(WIN32)
-    target_sources(LogitechLedEnginesWrapper PRIVATE Logitech/LogitechLedEnginesWrapper.def)
-endif()
 
-# The types of the Chroma SDK, the strings of Mystic Light, the COM of Aura and the header of Cooler Master need the ones of Windows
+# The types of the Chroma SDK, the strings of Mystic Light and the COM of Aura need the ones of Windows, Cooler Master only runs there
 if(WIN32)
     add_fake(RzChromaSDK Razer/FakeRzChromaSDK.cpp)
     target_include_directories(RzChromaSDK PRIVATE Razer/include)
@@ -69,8 +61,5 @@ if(WIN32)
     add_fake(AuraSdk Asus/FakeAuraSdk.cpp)
     target_link_libraries(AuraSdk PRIVATE ole32 oleaut32)
 
-    # The header links the import library of the SDK, the fake is the library
-    add_fake(CMSDK CoolerMaster/FakeCMSDK.cpp CoolerMaster/CMSDK.def)
-    target_include_directories(CMSDK PRIVATE CoolerMaster/include)
-    target_link_options(CMSDK PRIVATE "/NODEFAULTLIB:.\\SDKDLL.lib" "/NODEFAULTLIB:.\\SDKDLL64.lib")
+    add_fake(CMSDK CoolerMaster/FakeCMSDK.cpp)
 endif()

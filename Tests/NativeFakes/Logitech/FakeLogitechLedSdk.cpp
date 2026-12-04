@@ -1,18 +1,12 @@
-// A fake of the Logitech LED SDK, built against its official header. It behaves like the SDK as far as the provider uses it,
+// A fake of the Logitech LED SDK. It behaves like the SDK as far as the provider uses it,
 // the Fake_ functions let the tests close G HUB and look at the lighting set for the keys, zones and devices.
 // The SDK does not know single devices: the keys go to all per-key devices, the zones to all devices of their type.
 
-// The header declares the functions without a linkage, the SDK exports them as C through a module definition
-extern "C"
-{
 #include "LogitechLEDLib.h"
-}
 
 #include <map>
 #include <mutex>
 #include <utility>
-
-#include "../FakeExport.h"
 
 namespace
 {

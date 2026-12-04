@@ -1,8 +1,7 @@
-// A fake of the iCUE SDK, built against its official header. It behaves like the SDK as far as the provider uses it,
+// A fake of the iCUE SDK. It behaves like the SDK as far as the provider uses it,
 // the Fake_ functions let the tests plug devices, end the session and look at the LEDs.
 
-#define ICUESDK_EXPORTS
-#include "iCUESDK/iCUESDK.h"
+#include "iCUESDK.h"
 
 #include <condition_variable>
 #include <cstdlib>
@@ -13,8 +12,6 @@
 #include <string>
 #include <thread>
 #include <vector>
-
-#include "../FakeExport.h"
 
 namespace
 {

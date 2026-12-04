@@ -1,17 +1,9 @@
-// A fake of the Cooler Master SDK (SDKDLL, distributed as CMSDK), built against its official header. It behaves like the SDK as far as the provider uses it,
+// A fake of the Cooler Master SDK (SDKDLL, distributed as CMSDK). It behaves like the SDK as far as the provider uses it,
 // the Fake_ functions let the tests plug devices and look at their LEDs.
-// The header declares the functions without exporting them, they are listed in a module definition like in the SDK.
-
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
 
 #include "SDKDLL.h"
 
-#include <cstring>
 #include <mutex>
-
-#include "../FakeExport.h"
 
 namespace
 {
@@ -22,10 +14,7 @@ namespace
         bool isPlugged = false;
         LAYOUT_KEYBOARD layout = LAYOUT_UNINIT;
         bool isControlled = false;
-        COLOR_MATRIX colors;
-
-        // The constructors of the SDK do not initialize the colors
-        Device() { std::memset(&colors, 0, sizeof(colors)); }
+        COLOR_MATRIX colors = {};
     };
 
     std::recursive_mutex _lock;
@@ -140,7 +129,7 @@ FAKE_EXPORT void Fake_ClearColors()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
     for (Device &device : _devices)
-        std::memset(&device.colors, 0, sizeof(device.colors));
+        device.colors = {};
 }
 
 // The number of LEDs of the device with the specified color

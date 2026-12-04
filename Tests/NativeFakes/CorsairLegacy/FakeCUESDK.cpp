@@ -1,10 +1,6 @@
-// A fake of the CUE SDK 3, built against its official header. It behaves like the SDK as far as the provider uses it,
+// A fake of the CUE SDK 3. It behaves like the SDK as far as the provider uses it,
 // the Fake_ functions let the tests plug devices, stop CUE and look at the LEDs.
 
-// CMake defines CUESDK_EXPORTS for the target already
-#ifndef CUESDK_EXPORTS
-#   define CUESDK_EXPORTS
-#endif
 #include "CUESDK.h"
 
 #include <cstring>
@@ -12,8 +8,6 @@
 #include <mutex>
 #include <string>
 #include <vector>
-
-#include "../FakeExport.h"
 
 namespace
 {

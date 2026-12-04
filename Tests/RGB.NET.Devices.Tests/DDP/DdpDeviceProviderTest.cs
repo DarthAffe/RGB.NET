@@ -197,10 +197,10 @@ public class DdpDeviceProviderTest
         Assert.AreEqual((2, true), (TestDdpReceiver.LedCount(packet), TestDdpReceiver.IsPush(packet)));
         Assert.IsTrue(TestDdpReceiver.IsAll(packet, 0, 255, 0));
 
+        // The first frame flushed the black strip as well, its packet can still be queued
         SetColors(surface, strip, Rgb(1, 0, 0));
-        packet = await receiver.ReceiveAsync(x => TestDdpReceiver.Offset(x) == 0);
+        packet = await receiver.ReceiveAsync(x => (TestDdpReceiver.Offset(x) == 0) && TestDdpReceiver.IsAll(x, 255, 0, 0));
         Assert.AreEqual(3, TestDdpReceiver.LedCount(packet));
-        Assert.IsTrue(TestDdpReceiver.IsAll(packet, 255, 0, 0));
     }
 
     [TestMethod]
