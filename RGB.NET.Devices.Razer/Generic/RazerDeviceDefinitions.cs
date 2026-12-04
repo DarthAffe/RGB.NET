@@ -39,8 +39,8 @@ public static class RazerDeviceDefinitions
     private static readonly FrozenDictionary<string, LedMapping<int>> LED_MAPPINGS = new Dictionary<string, LedMapping<int>>
     {
         [nameof(LedMappings.Keyboard)] = LedMappings.Keyboard,
-        [nameof(LedMappings.BlackWidowV4LowProfileHyperSpeed)] = LedMappings.BlackWidowV4LowProfileHyperSpeed,
         [nameof(LedMappings.Blade)] = LedMappings.Blade,
+        [nameof(LedMappings.BlackWidowV4LowProfileHyperSpeed)] = LedMappings.BlackWidowV4LowProfileHyperSpeed,
         [nameof(LedMappings.Mouse)] = LedMappings.Mouse,
         [nameof(LedMappings.Mousepad)] = LedMappings.Mousepad,
         [nameof(LedMappings.Headset)] = LedMappings.Headset,
