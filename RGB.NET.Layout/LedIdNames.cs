@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Frozen;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using RGB.NET.Core;
 
 namespace RGB.NET.Layout;
@@ -12,7 +14,16 @@ internal static class LedIdNames
 {
     #region Constants
 
-    private static readonly FrozenDictionary<string, LedId> NAMES = CreateNames();
+    private static readonly FrozenDictionary<string, (LedId Id, string Name)> NAMES = CreateNames();
+
+    #endregion
+
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets the names of all ids except <see cref="LedId.Invalid"/> in the order of <see cref="LedId"/>.
+    /// </summary>
+    internal static IReadOnlyList<string> Names { get; } = Enum.GetNames<LedId>().Where(x => x != nameof(LedId.Invalid)).ToArray();
 
     #endregion
 
@@ -24,17 +35,34 @@ internal static class LedIdNames
     /// <param name="name">The name of the id. The case and surrounding whitespace are ignored.</param>
     /// <param name="id">The id if the name is known; otherwise <c>default</c>.</param>
     /// <returns><c>true</c> if the name is known; otherwise, <c>false</c>.</returns>
-    internal static bool TryGet(string name, out LedId id) => NAMES.TryGetValue(name.Trim(), out id);
+    internal static bool TryGet(string name, out LedId id)
+    {
+        bool found = NAMES.TryGetValue(name.Trim(), out (LedId Id, string Name) entry);
+        id = entry.Id;
+        return found;
+    }
 
-    private static FrozenDictionary<string, LedId> CreateNames()
+    /// <summary>
+    /// Tries to get the name of an id as it is written in <see cref="LedId"/>.
+    /// </summary>
+    /// <param name="name">The name of the id. The case and surrounding whitespace are ignored.</param>
+    /// <param name="exactName">The name as it is written in <see cref="LedId"/> if the name is known; otherwise <c>null</c>.</param>
+    /// <returns><c>true</c> if the name is known; otherwise, <c>false</c>.</returns>
+    internal static bool TryGetName(string name, [NotNullWhen(true)] out string? exactName)
+    {
+        exactName = NAMES.TryGetValue(name.Trim(), out (LedId Id, string Name) entry) ? entry.Name : null;
+        return exactName != null;
+    }
+
+    private static FrozenDictionary<string, (LedId, string)> CreateNames()
     {
         string[] names = Enum.GetNames<LedId>();
         LedId[] values = Enum.GetValues<LedId>();
 
-        Dictionary<string, LedId> result = new(names.Length, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, (LedId, string)> result = new(names.Length, StringComparer.OrdinalIgnoreCase);
         for (int i = 0; i < names.Length; i++)
             if (values[i] != LedId.Invalid)
-                result[names[i]] = values[i];
+                result[names[i]] = (values[i], names[i]);
 
         return result.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
     }

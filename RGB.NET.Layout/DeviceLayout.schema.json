@@ -129,7 +129,7 @@
       "items": {
         "$ref": "#/$defs/entry"
       },
-      "description": "The LEDs: single LEDs, rows and columns. Every LED id is used once."
+      "description": "The LEDs: single LEDs, rows, columns, grids and rings. Every LED id is used once."
     },
     "variants": {
       "type": "object",
@@ -204,6 +204,38 @@
     "positive": {
       "type": "number",
       "exclusiveMinimum": 0
+    },
+    "positiveLength": {
+      "description": "A length bigger than 0: a number in mm or a string in units like \"1.5u\" (see 'unit').",
+      "oneOf": [
+        {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        {
+          "type": "string",
+          "pattern": "^\\+?(0*[1-9][0-9]*\\.?[0-9]*|0*\\.[0-9]*[1-9][0-9]*)u$"
+        }
+      ],
+      "examples": [
+        10,
+        "1u"
+      ]
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "numberedLedId": {
+      "description": "The name of a LedId of RGB.NET that ends with a number.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/ledId"
+        },
+        {
+          "pattern": "[0-9]$"
+        }
+      ]
     },
     "text": {
       "type": "string",
@@ -497,7 +529,7 @@
       ]
     },
     "entry": {
-      "description": "A single LED ('id') or a group of LEDs ('row' or 'column').",
+      "description": "A single LED ('id') or a group of LEDs ('row', 'column', 'grid' or 'ring').",
       "oneOf": [
         {
           "$ref": "#/$defs/single"
@@ -507,6 +539,12 @@
         },
         {
           "$ref": "#/$defs/column"
+        },
+        {
+          "$ref": "#/$defs/grid"
+        },
+        {
+          "$ref": "#/$defs/ring"
         }
       ]
     },
@@ -566,10 +604,9 @@
     },
     "row": {
       "type": "object",
-      "description": "LEDs placed from left to right, aligned at the top. Each LED starts where the one before it ends, plus the gap.",
+      "description": "LEDs placed from left to right, aligned at the top. Each LED starts where the one before it ends, plus the gap. The LEDs are listed in 'leds' or numbered with 'first' and 'count'.",
       "required": [
-        "row",
-        "leds"
+        "row"
       ],
       "additionalProperties": false,
       "properties": {
@@ -579,6 +616,14 @@
         },
         "leds": {
           "$ref": "#/$defs/items"
+        },
+        "first": {
+          "$ref": "#/$defs/numberedLedId",
+          "description": "The id of the first LED, instead of 'leds'. The next LEDs count up its number: \"LedStripe1\" with a 'count' of 3 is LedStripe1, LedStripe2 and LedStripe3."
+        },
+        "count": {
+          "$ref": "#/$defs/count",
+          "description": "The number of LEDs from 'first'."
         },
         "w": {
           "$ref": "#/$defs/size",
@@ -596,6 +641,26 @@
           "$ref": "#/$defs/length",
           "description": "The space between two LEDs, a LED with its own 'gap' uses that instead. Defaults to 0."
         }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "leds"
+          ]
+        },
+        {
+          "required": [
+            "first"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "first": [
+          "count"
+        ],
+        "count": [
+          "first"
+        ]
       },
       "examples": [
         {
@@ -612,15 +677,25 @@
               "w": "2u"
             }
           ]
+        },
+        {
+          "row": {
+            "x": 0,
+            "y": 0
+          },
+          "first": "LedStripe1",
+          "count": 60,
+          "w": 5,
+          "h": 5,
+          "gap": 11.67
         }
       ]
     },
     "column": {
       "type": "object",
-      "description": "LEDs placed from top to bottom, aligned at the left. Each LED starts where the one before it ends, plus the gap.",
+      "description": "LEDs placed from top to bottom, aligned at the left. Each LED starts where the one before it ends, plus the gap. The LEDs are listed in 'leds' or numbered with 'first' and 'count'.",
       "required": [
-        "column",
-        "leds"
+        "column"
       ],
       "additionalProperties": false,
       "properties": {
@@ -630,6 +705,14 @@
         },
         "leds": {
           "$ref": "#/$defs/items"
+        },
+        "first": {
+          "$ref": "#/$defs/numberedLedId",
+          "description": "The id of the first LED, instead of 'leds'. The next LEDs count up its number: \"LedStripe1\" with a 'count' of 3 is LedStripe1, LedStripe2 and LedStripe3."
+        },
+        "count": {
+          "$ref": "#/$defs/count",
+          "description": "The number of LEDs from 'first'."
         },
         "w": {
           "$ref": "#/$defs/size",
@@ -648,18 +731,173 @@
           "description": "The space between two LEDs, a LED with its own 'gap' uses that instead. Defaults to 0."
         }
       },
+      "oneOf": [
+        {
+          "required": [
+            "leds"
+          ]
+        },
+        {
+          "required": [
+            "first"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "first": [
+          "count"
+        ],
+        "count": [
+          "first"
+        ]
+      },
       "examples": [
         {
           "column": {
             "x": 5,
             "y": 5
           },
-          "leds": [
-            "Keyboard_Programmable1",
-            "Keyboard_Programmable2",
-            "Keyboard_Programmable3"
-          ],
+          "first": "Keyboard_Programmable1",
+          "count": 6,
           "gap": 2
+        }
+      ]
+    },
+    "grid": {
+      "type": "object",
+      "description": "LEDs placed in the cells of a grid, each at the top left corner of its cell. The LEDs are listed in 'leds' or numbered with 'first' and 'count'.",
+      "required": [
+        "grid"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "grid": {
+          "$ref": "#/$defs/gridHeader"
+        },
+        "leds": {
+          "$ref": "#/$defs/placedItems"
+        },
+        "first": {
+          "$ref": "#/$defs/numberedLedId",
+          "description": "The id of the first LED, instead of 'leds'. The next LEDs count up its number: \"LedStripe1\" with a 'count' of 3 is LedStripe1, LedStripe2 and LedStripe3."
+        },
+        "count": {
+          "$ref": "#/$defs/count",
+          "description": "The number of LEDs from 'first'. Defaults to the number of cells."
+        },
+        "w": {
+          "$ref": "#/$defs/size",
+          "description": "The width of the LEDs that do not have one. Defaults to \"1u\"."
+        },
+        "h": {
+          "$ref": "#/$defs/size",
+          "description": "The height of the LEDs that do not have one. Defaults to \"1u\"."
+        },
+        "shape": {
+          "$ref": "#/$defs/shape",
+          "description": "The shape of the LEDs that do not have one. Defaults to \"Rectangle\"."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "leds"
+          ]
+        },
+        {
+          "required": [
+            "first"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "count": [
+          "first"
+        ]
+      },
+      "examples": [
+        {
+          "grid": {
+            "x": 0,
+            "y": 0,
+            "columns": 8,
+            "rows": 8,
+            "pitch": 10,
+            "order": "SnakeRows"
+          },
+          "first": "LedMatrix1",
+          "w": 8,
+          "h": 8
+        }
+      ]
+    },
+    "ring": {
+      "type": "object",
+      "description": "LEDs spread over a circle or an arc, each centered on its point. The LEDs are listed in 'leds' or numbered with 'first' and 'count'.",
+      "required": [
+        "ring"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ring": {
+          "$ref": "#/$defs/ringHeader"
+        },
+        "leds": {
+          "$ref": "#/$defs/placedItems"
+        },
+        "first": {
+          "$ref": "#/$defs/numberedLedId",
+          "description": "The id of the first LED, instead of 'leds'. The next LEDs count up its number: \"LedStripe1\" with a 'count' of 3 is LedStripe1, LedStripe2 and LedStripe3."
+        },
+        "count": {
+          "$ref": "#/$defs/count",
+          "description": "The number of LEDs from 'first'."
+        },
+        "w": {
+          "$ref": "#/$defs/size",
+          "description": "The width of the LEDs that do not have one. Defaults to \"1u\"."
+        },
+        "h": {
+          "$ref": "#/$defs/size",
+          "description": "The height of the LEDs that do not have one. Defaults to \"1u\"."
+        },
+        "shape": {
+          "$ref": "#/$defs/shape",
+          "description": "The shape of the LEDs that do not have one. Defaults to \"Rectangle\"."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "leds"
+          ]
+        },
+        {
+          "required": [
+            "first"
+          ]
+        }
+      ],
+      "dependentRequired": {
+        "first": [
+          "count"
+        ],
+        "count": [
+          "first"
+        ]
+      },
+      "examples": [
+        {
+          "ring": {
+            "x": 60,
+            "y": 60,
+            "radius": 50
+          },
+          "first": "Fan1",
+          "count": 12,
+          "w": 6,
+          "h": 6,
+          "shape": "Circle"
         }
       ]
     },
@@ -681,6 +919,123 @@
         }
       }
     },
+    "gridHeader": {
+      "type": "object",
+      "description": "The position and the cells of the grid.",
+      "required": [
+        "x",
+        "y",
+        "columns",
+        "rows"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/length",
+          "description": "The position of the left edge of the first column."
+        },
+        "y": {
+          "$ref": "#/$defs/length",
+          "description": "The position of the top edge of the first row."
+        },
+        "columns": {
+          "$ref": "#/$defs/count",
+          "description": "The number of columns."
+        },
+        "rows": {
+          "$ref": "#/$defs/count",
+          "description": "The number of rows."
+        },
+        "pitch": {
+          "description": "The distance from one cell to the next, as a length or as [x, y]. Defaults to the size of the LEDs of the grid ('w' and 'h'), so they touch.",
+          "oneOf": [
+            {
+              "$ref": "#/$defs/positiveLength"
+            },
+            {
+              "type": "array",
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/positiveLength"
+                },
+                {
+                  "$ref": "#/$defs/positiveLength"
+                }
+              ],
+              "items": false,
+              "minItems": 2
+            }
+          ],
+          "examples": [
+            10,
+            "1u",
+            [
+              10,
+              12
+            ]
+          ]
+        },
+        "order": {
+          "description": "The order the LEDs fill the cells. \"Rows\": row by row, left to right. \"Columns\": column by column, top to bottom. \"SnakeRows\" and \"SnakeColumns\": like \"Rows\" and \"Columns\", but every second row goes right to left or every second column bottom to top. Defaults to \"Rows\".",
+          "enum": [
+            "Rows",
+            "Columns",
+            "SnakeRows",
+            "SnakeColumns"
+          ]
+        }
+      }
+    },
+    "ringHeader": {
+      "type": "object",
+      "description": "The circle of the ring.",
+      "required": [
+        "x",
+        "y",
+        "radius"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/length",
+          "description": "The horizontal position of the center of the ring."
+        },
+        "y": {
+          "$ref": "#/$defs/length",
+          "description": "The vertical position of the center of the ring."
+        },
+        "radius": {
+          "$ref": "#/$defs/positiveLength",
+          "description": "The distance from the center to the center of the LEDs. Units use the width of 'unit'."
+        },
+        "start": {
+          "type": "number",
+          "description": "The angle of the first LED in degrees. 0 is at the top, 90 at the right. Defaults to 0.",
+          "examples": [
+            0,
+            180,
+            -30
+          ]
+        },
+        "span": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 360,
+          "description": "The angle the LEDs are spread over in degrees. On a full ring (360) the LEDs are spread evenly, on an arc the first LED is at 'start' and the last one at its end. Defaults to 360.",
+          "examples": [
+            360,
+            180
+          ]
+        },
+        "direction": {
+          "enum": [
+            "Clockwise",
+            "Counterclockwise"
+          ],
+          "description": "The direction the LEDs follow each other. Defaults to \"Clockwise\"."
+        }
+      }
+    },
     "items": {
       "type": "array",
       "description": "The LEDs of the group in order: an id, or an object with 'id' for a LED with its own values.",
@@ -695,6 +1050,64 @@
           }
         ]
       }
+    },
+    "placedItems": {
+      "type": "array",
+      "description": "The LEDs of the group in order: an id, or an object with 'id' for a LED with its own values.",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/ledId"
+          },
+          {
+            "$ref": "#/$defs/placedItem"
+          }
+        ]
+      }
+    },
+    "placedItem": {
+      "type": "object",
+      "description": "A LED of a grid or a ring with its own values.",
+      "required": [
+        "id"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ledId",
+          "description": "The id of the LED."
+        },
+        "w": {
+          "$ref": "#/$defs/size",
+          "description": "The width of the LED. Defaults to 1 unit (\"1u\")."
+        },
+        "h": {
+          "$ref": "#/$defs/size",
+          "description": "The height of the LED. Defaults to 1 unit (\"1u\")."
+        },
+        "shape": {
+          "$ref": "#/$defs/shape",
+          "description": "The shape of the LED. Defaults to \"Rectangle\"."
+        },
+        "image": {
+          "$ref": "#/$defs/text",
+          "description": "The path of the image of the LED, for example the legend of a key. A relative path is relative to the layout file."
+        },
+        "images": {
+          "$ref": "#/$defs/images",
+          "description": "Images of the LED by a name the app chooses, for example the legends of a key per language."
+        },
+        "data": {
+          "description": "Custom data of the LED for apps. Any JSON value, RGB.NET does not read it."
+        }
+      },
+      "examples": [
+        {
+          "id": "Fan1",
+          "shape": "Circle"
+        }
+      ]
     },
     "item": {
       "type": "object",

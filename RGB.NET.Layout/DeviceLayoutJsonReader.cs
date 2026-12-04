@@ -45,11 +45,30 @@ internal sealed class DeviceLayoutJsonReader
     private const string ID = "id";
     private const string ROW = "row";
     private const string COLUMN = "column";
+    private const string GRID = "grid";
+    private const string RING = "ring";
+    private const string FIRST = "first";
+    private const string COUNT = "count";
     private const string X = "x";
     private const string Y = "y";
     private const string W = "w";
     private const string H = "h";
     private const string GAP = "gap";
+    private const string COLUMNS = "columns";
+    private const string ROWS = "rows";
+    private const string PITCH = "pitch";
+    private const string ORDER = "order";
+    private const string RADIUS = "radius";
+    private const string START = "start";
+    private const string SPAN = "span";
+    private const string DIRECTION = "direction";
+
+    private const string ORDER_ROWS = "Rows";
+    private const string ORDER_COLUMNS = "Columns";
+    private const string ORDER_SNAKE_ROWS = "SnakeRows";
+    private const string ORDER_SNAKE_COLUMNS = "SnakeColumns";
+    private const string CLOCKWISE = "Clockwise";
+    private const string COUNTERCLOCKWISE = "Counterclockwise";
 
     private const string LENGTH_HINT = "Use a number in mm or a string in units like \"1.5u\".";
 
@@ -58,15 +77,29 @@ internal sealed class DeviceLayoutJsonReader
     private static readonly JsonReaderOptions OPTIONS = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
     private static readonly string[] DEVICE_PROPERTIES = [SCHEMA, FORMAT_NAME, NAME, DESCRIPTION, AUTHOR, VENDOR, MODEL, MODELS, TYPE, W, H, UNIT, SHAPE, IMAGE, IMAGES, DATA, LEDS, VARIANTS];
-    private static readonly string[] ENTRY_PROPERTIES = [ID, ROW, COLUMN, X, Y, W, H, SHAPE, IMAGE, IMAGES, DATA, LEDS, GAP];
+    private static readonly string[] ENTRY_PROPERTIES = [ID, ROW, COLUMN, GRID, RING, X, Y, W, H, SHAPE, IMAGE, IMAGES, DATA, LEDS, FIRST, COUNT, GAP];
     private static readonly string[] ITEM_PROPERTIES = [ID, GAP, W, H, SHAPE, IMAGE, IMAGES, DATA];
-    private static readonly string[] HEADER_PROPERTIES = [X, Y];
     private static readonly string[] VARIANT_PROPERTIES = [LEDS, REMOVE];
+
+    // The kinds of entries, every entry has exactly one of them
+    private static readonly string[] KINDS = [ID, ROW, COLUMN, GRID, RING];
 
     // Only in a single LED, a group has them on its items or in its header
     private static readonly string[] SINGLE_PROPERTIES = [X, Y, IMAGE, IMAGES, DATA];
     // Only in a group
-    private static readonly string[] GROUP_PROPERTIES = [LEDS, GAP];
+    private static readonly string[] GROUP_PROPERTIES = [LEDS, FIRST, COUNT, GAP];
+
+    // The properties of the header of each group kind, the required ones first
+    private static readonly Dictionary<string, (string[] All, int Required)> HEADER_PROPERTIES = new()
+    {
+        [ROW] = ([X, Y], 2),
+        [COLUMN] = ([X, Y], 2),
+        [GRID] = ([X, Y, COLUMNS, ROWS, PITCH, ORDER], 4),
+        [RING] = ([X, Y, RADIUS, START, SPAN, DIRECTION], 3)
+    };
+
+    private static readonly string[] ORDERS = [ORDER_ROWS, ORDER_COLUMNS, ORDER_SNAKE_ROWS, ORDER_SNAKE_COLUMNS];
+    private static readonly string[] DIRECTIONS = [CLOCKWISE, COUNTERCLOCKWISE];
 
     // Names that are often written instead, for example by users of the XML format
     private static readonly Dictionary<string, string> ALIASES = new(StringComparer.OrdinalIgnoreCase) { ["width"] = W, ["height"] = H };
@@ -229,11 +262,21 @@ internal sealed class DeviceLayoutJsonReader
 
             switch (name)
             {
-                case ROW: entry.Header = ReadHeader(ref reader, name); break;
-                case COLUMN: entry.Header = ReadHeader(ref reader, name); break;
+                case ROW or COLUMN or GRID or RING: entry.Group = ReadGroup(ref reader, name); break;
                 case X: entry.X = ReadLength(ref reader, name, true); break;
                 case Y: entry.Y = ReadLength(ref reader, name, true); break;
-                case LEDS: entry.Items = ReadItems(ref reader); break;
+                case LEDS:
+                    entry.ItemsOffset = reader.TokenStartIndex;
+                    entry.Items = ReadItems(ref reader);
+                    break;
+                case FIRST:
+                    entry.First = ReadText(ref reader, name).Trim();
+                    entry.FirstOffset = reader.TokenStartIndex;
+                    break;
+                case COUNT:
+                    entry.Count = ReadCount(ref reader, name);
+                    entry.CountOffset = reader.TokenStartIndex;
+                    break;
                 default:
                     if (!ReadLedProperty(ref reader, name, entry.Led, true))
                         throw UnknownProperty(name, nameOffset, "a LED entry", ENTRY_PROPERTIES);
@@ -247,9 +290,9 @@ internal sealed class DeviceLayoutJsonReader
 
     private void CheckEntry(EntryData entry)
     {
-        List<(string Name, long Offset)> kinds = entry.Names.Where(x => x.Name is ID or ROW or COLUMN).ToList();
-        if (kinds.Count == 0) throw CreateError($"A LED entry needs '{ID}' for a single LED or '{ROW}' or '{COLUMN}' for a group of LEDs.", entry.Offset);
-        if (kinds.Count > 1) throw CreateError($"A LED entry can only have one of '{ID}', '{ROW}' and '{COLUMN}'.", kinds[1].Offset);
+        List<(string Name, long Offset)> kinds = entry.Names.Where(x => KINDS.Contains(x.Name)).ToList();
+        if (kinds.Count == 0) throw CreateError($"A LED entry needs '{ID}' for a single LED or '{ROW}', '{COLUMN}', '{GRID}' or '{RING}' for a group of LEDs.", entry.Offset);
+        if (kinds.Count > 1) throw CreateError($"A LED entry can only have one of {JoinNames(KINDS, "and")}.", kinds[1].Offset);
 
         string kind = kinds[0].Name;
         entry.Kind = kind;
@@ -258,52 +301,189 @@ internal sealed class DeviceLayoutJsonReader
         {
             foreach ((string name, long offset) in entry.Names)
                 if (GROUP_PROPERTIES.Contains(name))
-                    throw CreateError($"'{name}' is only allowed in an entry with '{ROW}' or '{COLUMN}'.", offset);
+                    throw CreateError(name == GAP ? GapNotAllowed(ID) : $"'{name}' is only allowed in a group, an entry with '{ROW}', '{COLUMN}', '{GRID}' or '{RING}'.", offset);
 
             if (entry.X == null) throw CreateError($"The LED '{entry.Led.Id}' has no '{X}'.", entry.Offset);
             if (entry.Y == null) throw CreateError($"The LED '{entry.Led.Id}' has no '{Y}'.", entry.Offset);
+            return;
         }
-        else
+
+        bool hasGaps = kind is ROW or COLUMN;
+        foreach ((string name, long offset) in entry.Names)
         {
-            foreach ((string name, long offset) in entry.Names)
-            {
-                if (name is X or Y)
-                    throw CreateError($"'{name}' is not allowed in a {kind}. The position goes into '{kind}': {{ \"{X}\": …, \"{Y}\": … }}.", offset);
+            if (name is X or Y)
+                throw CreateError($"'{name}' is not allowed in a {kind}. The position goes into '{kind}': {{ \"{X}\": …, \"{Y}\": … }}.", offset);
 
-                if (SINGLE_PROPERTIES.Contains(name))
-                    throw CreateError($"'{name}' is not allowed in a {kind}. Write the LED in '{LEDS}' as an object with '{ID}' and '{name}'.", offset);
-            }
+            if (SINGLE_PROPERTIES.Contains(name))
+                throw CreateError($"'{name}' is not allowed in a {kind}. Write the LED in '{LEDS}' as an object with '{ID}' and '{name}'.", offset);
 
-            if (entry.Items == null) throw CreateError($"The {kind} has no '{LEDS}'.", entry.Offset);
+            if ((name == GAP) && !hasGaps) throw CreateError(GapNotAllowed(kind), offset);
         }
+
+        if ((entry.Items != null) && (entry.First != null))
+            throw CreateError($"'{LEDS}' and '{FIRST}' cannot be used together. List the LEDs in '{LEDS}' or number them with '{FIRST}' and '{COUNT}'.", entry.FirstOffset);
+
+        if ((entry.Count != null) && (entry.First == null)) throw CreateError($"'{COUNT}' is only allowed with '{FIRST}'.", entry.CountOffset);
+
+        long cells = kind == GRID ? (long)entry.Group!.Columns * entry.Group.Rows : long.MaxValue;
+        if (entry.First != null)
+        {
+            // A grid without a count is full
+            if ((entry.Count == null) && (kind != GRID)) throw CreateError($"The {kind} needs '{COUNT}' with '{FIRST}'.", entry.FirstOffset);
+            if (entry.Count > cells) throw CreateError($"The grid has {cells} cells, but '{COUNT}' is {entry.Count}.", entry.CountOffset);
+
+            entry.Items = NumberLeds(entry, entry.Count ?? cells);
+        }
+        else if (entry.Items == null)
+            throw CreateError($"The {kind} has no '{LEDS}' or '{FIRST}'.", entry.Offset);
+        else if (entry.Items.Count > cells)
+            throw CreateError($"The grid has {cells} cells, but {entry.Items.Count} LEDs in '{LEDS}'.", entry.ItemsOffset);
+
+        if (!hasGaps)
+            foreach (LedData item in entry.Items)
+                if (item.Gap != null)
+                    throw CreateError(GapNotAllowed(kind), item.GapOffset);
     }
 
-    private Header ReadHeader(ref Utf8JsonReader reader, string kind)
-    {
-        long offset = reader.TokenStartIndex;
-        if (reader.TokenType != JsonTokenType.StartObject) throw CreateError($"'{kind}' has to be an object with '{X}' and '{Y}'.", offset);
+    private static string GapNotAllowed(string kind)
+        => kind switch
+        {
+            GRID => $"'{GAP}' is only allowed in a row or a column. The distance between the LEDs of a grid is set by '{PITCH}' in '{GRID}'.",
+            RING => $"'{GAP}' is only allowed in a row or a column. The LEDs of a ring are spread over '{SPAN}' in '{RING}'.",
+            _ => $"'{GAP}' is only allowed in a row or a column."
+        };
 
-        Length? x = null;
-        Length? y = null;
+    // Steps through the numbers of the LedId family of 'first', like LedStripe1, LedStripe2, …
+    private List<LedData> NumberLeds(EntryData entry, long count)
+    {
+        string first = entry.First!;
+        if (!LedIdNames.TryGetName(first, out string? name))
+            throw CreateError($"'{first}' is not a LED id.{NameSuggestions.GetHint(first, LedIdNames.Names)}", entry.FirstOffset);
+
+        int numberStart = name.Length;
+        while ((numberStart > 0) && char.IsAsciiDigit(name[numberStart - 1]))
+            numberStart--;
+
+        if (numberStart == name.Length)
+            throw CreateError($"'{FIRST}' needs a numbered LED id like \"LedStripe1\", '{name}' has no number.", entry.FirstOffset);
+
+        string family = name[..numberStart];
+        int number = int.Parse(name.AsSpan(numberStart), CultureInfo.InvariantCulture);
+
+        List<LedData> leds = [];
+        for (long i = 0; i < count; i++)
+        {
+            if (!LedIdNames.TryGetName(family + (number + i).ToString(CultureInfo.InvariantCulture), out string? id))
+            {
+                string last = family + (number + i - 1).ToString(CultureInfo.InvariantCulture);
+                throw entry.Count == null
+                          ? CreateError($"The grid has {count} cells, but the LEDs from '{name}' end at '{last}'. Set '{COUNT}' if not every cell has a LED.", entry.FirstOffset)
+                          : CreateError($"{count} LEDs from '{name}' go past the last LED of the family, '{last}'.", entry.CountOffset);
+            }
+
+            LedData led = new(entry.FirstOffset);
+            led.SetId(id, entry.FirstOffset);
+            leds.Add(led);
+        }
+
+        return leds;
+    }
+
+    private GroupData ReadGroup(ref Utf8JsonReader reader, string kind)
+    {
+        (string[] properties, int requiredCount) = HEADER_PROPERTIES[kind];
+        string[] required = properties[..requiredCount];
+
+        GroupData group = new(reader.TokenStartIndex);
+        if (reader.TokenType != JsonTokenType.StartObject) throw CreateError($"'{kind}' has to be an object with {JoinNames(required, "and")}.", group.Offset);
+
         HashSet<string> names = [];
         while (Next(ref reader) == JsonTokenType.PropertyName)
         {
             (string name, long nameOffset) = ReadName(ref reader, names);
             Next(ref reader);
 
+            if (!properties.Contains(name)) throw UnknownProperty(name, nameOffset, $"'{kind}'", properties);
+
             switch (name)
             {
-                case X: x = ReadLength(ref reader, name, true); break;
-                case Y: y = ReadLength(ref reader, name, true); break;
-                default: throw UnknownProperty(name, nameOffset, $"'{kind}'", HEADER_PROPERTIES);
+                case X: group.X = ReadLength(ref reader, name, true); break;
+                case Y: group.Y = ReadLength(ref reader, name, true); break;
+                case COLUMNS: group.Columns = ReadCount(ref reader, name); break;
+                case ROWS: group.Rows = ReadCount(ref reader, name); break;
+                case PITCH: group.Pitch = ReadPitch(ref reader); break;
+                case ORDER: group.Order = ReadKeyword(ref reader, name, ORDERS); break;
+                case RADIUS: group.Radius = ReadPositiveLength(ref reader, name); break;
+                case START: group.Start = ReadAngle(ref reader, name); break;
+                case SPAN: group.Span = ReadSpan(ref reader); break;
+                case DIRECTION: group.Direction = ReadKeyword(ref reader, name, DIRECTIONS); break;
             }
         }
 
-        if (x == null) throw CreateError($"'{kind}' has no '{X}'.", offset);
-        if (y == null) throw CreateError($"'{kind}' has no '{Y}'.", offset);
+        foreach (string name in required)
+            if (!names.Contains(name))
+                throw CreateError($"'{kind}' has no '{name}'.", group.Offset);
 
-        return new Header(x.Value, y.Value);
+        return group;
     }
+
+    private (Length X, Length Y) ReadPitch(ref Utf8JsonReader reader)
+    {
+        const string MESSAGE = $"'{PITCH}' has to be a length or an array [x, y] of lengths, bigger than 0.";
+
+        if (reader.TokenType != JsonTokenType.StartArray)
+        {
+            Length pitch = ReadPositiveLength(ref reader, PITCH);
+            return (pitch, pitch);
+        }
+
+        long offset = reader.TokenStartIndex;
+        List<Length> pitches = [];
+        while (Next(ref reader) != JsonTokenType.EndArray)
+            pitches.Add(ReadPositiveLength(ref reader, PITCH));
+
+        if (pitches.Count != 2) throw CreateError(MESSAGE, offset);
+
+        return (pitches[0], pitches[1]);
+    }
+
+    private int ReadCount(ref Utf8JsonReader reader, string name)
+    {
+        if ((reader.TokenType != JsonTokenType.Number) || !reader.TryGetInt32(out int value) || (value < 1))
+            throw CreateError($"'{name}' has to be a whole number bigger than 0.", reader.TokenStartIndex);
+
+        return value;
+    }
+
+    private double ReadAngle(ref Utf8JsonReader reader, string name)
+    {
+        if ((reader.TokenType != JsonTokenType.Number) || !reader.TryGetDouble(out double value) || !double.IsFinite(value))
+            throw CreateError($"'{name}' has to be a number of degrees.", reader.TokenStartIndex);
+
+        return value;
+    }
+
+    private double ReadSpan(ref Utf8JsonReader reader)
+    {
+        double span = ReadAngle(ref reader, SPAN);
+        if (span is <= 0 or > 360) throw CreateError($"'{SPAN}' has to be bigger than 0 and at most 360 degrees.", reader.TokenStartIndex);
+
+        return span;
+    }
+
+    private string ReadKeyword(ref Utf8JsonReader reader, string name, string[] values)
+    {
+        string text = ReadString(ref reader, name);
+        if (values.Contains(text)) return text;
+
+        throw CreateError($"'{text}' is not a valid value for '{name}'. Valid values are: {string.Join(", ", values)}.{NameSuggestions.GetHint(text, values)}", reader.TokenStartIndex);
+    }
+
+    // 'x', 'y' and 'z'
+    private static string JoinNames(string[] names, string conjunction)
+        => names.Length == 1
+               ? $"'{names[0]}'"
+               : $"{string.Join(", ", names[..^1].Select(x => $"'{x}'"))} {conjunction} '{names[^1]}'";
 
     private List<LedData> ReadItems(ref Utf8JsonReader reader)
     {
@@ -357,7 +537,10 @@ internal sealed class DeviceLayoutJsonReader
             case ID: led.SetId(ReadText(ref reader, name), reader.TokenStartIndex); return true;
             case W: led.Width = ReadLength(ref reader, name, false); return true;
             case H: led.Height = ReadLength(ref reader, name, false); return true;
-            case GAP: led.Gap = ReadLength(ref reader, name, true); return true;
+            case GAP:
+                led.Gap = ReadLength(ref reader, name, true);
+                led.GapOffset = reader.TokenStartIndex;
+                return true;
             case SHAPE: led.Shape = ReadShape(ref reader); return true;
             case IMAGE: led.Image = ReadText(ref reader, name); return true;
             case IMAGES: led.Images = ReadImages(ref reader); return true;
@@ -519,6 +702,14 @@ internal sealed class DeviceLayoutJsonReader
         if (!allowNegative && (value < 0)) throw CreateError($"'{name}' cannot be negative.", offset);
 
         return new Length(value, isUnits);
+    }
+
+    private Length ReadPositiveLength(ref Utf8JsonReader reader, string name)
+    {
+        Length length = ReadLength(ref reader, name, false);
+        if (length.Value == 0) throw CreateError($"'{name}' has to be bigger than 0.", reader.TokenStartIndex);
+
+        return length;
     }
 
     private static bool TryParseUnits(string text, out float value)
@@ -687,27 +878,30 @@ internal sealed class DeviceLayoutJsonReader
         List<ResolvedLed> leds = [];
         foreach (EntryData entry in entries)
         {
-            if (entry.Kind == ID)
+            switch (entry.Kind)
             {
-                LedData led = entry.Led;
-                float width = led.Width?.Resolve(unit.Width) ?? unit.Width;
-                float height = led.Height?.Resolve(unit.Height) ?? unit.Height;
-                leds.Add(CreateLed(led, entry.X!.Value.Resolve(unit.Width), entry.Y!.Value.Resolve(unit.Height), width, height, led.Shape));
+                case ID:
+                    LedData led = entry.Led;
+                    (float width, float height) = GetSize(led, null, unit);
+                    leds.Add(CreateLed(led, entry.X!.Value.Resolve(unit.Width), entry.Y!.Value.Resolve(unit.Height), width, height, led.Shape));
+                    break;
+
+                case ROW or COLUMN: ResolveFlow(entry, unit, leds); break;
+                case GRID: ResolveGrid(entry, unit, leds); break;
+                case RING: ResolveRing(entry, unit, leds); break;
             }
-            else
-                ResolveGroup(entry, unit, leds);
         }
 
         return leds;
     }
 
     // The LEDs of a row flow to the right and are aligned at the top, the LEDs of a column flow down and are aligned at the left
-    private static void ResolveGroup(EntryData entry, Size unit, List<ResolvedLed> leds)
+    private static void ResolveFlow(EntryData entry, Size unit, List<ResolvedLed> leds)
     {
         bool isRow = entry.Kind == ROW;
         LedData group = entry.Led;
-        float x = entry.Header!.Value.X.Resolve(unit.Width);
-        float y = entry.Header!.Value.Y.Resolve(unit.Height);
+        float x = entry.Group!.X.Resolve(unit.Width);
+        float y = entry.Group.Y.Resolve(unit.Height);
         float flowUnit = isRow ? unit.Width : unit.Height;
 
         // Summed up as double, long rows do not drift
@@ -720,17 +914,93 @@ internal sealed class DeviceLayoutJsonReader
             Length? gap = item.Gap ?? (i > 0 ? group.Gap : null);
             position += gap?.Resolve(flowUnit) ?? 0;
 
-            float width = item.Width?.Resolve(unit.Width) ?? group.Width?.Resolve(unit.Width) ?? unit.Width;
-            float height = item.Height?.Resolve(unit.Height) ?? group.Height?.Resolve(unit.Height) ?? unit.Height;
-            (Shape, string?) shape = item.Shape ?? group.Shape ?? (Shape.Rectangle, null);
-
+            (float width, float height) = GetSize(item, group, unit);
             leds.Add(isRow
-                         ? CreateLed(item, (float)position, y, width, height, shape)
-                         : CreateLed(item, x, (float)position, width, height, shape));
+                         ? CreateLed(item, (float)position, y, width, height, item.Shape ?? group.Shape)
+                         : CreateLed(item, x, (float)position, width, height, item.Shape ?? group.Shape));
 
             position += isRow ? width : height;
         }
     }
+
+    // The LEDs of a grid are placed at the top left corner of their cell
+    private static void ResolveGrid(EntryData entry, Size unit, List<ResolvedLed> leds)
+    {
+        GroupData grid = entry.Group!;
+        LedData group = entry.Led;
+        double x = grid.X.Resolve(unit.Width);
+        double y = grid.Y.Resolve(unit.Height);
+
+        // Without a pitch the cells are as big as the LEDs of the group
+        (float groupWidth, float groupHeight) = GetSize(group, null, unit);
+        double pitchX = grid.Pitch?.X.Resolve(unit.Width) ?? groupWidth;
+        double pitchY = grid.Pitch?.Y.Resolve(unit.Height) ?? groupHeight;
+
+        for (int i = 0; i < entry.Items!.Count; i++)
+        {
+            LedData item = entry.Items[i];
+            (int column, int row) = GetCell(i, grid);
+            (float width, float height) = GetSize(item, group, unit);
+
+            leds.Add(CreateLed(item, (float)(x + (column * pitchX)), (float)(y + (row * pitchY)), width, height, item.Shape ?? group.Shape));
+        }
+    }
+
+    private static (int Column, int Row) GetCell(int index, GroupData grid)
+    {
+        int columns = grid.Columns;
+        int rows = grid.Rows;
+
+        switch (grid.Order)
+        {
+            case ORDER_COLUMNS: return (index / rows, index % rows);
+
+            case ORDER_SNAKE_ROWS:
+                int row = index / columns;
+                int column = index % columns;
+                return ((row % 2) == 0 ? column : columns - 1 - column, row);
+
+            case ORDER_SNAKE_COLUMNS:
+                column = index / rows;
+                row = index % rows;
+                return (column, (column % 2) == 0 ? row : rows - 1 - row);
+
+            default: return (index % columns, index / columns);
+        }
+    }
+
+    // The LEDs of a ring are centered on their point, 0° is at the top
+    private static void ResolveRing(EntryData entry, Size unit, List<ResolvedLed> leds)
+    {
+        GroupData ring = entry.Group!;
+        LedData group = entry.Led;
+        double centerX = ring.X.Resolve(unit.Width);
+        double centerY = ring.Y.Resolve(unit.Height);
+        double radius = ring.Radius!.Value.Resolve(unit.Width);
+        double direction = ring.Direction == COUNTERCLOCKWISE ? -1 : 1;
+
+        // On a full ring the last step would end on the first LED, on an arc the last LED is at the end of it
+        int count = entry.Items!.Count;
+        double step = ring.Span >= 360 ? ring.Span / count : (count > 1 ? ring.Span / (count - 1) : 0);
+
+        for (int i = 0; i < count; i++)
+        {
+            LedData item = entry.Items[i];
+            (float width, float height) = GetSize(item, group, unit);
+
+            // SinCosPi is exact for multiples of 90°
+            (double sin, double cos) = double.SinCosPi((ring.Start + (direction * i * step)) / 180);
+            double x = centerX + (radius * sin);
+            double y = centerY - (radius * cos);
+
+            leds.Add(CreateLed(item, (float)(x - (width / 2.0)), (float)(y - (height / 2.0)), width, height, item.Shape ?? group.Shape));
+        }
+    }
+
+    // The size of the LED, else of its group, else one unit
+    private static (float Width, float Height) GetSize(LedData led, LedData? group, Size unit)
+        => (led.Width?.Resolve(unit.Width) ?? group?.Width?.Resolve(unit.Width) ?? unit.Width,
+            led.Height?.Resolve(unit.Height) ?? group?.Height?.Resolve(unit.Height) ?? unit.Height);
 
     private static ResolvedLed CreateLed(LedData led, float x, float y, float width, float height, (Shape Shape, string? Data)? shape)
         => new(new LedLayout
@@ -822,8 +1092,6 @@ internal sealed class DeviceLayoutJsonReader
         public float Resolve(float unit) => IsUnits ? (float)((double)Value * unit) : Value;
     }
 
-    private readonly record struct Header(Length X, Length Y);
-
     private readonly record struct ResolvedLed(LedLayout Layout, long Offset);
 
     private sealed class DeviceData
@@ -860,8 +1128,34 @@ internal sealed class DeviceLayoutJsonReader
         public LedData Led { get; } = new(offset);
         public Length? X { get; set; }
         public Length? Y { get; set; }
-        public Header? Header { get; set; }
+        public GroupData? Group { get; set; }
         public List<LedData>? Items { get; set; }
+        public long ItemsOffset { get; set; }
+        public string? First { get; set; }
+        public long FirstOffset { get; set; }
+        public int? Count { get; set; }
+        public long CountOffset { get; set; }
+    }
+
+    /// <summary>
+    /// Represents the header of a group, the object of 'row', 'column', 'grid' or 'ring'.
+    /// </summary>
+    /// <remarks>
+    /// Only the properties of the kind of the group are set, the required ones are checked while reading.
+    /// </remarks>
+    private sealed class GroupData(long offset)
+    {
+        public long Offset { get; } = offset;
+        public Length X { get; set; }
+        public Length Y { get; set; }
+        public int Columns { get; set; }
+        public int Rows { get; set; }
+        public (Length X, Length Y)? Pitch { get; set; }
+        public string Order { get; set; } = ORDER_ROWS;
+        public Length? Radius { get; set; }
+        public double Start { get; set; }
+        public double Span { get; set; } = 360;
+        public string Direction { get; set; } = CLOCKWISE;
     }
 
     private sealed class LedData(long offset)
@@ -872,6 +1166,7 @@ internal sealed class DeviceLayoutJsonReader
         public Length? Width { get; set; }
         public Length? Height { get; set; }
         public Length? Gap { get; set; }
+        public long GapOffset { get; set; }
         public (Shape Shape, string? Data)? Shape { get; set; }
         public string? Image { get; set; }
         public ImmutableDictionary<string, string> Images { get; set; } = ImmutableDictionary<string, string>.Empty;

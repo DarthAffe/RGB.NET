@@ -58,6 +58,13 @@ public class LayoutSchemaTest
     [DataRow("""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "leds": [ "Keyboard_A", { "id": "Keyboard_B", "gap": "-0.25u", "w": "2u" } ], "gap": 1, "h": 5 } ] }""")]
     [DataRow("""{ "format": 2, "leds": [ { "column": { "x": 0, "y": 0 }, "leds": [ "LedStripe1", "LedStripe2048" ], "shape": "Circle" } ] }""")]
     [DataRow("""{ "format": 2, "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0 } ], "variants": { "ISO": { "remove": [ "Keyboard_A" ] }, "KS": { "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0 } ] } } }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "first": "LedStripe1", "count": 60, "w": 5, "gap": 11.67 } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "column": { "x": 0, "y": 0 }, "first": "Keyboard_F1", "count": 12 } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "grid": { "x": 0, "y": 0, "columns": 8, "rows": 8, "pitch": 10, "order": "SnakeRows" }, "first": "LedMatrix1", "w": 8, "h": 8 } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "grid": { "x": 0, "y": 0, "columns": 4, "rows": 4, "pitch": [ "1u", 12 ] }, "first": "LedMatrix1", "count": 10 } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "grid": { "x": 0, "y": 0, "columns": 2, "rows": 1, "order": "Columns" }, "leds": [ "Keyboard_A", { "id": "Keyboard_B", "shape": "Circle" } ] } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "ring": { "x": 60, "y": 60, "radius": 50 }, "first": "Fan1", "count": 12, "w": 6, "h": 6, "shape": "Circle" } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "ring": { "x": 0, "y": 0, "radius": "2.5u", "start": -90, "span": 180, "direction": "Counterclockwise" }, "leds": [ "Fan1", { "id": "Fan2", "w": 3 } ] } ] }""")]
     public void ValidLayoutTest(string json)
     {
         DeviceLayoutSerializer.Load(new MemoryStream(System.Text.Encoding.UTF8.GetBytes(json)));
@@ -87,6 +94,19 @@ public class LayoutSchemaTest
     [DataRow("""{ "format": 2, "variants": { "Iso": { "remove": [ "Keyboard_A" ] } } }""")]
     [DataRow("""{ "format": 2, "variants": { "Unknown": { "remove": [ "Keyboard_A" ] } } }""")]
     [DataRow("""{ "format": 2, "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0 } ], "variants": { "ISO": { } } }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "leds": [ "Fan1" ], "first": "Fan2", "count": 2 } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "first": "Fan1" } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "leds": [ "Fan1" ], "count": 2 } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "first": "Keyboard_Escape", "count": 2 } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "row": { "x": 0, "y": 0 }, "first": "Fan1", "count": 0 } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "grid": { "x": 0, "y": 0, "columns": 2 }, "first": "Fan1" } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2 }, "first": "Fan1", "gap": 1 } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2, "pitch": "0u" }, "first": "Fan1" } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2, "order": "Snake" }, "first": "Fan1" } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "ring": { "x": 0, "y": 0, "radius": 5 }, "leds": [ { "id": "Fan1", "gap": 1 } ] } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "ring": { "x": 0, "y": 0, "radius": 5, "span": 0 }, "first": "Fan1", "count": 2 } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "ring": { "x": 0, "y": 0, "radius": 0 }, "first": "Fan1", "count": 2 } ] }""")]
+    [DataRow("""{ "format": 2, "leds": [ { "ring": { "x": 0, "y": 0, "radius": 5, "direction": "CW" }, "first": "Fan1", "count": 2 } ] }""")]
     public void InvalidLayoutTest(string json)
     {
         Assert.IsFalse(IsValid(SCHEMA, json));

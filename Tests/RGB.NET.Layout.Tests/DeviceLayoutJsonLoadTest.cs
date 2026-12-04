@@ -222,6 +222,103 @@ public class DeviceLayoutJsonLoadTest
     }
 
     [TestMethod]
+    public void FirstAndCountTest()
+    {
+        DeviceLayout layout = LoadLeds("""
+                                       { "row": { "x": 0, "y": 0 }, "first": "ledstripe9", "count": 3, "w": 5, "gap": 1 },
+                                       { "column": { "x": 0, "y": 10 }, "first": "Keyboard_F11", "count": 2 }
+                                       """);
+
+        // The ids are written like in LedId and count across the number of digits
+        CollectionAssert.AreEqual(new[] { "LedStripe9", "LedStripe10", "LedStripe11", "Keyboard_F11", "Keyboard_F12" }, layout.Leds.Select(x => x.Id).ToArray());
+
+        (float, float, float, float)[] bounds = [(0, 0, 5, 20), (6, 0, 5, 20), (12, 0, 5, 20), (0, 10, 20, 20), (0, 30, 20, 20)];
+        for (int i = 0; i < bounds.Length; i++)
+            Assert.AreEqual(bounds[i], Bounds(layout.Leds[i]), layout.Leds[i].Id);
+    }
+
+    [TestMethod]
+    [DataRow("Rows", new[] { 0, 0, 1, 0, 2, 0, 0, 1, 1, 1, 2, 1 })]
+    [DataRow("Columns", new[] { 0, 0, 0, 1, 1, 0, 1, 1, 2, 0, 2, 1 })]
+    [DataRow("SnakeRows", new[] { 0, 0, 1, 0, 2, 0, 2, 1, 1, 1, 0, 1 })]
+    [DataRow("SnakeColumns", new[] { 0, 0, 0, 1, 1, 1, 1, 0, 2, 0, 2, 1 })]
+    public void GridOrderTest(string order, int[] cells)
+    {
+        DeviceLayout layout = LoadLeds($$"""
+                                         { "grid": { "x": 5, "y": "1u", "columns": 3, "rows": 2, "pitch": [ 10, 12 ], "order": "{{order}}" }, "first": "LedMatrix1", "w": 8, "h": 8 }
+                                         """);
+
+        // Without 'count' every cell gets a LED
+        Assert.HasCount(6, layout.Leds);
+        for (int i = 0; i < 6; i++)
+        {
+            Assert.AreEqual($"LedMatrix{i + 1}", layout.Leds[i].Id);
+            Assert.AreEqual((5f + (cells[i * 2] * 10), 20f + (cells[(i * 2) + 1] * 12), 8f, 8f), Bounds(layout.Leds[i]), layout.Leds[i].Id);
+        }
+    }
+
+    [TestMethod]
+    public void GridDefaultsTest()
+    {
+        DeviceLayout layout = LoadLeds("""
+                                       { "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2 }, "leds": [ "Led1", { "id": "Led2", "w": 3, "shape": "Circle" }, "Led3" ], "w": 5 },
+                                       { "grid": { "x": 0, "y": 100, "columns": 4, "rows": 4, "pitch": "1u" }, "first": "Fan1", "count": 5 }
+                                       """);
+
+        // The cells are as big as the LEDs of the group, a LED with its own size stays at the corner of its cell
+        (float, float, float, float)[] bounds = [(0, 0, 5, 20), (5, 0, 3, 20), (0, 20, 5, 20), (0, 100, 20, 20), (20, 100, 20, 20), (40, 100, 20, 20), (60, 100, 20, 20), (0, 120, 20, 20)];
+        for (int i = 0; i < bounds.Length; i++)
+            Assert.AreEqual(bounds[i], Bounds(layout.Leds[i]), layout.Leds[i].Id);
+
+        Assert.AreEqual(Shape.Circle, layout.Leds[1].Shape);
+    }
+
+    [TestMethod]
+    [DataRow("""{ "x": 50, "y": 50, "radius": 10 }""", new float[] { 48, 38, 58, 48, 48, 58, 38, 48 })]
+    [DataRow("""{ "x": 50, "y": 50, "radius": 10, "direction": "Counterclockwise" }""", new float[] { 48, 38, 38, 48, 48, 58, 58, 48 })]
+    [DataRow("""{ "x": 50, "y": 50, "radius": 10, "start": 90 }""", new float[] { 58, 48, 48, 58, 38, 48, 48, 38 })]
+    [DataRow("""{ "x": 50, "y": 50, "radius": "0.5u", "start": -90, "span": 180 }""", new float[] { 38, 48, 43, 39.339746f, 53, 39.339746f, 58, 48 })]
+    public void RingTest(string ring, float[] positions)
+    {
+        DeviceLayout layout = LoadLeds($$"""{ "ring": {{ring}}, "first": "Fan1", "count": 4, "w": 4, "h": 4, "shape": "Circle" }""");
+
+        // On a full ring the LEDs are spread evenly, on an arc the last one is at its end. The LEDs are centered on the ring.
+        for (int i = 0; i < 4; i++)
+        {
+            Assert.AreEqual(positions[i * 2], layout.Leds[i].X, 0.00001f, layout.Leds[i].Id);
+            Assert.AreEqual(positions[(i * 2) + 1], layout.Leds[i].Y, 0.00001f, layout.Leds[i].Id);
+            Assert.AreEqual((4f, 4f), (layout.Leds[i].Width, layout.Leds[i].Height));
+            Assert.AreEqual(Shape.Circle, layout.Leds[i].Shape);
+        }
+    }
+
+    [TestMethod]
+    public void RingIsExactAtRightAnglesTest()
+    {
+        DeviceLayout layout = LoadLeds("""{ "ring": { "x": 3, "y": 3, "radius": 30 }, "first": "Fan1", "count": 4, "w": 6, "h": 6 }""");
+
+        (float, float, float, float)[] bounds = [(0, -30, 6, 6), (30, 0, 6, 6), (0, 30, 6, 6), (-30, 0, 6, 6)];
+        for (int i = 0; i < bounds.Length; i++)
+            Assert.AreEqual(bounds[i], Bounds(layout.Leds[i]), layout.Leds[i].Id);
+    }
+
+    [TestMethod]
+    public void GeneratedLedsInVariantTest()
+    {
+        DeviceLayout layout = Load("""
+                                   {
+                                     "format": 2,
+                                     "leds": [ { "row": { "x": 0, "y": 0 }, "first": "Keyboard_Programmable1", "count": 3 } ],
+                                     "variants": { "ISO": { "leds": [ { "column": { "x": 0, "y": 0 }, "first": "Keyboard_Programmable2", "count": 2 } ] } }
+                                   }
+                                   """);
+
+        LayoutVariant variant = layout.Variants[KeyboardLayoutType.ISO];
+        CollectionAssert.AreEqual(new[] { "Keyboard_Programmable2", "Keyboard_Programmable3" }, variant.Leds.Select(x => x.Id).ToArray());
+        Assert.AreEqual(19.05f, variant.Leds[1].Y);
+    }
+
+    [TestMethod]
     public void LongRowDoesNotDriftTest()
     {
         string ids = string.Join(", ", Enumerable.Range(1, 100).Select(x => $"\"LedStripe{x}\""));
@@ -466,16 +563,50 @@ public class DeviceLayoutJsonLoadTest
 
     [TestMethod]
     [DataRow("""5""", "A LED entry has to be an object.")]
-    [DataRow("""{ "w": 5 }""", "A LED entry needs 'id' for a single LED or 'row' or 'column' for a group of LEDs.")]
-    [DataRow("""{ "id": "Led1", "row": { "x": 0, "y": 0 } }""", "A LED entry can only have one of 'id', 'row' and 'column'.")]
+    [DataRow("""{ "w": 5 }""", "A LED entry needs 'id' for a single LED or 'row', 'column', 'grid' or 'ring' for a group of LEDs.")]
+    [DataRow("""{ "id": "Led1", "row": { "x": 0, "y": 0 } }""", "A LED entry can only have one of 'id', 'row', 'column', 'grid' and 'ring'.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 1, "rows": 1 }, "ring": { "x": 0, "y": 0, "radius": 1 }, "leds": [ "Led1" ] }""", "A LED entry can only have one of 'id', 'row', 'column', 'grid' and 'ring'.")]
     [DataRow("""{ "id": "Led1", "y": 0 }""", "The LED 'Led1' has no 'x'.")]
     [DataRow("""{ "id": "Led1", "x": 0 }""", "The LED 'Led1' has no 'y'.")]
     [DataRow("""{ "id": "", "x": 0, "y": 0 }""", "'id' cannot be empty.")]
-    [DataRow("""{ "id": "Led1", "x": 0, "y": 0, "gap": 1 }""", "'gap' is only allowed in an entry with 'row' or 'column'.")]
-    [DataRow("""{ "id": "Led1", "x": 0, "y": 0, "leds": [ "Led2" ] }""", "'leds' is only allowed in an entry with 'row' or 'column'.")]
+    [DataRow("""{ "id": "Led1", "x": 0, "y": 0, "gap": 1 }""", "'gap' is only allowed in a row or a column.")]
+    [DataRow("""{ "id": "Led1", "x": 0, "y": 0, "leds": [ "Led2" ] }""", "'leds' is only allowed in a group, an entry with 'row', 'column', 'grid' or 'ring'.")]
+    [DataRow("""{ "id": "Led1", "x": 0, "y": 0, "first": "Fan1" }""", "'first' is only allowed in a group, an entry with 'row', 'column', 'grid' or 'ring'.")]
     [DataRow("""{ "row": { "x": 0, "y": 0 }, "x": 0, "leds": [ "Led1" ] }""", "'x' is not allowed in a row. The position goes into 'row': { \"x\": …, \"y\": … }.")]
     [DataRow("""{ "column": { "x": 0, "y": 0 }, "image": "a.png", "leds": [ "Led1" ] }""", "'image' is not allowed in a column. Write the LED in 'leds' as an object with 'id' and 'image'.")]
-    [DataRow("""{ "row": { "x": 0, "y": 0 } }""", "The row has no 'leds'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 } }""", "The row has no 'leds' or 'first'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "leds": [ "Led1" ], "first": "Fan1", "count": 2 }""", "'leds' and 'first' cannot be used together. List the LEDs in 'leds' or number them with 'first' and 'count'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "leds": [ "Led1" ], "count": 2 }""", "'count' is only allowed with 'first'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "first": "Fan1" }""", "The row needs 'count' with 'first'.")]
+    [DataRow("""{ "ring": { "x": 0, "y": 0, "radius": 1 }, "first": "Fan1" }""", "The ring needs 'count' with 'first'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "first": "Fan1", "count": 0 }""", "'count' has to be a whole number bigger than 0.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "first": "Fan1", "count": 1.5 }""", "'count' has to be a whole number bigger than 0.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "first": "Keyboard_Escape", "count": 2 }""", "'first' needs a numbered LED id like \"LedStripe1\", 'Keyboard_Escape' has no number.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "first": "LedStrip1", "count": 2 }""", "'LedStrip1' is not a LED id. Did you mean 'LedStripe1'?")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "first": "Fan120", "count": 10 }""", "10 LEDs from 'Fan120' go past the last LED of the family, 'Fan128'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "first": "Keyboard_F20", "count": 6 }""", "6 LEDs from 'Keyboard_F20' go past the last LED of the family, 'Keyboard_F24'.")]
+    [DataRow("""{ "row": { "x": 0, "y": 0 }, "first": "Fan1", "count": 2 }, { "id": "Fan2", "x": 0, "y": 0 }""", "The LED 'Fan2' is defined more than once.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2 }, "leds": [ "Led1", "Led2", "Led3", "Led4", "Led5" ] }""", "The grid has 4 cells, but 5 LEDs in 'leds'.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2 }, "first": "Fan1", "count": 5 }""", "The grid has 4 cells, but 'count' is 5.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 10, "rows": 20 }, "first": "Fan1" }""", "The grid has 200 cells, but the LEDs from 'Fan1' end at 'Fan128'. Set 'count' if not every cell has a LED.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2 } }""", "The grid has no 'leds' or 'first'.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2 }, "first": "Fan1", "gap": 1 }""", "'gap' is only allowed in a row or a column. The distance between the LEDs of a grid is set by 'pitch' in 'grid'.")]
+    [DataRow("""{ "ring": { "x": 0, "y": 0, "radius": 5 }, "leds": [ "Led1", { "id": "Led2", "gap": 1 } ] }""", "'gap' is only allowed in a row or a column. The LEDs of a ring are spread over 'span' in 'ring'.")]
+    [DataRow("""{ "grid": [ 0, 0 ], "first": "Fan1" }""", "'grid' has to be an object with 'x', 'y', 'columns' and 'rows'.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 2 }, "first": "Fan1" }""", "'grid' has no 'rows'.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 0, "rows": 2 }, "first": "Fan1" }""", "'columns' has to be a whole number bigger than 0.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2, "radius": 5 }, "first": "Fan1" }""", "Unknown property 'radius' in 'grid'.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2, "pich": 5 }, "first": "Fan1" }""", "Unknown property 'pich' in 'grid'. Did you mean 'pitch'?")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2, "pitch": 0 }, "first": "Fan1" }""", "'pitch' has to be bigger than 0.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2, "pitch": [ 5 ] }, "first": "Fan1" }""", "'pitch' has to be a length or an array [x, y] of lengths, bigger than 0.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2, "order": "Snake" }, "first": "Fan1" }""", "'Snake' is not a valid value for 'order'. Valid values are: Rows, Columns, SnakeRows, SnakeColumns.")]
+    [DataRow("""{ "grid": { "x": 0, "y": 0, "columns": 2, "rows": 2, "order": "rows" }, "first": "Fan1" }""", "'rows' is not a valid value for 'order'. Valid values are: Rows, Columns, SnakeRows, SnakeColumns. Did you mean 'Rows'?")]
+    [DataRow("""{ "ring": { "x": 0, "y": 0 }, "first": "Fan1", "count": 2 }""", "'ring' has no 'radius'.")]
+    [DataRow("""{ "ring": { "x": 0, "y": 0, "radius": "0u" }, "first": "Fan1", "count": 2 }""", "'radius' has to be bigger than 0.")]
+    [DataRow("""{ "ring": { "x": 0, "y": 0, "radius": 5, "span": 0 }, "first": "Fan1", "count": 2 }""", "'span' has to be bigger than 0 and at most 360 degrees.")]
+    [DataRow("""{ "ring": { "x": 0, "y": 0, "radius": 5, "span": 361 }, "first": "Fan1", "count": 2 }""", "'span' has to be bigger than 0 and at most 360 degrees.")]
+    [DataRow("""{ "ring": { "x": 0, "y": 0, "radius": 5, "start": "90" }, "first": "Fan1", "count": 2 }""", "'start' has to be a number of degrees.")]
+    [DataRow("""{ "ring": { "x": 0, "y": 0, "radius": 5, "direction": "CW" }, "first": "Fan1", "count": 2 }""", "'CW' is not a valid value for 'direction'. Valid values are: Clockwise, Counterclockwise.")]
     [DataRow("""{ "row": { "x": 0, "y": 0 }, "leds": [] }""", "'leds' of a group cannot be empty.")]
     [DataRow("""{ "row": { "x": 0 }, "leds": [ "Led1" ] }""", "'row' has no 'y'.")]
     [DataRow("""{ "row": [ 0, 0 ], "leds": [ "Led1" ] }""", "'row' has to be an object with 'x' and 'y'.")]
