@@ -42,6 +42,7 @@
     <ProjectReference Include="..\..\RGB.NET.Devices.Novation\RGB.NET.Devices.Novation.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.OpenRGB\RGB.NET.Devices.OpenRGB.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.PicoPi\RGB.NET.Devices.PicoPi.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.PlayStation\RGB.NET.Devices.PlayStation.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Razer\RGB.NET.Devices.Razer.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.SteelSeries\RGB.NET.Devices.SteelSeries.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.WLED\RGB.NET.Devices.WLED.csproj" />

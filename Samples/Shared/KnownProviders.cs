@@ -11,6 +11,7 @@ using RGB.NET.Devices.Msi;
 using RGB.NET.Devices.Novation;
 using RGB.NET.Devices.OpenRGB;
 using RGB.NET.Devices.PicoPi;
+using RGB.NET.Devices.PlayStation;
 using RGB.NET.Devices.Razer;
 using RGB.NET.Devices.SteelSeries;
 using RGB.NET.Devices.Wooting;
@@ -34,6 +35,7 @@ internal static class KnownProviders
         {
             ["openrgb"] = () => new OpenRGBDeviceProvider(),
             ["picopi"] = () => new PicoPiDeviceProvider(),
+            ["playstation"] = () => new PlayStationDeviceProvider(),
             ["wooting"] = () => new WootingDeviceProvider(),
         };
 

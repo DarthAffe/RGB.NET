@@ -1,99 +1,33 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 using Microsoft.Win32.SafeHandles;
+using RGB.NET.Devices.PlayStation.Native;
 
 namespace RGB.NET.Devices.PlayStation;
 
-// Direct Win32 WriteFile wrapper for HID output reports — Windows only.
-//
-// On Windows, HidSharp's HidStream opens its underlying handle with
-// FILE_FLAG_OVERLAPPED and runs an asynchronous WriteFile + GetOverlappedResult
-// dance internally. Field reports against the PlayStation USB minidriver
-// indicate that overlapped path can return non-ERROR_IO_PENDING failure on the
-// second and subsequent writes, which HidSharp surfaces as IOException — and
-// our queue's catch handler turns the exception into a queue suspension. End
-// result: lightbar updates once, then freezes.
-//
-// To sidestep the overlapped I/O path entirely we open OUR OWN kernel handle
-// alongside HidSharp's, with shared read/write access and dwFlagsAndAttributes
-// = 0 (synchronous I/O, no overlapped). WriteFile then returns BOOL — false on
-// failure surfaces as a return value, no exception. HidSharp keeps the handle
-// it opens during TryOpen (still useful for detecting exclusive-access
-// conflicts via DS4Windows / reWASD at open time). Two handles per controller
-// is fine — Sony HID gamepads accept shared writes by default on Windows.
-//
-// The class is intentionally minimal: open with shared read/write access,
-// write a buffer, dispose. No reads, no overlapped I/O, no internal locking
-// (the caller's UpdateQueue already serialises via its own write lock).
-//
-// Windows-only at runtime — the kernel32 P/Invokes will throw
-// DllNotFoundException on Linux/macOS. Construction is gated on
-// OperatingSystem.IsWindows() inside the provider; the class itself is not
-// platform-attributed to keep call sites readable across the assembly.
+/// <summary>
+/// Represents a handle writing reports to a controller without overlapped I/O.
+/// </summary>
+/// <remarks>
+/// HidSharp writes overlapped. Against the USB driver of the controllers every write after the first one fails that way, so the lightbar freezes.
+/// The handle is shared, so it works next to the one of HidSharp and the ones of other applications.
+/// </remarks>
+[SupportedOSPlatform("windows")]
 internal sealed class HidRawWriter : IDisposable
 {
-    #region Win32
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafeFileHandle CreateFileW(
-        string lpFileName,
-        uint dwDesiredAccess,
-        uint dwShareMode,
-        IntPtr lpSecurityAttributes,
-        uint dwCreationDisposition,
-        uint dwFlagsAndAttributes,
-        IntPtr hTemplateFile);
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool WriteFile(
-        SafeFileHandle hFile,
-        byte[] lpBuffer,
-        uint nNumberOfBytesToWrite,
-        out uint lpNumberOfBytesWritten,
-        IntPtr lpOverlapped);
-
-    private const uint GENERIC_WRITE = 0x40000000;
-    private const uint FILE_SHARE_READ = 0x00000001;
-    private const uint FILE_SHARE_WRITE = 0x00000002;
-    private const uint OPEN_EXISTING = 3;
-
-    #endregion
-
     #region Properties & Fields
 
     private readonly SafeFileHandle _handle;
-    private volatile bool _closed;
 
     #endregion
 
     #region Constructors
 
-    public HidRawWriter(string devicePath)
+    private HidRawWriter(SafeFileHandle handle)
     {
-        if (string.IsNullOrEmpty(devicePath))
-            throw new ArgumentException("Device path is required.", nameof(devicePath));
-
-        // Shared read/write so we coexist with HidSharp's handle and any other
-        // app (Steam Input, game native lighting, etc.) that may also be
-        // opening the device. dwFlagsAndAttributes = 0 → synchronous I/O. We
-        // don't need overlapped — writes are small (78 bytes max) and our
-        // caller is already on a dedicated trigger thread.
-        _handle = CreateFileW(
-            devicePath,
-            GENERIC_WRITE,
-            FILE_SHARE_READ | FILE_SHARE_WRITE,
-            IntPtr.Zero,
-            OPEN_EXISTING,
-            0,
-            IntPtr.Zero);
-
-        if (_handle == null || _handle.IsInvalid)
-        {
-            int err = Marshal.GetLastWin32Error();
-            throw new IOException($"CreateFile failed for HID device ({devicePath}). Win32 error: {err}");
-        }
+        this._handle = handle;
     }
 
     #endregion
@@ -101,41 +35,39 @@ internal sealed class HidRawWriter : IDisposable
     #region Methods
 
     /// <summary>
-    /// True on successful write, false on any failure (handle invalid, device
-    /// gone, partial write, etc.). Never throws — that's the whole point.
-    /// Caller checks the return value and decides whether to log, retry, or
-    /// self-suspend the queue.
-    ///
-    /// The first byte of <paramref name="buffer"/> must be the HID report ID,
-    /// matching the convention HidStream.Write uses.
+    /// Opens a handle for the controller at the specified device path.
     /// </summary>
-    public bool TryWrite(byte[] buffer)
+    /// <param name="devicePath">The device path of the controller.</param>
+    /// <param name="errorCode">The Win32 error if it cannot be opened.</param>
+    /// <returns>The writer, <c>null</c> if the handle cannot be opened.</returns>
+    internal static HidRawWriter? TryOpen(string devicePath, out int errorCode)
     {
-        if (_closed) return false;
-        if (buffer == null || buffer.Length == 0) return false;
-
-        try
+        SafeFileHandle handle = _Kernel32.CreateFile(devicePath, _Kernel32.GENERIC_WRITE, _Kernel32.FILE_SHARE_READ | _Kernel32.FILE_SHARE_WRITE, 0, _Kernel32.OPEN_EXISTING, 0, 0);
+        if (handle.IsInvalid)
         {
-            if (_handle == null || _handle.IsClosed || _handle.IsInvalid)
-                return false;
+            errorCode = Marshal.GetLastPInvokeError();
+            handle.Dispose();
+            return null;
+        }
 
-            return WriteFile(_handle, buffer, (uint)buffer.Length, out _, IntPtr.Zero);
-        }
-        catch
-        {
-            // P/Invoke marshalling could conceivably fault on a pathological
-            // handle state; swallow and report failure rather than escape the
-            // contract.
-            return false;
-        }
+        errorCode = 0;
+        return new HidRawWriter(handle);
     }
 
-    public void Dispose()
+    /// <summary>
+    /// Writes the specified report.
+    /// </summary>
+    /// <param name="report">The report, starting with the report id.</param>
+    /// <exception cref="IOException">The report cannot be written.</exception>
+    internal unsafe void Write(ReadOnlySpan<byte> report)
     {
-        if (_closed) return;
-        _closed = true;
-        try { _handle?.Dispose(); } catch { /* best effort */ }
+        fixed (byte* data = report)
+            if (!_Kernel32.WriteFile(_handle, data, (uint)report.Length, out _, 0))
+                throw new IOException($"Failed to write the report (ErrorCode: {Marshal.GetLastPInvokeError()}).");
     }
+
+    /// <inheritdoc />
+    public void Dispose() => _handle.Dispose();
 
     #endregion
 }

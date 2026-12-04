@@ -12,6 +12,7 @@ using RGB.NET.Devices.Msi;
 using RGB.NET.Devices.Novation;
 using RGB.NET.Devices.OpenRGB;
 using RGB.NET.Devices.PicoPi;
+using RGB.NET.Devices.PlayStation;
 using RGB.NET.Devices.Razer;
 using RGB.NET.Devices.SteelSeries;
 using RGB.NET.Devices.Wooting;
@@ -59,6 +60,7 @@ internal static class HostedProviders
         {
             ["openrgb"] = (rgb, options) => rgb.AddProvider<OpenRGBDeviceProvider, OpenRGBDeviceProviderOptions>(options),
             ["picopi"] = (rgb, options) => rgb.AddProvider<PicoPiDeviceProvider, PicoPiDeviceProviderOptions>(options),
+            ["playstation"] = (rgb, options) => rgb.AddProvider<PlayStationDeviceProvider, PlayStationDeviceProviderOptions>(options),
             ["wooting"] = (rgb, options) => rgb.AddProvider<WootingDeviceProvider, WootingDeviceProviderOptions>(options),
         };
 
