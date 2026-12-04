@@ -1,0 +1,32 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <Description>DDP-Device-Implementations of RGB.NET</Description>
+    <Summary>DDP-Device-Implementations of RGB.NET, a C# (.NET) library for accessing various RGB-peripherals</Summary>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+
+  <!-- the DDP frame is shared with RGB.NET.Devices.WLED, it gets the namespace of this project here -->
+  <ItemGroup>
+    <Compile Include="..\RGB.NET.Devices.WLED\Ddp\*.cs" Link="Ddp\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RGB.NET.Core\RGB.NET.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RGB.NET.Devices.Tests" />
+  </ItemGroup>
+
+  <!-- Directory.Build.targets sets the constants after the project, so it's added right before the compiler runs -->
+  <Target Name="DefineDdpNamespace" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <DefineConstants>$(DefineConstants);RGBNET_DDP</DefineConstants>
+    </PropertyGroup>
+  </Target>
+</Project>
