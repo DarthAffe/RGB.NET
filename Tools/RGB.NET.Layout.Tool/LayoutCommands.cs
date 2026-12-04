@@ -31,9 +31,10 @@ internal static class LayoutCommands
     /// <returns>The root command.</returns>
     public static RootCommand Create()
     {
-        RootCommand root = new("Checks, converts and inspects RGB.NET device layouts.");
+        RootCommand root = new("Checks, converts, inspects and renders RGB.NET device layouts.");
         root.Subcommands.Add(CreateCheck());
         root.Subcommands.Add(CreateInspect());
+        root.Subcommands.Add(CreateRender());
         root.Subcommands.Add(CreateIds());
         root.Subcommands.Add(CreateSchema());
         root.Subcommands.Add(CreateConvert());
@@ -107,6 +108,131 @@ internal static class LayoutCommands
 
         output.Write(LayoutInspector.ToTable(layout.GetVariant(type)));
         return 0;
+    }
+
+    #endregion
+
+    #region Render
+
+    private static Command CreateRender()
+    {
+        Argument<string> file = new("file") { Description = "The layout file." };
+        Option<string?> output = new("--output", "-o") { Description = "The .png or .svg file to write. Next to the layout file as .png if not set." };
+        Option<string?> variant = new("--variant") { Description = $"Applies the variant for a physical keyboard layout: {KEYBOARD_LAYOUTS}." };
+        Option<float?> scale = new("--scale") { Description = "The pixels per mm. Chosen from the size of the layout if not set." };
+        Option<bool> noLabels = new("--no-labels") { Description = "Draws the LEDs without their ids." };
+        Option<bool> noImages = new("--no-images") { Description = "Draws the device and LEDs without their images." };
+
+        Command command = new("render", "Draws a layout as an image to look at: the device, its image, the LEDs by shape and their ids. "
+                                      + "LEDs with problems are red, the problems are listed like by check.")
+        {
+            file, output, variant, scale, noLabels, noImages
+        };
+        command.SetAction(result => Render(result.GetValue(file)!, result.GetValue(output), result.GetValue(variant), result.GetValue(scale),
+                                           !result.GetValue(noLabels), !result.GetValue(noImages), result.InvocationConfiguration.Output, result.InvocationConfiguration.Error));
+        return command;
+    }
+
+    private static int Render(string path, string? outputPath, string? variant, float? scale, bool labels, bool images, TextWriter output, TextWriter error)
+    {
+        KeyboardLayoutType type = KeyboardLayoutType.Unknown;
+        if ((variant != null) && !TryParseLayoutType(variant, out type))
+        {
+            error.WriteLine($"'{variant}' is not a keyboard layout. Valid layouts are: {KEYBOARD_LAYOUTS}.");
+            return 1;
+        }
+
+        if (scale is <= 0 or float.NaN or float.PositiveInfinity)
+        {
+            error.WriteLine("The scale has to be a number larger than 0.");
+            return 1;
+        }
+
+        outputPath ??= Path.ChangeExtension(path, null) + (type == KeyboardLayoutType.Unknown ? ".png" : $"-{type}.png");
+        LayoutImageFormat? format = Path.GetExtension(outputPath).ToLowerInvariant() switch
+        {
+            ".png" => LayoutImageFormat.Png,
+            ".svg" => LayoutImageFormat.Svg,
+            _ => null
+        };
+
+        if (format == null)
+        {
+            error.WriteLine($"{outputPath}: error: The output has to be a .png or .svg file.");
+            return 1;
+        }
+
+        if (!File.Exists(path))
+        {
+            error.WriteLine($"{path}: error: The file does not exist.");
+            return 1;
+        }
+
+        LayoutCheckResult checkResult = LayoutChecker.Check(path);
+        foreach (LayoutProblem problem in checkResult.Problems)
+            (checkResult.Layout == null ? error : output).WriteLine(problem);
+
+        if (checkResult.Layout is not { } layout) return 1;
+
+        if ((type != KeyboardLayoutType.Unknown) && !layout.Variants.ContainsKey(type))
+        {
+            error.WriteLine($"The layout has no variant for {type}, the LEDs of the layout are drawn.");
+            type = KeyboardLayoutType.Unknown;
+        }
+
+        DeviceLayout applied = layout.GetVariant(type);
+        HashSet<string> marked = GetMarkedLeds(layout, type, checkResult.Problems);
+        LayoutRenderOptions options = new()
+        {
+            Scale = scale,
+            Labels = labels,
+            ImageDirectory = images ? Path.GetDirectoryName(Path.GetFullPath(path)) : null,
+            MarkedLeds = marked
+        };
+
+        LayoutRenderResult rendered;
+        try
+        {
+            // Rendered first, so a failed render leaves no broken file
+            using MemoryStream stream = new();
+            rendered = LayoutRenderer.Render(applied, stream, format.Value, options);
+            File.WriteAllBytes(outputPath, stream.ToArray());
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            error.WriteLine($"{outputPath}: error: {ex.Message}");
+            return 1;
+        }
+
+        foreach (string image in rendered.UnreadableImages)
+            output.WriteLine($"{path}: warning: The image '{image}' cannot be read, only PNG, JPEG, WebP, GIF and BMP are drawn.");
+
+        int markedCount = applied.Leds.Count(x => marked.Contains(x.Id));
+        output.WriteLine($"Rendered {Count(applied.Leds.Length, "LED")} to {outputPath}, {rendered.Width} x {rendered.Height} px at {rendered.Scale:0.##} px per mm."
+                       + (markedCount > 0 ? $" {Count(markedCount, "LED")} with problems {(markedCount == 1 ? "is" : "are")} red." : string.Empty));
+        return 0;
+    }
+
+    // Problems with the LED itself, a missing image is no reason to look at it. A variant has the problems of its own LEDs and of the base LEDs it keeps.
+    private static HashSet<string> GetMarkedLeds(DeviceLayout layout, KeyboardLayoutType type, IEnumerable<LayoutProblem> problems)
+    {
+        HashSet<string> own = new(StringComparer.OrdinalIgnoreCase);
+        if (layout.Variants.TryGetValue(type, out LayoutVariant? variant))
+        {
+            own.UnionWith(variant.Leds.Select(x => x.Id));
+            own.UnionWith(variant.RemovedLeds);
+        }
+
+        HashSet<string> marked = new(StringComparer.OrdinalIgnoreCase);
+        foreach (LayoutProblem problem in problems)
+        {
+            if ((problem.Led == null) || (problem.Kind is LayoutProblemKind.Load or LayoutProblemKind.MissingImage)) continue;
+
+            if ((problem.Variant == type) || ((problem.Variant == KeyboardLayoutType.Unknown) && !own.Contains(problem.Led)))
+                marked.Add(problem.Led);
+        }
+
+        return marked;
     }
 
     #endregion

@@ -108,7 +108,7 @@ public static class LayoutChecker
         private void CheckDevice()
         {
             if ((layout.Shape == Shape.Custom) && (layout.ShapeData != null) && (GetPath(layout.ShapeData, out string? error) == null))
-                Add($"The shape of the device is not a valid path. {error}", GetPropertyLocation("shape"), null, KeyboardLayoutType.Unknown);
+                Add(LayoutProblemKind.InvalidShape, $"The shape of the device is not a valid path. {error}", GetPropertyLocation("shape"), null, KeyboardLayoutType.Unknown);
 
             CheckImage(layout.Image, GetPropertyLocation("image"), null, KeyboardLayoutType.Unknown);
             foreach (KeyValuePair<string, string> image in layout.Images.OrderBy(x => x.Key, StringComparer.Ordinal))
@@ -126,21 +126,21 @@ public static class LayoutChecker
                 (int Line, int Position) location = GetLedLocation(variant, led.Id);
 
                 if (!ids.Add(led.Id))
-                    Add($"The LED '{led.Id}' is defined more than once{where}, the last definition is used.", location, led.Id, variant);
+                    Add(LayoutProblemKind.DuplicateLed, $"The LED '{led.Id}' is defined more than once{where}, the last definition is used.", location, led.Id, variant);
 
                 if (!LedIdNames.TryGet(led.Id, out _))
-                    Add($"'{led.Id}'{where} is not a LED id of this version of RGB.NET, the LED is skipped when the layout is applied.{NameSuggestions.GetHint(led.Id, LedIdNames.Names)}",
+                    Add(LayoutProblemKind.UnknownLed, $"'{led.Id}'{where} is not a LED id of this version of RGB.NET, the LED is skipped when the layout is applied.{NameSuggestions.GetHint(led.Id, LedIdNames.Names)}",
                         location, led.Id, variant);
 
                 if ((led.Width <= 0) || (led.Height <= 0))
-                    Add($"The LED '{led.Id}' has no size{where}.", location, led.Id, variant);
+                    Add(LayoutProblemKind.NoSize, $"The LED '{led.Id}' has no size{where}.", location, led.Id, variant);
 
                 if ((led.Shape == Shape.Custom) && (led.ShapeData != null) && (GetPath(led.ShapeData, out string? error) == null))
-                    Add($"The shape of the LED '{led.Id}'{where} is not a valid path. {error}", location, led.Id, variant);
+                    Add(LayoutProblemKind.InvalidShape, $"The shape of the LED '{led.Id}'{where} is not a valid path. {error}", location, led.Id, variant);
 
                 if ((applied.Width > 0) && (applied.Height > 0)
                  && ((led.X < -TOLERANCE) || (led.Y < -TOLERANCE) || ((led.X + led.Width) > (applied.Width + TOLERANCE)) || ((led.Y + led.Height) > (applied.Height + TOLERANCE))))
-                    Add($"The LED '{led.Id}'{where} is outside of the device, which is {Format(applied.Width)} x {Format(applied.Height)} mm.", location, led.Id, variant);
+                    Add(LayoutProblemKind.OutsideDevice, $"The LED '{led.Id}'{where} is outside of the device, which is {Format(applied.Width)} x {Format(applied.Height)} mm.", location, led.Id, variant);
 
                 CheckImage(led.Image, location, led.Id, variant);
                 foreach (KeyValuePair<string, string> image in led.Images.OrderBy(x => x.Key, StringComparer.Ordinal))
@@ -165,7 +165,7 @@ public static class LayoutChecker
                     (LedLayout led, LedLayout other) = ids.Contains(second.Id) ? (second, first) : (first, second);
                     if (!ids.Contains(led.Id) || !Overlap(led, other)) continue;
 
-                    Add($"The LED '{led.Id}' overlaps '{other.Id}'{where}.", GetLedLocation(variant, led.Id), led.Id, variant);
+                    Add(LayoutProblemKind.Overlap, $"The LED '{led.Id}' overlaps '{other.Id}'{where}.", GetLedLocation(variant, led.Id), led.Id, variant);
                 }
         }
 
@@ -221,7 +221,7 @@ public static class LayoutChecker
             if ((image == null) || (imageExists == null) || !_images.Add(image)) return;
 
             if (!imageExists(image))
-                Add($"The image '{image}' does not exist.", location, led, variant);
+                Add(LayoutProblemKind.MissingImage, $"The image '{image}' does not exist.", location, led, variant);
         }
 
         private (int Line, int Position) GetPropertyLocation(string name) => locations.TryGetProperty(name, out (int Line, int Position) location) ? location : (0, 0);
@@ -229,8 +229,8 @@ public static class LayoutChecker
         private (int Line, int Position) GetLedLocation(KeyboardLayoutType variant, string id)
             => locations.TryGetLed(variant, id, out (int Line, int Position) location) ? location : (0, 0);
 
-        private void Add(string message, (int Line, int Position) location, string? led, KeyboardLayoutType variant)
-            => _problems.Add(new LayoutProblem(LayoutProblemSeverity.Warning, message, source, location.Line, location.Position) { Led = led, Variant = variant });
+        private void Add(LayoutProblemKind kind, string message, (int Line, int Position) location, string? led, KeyboardLayoutType variant)
+            => _problems.Add(new LayoutProblem(LayoutProblemSeverity.Warning, message, source, location.Line, location.Position) { Kind = kind, Led = led, Variant = variant });
 
         private static string Format(float value) => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
 

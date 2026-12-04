@@ -1,8 +1,8 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <Description>The rgbnet-layout tool checks, converts and inspects RGB.NET device layouts</Description>
-    <Summary>The rgbnet-layout tool checks, converts and inspects RGB.NET device layouts</Summary>
+    <Description>The rgbnet-layout tool checks, converts, inspects and renders RGB.NET device layouts</Description>
+    <Summary>The rgbnet-layout tool checks, converts, inspects and renders RGB.NET device layouts</Summary>
     <AssemblyName>rgbnet-layout</AssemblyName>
     <PackageId>RGB.NET.Layout.Tool</PackageId>
     <RootNamespace>RGB.NET.Layout.Tool</RootNamespace>
@@ -19,12 +19,28 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="SkiaSharp" />
+    <!-- SkiaSharp brings no natives for Linux, these need no fontconfig, the labels use the embedded font -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
     <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts\RobotoCondensed-Medium.ttf" LogicalName="RobotoCondensed-Medium.ttf" />
+    <None Include="Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
     <InternalsVisibleTo Include="RGB.NET.Layout.Tool.Tests" />
   </ItemGroup>
+
+  <!-- The natives of Skia come with symbols of 100 MB per platform, nobody debugs them through the tool. Android cannot run dotnet tools. -->
+  <Target Name="RemoveUnusedNatives" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb' And $([System.String]::Copy('%(RelativePath)').StartsWith('runtimes'))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(RelativePath)').Contains('linux-bionic'))" />
+    </ItemGroup>
+  </Target>
 
   <ItemGroup>
     <ProjectReference Include="..\RGB.NET.Layout.Authoring\RGB.NET.Layout.Authoring.csproj" />

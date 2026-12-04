@@ -22,6 +22,52 @@ public enum LayoutProblemSeverity
 }
 
 /// <summary>
+/// Represents what a <see cref="LayoutProblem"/> is about.
+/// </summary>
+public enum LayoutProblemKind
+{
+    /// <summary>
+    /// The file cannot be read or loaded.
+    /// </summary>
+    Load,
+
+    /// <summary>
+    /// The id of a LED is no <see cref="LedId"/> of this version of RGB.NET.
+    /// </summary>
+    UnknownLed,
+
+    /// <summary>
+    /// A LED is defined more than once.
+    /// </summary>
+    DuplicateLed,
+
+    /// <summary>
+    /// A LED has no width or height.
+    /// </summary>
+    NoSize,
+
+    /// <summary>
+    /// The shape path of the device or a LED is not valid.
+    /// </summary>
+    InvalidShape,
+
+    /// <summary>
+    /// A LED is outside of the device.
+    /// </summary>
+    OutsideDevice,
+
+    /// <summary>
+    /// A LED overlaps another one.
+    /// </summary>
+    Overlap,
+
+    /// <summary>
+    /// An image does not exist.
+    /// </summary>
+    MissingImage
+}
+
+/// <summary>
 /// Represents a problem found in a layout file.
 /// </summary>
 /// <param name="Severity">How bad the problem is.</param>
@@ -32,6 +78,11 @@ public enum LayoutProblemSeverity
 public sealed record LayoutProblem(LayoutProblemSeverity Severity, string Message, string? Source, int Line, int Position)
 {
     #region Properties & Fields
+
+    /// <summary>
+    /// Gets what the problem is about.
+    /// </summary>
+    public LayoutProblemKind Kind { get; init; }
 
     /// <summary>
     /// Gets the id of the LED the problem is about, if there is one.

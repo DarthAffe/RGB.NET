@@ -128,6 +128,71 @@ public class LayoutCommandsTest
     }
 
     [TestMethod]
+    public void RenderTest()
+    {
+        string path = Write("Valid.json", VALID);
+
+        // Next to the layout, 19.05 mm and the margin
+        string png = Path.Combine(_root, "Valid.png");
+        Assert.AreEqual((0, $"Rendered 1 LED to {png}, 71 x 71 px at 2 px per mm.\n", ""), Run("render", path, "--scale", "2"));
+        Assert.IsTrue(File.Exists(png));
+
+        string variant = Path.Combine(_root, "Valid-ISO.png");
+        Assert.AreEqual((0, $"Rendered 1 LED to {variant}, 81 x 71 px at 2 px per mm.\n", ""), Run("render", path, "--scale", "2", "--variant", "iso"));
+        Assert.IsTrue(File.Exists(variant));
+
+        string svg = Path.Combine(_root, "Out.SVG");
+        Assert.AreEqual((0, $"Rendered 1 LED to {svg}, 71 x 71 px at 2 px per mm.\n", "The layout has no variant for JIS, the LEDs of the layout are drawn.\n"),
+                        Run("render", path, "--scale", "2", "--variant", "JIS", "-o", svg, "--no-labels", "--no-images"));
+        StringAssert.Contains(File.ReadAllText(svg), "<svg");
+    }
+
+    [TestMethod]
+    public void RenderProblemsTest()
+    {
+        const string OVERLAP = """
+                               { "format": 2, "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0 }, { "id": "Keyboard_B", "x": 10, "y": 0 } ],
+                                 "variants": { "ISO": { "leds": [ { "id": "Keyboard_B", "x": 20, "y": 0 } ] } } }
+                               """;
+        string path = Write("Overlap.json", OVERLAP);
+
+        // The problems are listed like by check
+        (int code, string output, _) = Run("render", path, "--scale", "1");
+        Assert.AreEqual(0, code);
+        Assert.Contains($"{path}(1,74): warning: The LED 'Keyboard_B' overlaps 'Keyboard_A'.\n", output);
+        Assert.EndsWith(" 1 LED with problems is red.\n", output);
+
+        // The variant moves the LED, the problem of the base is not the variant's
+        (code, output, _) = Run("render", path, "--scale", "1", "--variant", "ISO");
+        Assert.AreEqual(0, code);
+        Assert.EndsWith("at 1 px per mm.\n", output);
+    }
+
+    [TestMethod]
+    public void RenderErrorsTest()
+    {
+        string path = Write("Valid.json", VALID);
+
+        Assert.AreEqual((1, "", $"{Path.Combine(_root, "Out.bmp")}: error: The output has to be a .png or .svg file.\n"),
+                        Run("render", path, "-o", Path.Combine(_root, "Out.bmp")));
+        Assert.AreEqual((1, "", "The scale has to be a number larger than 0.\n"), Run("render", path, "--scale", "0"));
+        Assert.StartsWith("'Unknown' is not a keyboard layout.", Run("render", path, "--variant", "Unknown").Error);
+
+        string missing = Path.Combine(_root, "Missing.json");
+        Assert.AreEqual((1, "", $"{missing}: error: The file does not exist.\n"), Run("render", missing));
+
+        // Nothing is written if the layout cannot be loaded or the image would be too large
+        string invalid = Write("Invalid.xml", INVALID_XML);
+        Assert.AreEqual((1, "", $"{invalid}(1,10): error: 'wide' is not a valid value for 'Width'.\n"), Run("render", invalid));
+        Assert.IsFalse(File.Exists(Path.Combine(_root, "Invalid.png")));
+
+        (int code, _, string error) = Run("render", path, "--scale", "1000");
+        Assert.AreEqual(1, code);
+        Assert.StartsWith($"{Path.Combine(_root, "Valid.png")}: error: The image would be 19082 x 19082 px", error);
+        Assert.IsFalse(File.Exists(Path.Combine(_root, "Valid.png")));
+    }
+
+    [TestMethod]
     public void IdsTest()
     {
         Assert.AreEqual((0, "Mouse1\nMouse10..Mouse19\nMouse100..Mouse128\n", ""), Run("ids", "Mouse1"));

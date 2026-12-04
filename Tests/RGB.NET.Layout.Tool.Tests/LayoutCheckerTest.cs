@@ -130,6 +130,21 @@ public class LayoutCheckerTest
     }
 
     [TestMethod]
+    [DataRow("""{ "format": 3 }""", LayoutProblemKind.Load)]
+    [DataRow("""{ "format": 2, "leds": [ { "id": "Keyboard_Escap", "x": 0, "y": 0 } ] }""", LayoutProblemKind.UnknownLed)]
+    [DataRow("""{ "format": 2, "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0, "h": 0 } ] }""", LayoutProblemKind.NoSize)]
+    [DataRow("""{ "format": 2, "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0, "shape": "M0,0 L1" } ] }""", LayoutProblemKind.InvalidShape)]
+    [DataRow("""{ "format": 2, "w": 10, "h": 10, "leds": [ { "id": "Keyboard_A", "x": 5, "y": 0 } ] }""", LayoutProblemKind.OutsideDevice)]
+    [DataRow("""{ "format": 2, "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0 }, { "id": "Keyboard_B", "x": 1, "y": 1 } ] }""", LayoutProblemKind.Overlap)]
+    [DataRow("""{ "format": 2, "image": "Missing.png" }""", LayoutProblemKind.MissingImage)]
+    public void KindTest(string json, LayoutProblemKind kind)
+    {
+        LayoutCheckResult result = Check(json, _ => false);
+        Assert.HasCount(1, result.Problems);
+        Assert.AreEqual(kind, result.Problems[0].Kind);
+    }
+
+    [TestMethod]
     public void ImagesTest()
     {
         LayoutCheckResult result = Check("""
@@ -242,7 +257,7 @@ public class LayoutCheckerTest
     {
         string json = LayoutProblemJson.Write([
             new LayoutProblem(LayoutProblemSeverity.Error, "Bad \"value\"", "a.json", 3, 4),
-            new LayoutProblem(LayoutProblemSeverity.Warning, "Overlaps", "a.json", 5, 6) { Led = "Keyboard_A", Variant = KeyboardLayoutType.ISO }
+            new LayoutProblem(LayoutProblemSeverity.Warning, "Overlaps", "a.json", 5, 6) { Kind = LayoutProblemKind.Overlap, Led = "Keyboard_A", Variant = KeyboardLayoutType.ISO }
         ]);
 
         using JsonDocument document = JsonDocument.Parse(json);
@@ -253,11 +268,13 @@ public class LayoutCheckerTest
         Assert.AreEqual(3, problems[0].GetProperty("line").GetInt32());
         Assert.AreEqual(4, problems[0].GetProperty("position").GetInt32());
         Assert.AreEqual("error", problems[0].GetProperty("severity").GetString());
+        Assert.AreEqual("load", problems[0].GetProperty("kind").GetString());
         Assert.AreEqual("Bad \"value\"", problems[0].GetProperty("message").GetString());
         Assert.IsFalse(problems[0].TryGetProperty("led", out _));
         Assert.IsFalse(problems[0].TryGetProperty("variant", out _));
 
         Assert.AreEqual("warning", problems[1].GetProperty("severity").GetString());
+        Assert.AreEqual("overlap", problems[1].GetProperty("kind").GetString());
         Assert.AreEqual("Keyboard_A", problems[1].GetProperty("led").GetString());
         Assert.AreEqual("ISO", problems[1].GetProperty("variant").GetString());
 

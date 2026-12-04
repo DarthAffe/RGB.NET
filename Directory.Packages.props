@@ -18,6 +18,8 @@
   </ItemGroup>
 
   <ItemGroup Label="Tools">
+    <PackageVersion Include="SkiaSharp" Version="4.159.0" />
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
     <PackageVersion Include="System.CommandLine" Version="2.0.15" />
   </ItemGroup>
 
