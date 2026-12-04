@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Linq;
 using System.Net;
+using System.Security.Cryptography.X509Certificates;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
@@ -52,10 +53,16 @@ internal sealed class LocalHttpServer : IAsyncDisposable
     /// <param name="handle">The handler of the requests.</param>
     /// <param name="port">The port to listen on, 0 for a free one. A stopped server can be started again on its port.</param>
     /// <param name="protocols">The HTTP versions the server speaks, without TLS HTTP/2 needs to be the only one.</param>
-    public static LocalHttpServer Start(RequestDelegate handle, int port = 0, HttpProtocols protocols = HttpProtocols.Http1)
+    /// <param name="certificate">The certificate the server speaks HTTPS with, <c>null</c> for plain HTTP.</param>
+    public static LocalHttpServer Start(RequestDelegate handle, int port = 0, HttpProtocols protocols = HttpProtocols.Http1, X509Certificate2 certificate = null)
     {
         WebApplicationBuilder builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
-        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port, listen => listen.Protocols = protocols));
+        builder.WebHost.UseKestrelCore().ConfigureKestrel(options => options.Listen(IPAddress.Loopback, port, listen =>
+                                                                                                             {
+                                                                                                                 listen.Protocols = protocols;
+                                                                                                                 if (certificate != null)
+                                                                                                                     listen.UseHttps(certificate);
+                                                                                                             }));
 
         WebApplication app = builder.Build();
         app.Run(handle);

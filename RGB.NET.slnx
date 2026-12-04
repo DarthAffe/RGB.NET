@@ -17,6 +17,7 @@
     <Project Path="RGB.NET.Devices.Nanoleaf/RGB.NET.Devices.Nanoleaf.csproj" />
     <Project Path="RGB.NET.Devices.Novation/RGB.NET.Devices.Novation.csproj" />
     <Project Path="RGB.NET.Devices.OpenRGB/RGB.NET.Devices.OpenRGB.csproj" />
+    <Project Path="RGB.NET.Devices.PhilipsHue/RGB.NET.Devices.PhilipsHue.csproj" />
     <Project Path="RGB.NET.Devices.PicoPi/RGB.NET.Devices.PicoPi.csproj" />
     <Project Path="RGB.NET.Devices.PlayStation/RGB.NET.Devices.PlayStation.csproj" />
     <Project Path="RGB.NET.Devices.Razer/RGB.NET.Devices.Razer.csproj" />
