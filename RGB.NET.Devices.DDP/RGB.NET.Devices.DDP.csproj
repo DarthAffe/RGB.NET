@@ -6,7 +6,7 @@
     <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
-  <!-- the DDP frame is shared with RGB.NET.Devices.WLED, it gets the namespace of this project here -->
+  <!-- The DDP frame is shared with RGB.NET.Devices.WLED, it gets the namespace of this project here -->
   <ItemGroup>
     <Compile Include="..\RGB.NET.Devices.WLED\Ddp\*.cs" Link="Ddp\%(Filename)%(Extension)" />
   </ItemGroup>
@@ -23,7 +23,7 @@
     <InternalsVisibleTo Include="RGB.NET.Devices.Tests" />
   </ItemGroup>
 
-  <!-- Directory.Build.targets sets the constants after the project, so it's added right before the compiler runs -->
+  <!-- Added right before the compiler runs, Directory.Build.targets sets the constants after the project -->
   <Target Name="DefineDdpNamespace" BeforeTargets="CoreCompile">
     <PropertyGroup>
       <DefineConstants>$(DefineConstants);RGBNET_DDP</DefineConstants>

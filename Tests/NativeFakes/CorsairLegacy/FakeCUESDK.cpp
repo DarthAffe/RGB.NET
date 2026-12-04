@@ -1,7 +1,7 @@
 // A fake of the CUE SDK 3, built against its official header. It behaves like the SDK as far as the provider uses it,
 // the Fake_ functions let the tests plug devices, stop CUE and look at the LEDs.
 
-// cmake defines CUESDK_EXPORTS for the target already
+// CMake defines CUESDK_EXPORTS for the target already
 #ifndef CUESDK_EXPORTS
 #   define CUESDK_EXPORTS
 #endif
@@ -29,7 +29,7 @@ namespace
         std::vector<CorsairLedColor> leds;
         std::vector<std::vector<CorsairChannelDeviceInfo>> channels;
 
-        // owned by the SDK, so the pointers handed out stay valid as long as the device is known
+        // Owned by the SDK, the pointers handed out stay valid as long as the device is known
         CorsairDeviceInfo info = {};
         std::vector<CorsairChannelInfo> channelInfos;
         std::vector<CorsairLedPosition> positions;
@@ -88,7 +88,7 @@ namespace
 
     std::recursive_mutex _lock;
     std::vector<std::unique_ptr<Device>> _devices;
-    std::vector<std::unique_ptr<Device>> _removed; // their info may still be read
+    std::vector<std::unique_ptr<Device>> _removed; // Their info may still be read
     std::vector<BufferedColor> _buffer;
     CorsairError _lastError = CE_Success;
     bool _isRunning = true;
@@ -200,7 +200,7 @@ CorsairLedPositions *CorsairGetLedPositionsByDeviceIndex(int deviceIndex)
     return &_devices[deviceIndex]->ledPositions;
 }
 
-// the colors are only kept here, CUE gets them with the flush
+// The colors are only kept here, CUE gets them with the flush
 bool CorsairSetLedsColorsBufferByDeviceIndex(int deviceIndex, int size, CorsairLedColor *ledsColors)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -242,7 +242,7 @@ bool CorsairSetLedsColorsFlushBuffer()
 
 // ---------------------------------------------------------------- control of the tests
 
-// forgets everything, called between the tests while no provider uses the SDK
+// Forgets everything, called between the tests while no provider uses the SDK
 FAKE_EXPORT void Fake_Reset()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -258,7 +258,7 @@ FAKE_EXPORT void Fake_Reset()
     _flushError = CE_Success;
 }
 
-// plugs a device in, its LEDs follow the specified one
+// Plugs a device in, its LEDs follow the specified one
 FAKE_EXPORT void Fake_AddDevice(int type, const char *deviceId, const char *model, int firstLedId, int ledCount)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -278,7 +278,7 @@ FAKE_EXPORT void Fake_AddDevice(int type, const char *deviceId, const char *mode
     _devices.push_back(std::move(device));
 }
 
-// sets the devices connected to a channel of the device
+// Sets the devices connected to a channel of the device
 FAKE_EXPORT void Fake_SetChannel(const char *deviceId, int channel, int deviceCount, const int *types, const int *ledCounts)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -301,7 +301,7 @@ FAKE_EXPORT void Fake_SetChannel(const char *deviceId, int channel, int deviceCo
     device->Update();
 }
 
-// unplugs the device, the indices of the ones after it move up like in CUE
+// Unplugs the device, the indices of the ones after it move up like in CUE
 FAKE_EXPORT void Fake_RemoveDevice(const char *deviceId)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -315,7 +315,7 @@ FAKE_EXPORT void Fake_RemoveDevice(const char *deviceId)
         }
 }
 
-// stops or starts CUE, a started CUE doesn't know the client until the next handshake
+// Stops or starts CUE, a started CUE does not know the client until the next handshake
 FAKE_EXPORT void Fake_SetRunning(int isRunning)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -324,14 +324,14 @@ FAKE_EXPORT void Fake_SetRunning(int isRunning)
         _hasHandshake = false;
 }
 
-// makes the handshake report a CUE the SDK isn't compatible with
+// Makes the handshake report a CUE the SDK is not compatible with
 FAKE_EXPORT void Fake_SetBreakingChanges(int breakingChanges)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
     _breakingChanges = breakingChanges != 0;
 }
 
-// lets the next flushes fail with the specified error, their colors are lost
+// Lets the next flushes fail with the specified error, their colors are lost
 FAKE_EXPORT void Fake_FailFlushes(int count, int error)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -339,14 +339,14 @@ FAKE_EXPORT void Fake_FailFlushes(int count, int error)
     _flushError = static_cast<CorsairError>(error);
 }
 
-// the number of flushes still failing
+// The number of flushes still failing
 FAKE_EXPORT int Fake_GetFailingFlushes()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
     return _failingFlushes;
 }
 
-// turns all LEDs off, like hardware that lost its colors
+// Turns all LEDs off, like hardware that lost its colors
 FAKE_EXPORT void Fake_ClearColors()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -356,7 +356,7 @@ FAKE_EXPORT void Fake_ClearColors()
             led.r = led.g = led.b = 0;
 }
 
-// copies the colors of the LEDs of the device, returns their number
+// Copies the colors of the LEDs of the device, returns their number
 FAKE_EXPORT int Fake_GetColors(const char *deviceId, CorsairLedColor *colors, int sizeMax)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -372,7 +372,7 @@ FAKE_EXPORT int Fake_GetColors(const char *deviceId, CorsairLedColor *colors, in
     return count;
 }
 
-// the layer priority set by the client, -1 if it never set one
+// The layer priority set by the client, -1 if it never set one
 FAKE_EXPORT int Fake_GetLayerPriority()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);

@@ -1,8 +1,8 @@
 // A fake of the Logitech LED SDK, built against its official header. It behaves like the SDK as far as the provider uses it,
 // the Fake_ functions let the tests close G HUB and look at the lighting set for the keys, zones and devices.
-// The SDK doesn't know single devices: the keys go to all per-key devices, the zones to all devices of their type.
+// The SDK does not know single devices: the keys go to all per-key devices, the zones to all devices of their type.
 
-// the header declares the functions without a linkage, the SDK exports them as C through a module definition
+// The header declares the functions without a linkage, the SDK exports them as C through a module definition
 extern "C"
 {
 #include "LogitechLEDLib.h"
@@ -29,11 +29,11 @@ namespace
     bool _isSaved = false;
     bool _isRestored = false;
     int _target = LOGI_DEVICETYPE_ALL;
-    std::map<int, Lighting> _devices; // by the bit of the target
+    std::map<int, Lighting> _devices; // By the bit of the target
     std::map<int, Lighting> _keys;
     std::map<std::pair<int, int>, Lighting> _zones;
 
-    // the SDK takes percentages
+    // The SDK takes percentages
     bool IsValid(int red, int green, int blue)
     {
         return (red >= 0) && (red <= 100) && (green >= 0) && (green <= 100) && (blue >= 0) && (blue <= 100);
@@ -137,7 +137,7 @@ bool LogiLedSetLightingForTargetZone(LogiLed::DeviceType deviceType, int zone, i
 
 // ---------------------------------------------------------------- control of the tests
 
-// forgets everything, called between the tests while no provider uses the SDK
+// Forgets everything, called between the tests while no provider uses the SDK
 FAKE_EXPORT void Fake_Reset()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -151,14 +151,14 @@ FAKE_EXPORT void Fake_Reset()
     _zones.clear();
 }
 
-// starts or closes G HUB, the SDK can't do anything while it's closed
+// Starts or closes G HUB, the SDK cannot do anything while it is closed
 FAKE_EXPORT void Fake_SetRunning(int isRunning)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
     _isRunning = isRunning != 0;
 }
 
-// turns all LEDs off, like hardware that lost its colors
+// Turns all LEDs off, like hardware that lost its colors
 FAKE_EXPORT void Fake_ClearLighting()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -167,7 +167,7 @@ FAKE_EXPORT void Fake_ClearLighting()
     _zones.clear();
 }
 
-// copies the lighting set for the devices of the target bit, returns 0 if none was set
+// Copies the lighting set for the devices of the target bit, returns 0 if none was set
 FAKE_EXPORT int Fake_GetDevice(int targetBit, int *rgb)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -182,7 +182,7 @@ FAKE_EXPORT int Fake_GetKey(int keyName, int *rgb)
     return Copy(lighting == _keys.end() ? nullptr : &lighting->second, rgb);
 }
 
-// the number of zones of the device type with the specified lighting
+// The number of zones of the device type with the specified lighting
 FAKE_EXPORT int Fake_CountZones(int deviceType, int red, int green, int blue)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -207,7 +207,7 @@ FAKE_EXPORT int Fake_IsSaved()
     return _isSaved ? 1 : 0;
 }
 
-// whether the saved lighting is shown again, until the next change
+// Whether the saved lighting is shown again, until the next change
 FAKE_EXPORT int Fake_IsRestored()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);

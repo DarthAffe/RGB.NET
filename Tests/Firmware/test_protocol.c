@@ -30,7 +30,7 @@ static void board_write(void *context, const uint8_t *data, uint16_t length)
 {
     (void)context;
 
-    // only the latest answers are kept
+    // Only the latest answers are kept
     if ((_writtenLength + length) > sizeof(_written))
         _writtenLength = 0;
 
@@ -105,7 +105,7 @@ static void feed(rgbnet_parser *parser, const uint8_t *data, size_t length)
         rgbnet_feed(parser, data[i]);
 }
 
-// checks the answers written since the last check
+// Checks the answers written since the last check
 static bool written(const uint8_t *expected, size_t length)
 {
     bool equals = (_writtenLength == length) && (memcmp(_written, expected, length) == 0);
@@ -231,7 +231,7 @@ static void broken_requests_are_answered_with_their_status(void)
     CHECK(WRITTEN(CONFIGURE_RESPONSE_BAD_PIN));
     CHECK(_configureCount == 0);
 
-    // a SET out of range doesn't touch the colors, the one with the bad CRC wrote them already
+    // A SET out of range does not touch the colors, the one with the bad CRC wrote them already
     const uint8_t expected[] = {0, 0, 0, 0xFF, 0x00, 0x00, 0x00, 0xFF, 0x00};
     CHECK(memcmp(_leds, expected, sizeof(expected)) == 0);
 }
@@ -248,7 +248,7 @@ static void a_broken_header_is_answered_at_once(void)
     CHECK(WRITTEN(SHOW_RESPONSE_BAD_LENGTH));
     CHECK(_showCount == 0);
 
-    // the rest of them is skipped
+    // The rest of them is skipped
     FEED(&parser, VERSION_REQUEST);
     CHECK(WRITTEN(VERSION_RESPONSE));
 }
@@ -259,22 +259,22 @@ static void the_ranges_of_set_are_checked(void)
     start(&parser, &BOARD);
     uint8_t request[64];
 
-    // the offset doesn't wrap around
+    // The offset does not wrap around
     const uint8_t wrapping[] = {0, 0xFF, 0xFF, 1, 0, 1, 2, 3};
     feed(&parser, request, frame(request, RGBNET_TYPE_SET, wrapping, sizeof(wrapping)));
     CHECK(answered_status() == RGBNET_STATUS_OUT_OF_RANGE);
 
-    // the count has to match the length
+    // The count has to match the length
     const uint8_t mismatched[] = {0, 0, 0, 2, 0, 1, 2, 3};
     feed(&parser, request, frame(request, RGBNET_TYPE_SET, mismatched, sizeof(mismatched)));
     CHECK(answered_status() == RGBNET_STATUS_BAD_LENGTH);
 
-    // more LEDs than any channel can have are refused with the header
+    // More LEDs than any channel can have are refused with the header
     uint8_t tooMany[RGBNET_SET_HEADER_SIZE + (3 * (MAX_LEDS + 1))] = {0, 0, 0, MAX_LEDS + 1, 0};
     feed(&parser, request, frame(request, RGBNET_TYPE_SET, tooMany, sizeof(tooMany)));
     CHECK(answered_status() == RGBNET_STATUS_BAD_LENGTH);
 
-    // nothing to write on a channel without LEDs
+    // Nothing to write on a channel without LEDs
     const uint8_t empty[] = {1, 0, 0, 0, 0};
     feed(&parser, request, frame(request, RGBNET_TYPE_SET, empty, sizeof(empty)));
     CHECK(answered_status() == RGBNET_STATUS_OK);
@@ -335,7 +335,7 @@ static void hid_reports_carry_the_stream(void)
     rgbnet_feed_report(&parser, report, sizeof(report));
     CHECK(WRITTEN(VERSION_RESPONSE));
 
-    // a count longer than the report is cut to it
+    // A count longer than the report is cut to it
     uint8_t shortReport[1 + sizeof(SHOW_REQUEST)];
     shortReport[0] = 0xFF;
     memcpy(shortReport + 1, SHOW_REQUEST, sizeof(SHOW_REQUEST));
@@ -382,13 +382,13 @@ static void invalid_boards_are_refused(void)
     board.is_valid_pin = NULL;
     CHECK(!rgbnet_init(&parser, &board));
 
-    // a parser that wasn't initialized doesn't answer
+    // A parser that was not initialized does not answer
     _writtenLength = 0;
     FEED(&parser, VERSION_REQUEST);
     CHECK(_writtenLength == 0);
 }
 
-// random bytes don't make the parser write out of bounds (the sanitizers would stop the test), and it answers again after a frame's length of silence
+// Random bytes do not make the parser write out of bounds (the sanitizers would stop the test), and it answers again after a frame's length of silence
 static void random_bytes_are_survived(void)
 {
     rgbnet_parser parser;

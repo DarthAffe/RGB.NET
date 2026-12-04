@@ -1,6 +1,6 @@
 // A fake of the Razer Chroma SDK, built against its official types. It behaves like the SDK as far as the provider uses it,
 // the Fake_ functions let the tests stop the Chroma service and look at the effects shown on the endpoints.
-// The SDK has no header declaring its functions, they're declared like in the documentation of the SDK.
+// The SDK has no header declaring its functions, they are declared like in the documentation of the SDK.
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -55,7 +55,7 @@ namespace
         return RZRESULT_SUCCESS;
     }
 
-    // only the custom effects used by RGB.NET are known
+    // Only the custom effects used by RGB.NET are known
     template <typename TEffect>
     RZRESULT Create(Endpoint endpoint, int type, int customType, PRZPARAM param, RZEFFECTID *effectId)
     {
@@ -65,7 +65,7 @@ namespace
         if (result != RZRESULT_SUCCESS) return result;
         if ((type != customType) || (param == nullptr)) return RZRESULT_INVALID_PARAMETER;
 
-        // the whole struct is read like by the SDK, a buffer of the client that's too small shows up here
+        // The whole struct is read like by the SDK, a buffer of the client that is too small shows up here
         TEffect data = *static_cast<const TEffect *>(param);
         const RZCOLOR *colors = reinterpret_cast<const RZCOLOR *>(&data.Color);
 
@@ -73,7 +73,7 @@ namespace
         effect.endpoint = endpoint;
         effect.colors.assign(colors, colors + (sizeof(data.Color) / sizeof(RZCOLOR)));
 
-        // without an id the effect is shown at once
+        // Without an id the effect is shown at once
         if (effectId == nullptr)
         {
             _shown[endpoint] = effect.colors;
@@ -100,7 +100,7 @@ FAKE_EXPORT RZRESULT Init()
     return RZRESULT_SUCCESS;
 }
 
-// the effects of the client end with it
+// The effects of the client end with it
 FAKE_EXPORT RZRESULT UnInit()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -177,7 +177,7 @@ FAKE_EXPORT RZRESULT DeleteEffect(RZEFFECTID effectId)
 
 // ---------------------------------------------------------------- control of the tests
 
-// forgets everything, called between the tests while no provider uses the SDK
+// Forgets everything, called between the tests while no provider uses the SDK
 FAKE_EXPORT void Fake_Reset()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -189,7 +189,7 @@ FAKE_EXPORT void Fake_Reset()
         shown.clear();
 }
 
-// stops or starts the Chroma service, the clients and their effects end with it
+// Stops or starts the Chroma service, the clients and their effects end with it
 FAKE_EXPORT void Fake_SetRunning(int isRunning)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -201,7 +201,7 @@ FAKE_EXPORT void Fake_SetRunning(int isRunning)
     }
 }
 
-// turns all LEDs off, like hardware that lost its colors
+// Turns all LEDs off, like hardware that lost its colors
 FAKE_EXPORT void Fake_ClearShown()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -209,7 +209,7 @@ FAKE_EXPORT void Fake_ClearShown()
         std::fill(shown.begin(), shown.end(), 0);
 }
 
-// copies the colors shown on the endpoint, returns their number, 0 if it never showed an effect
+// Copies the colors shown on the endpoint, returns their number, 0 if it never showed an effect
 FAKE_EXPORT int Fake_GetShown(int endpoint, RZCOLOR *colors, int sizeMax)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -229,7 +229,7 @@ FAKE_EXPORT int Fake_IsInitialized()
     return _isInitialized ? 1 : 0;
 }
 
-// the number of effects created and not deleted
+// The number of effects created and not deleted
 FAKE_EXPORT int Fake_GetEffectCount()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);

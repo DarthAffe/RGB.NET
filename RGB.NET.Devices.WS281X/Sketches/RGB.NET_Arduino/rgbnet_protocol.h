@@ -19,9 +19,9 @@
  * - SET:       channel, offset (2), count (2), count RGB colors ->
  *              The colors are written while they arrive, a broken SET can leave some of them in the channel.
  * - SHOW:      ->
- *              The LEDs show the colors set. On serial nothing may be sent until it's answered, some boards can't receive while they show.
+ *              The LEDs show the colors set. On serial nothing may be sent until it is answered, some boards cannot receive while they show.
  * - CONFIGURE: channel count, per channel: LED count (2), pin ->
- *              It's kept until SAVE, the board keeps running with the configuration it started with.
+ *              It is kept until SAVE, the board keeps running with the configuration it started with.
  * - SAVE:      ->
  *              Stores the configuration and restarts the board after the answer.
  * Channels are numbered from 0.
@@ -72,16 +72,16 @@ extern "C" {
 #define RGBNET_MAX_CHANNELS 8
 #define RGBNET_MAX_ID_LENGTH 8
 
-// channel, offset and count
+// Channel, offset and count
 #define RGBNET_SET_HEADER_SIZE 5
 
 #define RGBNET_HID_CHUNK_SIZE 63
 #define RGBNET_HID_MIN_REQUEST_CHUNK 15
 
-// the longest answer is IDENTIFY with all channels and the longest id
+// The longest answer is IDENTIFY with all channels and the longest id
 #define RGBNET_MAX_RESPONSE_SIZE (RGBNET_HEADER_SIZE + 1 + RGBNET_MAGIC_LENGTH + 1 + 2 + 1 + RGBNET_MAX_ID_LENGTH + 2 + 1 + (3 * RGBNET_MAX_CHANNELS) + RGBNET_CRC_SIZE)
 
-// the longest payload kept before it's handled is CONFIGURE with all channels
+// The longest payload kept before it is handled is CONFIGURE with all channels
 #define RGBNET_MAX_BUFFERED_PAYLOAD (1 + (3 * RGBNET_MAX_CHANNELS))
 
 //#### BOARD ####
@@ -91,7 +91,7 @@ extern "C" {
  */
 typedef struct rgbnet_channel
 {
-    uint8_t *leds;      // the colors as RGB, room for led_count LEDs
+    uint8_t *leds;      // The colors as RGB, room for led_count LEDs
     uint16_t led_count;
     uint8_t pin;
 } rgbnet_channel;
@@ -102,25 +102,25 @@ typedef struct rgbnet_channel
 typedef struct rgbnet_board
 {
     const rgbnet_channel *channels;
-    uint8_t channel_count;    // up to RGBNET_MAX_CHANNELS
-    uint16_t max_leds;        // per channel, a CONFIGURE can't go above it
+    uint8_t channel_count;    // Up to RGBNET_MAX_CHANNELS
+    uint16_t max_leds;        // Per channel, a CONFIGURE cannot go above it
     uint16_t firmware_version;
-    const uint8_t *id;        // a unique id of the board, if it has one
-    uint8_t id_length;        // up to RGBNET_MAX_ID_LENGTH, 0 if there's no id
+    const uint8_t *id;        // A unique id of the board, if it has one
+    uint8_t id_length;        // Up to RGBNET_MAX_ID_LENGTH, 0 if there is no id
 
-    void *context;            // passed to the functions
+    void *context;            // Passed to the functions
 
-    // sends an answer, a whole frame at once
+    // Sends an answer, a whole frame at once
     void (*write)(void *context, const uint8_t *data, uint16_t length);
 
-    // shows the colors of all channels, returns the status
+    // Shows the colors of all channels, returns the status
     uint8_t (*show)(void *context);
 
-    // NULL if the board can't be configured, the configuration is only checked if it is
+    // NULL if the board cannot be configured, the configuration is only checked if it is
     bool (*is_valid_pin)(void *context, uint8_t pin);
     uint8_t (*configure)(void *context, const uint16_t *led_counts, const uint8_t *pins);
 
-    // NULL if the board can't be configured. Called after the answer was written, it doesn't need to return.
+    // NULL if the board cannot be configured. Called after the answer was written, it does not need to return.
     void (*save)(void *context);
 } rgbnet_board;
 
@@ -144,7 +144,7 @@ typedef struct rgbnet_parser
 
 /*
  * Initializes the parser for the specified board.
- * Returns false if the board isn't valid, the parser then ignores everything it's fed.
+ * Returns false if the board is not valid, the parser then ignores everything it is fed.
  */
 bool rgbnet_init(rgbnet_parser *parser, const rgbnet_board *board);
 
@@ -160,7 +160,7 @@ void rgbnet_feed_report(rgbnet_parser *parser, const uint8_t *report, uint16_t l
 
 /*
  * Puts the specified data into a HID report and fills the rest with zeros.
- * Returns the size of the report, 0 if the data doesn't fit into one.
+ * Returns the size of the report, 0 if the data does not fit into one.
  */
 uint16_t rgbnet_to_report(const uint8_t *data, uint16_t length, uint8_t *report, uint16_t report_size);
 

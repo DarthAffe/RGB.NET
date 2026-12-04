@@ -1,6 +1,6 @@
 // The firmware of the Arduino sketch and the Pico as a library: their protocol core with a board like theirs.
-// The tests run it behind a fake serial port or HID-interface, so the providers talk to the parser the boards run.
-// Every fake board has its own instance, it's created when it restarts.
+// The tests run it behind a fake serial port or HID-interface, the providers talk to the parser the boards run.
+// Every fake board has its own instance, it is created when it restarts.
 
 #include <algorithm>
 #include <cstring>
@@ -36,7 +36,7 @@ namespace
     }
 }
 
-// all channels in one buffer like the sketch, returns nullptr if the board isn't valid
+// All channels in one buffer like the sketch, returns nullptr if the board is not valid
 // maxLeds 0 is the longest channel like the sketch, the id is optional
 FAKE_EXPORT void *Fake_Create(int channelCount, const uint16_t *ledCounts, const uint8_t *pins, uint16_t firmwareVersion, uint16_t maxLeds, const uint8_t *id, int idLength)
 {
@@ -89,13 +89,13 @@ FAKE_EXPORT void Fake_Feed(void *firmware, const uint8_t *data, int length)
         rgbnet_feed(&instance->parser, data[i]);
 }
 
-// a HID report without its report id
+// A HID report without its report id
 FAKE_EXPORT void Fake_FeedReport(void *firmware, const uint8_t *report, int length)
 {
     rgbnet_feed_report(&static_cast<Firmware *>(firmware)->parser, report, static_cast<uint16_t>(length));
 }
 
-// takes the answers written so far
+// Takes the answers written so far
 FAKE_EXPORT int Fake_Read(void *firmware, uint8_t *buffer, int length)
 {
     Firmware *instance = static_cast<Firmware *>(firmware);
@@ -114,7 +114,7 @@ FAKE_EXPORT int Fake_GetShowCount(void *firmware)
     return static_cast<int>(static_cast<Firmware *>(firmware)->shows.size());
 }
 
-// the colors of all channels at the specified show, returns their length
+// The colors of all channels at the specified show, returns their length
 FAKE_EXPORT int Fake_GetShow(void *firmware, int show, uint8_t *buffer, int length)
 {
     const std::vector<uint8_t> &colors = static_cast<Firmware *>(firmware)->shows[static_cast<size_t>(show)];

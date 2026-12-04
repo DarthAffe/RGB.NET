@@ -1,6 +1,6 @@
 ﻿<Project>
 
-  <!-- the providers the samples can load -->
+  <!-- The providers the samples can load -->
   <ItemGroup>
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.Asus\RGB.NET.Devices.Asus.csproj" />
     <ProjectReference Include="$(MSBuildThisFileDirectory)..\..\RGB.NET.Devices.CoolerMaster\RGB.NET.Devices.CoolerMaster.csproj" />

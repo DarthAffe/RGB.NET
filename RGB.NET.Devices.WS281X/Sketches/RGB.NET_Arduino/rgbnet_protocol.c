@@ -4,7 +4,7 @@
 
 //#### CRC ####
 
-// the CRC of every nibble, so a byte takes two lookups and the table fits the RAM of small boards
+// The CRC of every nibble: a byte takes two lookups, but the table fits the RAM of small boards
 static const uint8_t CRC_TABLE[16] = {0x00, 0x07, 0x0E, 0x09, 0x1C, 0x1B, 0x12, 0x15, 0x38, 0x3F, 0x36, 0x31, 0x24, 0x23, 0x2A, 0x2D};
 
 uint8_t rgbnet_crc8(uint8_t crc, uint8_t data)
@@ -55,7 +55,7 @@ static void respond(const rgbnet_parser *parser, uint8_t status, const uint8_t *
     parser->board->write(parser->board->context, frame, (uint16_t)(RGBNET_HEADER_SIZE + payload_length + RGBNET_CRC_SIZE));
 }
 
-// the length is checked as soon as the type is known, so a broken header never makes the parser wait for a payload that doesn't come
+// The length is checked as soon as the type is known, a broken header never makes the parser wait for a payload that does not come
 static uint8_t check_length(const rgbnet_parser *parser)
 {
     const rgbnet_board *board = parser->board;
@@ -82,7 +82,7 @@ static uint8_t check_length(const rgbnet_parser *parser)
     }
 }
 
-// the colors go straight into the channel, small boards don't have the RAM to keep them until the CRC is checked
+// The colors go straight into the channel, small boards do not have the RAM to keep them until the CRC is checked
 static void start_set(rgbnet_parser *parser)
 {
     const rgbnet_board *board = parser->board;
@@ -96,7 +96,7 @@ static void start_set(rgbnet_parser *parser)
         parser->status = RGBNET_STATUS_BAD_CHANNEL;
     else if (((uint32_t)offset + count) > board->channels[channel].led_count)
         parser->status = RGBNET_STATUS_OUT_OF_RANGE;
-    // a channel without LEDs has no buffer to point into
+    // A channel without LEDs has no buffer to point into
     else if (count > 0)
         parser->target = board->channels[channel].leds + ((uint32_t)offset * 3);
 }
@@ -148,7 +148,7 @@ static uint8_t configure(const rgbnet_parser *parser)
         if (led_counts[i] > board->max_leds) return RGBNET_STATUS_OUT_OF_RANGE;
         if (!board->is_valid_pin(board->context, pins[i])) return RGBNET_STATUS_BAD_PIN;
 
-        // two channels on one pin would drive it twice
+        // Two channels on one pin would drive it twice
         for (uint8_t j = 0; j < i; j++)
             if (pins[j] == pins[i]) return RGBNET_STATUS_BAD_PIN;
     }

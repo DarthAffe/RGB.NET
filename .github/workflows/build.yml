@@ -66,7 +66,7 @@ jobs:
     - name: Test
       run: dotnet test --no-build --verbosity normal --configuration Release
 
-  # the protocol core the firmware shares, built for the host under AddressSanitizer and UndefinedBehaviorSanitizer
+  # The protocol core the firmware shares, built for the host under AddressSanitizer and UndefinedBehaviorSanitizer
   firmware:
     runs-on: ubuntu-latest
 
@@ -79,7 +79,7 @@ jobs:
     - name: Test
       run: ctest --test-dir build/firmware --output-on-failure
 
-  # the Arduino sketch, for a board with a USB-serial chip and one with native USB
+  # The Arduino sketch, for a board with a USB-serial chip and one with native USB
   sketch:
     runs-on: ubuntu-latest
     strategy:

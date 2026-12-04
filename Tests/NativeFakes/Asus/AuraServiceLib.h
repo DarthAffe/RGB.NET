@@ -1,7 +1,7 @@
 #pragma once
 
 // The interfaces of the Aura SDK used by RGB.NET, transcribed from its type library like the ones in RGB.NET.Devices.Asus/Native.
-// All of them are dual, so the members follow the ones of IDispatch in the order of the type library.
+// All of them are dual, their members follow the ones of IDispatch in the order of the type library.
 
 #include <oaidl.h>
 

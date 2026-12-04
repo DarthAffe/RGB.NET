@@ -5,10 +5,10 @@
 
     <IsPackable>false</IsPackable>
 
-    <!-- the native structures of the SDKs are built in the tests -->
+    <!-- The native structures of the SDKs are built in the tests -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
 
-    <!-- the mapping tables are plain data, so they are tested on every platform -->
+    <!-- The mapping tables are plain data and tested on every platform -->
     <NoWarn>$(NoWarn);CA1416</NoWarn>
   </PropertyGroup>
 
@@ -20,13 +20,13 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- the protocol of the firmware is checked against its C header and the vectors of its C tests -->
+    <!-- The protocol of the firmware is checked against its C header and the vectors of its C tests -->
     <None Include="..\..\RGB.NET.Devices.WS281X\Sketches\RGB.NET_Arduino\rgbnet_protocol.h" Link="Firmware\rgbnet_protocol.h" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Firmware\rgbnet_vectors.h" Link="Firmware\rgbnet_vectors.h" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- the local services and network devices are real servers -->
+    <!-- The local services and network devices are real servers -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

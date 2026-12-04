@@ -1,12 +1,12 @@
 ﻿<Project>
 
   <!--
-    Builds the fakes of the native SDKs into the output of the tests. It needs cmake and a C++ compiler, on Windows the ones of Visual Studio are found.
+    Builds the fakes of the native SDKs into the output of the tests. It needs CMake and a C++ compiler, on Windows the ones of Visual Studio are found.
     Without them the fakes are missing and the tests using them are inconclusive. With RequireNativeFakes set to true, like in CI, the build fails instead.
   -->
 
   <Target Name="BuildNativeFakes" AfterTargets="Build" Condition="'$(TargetFramework)' != '' And '$(SkipNativeFakes)' != 'true'">
-    <!-- the output paths are only known once the project is evaluated -->
+    <!-- The output paths are only known once the project is evaluated -->
     <PropertyGroup>
       <_NativeFakesSourceDir>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)').Replace('\', '/').TrimEnd('/'))</_NativeFakesSourceDir>
       <_NativeFakesBuildDir>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)/$(IntermediateOutputPath)NativeFakes').Replace('\', '/'))</_NativeFakesBuildDir>
@@ -37,9 +37,9 @@
     </Exec>
 
     <Error Condition="'$(RequireNativeFakes)' == 'true' And ('$(_NativeFakesConfigureExitCode)' != '0' Or '$(_NativeFakesBuildExitCode)' != '0')"
-           Text="The fakes of the native SDKs couldn't be built, but RequireNativeFakes is set. They need cmake and a C++ compiler, the output of cmake is shown with -v:d." />
+           Text="Failed to build the fakes of the native SDKs, but RequireNativeFakes is set. They need CMake and a C++ compiler, the output of CMake is shown with -v:d." />
     <Warning Condition="'$(RequireNativeFakes)' != 'true' And ('$(_NativeFakesConfigureExitCode)' != '0' Or '$(_NativeFakesBuildExitCode)' != '0')"
-             Text="The fakes of the native SDKs couldn't be built, the tests using them are inconclusive. They need cmake and a C++ compiler." />
+             Text="Failed to build the fakes of the native SDKs, the tests using them are inconclusive. They need CMake and a C++ compiler." />
   </Target>
 
 </Project>

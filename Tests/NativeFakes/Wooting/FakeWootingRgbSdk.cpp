@@ -29,7 +29,7 @@ namespace
     };
 
     std::recursive_mutex _lock;
-    std::vector<std::unique_ptr<Device>> _devices; // unplugged ones are kept, their info may still be read
+    std::vector<std::unique_ptr<Device>> _devices; // Unplugged ones are kept, their info may still be read
     std::vector<Device *> _open;
     size_t _selected = 0;
     WOOTING_USB_META _noDevice = {};
@@ -164,7 +164,7 @@ bool wooting_rgb_close(void)
 
 // ---------------------------------------------------------------- control of the tests
 
-// forgets everything, called between the tests while no provider uses the SDK
+// Forgets everything, called between the tests while no provider uses the SDK
 FAKE_EXPORT void Fake_Reset()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -173,7 +173,7 @@ FAKE_EXPORT void Fake_Reset()
     _selected = 0;
 }
 
-// plugs a keyboard in, the SDK finds it once it has none open
+// Plugs a keyboard in, the SDK finds it once it has none open
 FAKE_EXPORT void Fake_Plug(const char *id, const char *model, int deviceType, int layout)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -191,7 +191,7 @@ FAKE_EXPORT void Fake_Plug(const char *id, const char *model, int deviceType, in
     _devices.push_back(std::move(device));
 }
 
-// unplugs the keyboard, the SDK notices it with the next write
+// Unplugs the keyboard, the SDK notices it with the next write
 FAKE_EXPORT void Fake_Unplug(const char *id)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -201,7 +201,7 @@ FAKE_EXPORT void Fake_Unplug(const char *id)
         device->isPlugged = false;
 }
 
-// turns all LEDs off, like hardware that lost its colors
+// Turns all LEDs off, like hardware that lost its colors
 FAKE_EXPORT void Fake_ClearColors()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -209,7 +209,7 @@ FAKE_EXPORT void Fake_ClearColors()
         std::memset(device->shown.data(), 0, BUFFER_SIZE);
 }
 
-// copies the colors shown by the keyboard, row by row with three bytes per key, returns their number of bytes
+// Copies the colors shown by the keyboard, row by row with three bytes per key, returns their number of bytes
 FAKE_EXPORT int Fake_GetColors(const char *id, uint8_t *colors, int sizeMax)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -221,7 +221,7 @@ FAKE_EXPORT int Fake_GetColors(const char *id, uint8_t *colors, int sizeMax)
     return static_cast<int>(BUFFER_SIZE);
 }
 
-// whether the keyboard shows its own colors again, until the next write
+// Whether the keyboard shows its own colors again, until the next write
 FAKE_EXPORT int Fake_IsReset(const char *id)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -230,7 +230,7 @@ FAKE_EXPORT int Fake_IsReset(const char *id)
     return (device != nullptr) && device->isReset ? 1 : 0;
 }
 
-// whether the SDK has keyboards open
+// Whether the SDK has keyboards open
 FAKE_EXPORT int Fake_IsOpen()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);

@@ -1,6 +1,6 @@
 // A fake of the Asus Aura SDK, a COM server built against the interfaces of its type library. It behaves like the SDK as far as the provider uses it,
 // the Fake_ functions let the tests plug devices, stop the Aura service and look at the lights.
-// The class object is registered in the multithreaded apartment of the process, so the AuraSdk class is created without touching the registry.
+// The class object is registered in the multithreaded apartment of the process to create the AuraSdk class without touching the registry.
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -52,14 +52,14 @@ namespace
     std::vector<std::shared_ptr<DeviceState>> _devices;
     bool _isRunning = true;
     bool _isControlled = false;
-    int _generation = 0; // a restarted service disconnects the objects of the old one
+    int _generation = 0; // A restarted service disconnects the objects of the old one
     int _uncontrolledApplies = 0;
     int _foreignApartmentCalls = 0;
     DWORD _registration = 0;
 
     ULONG ToColor(const LightState &light) { return light.red | (static_cast<ULONG>(light.green) << 8) | (static_cast<ULONG>(light.blue) << 16); }
 
-    // the SDK is only used from the multithreaded apartment, the source generated COM of the provider doesnt marshal between apartments
+    // The SDK is only used from the multithreaded apartment, the source generated COM of the provider does not marshal between apartments
     void CheckApartment()
     {
         APTTYPE type;
@@ -82,7 +82,7 @@ namespace
         return device.isPlugged ? S_OK : E_FAIL;
     }
 
-    // IUnknown and the IDispatch of the dual interfaces, they're only called early bound
+    // IUnknown and the IDispatch of the dual interfaces, they are only called early bound
     template <typename TInterface>
     class Object : public TInterface
     {
@@ -137,7 +137,7 @@ namespace
         HRESULT STDMETHODCALLTYPE Invoke(DISPID, REFIID, LCID, WORD, DISPPARAMS *, VARIANT *, EXCEPINFO *, UINT *) override { return E_NOTIMPL; }
     };
 
-    // a light of a device or a key of a keyboard
+    // A light of a device or a key of a keyboard
     class Light final : public Object<IAuraRgbKey>
     {
     private:
@@ -303,7 +303,7 @@ namespace
         }
     };
 
-    // every device is a sync device, keyboards are sync keyboards as well
+    // Every device is a sync device, keyboards are sync keyboards as well
     class Device final : public Object<IAuraSyncKeyboard>
     {
     private:
@@ -360,7 +360,7 @@ namespace
             return S_OK;
         }
 
-        // the lights only show their colors after an apply, and only while the SDK has the control
+        // The lights only show their colors after an apply, and only while the SDK has the control
         HRESULT STDMETHODCALLTYPE Apply() override
         {
             std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -493,7 +493,7 @@ namespace
             return *object != nullptr ? S_OK : E_NOINTERFACE;
         }
 
-        // the factory lives as long as the fake
+        // The factory lives as long as the fake
         ULONG STDMETHODCALLTYPE AddRef() override { return 2; }
         ULONG STDMETHODCALLTYPE Release() override { return 1; }
 
@@ -526,8 +526,8 @@ namespace
 
 // ---------------------------------------------------------------- control of the tests
 
-// registers the AuraSdk class for the multithreaded apartment of the process
-// the objects can outlive the tests until their finalizers ran, so the fake stays loaded
+// Registers the AuraSdk class for the multithreaded apartment of the process.
+// The fake stays loaded, the objects can outlive the tests until their finalizers ran.
 FAKE_EXPORT HRESULT Fake_Register()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -543,7 +543,7 @@ FAKE_EXPORT HRESULT Fake_Register()
     return CoRegisterClassObject(__uuidof(AuraSdk), &_factory, CLSCTX_INPROC_SERVER, REGCLS_MULTIPLEUSE, &_registration);
 }
 
-// forgets everything and revokes the class, called between the tests while no provider uses the SDK
+// Forgets everything and revokes the class, called between the tests while no provider uses the SDK
 FAKE_EXPORT void Fake_Reset()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -561,7 +561,7 @@ FAKE_EXPORT void Fake_Reset()
     _foreignApartmentCalls = 0;
 }
 
-// plugs a device in, keyboards get the specified keys
+// Plugs a device in, keyboards get the specified keys
 FAKE_EXPORT void Fake_AddDevice(ULONG type, const wchar_t *name, int lightCount, const USHORT *keyCodes, int keyCount)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -593,7 +593,7 @@ FAKE_EXPORT void Fake_RemoveDevice(const wchar_t *name)
         }
 }
 
-// stops or starts the Aura service, the objects of a stopped one stay disconnected
+// Stops or starts the Aura service, the objects of a stopped one stay disconnected
 FAKE_EXPORT void Fake_SetRunning(int isRunning)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -605,7 +605,7 @@ FAKE_EXPORT void Fake_SetRunning(int isRunning)
     }
 }
 
-// turns all LEDs off, like hardware that lost its colors
+// Turns all LEDs off, like hardware that lost its colors
 FAKE_EXPORT void Fake_ClearColors()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -618,7 +618,7 @@ FAKE_EXPORT void Fake_ClearColors()
     }
 }
 
-// the number of lights and keys of the device showing the color, 0x00BBGGRR
+// The number of lights and keys of the device showing the color, 0x00BBGGRR
 FAKE_EXPORT int Fake_CountShown(const wchar_t *name, ULONG color)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -644,14 +644,14 @@ FAKE_EXPORT int Fake_IsControlled()
     return _isControlled ? 1 : 0;
 }
 
-// the number of applies while the SDK didn't have the control
+// The number of applies while the SDK did not have the control
 FAKE_EXPORT int Fake_GetUncontrolledApplies()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
     return _uncontrolledApplies;
 }
 
-// the number of calls from outside the multithreaded apartment
+// The number of calls from outside the multithreaded apartment
 FAKE_EXPORT int Fake_GetForeignApartmentCalls()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);

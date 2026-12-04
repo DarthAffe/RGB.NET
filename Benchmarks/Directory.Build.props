@@ -1,3 +1,3 @@
 ﻿<Project>
-  <!-- Stops the import of the root Directory.Build.props, benchmarks aren't packages. -->
+  <!-- Stops the import of the root Directory.Build.props, benchmarks are not packages. -->
 </Project>

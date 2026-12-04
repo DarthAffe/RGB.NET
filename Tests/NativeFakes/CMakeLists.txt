@@ -8,14 +8,14 @@ set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_C_STANDARD 99)
 set(CMAKE_C_VISIBILITY_PRESET hidden)
 
-# no runtime has to be installed next to the fakes
+# No runtime has to be installed next to the fakes
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
 if(NOT FAKES_OUTPUT_DIR)
     set(FAKES_OUTPUT_DIR "${CMAKE_BINARY_DIR}/out")
 endif()
 
-# a fake gets the file name of the SDK it replaces
+# A fake gets the file name of the SDK it replaces
 function(add_fake name)
     add_library(${name} SHARED ${ARGN})
     set_target_properties(${name} PROPERTIES
@@ -28,13 +28,13 @@ function(add_fake name)
         target_compile_options(${name} PRIVATE -Wall -Wextra -Werror)
     endif()
 
-    # unique symbols would keep the fake loaded, the tests of SDKs without a disconnect check that it's unloaded
+    # Unique symbols would keep the fake loaded, the tests of SDKs without a disconnect check that it is unloaded
     if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
         target_compile_options(${name} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-gnu-unique>)
     endif()
 endfunction()
 
-# the protocol core of the firmware, the WS281X tests talk to it like to an Arduino
+# The protocol core of the firmware, the WS281X tests talk to it like to an Arduino
 set(PROTOCOL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../RGB.NET.Devices.WS281X/Sketches/RGB.NET_Arduino")
 add_fake(rgbnet_firmware Firmware/FakeFirmware.cpp "${PROTOCOL_DIR}/rgbnet_protocol.c")
 target_include_directories(rgbnet_firmware PRIVATE "${PROTOCOL_DIR}")
@@ -47,18 +47,18 @@ target_include_directories(CUESDK PRIVATE CorsairLegacy/include)
 
 add_fake(wooting-rgb-sdk Wooting/FakeWootingRgbSdk.cpp)
 target_include_directories(wooting-rgb-sdk PRIVATE Wooting/include)
-# the header only marks the exports on Windows
+# The header only marks the exports on Windows
 set_target_properties(wooting-rgb-sdk PROPERTIES CXX_VISIBILITY_PRESET default)
 
 add_fake(LogitechLedEnginesWrapper Logitech/FakeLogitechLedSdk.cpp)
 target_include_directories(LogitechLedEnginesWrapper PRIVATE Logitech/include)
-# the header doesn't mark the exports, on Windows they're listed like in the SDK
+# The header does not mark the exports, on Windows they are listed like in the SDK
 set_target_properties(LogitechLedEnginesWrapper PROPERTIES CXX_VISIBILITY_PRESET default)
 if(WIN32)
     target_sources(LogitechLedEnginesWrapper PRIVATE Logitech/LogitechLedEnginesWrapper.def)
 endif()
 
-# the types of the Chroma SDK, the strings of Mystic Light, the COM of Aura and the header of Cooler Master need the ones of Windows
+# The types of the Chroma SDK, the strings of Mystic Light, the COM of Aura and the header of Cooler Master need the ones of Windows
 if(WIN32)
     add_fake(RzChromaSDK Razer/FakeRzChromaSDK.cpp)
     target_include_directories(RzChromaSDK PRIVATE Razer/include)
@@ -69,7 +69,7 @@ if(WIN32)
     add_fake(AuraSdk Asus/FakeAuraSdk.cpp)
     target_link_libraries(AuraSdk PRIVATE ole32 oleaut32)
 
-    # the header links the import library of the SDK, the fake is the library
+    # The header links the import library of the SDK, the fake is the library
     add_fake(CMSDK CoolerMaster/FakeCMSDK.cpp CoolerMaster/CMSDK.def)
     target_include_directories(CMSDK PRIVATE CoolerMaster/include)
     target_link_options(CMSDK PRIVATE "/NODEFAULTLIB:.\\SDKDLL.lib" "/NODEFAULTLIB:.\\SDKDLL64.lib")

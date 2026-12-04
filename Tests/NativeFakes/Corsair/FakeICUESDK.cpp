@@ -40,9 +40,9 @@ namespace
         int ownLedCount = 0;
         std::vector<Channel> channels;
         std::vector<Led> leds;
-        bool isControlled = false; // requested by the provider and not released
+        bool isControlled = false; // Requested by the provider and not released
         CorsairAccessLevel accessLevel = CAL_Shared;
-        bool isTaken = false;      // another client has the exclusive control
+        bool isTaken = false;      // Another client has the exclusive control
 
         int LedCount() const
         {
@@ -54,7 +54,7 @@ namespace
             return count;
         }
 
-        // the LEDs of the channels follow the ones of the device, so a changed channel keeps the colors of the others
+        // The LEDs of the channels follow the ones of the device, a changed channel keeps the colors of the others
         void UpdateLeds()
         {
             int count = LedCount();
@@ -83,7 +83,7 @@ namespace
     int _controlRequests = 0;
     int _openProperties = 0;
 
-    // the SDK calls back on its own thread, never on the one of the caller
+    // The SDK calls back on its own thread, never on the one of the caller
     std::mutex _queueLock;
     std::condition_variable _queueChanged;
     std::deque<std::function<void()>> _queue;
@@ -159,7 +159,7 @@ namespace
         });
     }
 
-    // copies the string with its terminator, cut to the size of the SDK
+    // Copies the string with its terminator, cut to the size of the SDK
     void Copy(char *target, const std::string &value)
     {
         size_t length = value.size() < (CORSAIR_STRING_SIZE_M - 1) ? value.size() : (CORSAIR_STRING_SIZE_M - 1);
@@ -214,7 +214,7 @@ namespace
         info->channelCount = static_cast<int>(device.channels.size());
     }
 
-    // the arrays are owned by the SDK until CorsairFreeProperty, the tests check that every one is freed
+    // The arrays are owned by the SDK until CorsairFreeProperty, the tests check that every one is freed
     CorsairDataType_Int32Array CreateArray(const std::vector<int> &values)
     {
         CorsairDataType_Int32Array array = {};
@@ -267,7 +267,7 @@ CorsairError CorsairDisconnect()
     _onStateChanged = nullptr;
     _stateContext = nullptr;
 
-    // the control of a client ends with its session
+    // The control of a client ends with its session
     for (Device &device : _devices)
         device.isControlled = false;
 
@@ -470,7 +470,7 @@ CorsairError CorsairRequestControl(const CorsairDeviceId deviceId, CorsairAccess
     Device *device = Find(deviceId);
     if (device == nullptr) return CE_DeviceNotFound;
 
-    // here the newest request wins, so the control taken by another client comes back
+    // Here the newest request wins, the control taken by another client comes back
     _controlRequests++;
     device->isControlled = true;
     device->accessLevel = accessLevel;
@@ -493,7 +493,7 @@ CorsairError CorsairReleaseControl(const CorsairDeviceId deviceId)
 
 // ---------------------------------------------------------------- control of the tests
 
-// forgets everything, called between the tests while no provider uses the SDK
+// Forgets everything, called between the tests while no provider uses the SDK
 FAKE_EXPORT void Fake_Reset()
 {
     StopWorker();
@@ -512,7 +512,7 @@ FAKE_EXPORT void Fake_Reset()
     _queue.clear();
 }
 
-// plugs a device in, its LEDs are numbered from 1 in the specified group
+// Plugs a device in, its LEDs are numbered from 1 in the specified group
 FAKE_EXPORT void Fake_AddDevice(int type, const char *deviceId, const char *serial, const char *model, unsigned int ledGroup, int ledCount)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -530,7 +530,7 @@ FAKE_EXPORT void Fake_AddDevice(int type, const char *deviceId, const char *seri
     PostDeviceEvent(deviceId, true);
 }
 
-// sets the devices connected to a channel, the provider is told like after a change in iCUE
+// Sets the devices connected to a channel, the provider is told like after a change in iCUE
 FAKE_EXPORT void Fake_SetChannel(const char *deviceId, int channel, int deviceCount, const int *types, const int *ledCounts)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -561,7 +561,7 @@ FAKE_EXPORT void Fake_RemoveDevice(const char *deviceId)
         }
 }
 
-// ends the session like a closed iCUE, a new connect starts the next one
+// Ends the session like a closed iCUE, a new connect starts the next one
 FAKE_EXPORT void Fake_LoseSession()
 {
     {
@@ -575,7 +575,7 @@ FAKE_EXPORT void Fake_LoseSession()
     PostState(CSS_ConnectionLost);
 }
 
-// another client takes the exclusive control over the device
+// Another client takes the exclusive control over the device
 FAKE_EXPORT void Fake_TakeControl(const char *deviceId)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -585,7 +585,7 @@ FAKE_EXPORT void Fake_TakeControl(const char *deviceId)
         device->isTaken = true;
 }
 
-// turns all LEDs off, like hardware that lost its colors
+// Turns all LEDs off, like hardware that lost its colors
 FAKE_EXPORT void Fake_ClearColors()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -598,7 +598,7 @@ FAKE_EXPORT void Fake_ClearColors()
         }
 }
 
-// copies the colors of the LEDs of the device, returns their number
+// Copies the colors of the LEDs of the device, returns their number
 FAKE_EXPORT int Fake_GetColors(const char *deviceId, CorsairLedColor *colors, int sizeMax)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -634,7 +634,7 @@ FAKE_EXPORT int Fake_GetControlRequests()
     return _controlRequests;
 }
 
-// the number of properties read but not freed yet
+// The number of properties read but not freed yet
 FAKE_EXPORT int Fake_GetOpenProperties()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);

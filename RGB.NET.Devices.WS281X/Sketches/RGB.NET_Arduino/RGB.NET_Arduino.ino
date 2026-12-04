@@ -29,7 +29,7 @@
 
 #define LARGER(a, b) ((a) > (b) ? (a) : (b))
 
-// all channels in one buffer, a channel without LEDs takes no room
+// All channels in one buffer, a channel without LEDs takes no room
 CRGB leds[(LEDS_CHANNEL_1 + LEDS_CHANNEL_2 + LEDS_CHANNEL_3 + LEDS_CHANNEL_4) > 0 ? (LEDS_CHANNEL_1 + LEDS_CHANNEL_2 + LEDS_CHANNEL_3 + LEDS_CHANNEL_4) : 1];
 
 // CRGB is red, green and blue in this order, like the colors of the protocol
@@ -49,7 +49,7 @@ void write_answer(void *context, const uint8_t *data, uint16_t length)
   Serial.write(data, length);
 }
 
-// the answer is sent after the show, RGB.NET doesn't send anything until it has it, so no byte arrives while the interrupts are off
+// Answered after the show, RGB.NET waits for the answer and no byte arrives while the interrupts are off
 uint8_t show_leds(void *context)
 {
   (void)context;
@@ -60,7 +60,7 @@ uint8_t show_leds(void *context)
 const rgbnet_board board = {channels, CHANNELS, LARGER(LARGER(LEDS_CHANNEL_1, LEDS_CHANNEL_2), LARGER(LEDS_CHANNEL_3, LEDS_CHANNEL_4)), FIRMWARE_VERSION,
                             NULL, 0, NULL, write_answer, show_leds, NULL, NULL, NULL};
 
-// the pin is a template argument of FastLED, so it's the only thing written once per channel
+// The pin is a template argument of FastLED, this is the only code written once per channel
 template <uint8_t PIN>
 void add_channel(uint8_t channel)
 {
@@ -79,7 +79,7 @@ void setup()
   Serial.begin(BAUD_RATE);
 }
 
-// read in the loop, serialEvent() isn't called on boards with native USB
+// Read in the loop, serialEvent() is not called on boards with native USB
 void loop()
 {
   while (Serial.available() > 0)

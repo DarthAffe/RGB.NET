@@ -1,7 +1,7 @@
 ﻿<Project>
   <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)..'))" />
 
-  <!-- samples build into their own bin folder, so the shared output only contains the libraries -->
+  <!-- Samples build into their own bin folder to keep the shared output to the libraries -->
   <PropertyGroup>
     <OutputPath></OutputPath>
   </PropertyGroup>

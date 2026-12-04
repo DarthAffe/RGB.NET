@@ -7,7 +7,7 @@
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
 
-    <!-- the Linux CI builds the whole solution -->
+    <!-- The Linux CI builds the whole solution -->
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
 
     <IsPackable>false</IsPackable>

@@ -1,6 +1,6 @@
 ﻿<Project>
   <PropertyGroup>
-    <!-- the libraries run on .NET 11 as they are, the tests, benchmarks and samples set both to check that -->
+    <!-- The libraries run on .NET 11 as they are, the tests, benchmarks and samples set both to check that -->
     <TargetFrameworks>net10.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>

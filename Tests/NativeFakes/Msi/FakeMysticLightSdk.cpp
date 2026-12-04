@@ -52,7 +52,7 @@ namespace
         return nullptr;
     }
 
-    // a one-dimensional array of strings, owned by the caller
+    // A one-dimensional array of strings, owned by the caller
     SAFEARRAY *CreateStrings(const std::vector<std::wstring> &values)
     {
         SAFEARRAY *array = SafeArrayCreateVector(VT_BSTR, 0, static_cast<ULONG>(values.size()));
@@ -95,7 +95,7 @@ FAKE_EXPORT int MLAPI_GetDeviceInfo(SAFEARRAY **pDevType, SAFEARRAY **pLedCount)
     if (!_isInitialized) return MLAPI_NOT_INITIALIZED;
     if ((pDevType == nullptr) || (pLedCount == nullptr)) return MLAPI_INVALID_ARGUMENT;
 
-    // the counts are strings as well
+    // The counts are strings as well
     std::vector<std::wstring> types;
     std::vector<std::wstring> ledCounts;
     for (const Device &device : _devices)
@@ -162,7 +162,7 @@ FAKE_EXPORT int MLAPI_SetLedStyle(BSTR type, DWORD index, BSTR style)
 
 // ---------------------------------------------------------------- control of the tests
 
-// forgets everything, called between the tests while no provider uses the SDK
+// Forgets everything, called between the tests while no provider uses the SDK
 FAKE_EXPORT void Fake_Reset()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -193,7 +193,7 @@ FAKE_EXPORT void Fake_RemoveDevice(const wchar_t *type)
         }
 }
 
-// starts or closes MSI Center, a started one needs to be initialized again
+// Starts or closes MSI Center, a started one needs to be initialized again
 FAKE_EXPORT void Fake_SetRunning(int isRunning)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -202,7 +202,7 @@ FAKE_EXPORT void Fake_SetRunning(int isRunning)
         _isInitialized = false;
 }
 
-// turns all LEDs off, like hardware that lost its colors
+// Turns all LEDs off, like hardware that lost its colors
 FAKE_EXPORT void Fake_ClearColors()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -211,7 +211,7 @@ FAKE_EXPORT void Fake_ClearColors()
             led.red = led.green = led.blue = 0;
 }
 
-// copies the colors of the LEDs of the device as RGB triples, returns the number of LEDs
+// Copies the colors of the LEDs of the device as RGB triples, returns the number of LEDs
 FAKE_EXPORT int Fake_GetColors(const wchar_t *type, int *rgb, int maxLeds)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -232,7 +232,7 @@ FAKE_EXPORT int Fake_GetColors(const wchar_t *type, int *rgb, int maxLeds)
     return count;
 }
 
-// the number of LEDs of the device using the style
+// The number of LEDs of the device using the style
 FAKE_EXPORT int Fake_CountStyle(const wchar_t *type, const wchar_t *style)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);

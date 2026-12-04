@@ -1,6 +1,6 @@
 // A fake of the Cooler Master SDK (SDKDLL, distributed as CMSDK), built against its official header. It behaves like the SDK as far as the provider uses it,
 // the Fake_ functions let the tests plug devices and look at their LEDs.
-// The header declares the functions without exporting them, so they're listed in a module definition like in the SDK.
+// The header declares the functions without exporting them, they are listed in a module definition like in the SDK.
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -24,7 +24,7 @@ namespace
         bool isControlled = false;
         COLOR_MATRIX colors;
 
-        // the constructors of the SDK don't initialize the colors
+        // The constructors of the SDK do not initialize the colors
         Device() { std::memset(&colors, 0, sizeof(colors)); }
     };
 
@@ -33,7 +33,7 @@ namespace
     int _uncontrolledWrites = 0;
     Device _devices[DEVICE_COUNT];
 
-    // the default device isn't a device of its own
+    // The default device is not a device of its own
     Device *Find(int devIndex) { return (devIndex >= 0) && (devIndex < DEVICE_COUNT) ? &_devices[devIndex] : nullptr; }
 
     Device *FindPlugged(int devIndex)
@@ -84,7 +84,7 @@ bool SetAllLedColor(COLOR_MATRIX colorMatrix, DEVICE_INDEX devIndex)
     Device *device = FindPlugged(devIndex);
     if (device == nullptr) return false;
 
-    // the firmware shows its own effect while the software doesn't control the LEDs
+    // The firmware shows its own effect while the software does not control the LEDs
     if (!device->isControlled)
     {
         _uncontrolledWrites++;
@@ -97,7 +97,7 @@ bool SetAllLedColor(COLOR_MATRIX colorMatrix, DEVICE_INDEX devIndex)
 
 // ---------------------------------------------------------------- control of the tests
 
-// forgets everything, called between the tests while no provider uses the SDK
+// Forgets everything, called between the tests while no provider uses the SDK
 FAKE_EXPORT void Fake_Reset()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -113,7 +113,7 @@ FAKE_EXPORT void Fake_SetVersion(int version)
     _version = version;
 }
 
-// plugs a device in with the specified physical layout, a plugged one only gets the layout
+// Plugs a device in with the specified physical layout, a plugged one only gets the layout
 FAKE_EXPORT void Fake_Plug(int devIndex, int layout)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -125,7 +125,7 @@ FAKE_EXPORT void Fake_Plug(int devIndex, int layout)
     device->layout = static_cast<LAYOUT_KEYBOARD>(layout);
 }
 
-// unplugs the device, it loses its colors and the control
+// Unplugs the device, it loses its colors and the control
 FAKE_EXPORT void Fake_Unplug(int devIndex)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -135,7 +135,7 @@ FAKE_EXPORT void Fake_Unplug(int devIndex)
         *device = Device();
 }
 
-// turns all LEDs off, like hardware that lost its colors
+// Turns all LEDs off, like hardware that lost its colors
 FAKE_EXPORT void Fake_ClearColors()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -143,7 +143,7 @@ FAKE_EXPORT void Fake_ClearColors()
         std::memset(&device.colors, 0, sizeof(device.colors));
 }
 
-// the number of LEDs of the device with the specified color
+// The number of LEDs of the device with the specified color
 FAKE_EXPORT int Fake_CountColor(int devIndex, int red, int green, int blue)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -168,7 +168,7 @@ FAKE_EXPORT int Fake_IsControlled(int devIndex)
     return (device != nullptr) && device->isControlled ? 1 : 0;
 }
 
-// the number of writes to devices that weren't controlled
+// The number of writes to devices that were not controlled
 FAKE_EXPORT int Fake_GetUncontrolledWrites()
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
