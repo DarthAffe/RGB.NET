@@ -4,7 +4,7 @@ on:
   schedule:
     - cron: '0 3 * * 1'
   pull_request:
-    branches: [ master, Development, v4 ]
+    branches: [ master, Development ]
     types: [ opened, synchronize, reopened, labeled ]
   workflow_dispatch:
 

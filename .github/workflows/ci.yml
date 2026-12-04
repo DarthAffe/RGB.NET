@@ -30,5 +30,3 @@ jobs:
         path: nugets
     - name: Nuget Push
       run: dotnet nuget push nugets\*.nupkg --skip-duplicate --api-key ${{ secrets.NUGET_TOKEN }} --source https://api.nuget.org/v3/index.json
-    - name: Symbols Push
-      run: dotnet nuget push nugets\*.snupkg --skip-duplicate --api-key ${{ secrets.NUGET_TOKEN }} --source https://api.nuget.org/v3/index.json

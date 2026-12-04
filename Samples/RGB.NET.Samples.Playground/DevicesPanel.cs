@@ -14,7 +14,6 @@ internal sealed class DevicesPanel : UserControl
 {
     #region Properties & Fields
 
-    private readonly RGBSurface _surface;
     private readonly Dictionary<IRGBDevice, TextBlock> _items = [];
     private readonly ListBox _list;
 
@@ -60,8 +59,6 @@ internal sealed class DevicesPanel : UserControl
     /// <param name="surface">The surface. Its structural events have to arrive on the UI thread.</param>
     public DevicesPanel(RGBSurface surface)
     {
-        this._surface = surface;
-
         _list = new ListBox { MaxHeight = 260 };
         _list.SelectionChanged += (_, _) =>
         {

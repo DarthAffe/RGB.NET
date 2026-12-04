@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using HidSharp;
 using Microsoft.Extensions.Logging;
-using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.PicoPi.Protocol;
 using RGB.NET.HID;

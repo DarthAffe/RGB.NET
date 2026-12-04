@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <Authors>diogotr7</Authors>
     <Description>OpenRGB-Device-Implementations of RGB.NET</Description>

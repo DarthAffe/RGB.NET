@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
-using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.PhilipsHue;

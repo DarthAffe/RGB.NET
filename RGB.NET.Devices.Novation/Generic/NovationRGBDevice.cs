@@ -1,5 +1,4 @@
-﻿using RGB.NET.Core;
-using RGB.NET.Core.Provider;
+﻿using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Novation;
 

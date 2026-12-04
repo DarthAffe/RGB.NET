@@ -1,6 +1,5 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Net.Sockets;
-using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.WLED;

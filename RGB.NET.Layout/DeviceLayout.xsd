@@ -1,0 +1,163 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The schema of the device layouts read by RGB.NET.Layout.
+  Elements can be in any order. Elements and attributes of other namespaces are ignored by RGB.NET.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+  <xs:element name="Device" type="Device" />
+
+  <xs:complexType name="Device">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="Name" type="xs:string" />
+      <xs:element name="Description" type="xs:string" />
+      <xs:element name="Author" type="xs:string" />
+      <xs:element name="Vendor" type="xs:string" />
+      <xs:element name="Model" type="xs:string" />
+      <xs:element name="Type" type="DeviceTypes" />
+      <xs:element name="Shape" type="DeviceShape" />
+      <xs:element name="Width" type="Number" />
+      <xs:element name="Height" type="Number" />
+      <xs:element name="LedUnitWidth" type="Number" />
+      <xs:element name="LedUnitHeight" type="Number" />
+      <xs:element name="Leds" type="Leds" />
+      <xs:element name="CustomData" type="CustomData" />
+      <xs:element name="Lighting" type="Ignored" />
+      <xs:element name="ImageBasePath" type="Ignored" />
+      <xs:element name="DeviceImage" type="Ignored" />
+      <xs:element name="LedImageLayouts" type="Ignored" />
+      <xs:any namespace="##other" processContents="lax" />
+    </xs:choice>
+    <xs:anyAttribute namespace="##other" processContents="lax" />
+  </xs:complexType>
+
+  <xs:complexType name="Leds">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="Led" type="Led" />
+      <xs:any namespace="##other" processContents="lax" />
+    </xs:choice>
+    <xs:anyAttribute namespace="##other" processContents="lax" />
+  </xs:complexType>
+
+  <xs:complexType name="Led">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="Shape" type="LedShape" />
+      <xs:element name="X" type="Position" />
+      <xs:element name="Y" type="Position" />
+      <xs:element name="Width" type="Size" />
+      <xs:element name="Height" type="Size" />
+      <xs:element name="CustomData" type="CustomData" />
+      <xs:any namespace="##other" processContents="lax" />
+    </xs:choice>
+    <xs:attribute name="Id" type="LedId" use="required" />
+    <xs:anyAttribute namespace="##other" processContents="lax" />
+  </xs:complexType>
+
+  <xs:complexType name="CustomData" mixed="true">
+    <xs:annotation>
+      <xs:documentation>Any custom data, read with layout.GetCustomData(...).</xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:any minOccurs="0" maxOccurs="unbounded" processContents="skip" />
+    </xs:sequence>
+    <xs:anyAttribute processContents="skip" />
+  </xs:complexType>
+
+  <xs:complexType name="Ignored" mixed="true">
+    <xs:annotation>
+      <xs:documentation>An element of older layouts, ignored by RGB.NET.</xs:documentation>
+    </xs:annotation>
+    <xs:sequence>
+      <xs:any minOccurs="0" maxOccurs="unbounded" processContents="skip" />
+    </xs:sequence>
+    <xs:anyAttribute processContents="skip" />
+  </xs:complexType>
+
+  <xs:simpleType name="Number">
+    <xs:annotation>
+      <xs:documentation>A number in mm with a dot as decimal separator.</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:token">
+      <xs:pattern value="[+\-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+\-]?[0-9]+)?" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Position">
+    <xs:annotation>
+      <xs:documentation>An absolute position in mm or one relative to the previous LED: +n after it, -n before it, ~n aligned to its end, = the same. The optional n is a gap in mm.</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:token">
+      <xs:pattern value="(=|[+\-~]( ?([+\-] ?)?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+\-]?[0-9]+)?)?|([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+\-]?[0-9]+)?)?" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="Size">
+    <xs:annotation>
+      <xs:documentation>A size in mm (12mm) or in units of LedUnitWidth/LedUnitHeight (1.5).</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:token">
+      <xs:pattern value="(([+\-] ?)?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+\-]?[0-9]+)?( ?[mM][mM])?)?" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="LedId">
+    <xs:annotation>
+      <xs:documentation>The name of a LedId, like Keyboard_Escape.</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:token">
+      <xs:minLength value="1" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="LedShape">
+    <xs:annotation>
+      <xs:documentation>Rectangle, Circle or custom vector data.</xs:documentation>
+    </xs:annotation>
+    <xs:restriction base="xs:string" />
+  </xs:simpleType>
+
+  <xs:simpleType name="DeviceShape">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="Custom" />
+      <xs:enumeration value="Rectangle" />
+      <xs:enumeration value="Circle" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="DeviceTypes">
+    <xs:annotation>
+      <xs:documentation>One or more space-separated device types.</xs:documentation>
+    </xs:annotation>
+    <xs:list itemType="DeviceType" />
+  </xs:simpleType>
+
+  <xs:simpleType name="DeviceType">
+    <xs:restriction base="xs:token">
+      <xs:enumeration value="None" />
+      <xs:enumeration value="Keyboard" />
+      <xs:enumeration value="Mouse" />
+      <xs:enumeration value="Headset" />
+      <xs:enumeration value="Mousepad" />
+      <xs:enumeration value="LedStripe" />
+      <xs:enumeration value="LedMatrix" />
+      <xs:enumeration value="Mainboard" />
+      <xs:enumeration value="GraphicsCard" />
+      <xs:enumeration value="DRAM" />
+      <xs:enumeration value="HeadsetStand" />
+      <xs:enumeration value="Keypad" />
+      <xs:enumeration value="Fan" />
+      <xs:enumeration value="Speaker" />
+      <xs:enumeration value="Cooler" />
+      <xs:enumeration value="Monitor" />
+      <xs:enumeration value="LedController" />
+      <xs:enumeration value="GameController" />
+      <xs:enumeration value="Chassis" />
+      <xs:enumeration value="Furniture" />
+      <xs:enumeration value="Wearable" />
+      <xs:enumeration value="Art" />
+      <xs:enumeration value="Unknown" />
+      <xs:enumeration value="All" />
+    </xs:restriction>
+  </xs:simpleType>
+
+</xs:schema>

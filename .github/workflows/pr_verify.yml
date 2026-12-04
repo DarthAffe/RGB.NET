@@ -2,7 +2,7 @@ name: PR-Verify
 
 on:
   pull_request:
-    branches: [ master, Development, v4 ]
+    branches: [ master, Development ]
 
 jobs:
   build:

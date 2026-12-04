@@ -66,4 +66,6 @@ Sizes and positions of the device and its LEDs are in mm.
 - The `Shape` of an LED is `Rectangle`, `Circle` or custom vector data.
 - Custom data of devices and LEDs can be stored in `CustomData`-elements and read with `layout.GetCustomData(...)`.
 
+The format is described by the schema [DeviceLayout.xsd](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.xsd).
+
 The layout editor in the [samples](https://github.com/DarthAffe/RGB.NET/tree/master/Samples) creates and edits layouts visually.

@@ -1,4 +1,4 @@
-[RGB.NET](https://github.com/DarthAffe/RGB.NET) Device-Provider-Package for Dynamic Lighting (HID LampArray) devices of Windows.
+﻿[RGB.NET](https://github.com/DarthAffe/RGB.NET) Device-Provider-Package for Dynamic Lighting (HID LampArray) devices of Windows.
 
 ## Usage
 This provider follows the default pattern and controls the devices through the [RGB.NET Dynamic Lighting Proxy](https://github.com/DarthAffe/RGB.NET-DynamicLightingProxy).

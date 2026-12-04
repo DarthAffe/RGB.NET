@@ -23,9 +23,6 @@ public class LogitechDeviceProviderTest
         return new LogitechDeviceDescriptor("Logitech", definition);
     }
 
-    private static LogitechDeviceDescriptor Descriptor(LogitechDeviceData data, string model = "Test")
-        => new("Logitech", new HidDeviceDefinition<LogitechDeviceData>(LogitechDeviceDefinitions.VENDOR_ID, 0xFFFF, RGBDeviceType.Unknown, model, data));
-
     private static LogitechDeviceProviderOptions WithDevice(LogitechDeviceData data)
         => new() { DeviceDefinitions = LogitechDeviceDefinitions.Default.With([new(LogitechDeviceDefinitions.VENDOR_ID, 0xFFFF, RGBDeviceType.Unknown, "Broken", data)]) };
 

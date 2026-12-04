@@ -5,7 +5,6 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.SteelSeries.API;
 using RGB.NET.HID;

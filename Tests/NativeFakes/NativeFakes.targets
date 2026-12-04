@@ -1,4 +1,4 @@
-<Project>
+﻿<Project>
 
   <!--
     Builds the fakes of the native SDKs into the output of the tests. It needs cmake and a C++ compiler, on Windows the ones of Visual Studio are found.
