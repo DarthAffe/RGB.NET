@@ -15,6 +15,13 @@ namespace RGB.NET.Layout;
 /// </remarks>
 internal sealed class DeviceLayoutReader
 {
+    #region Constants
+
+    // The size of a unit if the layout does not define it
+    internal const float DEFAULT_UNIT_SIZE = 19.0f;
+
+    #endregion
+
     #region Properties & Fields
 
     private readonly XmlReader _reader;
@@ -64,8 +71,8 @@ internal sealed class DeviceLayoutReader
         Shape shape = Shape.Rectangle;
         float width = 0;
         float height = 0;
-        float ledUnitWidth = DeviceLayout.DEFAULT_LED_UNIT_SIZE;
-        float ledUnitHeight = DeviceLayout.DEFAULT_LED_UNIT_SIZE;
+        float ledUnitWidth = DEFAULT_UNIT_SIZE;
+        float ledUnitHeight = DEFAULT_UNIT_SIZE;
         List<LedData> leds = [];
         XElement? customData = null;
 
@@ -97,6 +104,7 @@ internal sealed class DeviceLayoutReader
 
         return new DeviceLayout
         {
+            Source = _source,
             Name = name,
             Description = description,
             Author = author,
@@ -106,8 +114,7 @@ internal sealed class DeviceLayoutReader
             Shape = shape,
             Width = width,
             Height = height,
-            LedUnitWidth = ledUnitWidth,
-            LedUnitHeight = ledUnitHeight,
+            Unit = new Size(ledUnitWidth, ledUnitHeight),
             // The units can be defined after the LEDs, so they are resolved at the end
             Leds = ResolveLeds(leds, ledUnitWidth, ledUnitHeight),
             CustomData = customData
@@ -192,10 +199,6 @@ internal sealed class DeviceLayoutReader
                 Y = y,
                 Width = width,
                 Height = height,
-                DescriptiveX = led.X.Text,
-                DescriptiveY = led.Y.Text,
-                DescriptiveWidth = led.Width.Text,
-                DescriptiveHeight = led.Height.Text,
                 CustomData = led.CustomData
             });
 

@@ -42,10 +42,10 @@ internal static class DeviceLayoutWriter
             writer.WriteElementString("Shape", layout.Shape.ToString());
         writer.WriteElementString("Width", LayoutValues.Format(layout.Width));
         writer.WriteElementString("Height", LayoutValues.Format(layout.Height));
-        if (!layout.LedUnitWidth.Equals(DeviceLayout.DEFAULT_LED_UNIT_SIZE))
-            writer.WriteElementString("LedUnitWidth", LayoutValues.Format(layout.LedUnitWidth));
-        if (!layout.LedUnitHeight.Equals(DeviceLayout.DEFAULT_LED_UNIT_SIZE))
-            writer.WriteElementString("LedUnitHeight", LayoutValues.Format(layout.LedUnitHeight));
+        if (!layout.Unit.Width.Equals(DeviceLayoutReader.DEFAULT_UNIT_SIZE))
+            writer.WriteElementString("LedUnitWidth", LayoutValues.Format(layout.Unit.Width));
+        if (!layout.Unit.Height.Equals(DeviceLayoutReader.DEFAULT_UNIT_SIZE))
+            writer.WriteElementString("LedUnitHeight", LayoutValues.Format(layout.Unit.Height));
 
         writer.WriteStartElement("Leds");
 
@@ -79,10 +79,10 @@ internal static class DeviceLayoutWriter
         else if (led.Shape != Shape.Rectangle)
             writer.WriteElementString("Shape", led.Shape.ToString());
 
-        WriteValue(writer, "X", LayoutValues.DescribePosition(led.DescriptiveX, led.X, lastX, lastWidth, led.Width, out float x), LayoutValues.DEFAULT_X);
-        WriteValue(writer, "Y", LayoutValues.DescribePosition(led.DescriptiveY, led.Y, lastY, lastHeight, led.Height, out float y), LayoutValues.DEFAULT_Y);
-        WriteValue(writer, "Width", LayoutValues.DescribeSize(led.DescriptiveWidth, led.Width, layout.LedUnitWidth), LayoutValues.DEFAULT_SIZE);
-        WriteValue(writer, "Height", LayoutValues.DescribeSize(led.DescriptiveHeight, led.Height, layout.LedUnitHeight), LayoutValues.DEFAULT_SIZE);
+        WriteValue(writer, "X", LayoutValues.DescribePosition(null, led.X, lastX, lastWidth, led.Width, out float x), LayoutValues.DEFAULT_X);
+        WriteValue(writer, "Y", LayoutValues.DescribePosition(null, led.Y, lastY, lastHeight, led.Height, out float y), LayoutValues.DEFAULT_Y);
+        WriteValue(writer, "Width", LayoutValues.DescribeSize(null, led.Width, layout.Unit.Width), LayoutValues.DEFAULT_SIZE);
+        WriteValue(writer, "Height", LayoutValues.DescribeSize(null, led.Height, layout.Unit.Height), LayoutValues.DEFAULT_SIZE);
 
         WriteCustomData(writer, led.CustomData);
 
@@ -102,9 +102,10 @@ internal static class DeviceLayoutWriter
             writer.WriteElementString(name, value);
     }
 
-    private static void WriteCustomData(XmlWriter writer, XElement? customData)
+    private static void WriteCustomData(XmlWriter writer, object? data)
     {
-        if (customData == null) return;
+        if (data == null) return;
+        if (data is not XElement customData) throw new NotSupportedException($"Custom data of the type '{data.GetType().Name}' cannot be saved as XML.");
 
         // The reader only knows 'CustomData', so an element with another name is written with its content renamed
         if (customData.Name != CUSTOM_DATA)

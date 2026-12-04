@@ -1,7 +1,7 @@
 ﻿// ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
 
-using System.Xml.Linq;
+using System.Collections.Immutable;
 using RGB.NET.Core;
 
 namespace RGB.NET.Layout;
@@ -60,49 +60,33 @@ public sealed class LedLayout
     public float Height { get; init; }
 
     /// <summary>
-    /// Gets the x-position as it is written in the layout file.
+    /// Gets the path of the image of the LED.
     /// </summary>
     /// <remarks>
-    /// Examples are "+" and "~2".
-    /// <c>null</c> if the layout was not loaded from a file. Saving keeps it as long as it still resolves to <see cref="X"/>.
+    /// A relative path is relative to the directory of the <see cref="DeviceLayout.Source"/>.
     /// </remarks>
-    public string? DescriptiveX { get; init; }
+    public string? Image { get; init; }
 
     /// <summary>
-    /// Gets the y-position as it is written in the layout file.
+    /// Gets images of the LED used instead of <see cref="Image"/>, by a name the app chooses.
     /// </summary>
     /// <remarks>
-    /// Examples are "=" and "+2".
-    /// <c>null</c> if the layout was not loaded from a file. Saving keeps it as long as it still resolves to <see cref="Y"/>.
+    /// An example are the legends of a key in different languages.
     /// </remarks>
-    public string? DescriptiveY { get; init; }
+    public ImmutableDictionary<string, string> Images
+    {
+        get;
+        init => field = value ?? ImmutableDictionary<string, string>.Empty;
+    } = ImmutableDictionary<string, string>.Empty;
 
     /// <summary>
-    /// Gets the width as it is written in the layout file.
-    /// </summary>
-    /// <remarks>
-    /// Examples are "1.5" (units) and "12mm".
-    /// <c>null</c> if the layout was not loaded from a file. Saving keeps it as long as it still resolves to <see cref="Width"/>.
-    /// </remarks>
-    public string? DescriptiveWidth { get; init; }
-
-    /// <summary>
-    /// Gets the height as it is written in the layout file.
-    /// </summary>
-    /// <remarks>
-    /// Examples are "1.5" (units) and "12mm".
-    /// <c>null</c> if the layout was not loaded from a file. Saving keeps it as long as it still resolves to <see cref="Height"/>.
-    /// </remarks>
-    public string? DescriptiveHeight { get; init; }
-
-    /// <summary>
-    /// Gets the 'CustomData' element of the LED.
+    /// Gets the custom data of the LED.
     /// </summary>
     /// <remarks>
     /// It is up to the app to parse it.
-    /// It is always saved as 'CustomData', whatever the name of the element is.
+    /// It is a <see cref="System.Xml.Linq.XElement"/> for layouts loaded from XML and a <see cref="System.Text.Json.JsonElement"/> for layouts loaded from JSON.
     /// </remarks>
-    public XElement? CustomData { get; init; }
+    public object? CustomData { get; init; }
 
     #endregion
 }

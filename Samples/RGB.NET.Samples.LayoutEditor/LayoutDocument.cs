@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Xml.Linq;
 using RGB.NET.Core;
 using RGB.NET.Layout;
 
@@ -23,12 +22,17 @@ internal sealed class LayoutDocument
     public Shape Shape { get; set; } = Shape.Rectangle;
     public float Width { get; set; }
     public float Height { get; set; }
-    public float LedUnitWidth { get; set; } = 19;
-    public float LedUnitHeight { get; set; } = 19;
-    public XElement? CustomData { get; init; }
+    public float LedUnitWidth { get; set; } = 19.05f;
+    public float LedUnitHeight { get; set; } = 19.05f;
+    public object? CustomData { get; init; }
 
     /// <summary>
-    /// Gets the LEDs in the order they are saved. The order matters, positions like "+" are relative to the previous LED.
+    /// Gets the loaded layout. The editor does not change its images, variants and other model names, they are saved as loaded.
+    /// </summary>
+    public DeviceLayout Loaded { get; init; } = new();
+
+    /// <summary>
+    /// Gets the LEDs in the order they are saved.
     /// </summary>
     public List<EditableLed> Leds { get; } = [];
 
@@ -73,9 +77,10 @@ internal sealed class LayoutDocument
             Shape = layout.Shape,
             Width = layout.Width,
             Height = layout.Height,
-            LedUnitWidth = layout.LedUnitWidth,
-            LedUnitHeight = layout.LedUnitHeight,
+            LedUnitWidth = layout.Unit.Width,
+            LedUnitHeight = layout.Unit.Height,
             CustomData = layout.CustomData,
+            Loaded = layout,
             Path = path
         };
         document.Leds.AddRange(layout.Leds.Select(EditableLed.FromLayout));
@@ -94,8 +99,12 @@ internal sealed class LayoutDocument
             Shape = Shape,
             Width = Width,
             Height = Height,
-            LedUnitWidth = LedUnitWidth,
-            LedUnitHeight = LedUnitHeight,
+            ShapeData = Shape == Shape.Custom ? Loaded.ShapeData : null,
+            Unit = new Size(LedUnitWidth, LedUnitHeight),
+            Models = Loaded.Models,
+            Image = Loaded.Image,
+            Images = Loaded.Images,
+            Variants = Loaded.Variants,
             CustomData = CustomData,
             Leds = [.. Leds.Select(led => led.ToLayout())]
         };

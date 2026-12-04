@@ -3,7 +3,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.Xml.Linq;
 using RGB.NET.Core;
 
 namespace RGB.NET.Layout;
@@ -20,6 +19,7 @@ public static class LayoutExtensions
     /// </summary>
     /// <remarks>
     /// Renderers see either the old or the new layout.
+    /// For a keyboard the variant of its <see cref="IKeyboardDeviceInfo.Layout"/> is used.
     /// Sets the size of the device if the layout has one, the <see cref="IRGBDevice.LayoutMetadata"/> to <see cref="DeviceLayout.CustomData"/>
     /// and the placement, shape and <see cref="Led.LayoutMetadata"/> of every LED.
     /// LEDs whose id names no <see cref="LedId"/> are skipped. A LED listed twice gets the placement of its last entry.
@@ -40,6 +40,7 @@ public static class LayoutExtensions
     /// </summary>
     /// <remarks>
     /// Use it in the InitializeLeds of a device built from a layout.
+    /// For a keyboard the variant of its <see cref="IKeyboardDeviceInfo.Layout"/> is used.
     /// Sets the size of the device if the layout has one, the <see cref="IRGBDevice.LayoutMetadata"/> to <see cref="DeviceLayout.CustomData"/>
     /// and the placement, shape and <see cref="Led.LayoutMetadata"/> of every LED.
     /// LEDs whose id names no <see cref="LedId"/> are skipped. A LED listed twice gets the placement of its last entry.
@@ -56,6 +57,9 @@ public static class LayoutExtensions
         bool removeExcessLeds = options?.RemoveExcessLeds ?? false;
 
         IRGBDevice device = leds.Device;
+        if (device.DeviceInfo is IKeyboardDeviceInfo keyboard)
+            layout = layout.GetVariant(keyboard.Layout);
+
         if ((layout.Width > 0) && (layout.Height > 0))
             device.Size = new Size(layout.Width, layout.Height);
         device.LayoutMetadata = layout.CustomData;
@@ -95,21 +99,6 @@ public static class LayoutExtensions
         if (excess != null)
             foreach (LedId id in excess)
                 leds.Remove(id);
-    }
-
-    /// <summary>
-    /// Parses the custom data of the layout.
-    /// </summary>
-    /// <typeparam name="T">The type of the custom data.</typeparam>
-    /// <param name="layout">The layout containing the custom data.</param>
-    /// <param name="parse">The function parsing the 'CustomData' element.</param>
-    /// <returns>The parsed custom data or <c>default</c> if the layout has none.</returns>
-    public static T? GetCustomData<T>(this DeviceLayout layout, Func<XElement, T> parse)
-    {
-        ArgumentNullException.ThrowIfNull(layout);
-        ArgumentNullException.ThrowIfNull(parse);
-
-        return layout.CustomData == null ? default : parse(layout.CustomData);
     }
 
     /// <summary>

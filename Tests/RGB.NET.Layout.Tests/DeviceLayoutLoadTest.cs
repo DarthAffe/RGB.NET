@@ -1,6 +1,7 @@
 ﻿using System;
 using System.IO;
 using System.Text;
+using System.Xml.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 
@@ -53,9 +54,9 @@ public class DeviceLayoutLoadTest
         Assert.AreEqual(Shape.Rectangle, layout.Shape);
         Assert.AreEqual(120, layout.Width);
         Assert.AreEqual(45.5f, layout.Height);
-        Assert.AreEqual(19, layout.LedUnitWidth);
-        Assert.AreEqual(19, layout.LedUnitHeight);
-        Assert.AreEqual("Keyboard.png", (string)layout.CustomData?.Element("DeviceImage"));
+        Assert.AreEqual(new Size(19, 19), layout.Unit);
+        Assert.AreEqual(LayoutPath("Keyboard.xml"), layout.Source);
+        Assert.AreEqual("Keyboard.png", (string)((XElement)layout.CustomData)?.Element("DeviceImage"));
 
         Assert.HasCount(6, layout.Leds);
         string[] ids = ["Keyboard_Escape", "Keyboard_F1", "Keyboard_F2", "Keyboard_1", "Keyboard_Enter", "Keyboard_Custom1"];
@@ -70,7 +71,7 @@ public class DeviceLayoutLoadTest
             Assert.AreEqual(bounds[i], (led.X, led.Y, led.Width, led.Height), led.Id);
         }
 
-        Assert.AreEqual("1.png", (string)layout.Leds[3].CustomData?.Element("Image"));
+        Assert.AreEqual("1.png", (string)((XElement)layout.Leds[3].CustomData)?.Element("Image"));
         Assert.IsNull(layout.Leds[0].CustomData);
 
         Assert.AreEqual(Shape.Custom, layout.Leds[4].Shape);
@@ -140,15 +141,17 @@ public class DeviceLayoutLoadTest
         Assert.IsNull(layout.Name);
         Assert.AreEqual(RGBDeviceType.None, layout.Type);
         Assert.AreEqual(Shape.Rectangle, layout.Shape);
-        Assert.AreEqual(19, layout.LedUnitWidth);
-        Assert.AreEqual(19, layout.LedUnitHeight);
+        Assert.AreEqual(new Size(19, 19), layout.Unit);
+        Assert.AreEqual("test.xml", layout.Source);
         Assert.IsNull(layout.CustomData);
+        Assert.IsTrue(layout.Models.IsEmpty);
+        Assert.IsEmpty(layout.Images);
+        Assert.IsEmpty(layout.Variants);
 
         LedLayout first = layout.Leds[0];
         Assert.AreEqual(Shape.Rectangle, first.Shape);
         Assert.IsNull(first.ShapeData);
         Assert.AreEqual((0f, 0f, 19f, 19f), (first.X, first.Y, first.Width, first.Height));
-        Assert.AreEqual(("+", "=", "1.0", "1.0"), (first.DescriptiveX, first.DescriptiveY, first.DescriptiveWidth, first.DescriptiveHeight));
 
         // The default x is "+", LEDs without a position are placed in a row
         LedLayout second = layout.Leds[1];
@@ -183,7 +186,6 @@ public class DeviceLayoutLoadTest
         LedLayout led = LoadSecondLed(x);
 
         Assert.AreEqual(expected, led.X);
-        Assert.AreEqual(x, led.DescriptiveX);
     }
 
     [TestMethod]
@@ -198,7 +200,6 @@ public class DeviceLayoutLoadTest
         LedLayout led = LoadSecondLed("+", width);
 
         Assert.AreEqual(expected, led.Width);
-        Assert.AreEqual(width, led.DescriptiveWidth);
     }
 
     [TestMethod]
@@ -272,11 +273,11 @@ public class DeviceLayoutLoadTest
                                    </Device>
                                    """);
 
-        Assert.IsNotNull(layout.CustomData);
-        Assert.AreEqual("CustomData", layout.CustomData.Name.LocalName);
-        Assert.AreEqual("device.png", (string)layout.CustomData.Element("Image"));
-        Assert.AreEqual(3, (int)layout.CustomData.Element("Count"));
-        Assert.AreEqual("test", (string)layout.Leds[0].CustomData?.Attribute("Note"));
+        XElement customData = Assert.IsInstanceOfType<XElement>(layout.CustomData);
+        Assert.AreEqual("CustomData", customData.Name.LocalName);
+        Assert.AreEqual("device.png", (string)customData.Element("Image"));
+        Assert.AreEqual(3, (int)customData.Element("Count"));
+        Assert.AreEqual("test", (string)((XElement)layout.Leds[0].CustomData)?.Attribute("Note"));
     }
 
     [TestMethod]

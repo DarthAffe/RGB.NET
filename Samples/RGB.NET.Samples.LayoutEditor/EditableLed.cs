@@ -1,4 +1,4 @@
-﻿using System.Xml.Linq;
+﻿using System.Collections.Immutable;
 using RGB.NET.Core;
 using RGB.NET.Layout;
 
@@ -19,12 +19,10 @@ internal sealed class EditableLed
     public float Width { get; set; }
     public float Height { get; set; }
 
-    // Kept as loaded, the serializer only writes them as long as they still give the same values
-    public string? DescriptiveX { get; init; }
-    public string? DescriptiveY { get; init; }
-    public string? DescriptiveWidth { get; init; }
-    public string? DescriptiveHeight { get; init; }
-    public XElement? CustomData { get; init; }
+    // Kept as loaded, the editor does not change them
+    public string? Image { get; init; }
+    public ImmutableDictionary<string, string> Images { get; init; } = ImmutableDictionary<string, string>.Empty;
+    public object? CustomData { get; init; }
 
     #endregion
 
@@ -40,10 +38,8 @@ internal sealed class EditableLed
             Y = layout.Y,
             Width = layout.Width,
             Height = layout.Height,
-            DescriptiveX = layout.DescriptiveX,
-            DescriptiveY = layout.DescriptiveY,
-            DescriptiveWidth = layout.DescriptiveWidth,
-            DescriptiveHeight = layout.DescriptiveHeight,
+            Image = layout.Image,
+            Images = layout.Images,
             CustomData = layout.CustomData
         };
 
@@ -57,10 +53,8 @@ internal sealed class EditableLed
             Y = Y,
             Width = Width,
             Height = Height,
-            DescriptiveX = DescriptiveX,
-            DescriptiveY = DescriptiveY,
-            DescriptiveWidth = DescriptiveWidth,
-            DescriptiveHeight = DescriptiveHeight,
+            Image = Image,
+            Images = Images,
             CustomData = CustomData
         };
 

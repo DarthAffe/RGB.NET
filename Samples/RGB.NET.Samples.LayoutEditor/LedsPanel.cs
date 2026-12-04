@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Xml.Linq;
 using Avalonia.Controls;
 using Avalonia.Media;
 using RGB.NET.Core;
@@ -200,11 +201,10 @@ internal sealed class LedsPanel : UserControl
             _shapeDataRow.IsVisible = led.Shape == Shape.Custom;
 
             List<string> details = [];
-            if ((led.DescriptiveX ?? led.DescriptiveY ?? led.DescriptiveWidth ?? led.DescriptiveHeight) != null)
-                details.Add($"In the file as X '{led.DescriptiveX}', Y '{led.DescriptiveY}', width '{led.DescriptiveWidth}', height '{led.DescriptiveHeight}'. "
-                          + "Saving keeps these as long as they still give the same values.");
-            if (led.CustomData != null)
-                details.Add($"Custom data ({string.Join(", ", led.CustomData.Elements().Select(element => element.Name.LocalName))}) is kept as it is.");
+            if (led.CustomData is XElement customData)
+                details.Add($"Custom data ({string.Join(", ", customData.Elements().Select(element => element.Name.LocalName))}) is kept as it is.");
+            else if (led.CustomData != null)
+                details.Add("Custom data is kept as it is.");
             _details.Text = string.Join(Environment.NewLine, details);
         }
         finally

@@ -1,6 +1,8 @@
 ﻿using System;
+using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Xml.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -236,23 +238,100 @@ public class LayoutApplyTest
 
     #endregion
 
-    #region CustomData
+    #region Variants
+
+    private static DeviceLayout CreateVariantLayout() => new()
+    {
+        Leds =
+        [
+            new LedLayout { Id = "Keyboard_Escape", X = 0, Width = 10, Height = 10 },
+            new LedLayout { Id = "Keyboard_F1", X = 10, Width = 10, Height = 10 },
+            new LedLayout { Id = "Keyboard_F2", X = 20, Width = 10, Height = 10 }
+        ],
+        Variants = ImmutableDictionary<KeyboardLayoutType, LayoutVariant>.Empty.Add(KeyboardLayoutType.ISO, new LayoutVariant
+        {
+            Leds =
+            [
+                new LedLayout { Id = "Keyboard_NonUsBackslash", X = 40, Width = 10, Height = 10 },
+                new LedLayout { Id = "keyboard_f1", X = 15, Width = 5, Height = 10 }
+            ],
+            RemovedLeds = ["Keyboard_F2"]
+        })
+    };
 
     [TestMethod]
-    public void GetCustomDataTest()
+    public void GetVariantTest()
     {
-        DeviceLayout layout = new() { CustomData = new XElement("CustomData", new XElement("Image", "device.png")) };
+        DeviceLayout layout = CreateVariantLayout();
 
-        Assert.AreEqual("device.png", layout.GetCustomData(x => (string)x.Element("Image")));
-        Assert.IsNull(new DeviceLayout().GetCustomData(x => (string)x.Element("Image")));
-        Assert.AreEqual(0, new DeviceLayout().GetCustomData(x => (int)x.Element("Count")));
+        DeviceLayout iso = layout.GetVariant(KeyboardLayoutType.ISO);
+
+        // Replaced LEDs keep their place, added LEDs follow in the order of the variant
+        CollectionAssert.AreEqual(new[] { "Keyboard_Escape", "keyboard_f1", "Keyboard_NonUsBackslash" }, iso.Leds.Select(x => x.Id).ToArray());
+        Assert.AreEqual(15, iso.Leds[1].X);
+        Assert.IsEmpty(iso.Variants);
     }
 
     [TestMethod]
-    public void GetCustomDataArgumentsTest()
+    public void GetVariantWithoutMatchTest()
     {
-        Assert.ThrowsExactly<ArgumentNullException>(() => ((DeviceLayout)null).GetCustomData(x => x));
-        Assert.ThrowsExactly<ArgumentNullException>(() => new DeviceLayout().GetCustomData<string>(null));
+        DeviceLayout layout = CreateVariantLayout();
+
+        Assert.AreSame(layout, layout.GetVariant(KeyboardLayoutType.ANSI));
+        Assert.AreSame(layout, layout.GetVariant(KeyboardLayoutType.Unknown));
+    }
+
+    [TestMethod]
+    public void GetVariantKeepsTheDevicePropertiesTest()
+    {
+        DeviceLayout layout = new()
+        {
+            Source = "test.json",
+            Name = "Test",
+            Description = "Test",
+            Author = "RGB.NET",
+            Vendor = "RGB.NET",
+            Model = "Test",
+            Models = ["Test 2"],
+            Type = RGBDeviceType.Keyboard,
+            Shape = Shape.Custom,
+            ShapeData = "M 0,0 L 1,1 Z",
+            Width = 100,
+            Height = 50,
+            Unit = new Size(19, 19),
+            Image = "device.png",
+            Images = ImmutableDictionary<string, string>.Empty.Add("DE", "device-de.png"),
+            CustomData = new XElement("CustomData"),
+            Leds = [new LedLayout { Id = "Keyboard_Escape" }],
+            Variants = ImmutableDictionary<KeyboardLayoutType, LayoutVariant>.Empty.Add(KeyboardLayoutType.ISO, new LayoutVariant())
+        };
+        DeviceLayout defaults = new();
+
+        DeviceLayout iso = layout.GetVariant(KeyboardLayoutType.ISO);
+
+        foreach (PropertyInfo property in typeof(DeviceLayout).GetProperties())
+        {
+            if (property.Name is nameof(DeviceLayout.Leds) or nameof(DeviceLayout.Variants)) continue;
+
+            // A property that is not set above would not show a missing copy
+            Assert.AreNotEqual(property.GetValue(defaults), property.GetValue(layout), $"{property.Name} is not set in the test.");
+            Assert.AreEqual(property.GetValue(layout), property.GetValue(iso), property.Name);
+        }
+    }
+
+    [TestMethod]
+    [DataRow(KeyboardLayoutType.ISO, 15f, false)]
+    [DataRow(KeyboardLayoutType.ANSI, 10f, true)]
+    [DataRow(KeyboardLayoutType.Unknown, 10f, true)]
+    public void ApplyToUsesTheKeyboardVariantTest(KeyboardLayoutType layoutType, float expectedF1, bool hasF2)
+    {
+        TestDevice device = TestDevice.Create(new TestDeviceInfo { Layout = layoutType }, "test", LedId.Keyboard_Escape, LedId.Keyboard_F1, LedId.Keyboard_F2);
+
+        CreateVariantLayout().ApplyTo(device, new LayoutApplyOptions { CreateMissingLeds = true, RemoveExcessLeds = true });
+
+        Assert.AreEqual(expectedF1, device.Leds[LedId.Keyboard_F1].Location.X);
+        Assert.AreEqual(hasF2, device.Leds[LedId.Keyboard_F2] != null);
+        Assert.AreEqual(!hasF2, device.Leds[LedId.Keyboard_NonUsBackslash] != null);
     }
 
     #endregion

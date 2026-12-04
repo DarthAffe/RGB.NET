@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using System.Xml.Linq;
 using Avalonia.Controls;
 using RGB.NET.Core;
 
@@ -148,9 +149,9 @@ internal sealed class DevicePanel : UserControl
             _ledUnitWidth.Value = (decimal)_document.LedUnitWidth;
             _ledUnitHeight.Value = (decimal)_document.LedUnitHeight;
 
-            _customData.Text = _document.CustomData == null
+            _customData.Text = _document.CustomData is not XElement customData
                                    ? string.Empty
-                                   : $"Custom data ({string.Join(", ", _document.CustomData.Elements().Select(element => element.Name.LocalName))}) is kept as it is.";
+                                   : $"Custom data ({string.Join(", ", customData.Elements().Select(element => element.Name.LocalName))}) is kept as it is.";
         }
         finally
         {

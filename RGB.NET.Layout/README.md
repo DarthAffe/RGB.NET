@@ -64,7 +64,7 @@ Sizes and positions of the device and its LEDs are in mm.
 - LED positions are absolute or relative to the previous LED: `+n` places the LED after it, `-n` before it, `~n` aligns both ends and `=` keeps its position. The optional n is a gap in mm.
   Without `X` the LED is placed right after the previous one, without `Y` it stays in the same row.
 - The `Shape` of an LED is `Rectangle`, `Circle` or custom vector data.
-- Custom data of devices and LEDs can be stored in `CustomData`-elements and read with `layout.GetCustomData(...)`.
+- Custom data of devices and LEDs can be stored in `CustomData`-elements. It is available as an `XElement` in `layout.CustomData`.
 
 The format is described by the schema [DeviceLayout.xsd](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.xsd).
 

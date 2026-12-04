@@ -41,8 +41,7 @@ public class DeviceLayoutSaveTest
         Shape = Shape.Circle,
         Width = 100.25f,
         Height = 1f / 3f,
-        LedUnitWidth = 10,
-        LedUnitHeight = 12.5f,
+        Unit = new Size(10, 12.5f),
         CustomData = new XElement("CustomData", new XElement("Image", "device.png")),
         Leds =
         [
@@ -88,7 +87,7 @@ public class DeviceLayoutSaveTest
         DeviceLayout layout = CreateCodeLayout();
         DeviceLayout loaded = RoundTrip(layout);
 
-        LayoutAssert.AreEqual(layout, loaded, compareDescriptive: false);
+        LayoutAssert.AreEqual(layout, loaded);
         Assert.IsNull(loaded.Leds[3].ShapeData);
 
         // A loaded layout is saved the same way again
@@ -108,7 +107,7 @@ public class DeviceLayoutSaveTest
     {
         DeviceLayout layout = CreateRandomLayout(0, 1000);
 
-        LayoutAssert.AreEqual(layout, RoundTrip(layout), compareDescriptive: false);
+        LayoutAssert.AreEqual(layout, RoundTrip(layout));
     }
 
     [TestMethod]
@@ -128,40 +127,6 @@ public class DeviceLayoutSaveTest
     }
 
     [TestMethod]
-    public void ChangedPositionTest()
-    {
-        DeviceLayout original = DeviceLayoutSerializer.Load(LayoutPath("Keyboard.xml"));
-
-        // F1 moves but keeps its descriptive "+9.5", F2 ("+") is placed after F1 and keeps its position
-        LedLayout f1 = original.Leds[1];
-        LedLayout movedF1 = new() { Id = f1.Id, X = 40, Y = f1.Y, Width = f1.Width, Height = f1.Height, DescriptiveX = f1.DescriptiveX, DescriptiveY = f1.DescriptiveY };
-        DeviceLayout layout = new() { Leds = original.Leds.SetItem(1, movedF1), LedUnitWidth = original.LedUnitWidth, LedUnitHeight = original.LedUnitHeight };
-
-        DeviceLayout loaded = RoundTrip(layout);
-
-        Assert.AreEqual(40, loaded.Leds[1].X);
-        Assert.AreEqual("40", loaded.Leds[1].DescriptiveX);
-        Assert.AreEqual(52.5f, loaded.Leds[2].X);
-        Assert.AreEqual("52.5", loaded.Leds[2].DescriptiveX);
-        Assert.AreEqual("=", loaded.Leds[2].DescriptiveY);
-        Assert.AreEqual("+2", loaded.Leds[3].DescriptiveY);
-    }
-
-    [TestMethod]
-    public void ChangedUnitSizeTest()
-    {
-        DeviceLayout original = DeviceLayoutSerializer.Load(LayoutPath("Keyboard.xml"));
-        DeviceLayout layout = new() { Leds = original.Leds, LedUnitWidth = 10, LedUnitHeight = original.LedUnitHeight };
-
-        DeviceLayout loaded = RoundTrip(layout);
-
-        // "1.5" units no longer match the width, "28mm" still does
-        Assert.AreEqual(28.5f, loaded.Leds[3].Width);
-        Assert.AreEqual("28.5mm", loaded.Leds[3].DescriptiveWidth);
-        Assert.AreEqual("28mm", loaded.Leds[4].DescriptiveWidth);
-    }
-
-    [TestMethod]
     public void RenamedCustomDataTest()
     {
         DeviceLayout layout = new() { CustomData = new XElement("Data", new XAttribute("Version", 2), new XElement("Image", "device.png")) };
@@ -176,64 +141,21 @@ public class DeviceLayoutSaveTest
     #region Format
 
     [TestMethod]
-    public void OutputFormatTest()
-    {
-        DeviceLayout layout = Load("""
-                                   <Device>
-                                     <Name>Test</Name>
-                                     <Type>Keyboard Mouse</Type>
-                                     <Width>20</Width>
-                                     <Height>10.5</Height>
-                                     <LedUnitWidth>10</LedUnitWidth>
-                                     <CustomData><Image>test.png</Image></CustomData>
-                                     <Leds>
-                                       <Led Id="Led1" />
-                                       <Led Id="Led2"><Shape>Circle</Shape><X>+2</X><Width>5mm</Width></Led>
-                                       <Led Id="Led3"><Shape>M 0,0 L 1,1 Z</Shape><Y>+</Y><Height>1.0</Height></Led>
-                                     </Leds>
-                                   </Device>
-                                   """);
-
-        const string EXPECTED = """
-                                <?xml version="1.0" encoding="utf-8"?>
-                                <Device>
-                                  <Name>Test</Name>
-                                  <Type>Keyboard Mouse</Type>
-                                  <Width>20</Width>
-                                  <Height>10.5</Height>
-                                  <LedUnitWidth>10</LedUnitWidth>
-                                  <Leds>
-                                    <Led Id="Led1" />
-                                    <Led Id="Led2">
-                                      <Shape>Circle</Shape>
-                                      <X>+2</X>
-                                      <Width>5mm</Width>
-                                    </Led>
-                                    <Led Id="Led3">
-                                      <Shape>M 0,0 L 1,1 Z</Shape>
-                                      <Y>+</Y>
-                                    </Led>
-                                  </Leds>
-                                  <CustomData>
-                                    <Image>test.png</Image>
-                                  </CustomData>
-                                </Device>
-                                """;
-
-        Assert.AreEqual(EXPECTED, SaveToString(layout).ReplaceLineEndings("\n"));
-    }
-
-    [TestMethod]
-    public void NegativePositionFormatTest()
+    public void NegativePositionTest()
     {
         DeviceLayout layout = new() { Leds = [new LedLayout { Id = "Led1", X = 10, Width = 5, Height = 5 }, new LedLayout { Id = "Led2", X = -2.5f, Y = -1, Width = 5, Height = 5 }] };
 
         DeviceLayout loaded = RoundTrip(layout);
 
-        // A negative number would be read as relative, it is written as a gap to the previous LED
-        Assert.AreEqual("+-17.5", loaded.Leds[1].DescriptiveX);
-        Assert.AreEqual("+-6", loaded.Leds[1].DescriptiveY);
         Assert.AreEqual((-2.5f, -1f), (loaded.Leds[1].X, loaded.Leds[1].Y));
+    }
+
+    [TestMethod]
+    public void UnsupportedCustomDataTest()
+    {
+        DeviceLayout layout = new() { CustomData = 42 };
+
+        Assert.ThrowsExactly<NotSupportedException>(() => SaveToString(layout));
     }
 
     #endregion

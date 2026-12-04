@@ -3,12 +3,13 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Layout.Tests;
 
-internal sealed class TestDeviceInfo : IRGBDeviceInfo
+internal sealed class TestDeviceInfo : IKeyboardDeviceInfo
 {
     public RGBDeviceType DeviceType { get; init; } = RGBDeviceType.Keyboard;
     public string DeviceName { get; init; } = "Test Device";
     public string Manufacturer { get; init; } = "Test";
     public string Model { get; init; } = "Test";
+    public KeyboardLayoutType Layout { get; init; }
 }
 
 internal sealed class TestQueue(DeviceUpdateLoop loop) : UpdateQueue<int>(loop)

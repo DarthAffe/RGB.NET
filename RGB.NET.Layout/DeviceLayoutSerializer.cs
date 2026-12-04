@@ -110,12 +110,13 @@ public static class DeviceLayoutSerializer
     /// </summary>
     /// <remarks>
     /// An existing file is overwritten.
-    /// The descriptive values of the LEDs are kept as long as they still resolve to the position and size of the LED.
-    /// Loading the file again gives an equal layout. The only exception are negative positions without a matching descriptive value:
+    /// Loading it again gives the same positions and sizes. The only exception are negative positions:
     /// the format can only write them relative to the previous LED, which can round them by one float step.
+    /// Images, variants and other model names are not saved.
     /// </remarks>
     /// <param name="layout">The layout to save.</param>
     /// <param name="path">The path to the layout file.</param>
+    /// <exception cref="NotSupportedException">The custom data of the layout or of a LED is not an <see cref="System.Xml.Linq.XElement"/>.</exception>
     public static void Save(DeviceLayout layout, string path)
     {
         ArgumentNullException.ThrowIfNull(layout);
@@ -130,12 +131,13 @@ public static class DeviceLayoutSerializer
     /// </summary>
     /// <remarks>
     /// The stream is left open.
-    /// The descriptive values of the LEDs are kept as long as they still resolve to the position and size of the LED.
-    /// Loading the stream again gives an equal layout. The only exception are negative positions without a matching descriptive value:
+    /// Loading it again gives the same positions and sizes. The only exception are negative positions:
     /// the format can only write them relative to the previous LED, which can round them by one float step.
+    /// Images, variants and other model names are not saved.
     /// </remarks>
     /// <param name="layout">The layout to save.</param>
     /// <param name="stream">The stream to save to.</param>
+    /// <exception cref="NotSupportedException">The custom data of the layout or of a LED is not an <see cref="System.Xml.Linq.XElement"/>.</exception>
     public static void Save(DeviceLayout layout, Stream stream)
     {
         ArgumentNullException.ThrowIfNull(layout);
