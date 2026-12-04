@@ -23,7 +23,7 @@ public class RazerDeviceDefinitionsTest
     #region Tests
 
     [TestMethod]
-    public void ContainsAllKnownDevices() => Assert.HasCount(236, RazerDeviceDefinitions.Default);
+    public void ContainsAllKnownDevices() => Assert.HasCount(237, RazerDeviceDefinitions.Default);
 
     [TestMethod]
     public void AdditionalDefinitionsAreLoaded()
@@ -39,7 +39,7 @@ public class RazerDeviceDefinitionsTest
 
         HidDeviceDefinitions<RazerDeviceData> definitions = RazerDeviceDefinitions.Default.With(additional);
 
-        Assert.HasCount(237, definitions);
+        Assert.HasCount(238, definitions);
         Assert.IsTrue(definitions.TryGet(RazerDeviceDefinitions.VENDOR_ID, 0xFFF0, out HidDeviceDefinition<RazerDeviceData> blade));
         Assert.AreEqual("New Blade", blade.Model);
         Assert.AreSame(LedMappings.Blade, blade.ProviderData.LedMapping);
@@ -75,7 +75,7 @@ public class RazerDeviceDefinitionsTest
     {
         HidDefinitionError error = Assert.ThrowsExactly<HidDefinitionException>(() => Load("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "ledMapping": "Mice", "endpoint": "Mouse" } ] }""")).Error;
 
-        Assert.AreEqual("'Mice' is not a known value of 'ledMapping'. Known values are: Blade, ChromaLink, Headset, Keyboard, Keypad, Mouse, Mousepad.", error.Message);
+        Assert.AreEqual("'Mice' is not a known value of 'ledMapping'. Known values are: BlackWidowV4LowProfileHyperSpeed, Blade, ChromaLink, Headset, Keyboard, Keypad, Mouse, Mousepad.", error.Message);
     }
 
     [TestMethod]

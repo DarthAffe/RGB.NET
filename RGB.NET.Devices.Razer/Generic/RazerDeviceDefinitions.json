@@ -97,7 +97,8 @@
     { "productId": "0x0A24", "type": "Keyboard", "model": "BlackWidow V3 TKL", "ledMapping": "Keyboard", "endpoint": "Keyboard" },
     { "productId": "0x02BA", "type": "Keyboard", "model": "BlackWidow V4 Mini HyperSpeed", "ledMapping": "Keyboard", "endpoint": "Keyboard" },
     { "productId": "0x02B4", "type": "Keyboard", "model": "BlackWidow V4 Pro 75%", "ledMapping": "Keyboard", "endpoint": "Keyboard" },
-    { "productId": "0x02CC", "type": "Keyboard", "model": "BlackWidow V4 Low-profile HyperSpeed", "ledMapping": "Keyboard", "endpoint": "Keyboard" },
+    { "productId": "0x02CC", "type": "Keyboard", "model": "BlackWidow V4 Low-profile HyperSpeed", "ledMapping": "BlackWidowV4LowProfileHyperSpeed", "endpoint": "Keyboard" }, // Wired
+    { "productId": "0x02C9", "type": "Keyboard", "model": "BlackWidow V4 Low-profile HyperSpeed", "ledMapping": "BlackWidowV4LowProfileHyperSpeed", "endpoint": "Keyboard" }, // Wireless
     { "productId": "0x02D5", "type": "Keyboard", "model": "BlackWidow V4 TKL HyperSpeed", "ledMapping": "Keyboard", "endpoint": "Keyboard" },
     { "productId": "0x02D7", "type": "Keyboard", "model": "BlackWidow V4 TKL (Wired)", "ledMapping": "Keyboard", "endpoint": "Keyboard" },
     { "productId": "0x02B3", "type": "Keyboard", "model": "BlackWidow V4 Pro 75% (Wired)", "ledMapping": "Keyboard", "endpoint": "Keyboard" },
