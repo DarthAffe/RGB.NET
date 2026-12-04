@@ -7,16 +7,19 @@ Layouts describe the size of a device and the position, size and shape of its LE
 ## Usage
 Layouts are applied to the devices of a provider before they're attached to the surface:
 ```csharp
-// Looks for <root>/<Manufacturer>/<DeviceType>/<Model>.xml
+// Looks for <root>/<Manufacturer>/<DeviceType>/<Model>.json, then .xml
 FileSystemLayoutResolver resolver = new("Layouts");
 
 await surface.AddProviderAsync(provider, options => options.UseLayouts(resolver));
 ```
 
+If there is no file for the model, a JSON layout in the same directory that lists the model in `models` is used, so one file can serve several models.
+Layouts in the deprecated XML format are logged once (event 4001) and can be converted with `rgbnet-layout convert`.
+
 Resolvers can be combined, the first one finding a layout wins. With a `DeviceIdLayoutResolver` a single device can use a layout of its own:
 ```csharp
 DeviceIdLayoutResolver perDevice = new();
-perDevice.Set(device.Id, DeviceLayoutSerializer.Load("my-keyboard.xml"));
+perDevice.Set(device.Id, DeviceLayoutSerializer.Load("my-keyboard.json"));
 
 options.UseLayouts(new CompositeLayoutResolver(perDevice, new FileSystemLayoutResolver("Layouts")));
 ```

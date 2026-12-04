@@ -44,8 +44,13 @@ public static class DeviceLayoutSerializer
     {
         ArgumentNullException.ThrowIfNull(path);
 
+        return Load(path, out _);
+    }
+
+    internal static DeviceLayout Load(string path, out bool isXml)
+    {
         using FileStream stream = File.OpenRead(path);
-        return Load(stream, path);
+        return Load(stream, path, out isXml);
     }
 
     /// <summary>
@@ -62,11 +67,17 @@ public static class DeviceLayoutSerializer
     {
         ArgumentNullException.ThrowIfNull(stream);
 
+        return Load(stream, sourceName, out _);
+    }
+
+    private static DeviceLayout Load(Stream stream, string? sourceName, out bool isXml)
+    {
         using MemoryStream content = new();
         stream.CopyTo(content);
         ReadOnlyMemory<byte> data = content.GetBuffer().AsMemory(0, (int)content.Length);
 
-        if (!IsXml(data.Span)) return DeviceLayoutJsonReader.Read(data, sourceName);
+        isXml = IsXml(data.Span);
+        if (!isXml) return DeviceLayoutJsonReader.Read(data, sourceName);
 
         try
         {
@@ -94,10 +105,16 @@ public static class DeviceLayoutSerializer
     {
         ArgumentNullException.ThrowIfNull(path);
 
+        return TryLoad(path, out layout, out error, out _);
+    }
+
+    internal static bool TryLoad(string path, [NotNullWhen(true)] out DeviceLayout? layout, [NotNullWhen(false)] out LayoutError? error, out bool isXml)
+    {
         layout = null;
+        isXml = false;
         try
         {
-            layout = Load(path);
+            layout = Load(path, out isXml);
             error = null;
             return true;
         }

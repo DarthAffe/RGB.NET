@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
@@ -42,6 +43,20 @@ public class LayoutResolverTest
         return path;
     }
 
+    private string WriteJsonLayout(string relativePath, string name, string model = null, string[] models = null, DateTime? lastWriteTime = null)
+    {
+        string path = Path.Combine(_root, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+
+        string modelProperty = model != null ? $", \"model\": \"{model}\"" : "";
+        string modelsProperty = models != null ? $", \"models\": [ {string.Join(", ", models.Select(x => $"\"{x}\""))} ]" : "";
+        File.WriteAllText(path, $"{{ \"format\": 2, \"name\": \"{name}\"{modelProperty}{modelsProperty} }}");
+        if (lastWriteTime != null)
+            File.SetLastWriteTimeUtc(path, lastWriteTime.Value);
+
+        return path;
+    }
+
     private static TestDevice CreateDevice(string manufacturer = "Test", RGBDeviceType type = RGBDeviceType.Keyboard, string model = "Test", string hardwareKey = "test")
         => TestDevice.Create(new TestDeviceInfo { Manufacturer = manufacturer, DeviceType = type, Model = model }, hardwareKey);
 
@@ -52,7 +67,7 @@ public class LayoutResolverTest
     [TestMethod]
     public void DefaultPatternTest()
     {
-        WriteLayout(Path.Combine("RGB.NET", "Keyboard", "Model 1.xml"), "Found");
+        WriteJsonLayout(Path.Combine("RGB.NET", "Keyboard", "Model 1.json"), "Found");
         FileSystemLayoutResolver resolver = new(_root);
 
         Assert.AreEqual(FileSystemLayoutResolver.DEFAULT_PATTERN, resolver.Pattern);
@@ -67,6 +82,128 @@ public class LayoutResolverTest
         FileSystemLayoutResolver resolver = new(_root, "Layouts/{Model}-{Manufacturer}.xml");
 
         Assert.AreEqual("Found", resolver.Resolve(CreateDevice("RGB.NET", model: "Model 1"))?.Name);
+    }
+
+    [TestMethod]
+    public void JsonBeforeXmlTest()
+    {
+        WriteLayout(Path.Combine("Test", "Keyboard", "Test.xml"), "Xml");
+        FileSystemLayoutResolver resolver = new(_root);
+
+        Assert.AreEqual("Xml", resolver.Resolve(CreateDevice())?.Name);
+
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "Test.json"), "Json");
+        Assert.AreEqual("Json", resolver.Resolve(CreateDevice())?.Name);
+
+        // An extension in the pattern is used as it is
+        Assert.AreEqual("Xml", new FileSystemLayoutResolver(_root, "{Manufacturer}/{DeviceType}/{Model}.xml").Resolve(CreateDevice())?.Name);
+    }
+
+    [TestMethod]
+    public void ExtensionIsAddedToTheModelTest()
+    {
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "Model 1.5.json"), "Found");
+        WriteJsonLayout("Test.Model 2.json", "Placeholder");
+
+        Assert.AreEqual("Found", new FileSystemLayoutResolver(_root).Resolve(CreateDevice(model: "Model 1.5"))?.Name);
+
+        // A placeholder after the dot is no extension
+        Assert.AreEqual("Placeholder", new FileSystemLayoutResolver(_root, "{Manufacturer}.{Model}").Resolve(CreateDevice(model: "Model 2"))?.Name);
+    }
+
+    [TestMethod]
+    public void InvalidJsonDoesNotFallBackTest()
+    {
+        string path = Path.Combine(_root, "Test", "Keyboard", "Test.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path));
+        File.WriteAllText(path, "{ \"format\": 2, \"nmae\": \"Test\" }");
+        WriteLayout(Path.Combine("Test", "Keyboard", "Test.xml"), "Xml");
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "Other.json"), "Alias", "Test");
+
+        TestLogger logger = new();
+        Assert.IsNull(new FileSystemLayoutResolver(_root, loggerFactory: logger).Resolve(CreateDevice()));
+        Assert.AreEqual(1, logger.Count(4000));
+    }
+
+    [TestMethod]
+    public void ModelAliasTest()
+    {
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "Model 1.json"), "Found", "Model 1", ["Model 1 SE", "Model 1 Pro"]);
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "Other.json"), "Other", "Model 2");
+        WriteJsonLayout(Path.Combine("Test", "Mouse", "Mouse.json"), "Mouse", models: ["Model 3"]);
+        FileSystemLayoutResolver resolver = new(_root);
+
+        Assert.AreEqual("Found", resolver.Resolve(CreateDevice(model: "Model 1 Pro"))?.Name);
+        Assert.AreEqual("Found", resolver.Resolve(CreateDevice(model: "model 1 se"))?.Name);
+
+        // The model of the layout counts as well
+        Assert.AreEqual("Other", resolver.Resolve(CreateDevice(model: "Model 2"))?.Name);
+
+        // Only the directory of the device is searched
+        Assert.IsNull(resolver.Resolve(CreateDevice(model: "Model 3")));
+        Assert.AreEqual("Mouse", resolver.Resolve(CreateDevice(type: RGBDeviceType.Mouse, model: "Model 3"))?.Name);
+
+        // Without the model in the pattern there is nothing to search for
+        Assert.IsNull(new FileSystemLayoutResolver(_root, "{Manufacturer}/{DeviceType}/Missing").Resolve(CreateDevice(model: "Model 2")));
+    }
+
+    [TestMethod]
+    public void ModelAliasOrderTest()
+    {
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "B.json"), "B", models: ["Model 1"]);
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "A.json"), "A", models: ["Model 1"]);
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "Model 1.json"), "Direct");
+        FileSystemLayoutResolver resolver = new(_root);
+
+        // The file of the model wins, then the first by name
+        Assert.AreEqual("Direct", resolver.Resolve(CreateDevice(model: "Model 1"))?.Name);
+
+        File.Delete(Path.Combine(_root, "Test", "Keyboard", "Model 1.json"));
+        Assert.AreEqual("A", resolver.Resolve(CreateDevice(model: "Model 1"))?.Name);
+    }
+
+    [TestMethod]
+    public void ModelAliasCacheTest()
+    {
+        string path = WriteJsonLayout(Path.Combine("Test", "Keyboard", "Other.json"), "First", models: ["Model 1"], lastWriteTime: new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        FileSystemLayoutResolver resolver = new(_root);
+
+        DeviceLayout first = resolver.Resolve(CreateDevice(model: "Model 1"));
+        Assert.AreEqual("First", first?.Name);
+        Assert.AreSame(first, resolver.Resolve(CreateDevice(model: "Model 1")));
+
+        // A changed file is loaded again, even if the directory did not change
+        WriteJsonLayout(path, "Second", models: ["Model 2"], lastWriteTime: new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        Assert.IsNull(resolver.Resolve(CreateDevice(model: "Model 1")));
+        Assert.AreEqual("Second", resolver.Resolve(CreateDevice(model: "Model 2"))?.Name);
+
+        // So is a new one
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "New.json"), "New", models: ["Model 1"]);
+        Assert.AreEqual("New", resolver.Resolve(CreateDevice(model: "Model 1"))?.Name);
+    }
+
+    [TestMethod]
+    public void LegacyNoticeTest()
+    {
+        string path = WriteLayout(Path.Combine("Test", "Keyboard", "Test.xml"), "First", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        WriteJsonLayout(Path.Combine("Test", "Mouse", "Test.json"), "Json");
+
+        TestLogger logger = new();
+        FileSystemLayoutResolver resolver = new(_root, loggerFactory: logger);
+
+        Assert.AreEqual("First", resolver.Resolve(CreateDevice())?.Name);
+        Assert.AreEqual("Json", resolver.Resolve(CreateDevice(type: RGBDeviceType.Mouse))?.Name);
+
+        Assert.AreEqual(1, logger.Count(4001));
+        Assert.IsTrue(logger.Entries.TryPeek(out (int EventId, LogLevel Level, string Message) entry));
+        Assert.AreEqual(LogLevel.Information, entry.Level);
+        Assert.Contains(path, entry.Message);
+        Assert.Contains("rgbnet-layout convert", entry.Message);
+
+        // Once per file, not per change
+        WriteLayout(path, "Second", new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
+        Assert.AreEqual("Second", resolver.Resolve(CreateDevice())?.Name);
+        Assert.AreEqual(1, logger.Count(4001));
     }
 
     [TestMethod]

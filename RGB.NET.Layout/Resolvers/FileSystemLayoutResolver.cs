@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -16,19 +17,32 @@ namespace RGB.NET.Layout;
 /// Represents a resolver loading layouts from files named after the device.
 /// </summary>
 /// <remarks>
+/// If the file name of the pattern has no extension, "{Model}.json" is used and "{Model}.xml" if there is no JSON file.
+/// Without a file for the model, the JSON layouts in the same directory are searched for one that lists the model in
+/// <see cref="DeviceLayout.Model"/> or <see cref="DeviceLayout.Models"/>, the first by file name wins.
+/// <para>
 /// Loaded files are cached until they change. Files that cannot be loaded are logged once per change and resolve to <c>null</c>.
+/// Layouts in the deprecated XML format are logged once per file.
+/// </para>
 /// </remarks>
 public sealed class FileSystemLayoutResolver : ILayoutResolver
 {
     #region Constants
 
     /// <summary>
-    /// The default pattern "{Manufacturer}/{DeviceType}/{Model}.xml".
+    /// The default pattern "{Manufacturer}/{DeviceType}/{Model}", which finds "{Model}.json" and "{Model}.xml".
     /// </summary>
-    public const string DEFAULT_PATTERN = "{Manufacturer}/{DeviceType}/{Model}.xml";
+    public const string DEFAULT_PATTERN = "{Manufacturer}/{DeviceType}/{Model}";
+
+    private const string MODEL = "{Model}";
 
     // The characters Windows does not allow in file names, used on every OS so a device maps to the same file everywhere
     private const string INVALID_FILE_NAME_CHARS = "\"<>|:*?\\/";
+
+    // JSON first, XML layouts are deprecated
+    private static readonly string[] EXTENSIONS = [".json", ".xml"];
+
+    private static readonly EnumerationOptions JSON_FILES = new() { MatchType = MatchType.Simple, MatchCasing = MatchCasing.CaseInsensitive, IgnoreInaccessible = true };
 
     #endregion
 
@@ -36,7 +50,9 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
 
     private readonly Lock _lock = new();
     private readonly Dictionary<string, CacheEntry> _cache = [];
+    private readonly HashSet<string> _legacyFiles = [];
     private readonly ILogger _logger;
+    private readonly bool _hasExtension;
 
     /// <summary>
     /// Gets the full path of the directory the pattern is relative to.
@@ -60,6 +76,7 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
     /// The pattern of the file paths relative to <paramref name="root"/>.
     /// "{Manufacturer}", "{DeviceType}" and "{Model}" are replaced with the values of the <see cref="IRGBDevice.DeviceInfo"/>,
     /// characters that are not allowed in file names are replaced with '-'.
+    /// Without an extension ".json" and then ".xml" is tried.
     /// </param>
     /// <param name="loggerFactory">The logger factory used to report files that cannot be loaded.</param>
     public FileSystemLayoutResolver(string root, string pattern = DEFAULT_PATTERN, ILoggerFactory? loggerFactory = null)
@@ -69,6 +86,10 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
 
         this.Root = Path.GetFullPath(root);
         this.Pattern = pattern;
+
+        // "{Manufacturer}.{Model}" has no extension either
+        string extension = Path.GetExtension(pattern);
+        this._hasExtension = (extension.Length > 0) && !extension.Contains('{');
         this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<FileSystemLayoutResolver>();
     }
 
@@ -87,21 +108,49 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
         string? path = GetPath(device.DeviceInfo);
         if (path == null) return null;
 
-        FileInfo file = new(path);
-        if (!file.Exists) return null;
-
-        DateTime lastWriteTime = file.LastWriteTimeUtc;
         lock (_lock)
         {
-            if (_cache.TryGetValue(path, out CacheEntry? entry) && (entry.LastWriteTime == lastWriteTime))
-                return entry.Layout;
+            // The first existing file is used, even if it cannot be loaded
+            foreach (string candidate in _hasExtension ? [path] : EXTENSIONS.Select(x => path + x))
+            {
+                FileInfo file = new(candidate);
+                if (file.Exists) return Load(file);
+            }
 
-            if (!DeviceLayoutSerializer.TryLoad(path, out DeviceLayout? layout, out LayoutError? error))
-                _logger.LayoutLoadFailed(path, error);
-
-            _cache[path] = new CacheEntry(lastWriteTime, layout);
-            return layout;
+            return Pattern.Contains(MODEL, StringComparison.Ordinal) ? FindByModel(Path.GetDirectoryName(path), device.DeviceInfo.Model) : null;
         }
+    }
+
+    private DeviceLayout? FindByModel(string? directory, string model)
+    {
+        if ((directory == null) || !Directory.Exists(directory)) return null;
+
+        // Only JSON layouts can list other models, the files are cached like the others so only changed ones are loaded again
+        foreach (FileInfo file in new DirectoryInfo(directory).EnumerateFiles("*.json", JSON_FILES).OrderBy(x => x.Name, StringComparer.Ordinal))
+        {
+            DeviceLayout? layout = Load(file);
+            if ((layout != null)
+             && (string.Equals(layout.Model, model, StringComparison.OrdinalIgnoreCase) || layout.Models.Contains(model, StringComparer.OrdinalIgnoreCase)))
+                return layout;
+        }
+
+        return null;
+    }
+
+    private DeviceLayout? Load(FileInfo file)
+    {
+        string path = file.FullName;
+        DateTime lastWriteTime = file.LastWriteTimeUtc;
+        if (_cache.TryGetValue(path, out CacheEntry? entry) && (entry.LastWriteTime == lastWriteTime))
+            return entry.Layout;
+
+        if (!DeviceLayoutSerializer.TryLoad(path, out DeviceLayout? layout, out LayoutError? error, out bool isXml))
+            _logger.LayoutLoadFailed(path, error);
+        else if (isXml && _legacyFiles.Add(path))
+            _logger.LegacyLayoutLoaded(path);
+
+        _cache[path] = new CacheEntry(lastWriteTime, layout);
+        return layout;
     }
 
     private string? GetPath(IRGBDeviceInfo deviceInfo)
