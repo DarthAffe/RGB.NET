@@ -37,6 +37,7 @@
     <ProjectReference Include="..\..\RGB.NET.Devices.Corsair_Legacy\RGB.NET.Devices.Corsair_Legacy.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.DMX\RGB.NET.Devices.DMX.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.DynamicLighting\RGB.NET.Devices.DynamicLighting.csproj" />
+    <ProjectReference Include="..\..\RGB.NET.Devices.LIFX\RGB.NET.Devices.LIFX.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Logitech\RGB.NET.Devices.Logitech.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Msi\RGB.NET.Devices.Msi.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Novation\RGB.NET.Devices.Novation.csproj" />
