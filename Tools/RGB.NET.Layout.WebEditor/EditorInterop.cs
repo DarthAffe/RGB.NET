@@ -55,7 +55,8 @@ public sealed class EditorInterop(IJSRuntime js) : IObjectUrls, IAsyncDisposable
         => await (await Module).InvokeAsync<IJSObjectReference>("attachPaste", target);
 
     /// <summary>
-    /// Reports zooming, panning, the pointer and the size of a view to <c>Zoom</c>, <c>Pan</c>, <c>Point</c>, <c>Leave</c> and <c>Resize</c> of the target.
+    /// Reports zooming, panning, the pointer and the size of a view to <c>Zoom</c>, <c>Pan</c>, <c>Point</c>, <c>Leave</c> and <c>Resize</c> of the target,
+    /// clicks and drags to <c>Click</c>, <c>DragStart</c>, <c>DragMove</c>, <c>DragEnd</c> and <c>DragCancel</c> and the keys that edit to <c>Key</c>.
     /// </summary>
     /// <typeparam name="T">The type of the target.</typeparam>
     /// <param name="element">The element of the view.</param>

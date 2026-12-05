@@ -1,0 +1,18 @@
+﻿<label class="field-label" for="@_id" title="@Title">@Label</label>
+<div class="field-value">
+    <input @key="_version" id="@_id" type="text" value="@Value" placeholder="@Placeholder" title="@Title" disabled="@Disabled" spellcheck="false" autocomplete="off"
+           list="@(Suggest == null ? null : $"{_id}-list")" @oninput="OnInput" @onchange="CommitAsync" />
+    @if (Suggest != null)
+    {
+        <datalist id="@($"{_id}-list")">
+            @foreach (string suggestion in _suggestions)
+            {
+                <option value="@suggestion"></option>
+            }
+        </datalist>
+    }
+    @if (_error != null)
+    {
+        <div class="field-error">@_error</div>
+    }
+</div>

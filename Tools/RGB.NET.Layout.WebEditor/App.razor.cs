@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
+using RGB.NET.Core;
 using RGB.NET.Layout.Authoring;
 using RGB.NET.Layout.WebEditor.Editing;
 using RGB.NET.Layout.WebEditor.Views;
@@ -36,6 +37,7 @@ public partial class App : IAsyncDisposable
     private ImmutableArray<string> _messages = [];
     private bool _dragging;
     private Dialog _dialog;
+    private SnapMode _snap;
 
     private DotNetObjectReference<App>? _self;
     private IJSObjectReference? _paste;
@@ -121,10 +123,28 @@ public partial class App : IAsyncDisposable
         _session.New(request.Preset, request.Vendor, request.Model);
     }
 
-    private void SelectLed(string? id)
+    // Called after the layout or the selection changed, a change that could not be made says why
+    private void Edited(string? error)
     {
-        if (Active != null)
-            Active.SelectedLed = id;
+        if (error != null)
+            _messages = [$"error: {error}"];
+    }
+
+    private void Added(string? error)
+    {
+        _dialog = Dialog.None;
+        Edited(error);
+    }
+
+    // The middle of the view on the grid
+    private (string X, string Y) AddPosition(LayoutDocument document)
+    {
+        Size unit = document.View?.Unit ?? new Size(1, 1);
+        Viewport viewport = document.Viewport;
+        (double x, double y) = viewport.IsPlaced ? viewport.ToLayout(viewport.Width / 2, viewport.Height / 2) : (0, 0);
+        SnapMode mode = _snap == SnapMode.Off ? SnapMode.Millimeter : _snap;
+
+        return (LengthText.Format(Snapping.Snap(x, unit.Width, mode), unit.Width), LengthText.Format(Snapping.Snap(y, unit.Height, mode), unit.Height));
     }
 
     private void SelectProblem(LayoutProblem problem) => Active?.Select(problem);
@@ -154,6 +174,7 @@ public partial class App : IAsyncDisposable
     {
         None,
         New,
-        Paste
+        Paste,
+        Add
     }
 }

@@ -1,14 +1,25 @@
-﻿using Microsoft.AspNetCore.Components;
+﻿using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Components;
 using RGB.NET.Core;
 using RGB.NET.Layout.WebEditor.Editing;
 
 namespace RGB.NET.Layout.WebEditor.Views;
 
 /// <summary>
-/// Shows the selected LED.
+/// Shows and changes the selected LEDs.
 /// </summary>
 public partial class LedPanel
 {
+    #region Constants
+
+    private static readonly LedLength[] LENGTHS = [LedLength.X, LedLength.Y, LedLength.Width, LedLength.Height];
+
+    #endregion
+
     #region Properties & Fields
 
     /// <summary>
@@ -23,6 +34,12 @@ public partial class LedPanel
     [Parameter, EditorRequired]
     public ImageLibrary Images { get; set; } = null!;
 
+    /// <summary>
+    /// Gets or sets what is called after the layout changed, with the reason a change could not be made or <c>null</c>.
+    /// </summary>
+    [Parameter]
+    public EventCallback<string?> OnChanged { get; set; }
+
     // A LED is only shown if there is a view
     private Size Unit => Document.View?.Unit ?? default;
 
@@ -30,7 +47,32 @@ public partial class LedPanel
 
     #region Methods
 
-    private string? ImageState(string path) => Images.Resolve(path) == null ? " (not opened)" : null;
+    private static string? Common(ImmutableArray<LedLayout> leds, Func<LedLayout, string?> value) => PropertyEdits.GetCommon(leds.Select(value));
+
+    private static string LengthLabel(LedLength length)
+        => length switch
+        {
+            LedLength.X => "x",
+            LedLength.Y => "y",
+            LedLength.Width => "w",
+            _ => "h"
+        };
+
+    // Only once images are opened, before every image is missing
+    private IEnumerable<string> MissingImages(LedLayout led)
+        => Images.Count == 0 ? [] : led.Images.Values.Prepend(led.Image).OfType<string>().Where(x => Images.Resolve(x) == null).Distinct(StringComparer.OrdinalIgnoreCase);
+
+    private async Task SetShapeAsync(ChangeEventArgs e)
+    {
+        if (Enum.TryParse(e.Value as string, out Shape shape))
+            await OnChanged.InvokeAsync(PropertyEdits.SetShape(Document, shape));
+    }
+
+    private async Task ReplaceAsync() => await OnChanged.InvokeAsync(Document.ReplaceInVariant());
+
+    private async Task RestoreAsync() => await OnChanged.InvokeAsync(Document.RestoreFromBase());
+
+    private async Task DeleteAsync() => await OnChanged.InvokeAsync(Document.Delete());
 
     #endregion
 }

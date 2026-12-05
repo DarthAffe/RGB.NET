@@ -1,7 +1,8 @@
 ﻿using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
-using Microsoft.AspNetCore.Components.Web;
 using RGB.NET.Core;
 using RGB.NET.Layout.WebEditor.Editing;
 
@@ -12,6 +13,7 @@ namespace RGB.NET.Layout.WebEditor.Views;
 /// </summary>
 /// <remarks>
 /// Written in C#, Razor takes &lt;text&gt; as its own tag. Zooming and panning only change the SVG around it, so it is only drawn again if the scene or the selection changes.
+/// The LEDs carry their id in <c>data-id</c>, the browser finds the clicked one by it.
 /// </remarks>
 public sealed class LayoutLayer : ComponentBase
 {
@@ -31,32 +33,28 @@ public sealed class LayoutLayer : ComponentBase
     public LayoutScene Scene { get; set; } = null!;
 
     /// <summary>
-    /// Gets or sets the id of the selected LED.
+    /// Gets or sets the ids of the selected LEDs.
     /// </summary>
     [Parameter]
-    public string? Selected { get; set; }
-
-    /// <summary>
-    /// Gets or sets what is called with the id of a clicked LED.
-    /// </summary>
-    [Parameter]
-    public EventCallback<string?> OnSelect { get; set; }
+    public ImmutableArray<string> Selected { get; set; } = [];
 
     private LayoutScene? _drawnScene;
-    private string? _drawnSelected;
+    private ImmutableArray<string> _drawnSelected;
+    private HashSet<string> _selected = [];
 
     #endregion
 
     #region Methods
 
     /// <inheritdoc />
-    protected override bool ShouldRender() => !ReferenceEquals(Scene, _drawnScene) || !string.Equals(Selected, _drawnSelected, StringComparison.OrdinalIgnoreCase);
+    protected override bool ShouldRender() => !ReferenceEquals(Scene, _drawnScene) || (Selected != _drawnSelected);
 
     /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
         _drawnScene = Scene;
         _drawnSelected = Selected;
+        _selected = new HashSet<string>(Selected.IsDefault ? [] : Selected, StringComparer.OrdinalIgnoreCase);
 
         builder.OpenElement(0, "g");
         builder.AddAttribute(1, "class", "scene");
@@ -103,12 +101,11 @@ public sealed class LayoutLayer : ComponentBase
 
     private void AddLed(RenderTreeBuilder builder, SceneLed led)
     {
-        bool isSelected = string.Equals(led.Id, Selected, StringComparison.OrdinalIgnoreCase);
+        bool isSelected = _selected.Contains(led.Id);
 
         builder.OpenElement(0, "g");
         builder.AddAttribute(1, "class", $"led{(led.IsMarked ? " marked" : null)}{(isSelected ? " selected" : null)}");
-        builder.AddAttribute(2, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, () => OnSelect.InvokeAsync(led.Id)));
-        builder.AddEventStopPropagationAttribute(3, "onclick", true);
+        builder.AddAttribute(2, "data-id", led.Id);
 
         builder.OpenElement(4, "title");
         builder.AddContent(5, led.Id);
@@ -147,7 +144,7 @@ public sealed class LayoutLayer : ComponentBase
         builder.CloseElement();
     }
 
-    private static void AddShape(RenderTreeBuilder builder, string cssClass, Shape shape, string? path, string? pathTransform, float x, float y, float width, float height)
+    internal static void AddShape(RenderTreeBuilder builder, string cssClass, Shape shape, string? path, string? pathTransform, float x, float y, float width, float height)
     {
         switch (shape)
         {

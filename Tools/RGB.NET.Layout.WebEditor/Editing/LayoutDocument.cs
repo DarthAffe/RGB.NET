@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.IO;
 using System.Linq;
 using System.Text;
 using RGB.NET.Core;
@@ -39,10 +40,24 @@ public enum LayoutOrigin
 /// </summary>
 public sealed class LayoutDocument
 {
+    #region Constants
+
+    // Enough to go back a long way, the texts are small
+    private const int MAX_UNDO = 200;
+
+    private const string CANNOT_EDIT = "The layout has errors, it cannot be changed before they are fixed.";
+
+    #endregion
+
     #region Properties & Fields
 
     private readonly ImageLibrary _images;
     private readonly string? _fileName;
+    private readonly string _openedText;
+    private readonly List<string> _undo = [];
+    private readonly List<string> _redo = [];
+    private string? _lastMerge;
+    private bool? _isOpenedTextWritten;
 
     private KeyboardLayoutType _variant;
     private string? _imageSet;
@@ -65,9 +80,34 @@ public sealed class LayoutDocument
     public string? Note { get; }
 
     /// <summary>
-    /// Gets the layout in the JSON format, as it is downloaded.
+    /// Gets the layout in the JSON format, as it is downloaded. Changes write it anew.
     /// </summary>
-    public string Text { get; }
+    public string Text { get; private set; }
+
+    /// <summary>
+    /// Gets a value indicating whether the layout was changed since it was opened.
+    /// </summary>
+    public bool IsModified => !string.Equals(Text, _openedText, StringComparison.Ordinal);
+
+    /// <summary>
+    /// Gets a value indicating whether changes lost something of the opened text, like comments, the formatting or rings.
+    /// </summary>
+    public bool IsRewritten => IsModified && (_isOpenedTextWritten == false);
+
+    /// <summary>
+    /// Gets a value indicating whether the layout can be changed, it cannot if it has errors.
+    /// </summary>
+    public bool CanEdit => Layout != null;
+
+    /// <summary>
+    /// Gets a value indicating whether there is a change to undo.
+    /// </summary>
+    public bool CanUndo => _undo.Count > 0;
+
+    /// <summary>
+    /// Gets a value indicating whether there is an undone change to redo.
+    /// </summary>
+    public bool CanRedo => _redo.Count > 0;
 
     /// <summary>
     /// Gets the layout loaded from the <see cref="Text"/>, <c>null</c> if it has errors.
@@ -143,14 +183,23 @@ public sealed class LayoutDocument
     public IEnumerable<string> MissingImages => Images.Where(x => _images.Resolve(x) == null);
 
     /// <summary>
-    /// Gets or sets the id of the selected LED.
+    /// Gets the ids of the selected LEDs, also of the ones the shown variant does not have.
     /// </summary>
-    public string? SelectedLed { get; set; }
+    public ImmutableArray<string> SelectedLeds { get; private set; } = [];
 
     /// <summary>
-    /// Gets the selected LED in the shown variant, <c>null</c> if no LED is selected or the variant does not have it.
+    /// Gets the selected LEDs the shown variant has, in the order of the variant.
     /// </summary>
-    public LedLayout? Selection => SelectedLed == null ? null : View?.Leds.FirstOrDefault(x => string.Equals(x.Id, SelectedLed, StringComparison.OrdinalIgnoreCase));
+    public ImmutableArray<LedLayout> Selection
+    {
+        get
+        {
+            if ((View is not { } view) || SelectedLeds.IsEmpty) return [];
+
+            HashSet<string> selected = new(SelectedLeds, StringComparer.OrdinalIgnoreCase);
+            return [.. view.Leds.Where(x => selected.Contains(x.Id))];
+        }
+    }
 
     /// <summary>
     /// Gets the layout with the shown variant applied, <c>null</c> if the layout has errors.
@@ -178,6 +227,7 @@ public sealed class LayoutDocument
         Name = name;
         Origin = origin;
         Text = text;
+        _openedText = text;
         Note = note;
         ImportProblems = importProblems;
         _fileName = fileName;
@@ -209,7 +259,250 @@ public sealed class LayoutDocument
             Variant = KeyboardLayoutType.Unknown;
 
         if (problem.Led != null)
-            SelectedLed = problem.Led;
+            Select([problem.Led]);
+    }
+
+    /// <summary>
+    /// Selects LEDs, only them.
+    /// </summary>
+    /// <param name="ids">The ids of the LEDs.</param>
+    public void Select(IEnumerable<string> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        SelectedLeds = [.. ids.Distinct(StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>
+    /// Adds LEDs to the selection.
+    /// </summary>
+    /// <param name="ids">The ids of the LEDs.</param>
+    public void AddToSelection(IEnumerable<string> ids)
+    {
+        ArgumentNullException.ThrowIfNull(ids);
+
+        Select(SelectedLeds.Concat(ids));
+    }
+
+    /// <summary>
+    /// Selects a LED if it is not selected and deselects it if it is.
+    /// </summary>
+    /// <param name="id">The id of the LED.</param>
+    public void ToggleSelection(string id)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+
+        Select(SelectedLeds.Contains(id, StringComparer.OrdinalIgnoreCase)
+                   ? SelectedLeds.Where(x => !string.Equals(x, id, StringComparison.OrdinalIgnoreCase))
+                   : SelectedLeds.Append(id));
+    }
+
+    /// <summary>
+    /// Selects every LED of the shown variant.
+    /// </summary>
+    public void SelectAll() => Select(View?.Leds.Select(x => x.Id) ?? []);
+
+    /// <summary>
+    /// Gets where a LED of the shown variant is defined.
+    /// </summary>
+    /// <param name="id">The id of the LED.</param>
+    /// <returns>Where the LED is defined, <c>null</c> if the variant does not have it or the layout has errors.</returns>
+    public LedSource? GetSource(string id) => Layout == null ? null : LayoutChanges.GetSource(Layout, _variant, id);
+
+    /// <summary>
+    /// Moves the selected LEDs.
+    /// </summary>
+    /// <param name="x">The horizontal distance in mm.</param>
+    /// <param name="y">The vertical distance in mm.</param>
+    /// <param name="isStep"><c>true</c> if this is a step of a move that is undone as one, like with the arrow keys.</param>
+    /// <returns>The reason the LEDs cannot be moved, <c>null</c> if they were.</returns>
+    public string? Move(double x, double y, bool isStep = false)
+    {
+        ImmutableArray<string> ids = [.. Selection.Select(led => led.Id)];
+        if (ids.IsEmpty) return null;
+
+        return Apply(layout => LayoutChanges.Move(layout, _variant, ids, x, y), isStep ? $"move:{string.Join('/', ids)}" : null);
+    }
+
+    /// <summary>
+    /// Changes the selected LEDs.
+    /// </summary>
+    /// <param name="change">Changes a LED.</param>
+    /// <returns>The reason the LEDs cannot be changed, <c>null</c> if they were.</returns>
+    public string? ChangeSelection(Action<LedDraft> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        ImmutableArray<string> ids = [.. Selection.Select(x => x.Id)];
+        if (ids.IsEmpty) return null;
+
+        return Apply(layout => LayoutChanges.ChangeLeds(layout, _variant, ids, change));
+    }
+
+    /// <summary>
+    /// Changes the values of the layout, not its LEDs.
+    /// </summary>
+    /// <param name="change">Changes the values.</param>
+    /// <returns>The reason the layout cannot be changed, <c>null</c> if it was.</returns>
+    public string? ChangeDevice(Action<DeviceDraft> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+
+        return Apply(layout => LayoutChanges.Change(layout, change));
+    }
+
+    /// <summary>
+    /// Changes the id of the selected LED, in the layout and in every variant.
+    /// </summary>
+    /// <param name="newId">The new id.</param>
+    /// <returns>The reason the id cannot be changed, <c>null</c> if it was.</returns>
+    public string? Rename(string newId)
+    {
+        ArgumentNullException.ThrowIfNull(newId);
+
+        if (Layout is not { } layout) return CANNOT_EDIT;
+        if (Selection is not [{ } led]) return "Select one LED to change its id.";
+
+        newId = newId.Trim();
+        if (newId.Length == 0) return "The id cannot be empty.";
+        if (string.Equals(newId, led.Id, StringComparison.Ordinal)) return null;
+
+        if (!string.Equals(newId, led.Id, StringComparison.OrdinalIgnoreCase)
+         && (GetLeds(layout).FirstOrDefault(x => string.Equals(x.Id, newId, StringComparison.OrdinalIgnoreCase)) is { } existing))
+            return $"There already is a LED '{existing.Id}'.";
+
+        string? error = Apply(x => LayoutChanges.Rename(x, led.Id, newId));
+        if (error == null)
+            Select(SelectedLeds.Select(x => string.Equals(x, led.Id, StringComparison.OrdinalIgnoreCase) ? newId : x));
+
+        return error;
+    }
+
+    /// <summary>
+    /// Adds LEDs to the shown variant, or to the layout itself, and selects them.
+    /// </summary>
+    /// <param name="leds">The LEDs.</param>
+    /// <returns>The reason the LEDs cannot be added, <c>null</c> if they were.</returns>
+    public string? Add(IEnumerable<LedLayout> leds)
+    {
+        ArgumentNullException.ThrowIfNull(leds);
+
+        if (View is not { } view) return CANNOT_EDIT;
+
+        ImmutableArray<LedLayout> added = [.. leds];
+        if (added.IsEmpty) return null;
+
+        HashSet<string> ids = new(view.Leds.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
+        string[] taken = [.. added.Select(x => x.Id).Where(x => !ids.Add(x))];
+        if (taken.Length > 0) return $"There already {(taken.Length == 1 ? "is a LED" : "are LEDs")} {string.Join(", ", taken.Distinct(StringComparer.OrdinalIgnoreCase).Select(x => $"'{x}'"))}.";
+
+        string? error = Apply(layout => LayoutChanges.Add(layout, _variant, added));
+        if (error == null)
+            Select(added.Select(x => x.Id));
+
+        return error;
+    }
+
+    /// <summary>
+    /// Removes the selected LEDs from the shown variant, or deletes them from the layout itself.
+    /// </summary>
+    /// <returns>The reason the LEDs cannot be removed, <c>null</c> if they were.</returns>
+    public string? Delete()
+    {
+        ImmutableArray<string> ids = [.. Selection.Select(x => x.Id)];
+        if (ids.IsEmpty) return null;
+
+        string? error = Apply(layout => LayoutChanges.Remove(layout, _variant, ids));
+        if (error == null)
+            Select([]);
+
+        return error;
+    }
+
+    /// <summary>
+    /// Gives the shown variant own copies of the selected LEDs of the layout, so they can be changed for the variant only.
+    /// </summary>
+    /// <returns>The reason the LEDs cannot be copied, <c>null</c> if they were.</returns>
+    public string? ReplaceInVariant()
+    {
+        ImmutableArray<string> ids = [.. Selection.Select(x => x.Id)];
+        return ids.IsEmpty || (_variant == KeyboardLayoutType.Unknown) ? null : Apply(layout => LayoutChanges.Replace(layout, _variant, ids));
+    }
+
+    /// <summary>
+    /// Deletes the own LEDs of the shown variant that are selected and replace LEDs of the layout, so the variant shows the ones of the layout again.
+    /// </summary>
+    /// <returns>The reason the LEDs cannot be deleted, <c>null</c> if they were.</returns>
+    public string? RestoreFromBase()
+    {
+        ImmutableArray<string> ids = [.. Selection.Select(x => x.Id)];
+        return ids.IsEmpty || (_variant == KeyboardLayoutType.Unknown) ? null : Apply(layout => LayoutChanges.Restore(layout, _variant, ids));
+    }
+
+    /// <summary>
+    /// Undoes the last change.
+    /// </summary>
+    public void Undo() => Step(_undo, _redo);
+
+    /// <summary>
+    /// Redoes the last undone change.
+    /// </summary>
+    public void Redo() => Step(_redo, _undo);
+
+    private void Step(List<string> from, List<string> to)
+    {
+        if (from.Count == 0) return;
+
+        to.Add(Text);
+        Text = from[^1];
+        from.RemoveAt(from.Count - 1);
+        _lastMerge = null;
+        Check();
+    }
+
+    /// <summary>
+    /// Changes the layout and writes the text anew.
+    /// </summary>
+    /// <param name="change">Changes the layout.</param>
+    /// <param name="merge">Changes with the same key one after the other are undone as one. <c>null</c> to undo the change on its own.</param>
+    /// <returns>The reason the layout cannot be changed, <c>null</c> if it was.</returns>
+    private string? Apply(Func<DeviceLayout, DeviceLayout> change, string? merge = null)
+    {
+        if (Layout is not { } layout) return CANNOT_EDIT;
+
+        string text;
+        try
+        {
+            text = Write(change(layout));
+
+            // Written once, so it is known if the opened text keeps its comments and the like
+            _isOpenedTextWritten ??= string.Equals(Write(layout), _openedText, StringComparison.Ordinal);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
+        {
+            return ex.Message;
+        }
+
+        if (string.Equals(text, Text, StringComparison.Ordinal)) return null;
+
+        if ((merge == null) || !string.Equals(merge, _lastMerge, StringComparison.Ordinal))
+        {
+            _undo.Add(Text);
+            if (_undo.Count > MAX_UNDO) _undo.RemoveAt(0);
+        }
+
+        _redo.Clear();
+        _lastMerge = merge;
+        Text = text;
+        Check();
+        return null;
+    }
+
+    private static string Write(DeviceLayout layout)
+    {
+        using MemoryStream stream = new();
+        DeviceLayoutSerializer.Save(layout, stream);
+        return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     /// <summary>

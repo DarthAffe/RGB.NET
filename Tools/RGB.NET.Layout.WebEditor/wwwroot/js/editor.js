@@ -40,15 +40,25 @@ export function attachPaste(target) {
     return { dispose: () => document.removeEventListener('paste', onPaste) };
 }
 
-// The wheel zooms, dragging with the middle button or with space held pans. Positions are in px of the view,
+// The keys that edit the layout, with ctrl or cmd and without
+const CONTROL_KEYS = ['a', 'y', 'z'];
+const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace', 'Escape'];
+
+// A press that moves less than this in px is a click
+const DRAG_DISTANCE = 4;
+
+// The wheel zooms, dragging with the middle button or with space held pans. Dragging with the left button selects, moves and resizes,
+// .NET decides what by the LED (data-id) or handle (data-handle) it starts on. Positions are in px of the view,
 // changes are sent once per frame, so .NET draws no more often than the screen.
 export function attachView(element, target) {
     let space = false;
     let pan = null;
+    let press = null;
     let suppressClick = false;
     let frame = 0;
     let zoom = null;
     let move = { x: 0, y: 0 };
+    let drag = null;
     let pointer = null;
 
     const toView = e => {
@@ -65,6 +75,10 @@ export function attachView(element, target) {
         if (move.x || move.y) {
             target.invokeMethodAsync('Pan', move.x, move.y);
             move = { x: 0, y: 0 };
+        }
+        if (drag) {
+            target.invokeMethodAsync('DragMove', drag.x, drag.y, drag.free);
+            drag = null;
         }
         if (pointer) {
             target.invokeMethodAsync('Point', pointer.x, pointer.y);
@@ -92,15 +106,48 @@ export function attachView(element, target) {
     };
 
     const onPointerDown = e => {
-        if ((e.button !== 1) && !((e.button === 0) && space)) return;
+        if ((e.button === 1) || ((e.button === 0) && space)) {
+            e.preventDefault();
+            pan = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+            element.setPointerCapture(e.pointerId);
+            element.classList.add('panning');
+            return;
+        }
 
-        e.preventDefault();
-        pan = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+        if ((e.button !== 0) || press || !e.target.closest('svg.layout')) return;
+
+        // A field that is typed into keeps its value
+        if (isTyping()) document.activeElement.blur();
+
+        const position = toView(e);
+        press = {
+            id: e.pointerId,
+            x: position.x,
+            y: position.y,
+            clientX: e.clientX,
+            clientY: e.clientY,
+            led: e.target.closest('[data-id]')?.getAttribute('data-id') ?? null,
+            handle: e.target.closest('[data-handle]')?.getAttribute('data-handle') ?? null,
+            adding: e.shiftKey || e.ctrlKey || e.metaKey,
+            dragging: false,
+            cancelled: false
+        };
         element.setPointerCapture(e.pointerId);
-        element.classList.add('panning');
     };
 
     const onPointerMove = e => {
+        if (press && (e.pointerId === press.id) && !press.cancelled) {
+            if (!press.dragging && (Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) >= DRAG_DISTANCE)) {
+                press.dragging = true;
+                target.invokeMethodAsync('DragStart', press.x, press.y, press.led, press.handle, press.adding);
+            }
+
+            if (press.dragging) {
+                const position = toView(e);
+                drag = { x: position.x, y: position.y, free: e.altKey };
+            }
+        }
+
         if (pan && (e.pointerId === pan.id)) {
             const x = e.clientX - pan.x;
             const y = e.clientY - pan.y;
@@ -116,14 +163,48 @@ export function attachView(element, target) {
         schedule();
     };
 
+    const release = e => {
+        if (element.hasPointerCapture(e.pointerId)) element.releasePointerCapture(e.pointerId);
+    };
+
     const onPointerUp = e => {
+        if (press && (e.pointerId === press.id)) {
+            if (!press.dragging)
+                target.invokeMethodAsync('Click', press.led, press.adding);
+            else if (!press.cancelled) {
+                // The last position is sent with the end
+                const position = toView(e);
+                drag = null;
+                target.invokeMethodAsync('DragEnd', position.x, position.y, e.altKey);
+            }
+
+            press = null;
+            release(e);
+            return;
+        }
+
         if (!pan || (e.pointerId !== pan.id)) return;
 
         // The click after panning selects nothing
         suppressClick = pan.moved;
         pan = null;
         element.classList.remove('panning');
-        if (element.hasPointerCapture(e.pointerId)) element.releasePointerCapture(e.pointerId);
+        release(e);
+    };
+
+    const onPointerCancel = e => {
+        if (press && (e.pointerId === press.id)) {
+            if (press.dragging && !press.cancelled) {
+                drag = null;
+                target.invokeMethodAsync('DragCancel');
+            }
+
+            press = null;
+            release(e);
+            return;
+        }
+
+        onPointerUp(e);
     };
 
     const onPointerLeave = () => {
@@ -145,10 +226,28 @@ export function attachView(element, target) {
     };
 
     const onKeyDown = e => {
-        if ((e.code !== 'Space') || isTyping()) return;
+        // Keys go to inputs and dialogs
+        if (isTyping() || document.querySelector('.dialog-backdrop')) return;
+
+        if (e.code === 'Space') {
+            e.preventDefault();
+            if (!space) setSpace(true);
+            return;
+        }
+
+        if ((e.key === 'Escape') && press?.dragging && !press.cancelled) {
+            e.preventDefault();
+            press.cancelled = true;
+            drag = null;
+            target.invokeMethodAsync('DragCancel');
+            return;
+        }
+
+        const control = e.ctrlKey || e.metaKey;
+        if (e.altKey || !(control ? CONTROL_KEYS.includes(e.key.toLowerCase()) : KEYS.includes(e.key))) return;
 
         e.preventDefault();
-        if (!space) setSpace(true);
+        target.invokeMethodAsync('Key', e.key, e.shiftKey, control);
     };
 
     // A focused button would be clicked otherwise
@@ -167,7 +266,7 @@ export function attachView(element, target) {
     element.addEventListener('pointerdown', onPointerDown);
     element.addEventListener('pointermove', onPointerMove);
     element.addEventListener('pointerup', onPointerUp);
-    element.addEventListener('pointercancel', onPointerUp);
+    element.addEventListener('pointercancel', onPointerCancel);
     element.addEventListener('pointerleave', onPointerLeave);
     element.addEventListener('click', onClick, true);
     element.addEventListener('mousedown', onMouseDown);
@@ -184,7 +283,7 @@ export function attachView(element, target) {
             element.removeEventListener('pointerdown', onPointerDown);
             element.removeEventListener('pointermove', onPointerMove);
             element.removeEventListener('pointerup', onPointerUp);
-            element.removeEventListener('pointercancel', onPointerUp);
+            element.removeEventListener('pointercancel', onPointerCancel);
             element.removeEventListener('pointerleave', onPointerLeave);
             element.removeEventListener('click', onClick, true);
             element.removeEventListener('mousedown', onMouseDown);

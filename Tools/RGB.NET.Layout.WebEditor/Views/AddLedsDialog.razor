@@ -1,0 +1,130 @@
+﻿<div class="dialog-backdrop" @onclick="() => OnCancel.InvokeAsync()">
+    <div class="dialog" @onclick:stopPropagation>
+        <h2>Add LEDs@(Document.Variant == KeyboardLayoutType.Unknown ? null : $" to {Document.Variant}")</h2>
+        <label>
+            Kind
+            <select @bind="_leds.Kind">
+                <option value="@NewLedsKind.Led">One LED</option>
+                <option value="@NewLedsKind.Row">Row, left to right</option>
+                <option value="@NewLedsKind.Column">Column, top to bottom</option>
+                <option value="@NewLedsKind.Grid">Grid</option>
+                <option value="@NewLedsKind.Ring">Ring</option>
+            </select>
+        </label>
+
+        <label>
+            @(_leds.Kind == NewLedsKind.Led ? "Id" : "First id or ids")
+            <input type="text" @bind="_leds.Ids" @bind:event="oninput" list="add-led-ids" spellcheck="false" autocomplete="off"
+                   placeholder="@(_leds.Kind == NewLedsKind.Led ? "Like Keyboard_Escape" : "Like LedStripe1, counted up, or ids separated by commas")" />
+            <datalist id="add-led-ids">
+                @foreach (string id in LedIdSuggestions.Find(TypedId))
+                {
+                    <option value="@id"></option>
+                }
+            </datalist>
+        </label>
+
+        <div class="dialog-grid">
+            @if (_leds.Kind is NewLedsKind.Row or NewLedsKind.Column or NewLedsKind.Ring)
+            {
+                <label>
+                    Count
+                    <input type="number" min="1" @bind="_leds.Count" title="The number of LEDs counted up from the first id, without a list of ids" />
+                </label>
+                <span></span>
+            }
+
+            <label>
+                @(_leds.Kind == NewLedsKind.Ring ? "Middle x" : "x")
+                <input type="text" @bind="_leds.X" title="@LENGTH_TITLE" />
+            </label>
+            <label>
+                @(_leds.Kind == NewLedsKind.Ring ? "Middle y" : "y")
+                <input type="text" @bind="_leds.Y" title="@LENGTH_TITLE" />
+            </label>
+            <label>
+                w
+                <input type="text" @bind="_leds.Width" title="@LENGTH_TITLE" />
+            </label>
+            <label>
+                h
+                <input type="text" @bind="_leds.Height" title="@LENGTH_TITLE" />
+            </label>
+
+            @switch (_leds.Kind)
+            {
+                case NewLedsKind.Row or NewLedsKind.Column:
+                    <label>
+                        Gap
+                        <input type="text" @bind="_leds.Gap" title="The space between two LEDs. @LENGTH_TITLE" />
+                    </label>
+                    <span></span>
+                    break;
+
+                case NewLedsKind.Grid:
+                    <label>
+                        Columns
+                        <input type="number" min="1" @bind="_leds.Columns" />
+                    </label>
+                    <label>
+                        Rows
+                        <input type="number" min="1" @bind="_leds.Rows" />
+                    </label>
+                    <label>
+                        Pitch
+                        <input type="text" @bind="_leds.Pitch" placeholder="the LED size" title="The distance from one cell to the next. @LENGTH_TITLE" />
+                    </label>
+                    <label>
+                        Order
+                        <select @bind="_leds.Order">
+                            <option value="Rows">Rows</option>
+                            <option value="Columns">Columns</option>
+                            <option value="SnakeRows">Snake rows</option>
+                            <option value="SnakeColumns">Snake columns</option>
+                        </select>
+                    </label>
+                    break;
+
+                case NewLedsKind.Ring:
+                    <label>
+                        Radius
+                        <input type="text" @bind="_leds.Radius" title="From the middle to the middle of the LEDs. @LENGTH_TITLE" />
+                    </label>
+                    <label>
+                        Direction
+                        <select @bind="_leds.IsCounterclockwise">
+                            <option value="false">Clockwise</option>
+                            <option value="true">Counterclockwise</option>
+                        </select>
+                    </label>
+                    <label>
+                        Start
+                        <input type="number" @bind="_leds.Start" title="The angle of the first LED in degrees, 0 is at the top" />
+                    </label>
+                    <label>
+                        Span
+                        <input type="number" @bind="_leds.Span" title="The angle the LEDs are spread over in degrees, 360 for a full ring" />
+                    </label>
+                    break;
+            }
+
+            <label>
+                Shape
+                <select @bind="_leds.Shape">
+                    <option value="@Shape.Rectangle">Rectangle</option>
+                    <option value="@Shape.Circle">Circle</option>
+                </select>
+            </label>
+        </div>
+
+        @if (_error != null)
+        {
+            <p class="dialog-error">@_error</p>
+        }
+
+        <div class="dialog-buttons">
+            <button type="button" class="primary" @onclick="AddAsync">Add</button>
+            <button type="button" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
+        </div>
+    </div>
+</div>

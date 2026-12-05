@@ -264,21 +264,21 @@ public class EditorSessionTest
         LayoutProblem outside = document.Problems.Single(x => x.Kind == LayoutProblemKind.OutsideDevice);
         document.Select(outside);
         Assert.AreEqual(KeyboardLayoutType.ISO, document.Variant);
-        Assert.AreEqual("Keyboard_C", document.SelectedLed);
-        Assert.AreEqual(200, document.Selection!.X);
+        CollectionAssert.AreEqual(new[] { "Keyboard_C" }, document.SelectedLeds.ToArray());
+        Assert.AreEqual(200, document.Selection.Single().X);
         Assert.Contains("Keyboard_C", document.Scene!.Leds.Where(x => x.IsMarked).Select(x => x.Id).ToArray());
 
         // The variant replaces the LED of a problem of the base, so the base is shown
         document.Select(document.Problems.Single(x => x.Kind == LayoutProblemKind.NoSize));
         Assert.AreEqual(KeyboardLayoutType.Unknown, document.Variant);
-        Assert.AreEqual("keyboard_a", document.Selection!.Id.ToLowerInvariant());
+        Assert.AreEqual("keyboard_a", document.Selection.Single().Id.ToLowerInvariant());
 
         // Variants the layout does not have show the base
         document.Variant = KeyboardLayoutType.JIS;
         Assert.AreEqual(KeyboardLayoutType.Unknown, document.Variant);
 
-        document.SelectedLed = "Keyboard_C";
-        Assert.IsNull(document.Selection);
+        document.Select(["Keyboard_C"]);
+        Assert.IsEmpty(document.Selection);
     }
 
     #endregion

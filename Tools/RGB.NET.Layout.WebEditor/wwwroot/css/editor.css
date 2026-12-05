@@ -117,6 +117,12 @@ code {
         font-weight: 600;
     }
 
+    .toolbar .toolbar-group {
+        display: inline-flex;
+        gap: 4px;
+        margin-left: 8px;
+    }
+
     .toolbar .field {
         display: inline-flex;
         align-items: center;
@@ -239,7 +245,7 @@ main {
         cursor: grabbing;
     }
 
-        .view.can-pan .led, .view.panning .led {
+        .view.can-pan .led, .view.panning .led, .view.can-pan .handle, .view.panning .handle {
             cursor: inherit;
         }
 
@@ -268,6 +274,14 @@ svg.layout {
 
     svg.layout .led {
         cursor: pointer;
+    }
+
+    .view.editable:not(.can-pan):not(.panning) svg.layout .led {
+        cursor: move;
+    }
+
+    .view.dragging svg.layout .led.selected {
+        opacity: 0.35;
     }
 
         svg.layout .led .shape {
@@ -307,6 +321,47 @@ svg.layout {
             stroke-width: 2.5px;
         }
 
+    svg.layout .ghost {
+        fill: rgba(250, 204, 21, 0.35);
+        stroke: #a16207;
+        stroke-width: 1.5px;
+        stroke-dasharray: 4 3;
+        vector-effect: non-scaling-stroke;
+        pointer-events: none;
+    }
+
+    svg.layout .select-box {
+        fill: rgba(29, 78, 216, 0.08);
+        stroke: #1d4ed8;
+        stroke-width: 1px;
+        stroke-dasharray: 4 3;
+        vector-effect: non-scaling-stroke;
+        pointer-events: none;
+    }
+
+    svg.layout .handle {
+        fill: #ffffff;
+        stroke: #a16207;
+        stroke-width: 1.5px;
+        vector-effect: non-scaling-stroke;
+    }
+
+        svg.layout .handle.nw, svg.layout .handle.se {
+            cursor: nwse-resize;
+        }
+
+        svg.layout .handle.ne, svg.layout .handle.sw {
+            cursor: nesw-resize;
+        }
+
+        svg.layout .handle.n, svg.layout .handle.s {
+            cursor: ns-resize;
+        }
+
+        svg.layout .handle.e, svg.layout .handle.w {
+            cursor: ew-resize;
+        }
+
     svg.layout .label {
         font-family: 'Roboto Condensed Labels', 'Roboto Condensed', 'Arial Narrow', sans-serif;
         font-weight: 500;
@@ -333,7 +388,7 @@ svg.layout {
         color: var(--muted);
     }
 
-.readout, .view-hint {
+.readout, .drag-readout, .view-hint {
     position: absolute;
     bottom: 8px;
     padding: 2px 6px;
@@ -348,8 +403,27 @@ svg.layout {
     left: 8px;
 }
 
+.drag-readout {
+    left: 8px;
+    bottom: 34px;
+    color: var(--text);
+}
+
 .view-hint {
     right: 8px;
+}
+
+.view-notice {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 240px);
+    padding: 4px 8px;
+    border: 1px solid #fcd34d;
+    border-radius: 4px;
+    background: #fffbeb;
+    color: var(--warning);
+    font-size: 12px;
 }
 
 /* The panels */
@@ -390,11 +464,48 @@ svg.layout {
         overflow-wrap: anywhere;
     }
 
-    .panel .path {
-        display: block;
-        max-height: 4.5em;
-        overflow: hidden;
+    .panel .facts {
+        margin-top: 10px;
     }
+
+.fields {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 4px 10px;
+    align-items: start;
+}
+
+.field-label {
+    padding-top: 4px;
+    color: var(--muted);
+}
+
+.field-value input, .field-value select {
+    width: 100%;
+}
+
+    .field-value input:disabled, .field-value select:disabled {
+        background: var(--surface);
+    }
+
+.field-error {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--error);
+}
+
+.panel-buttons {
+    display: flex;
+    gap: 6px;
+    margin-top: 10px;
+}
+
+.hint.source {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
 
 .hint {
     margin: 6px 0;
@@ -542,6 +653,17 @@ svg.layout {
         font-size: 12px;
         resize: vertical;
     }
+
+.dialog-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.dialog-error {
+    margin: 0;
+    color: var(--error);
+}
 
 .dialog-buttons {
     display: flex;

@@ -1,6 +1,7 @@
-﻿<div class="view" @ref="_element">
-    <svg class="layout" viewBox="@Document.Viewport.ViewBox" preserveAspectRatio="xMinYMin meet" @onclick="() => OnSelect.InvokeAsync(null)">
-        <LayoutLayer Scene="Scene" Selected="@Document.SelectedLed" OnSelect="OnSelect" />
+﻿<div class="view @(Document.CanEdit ? "editable" : null) @(_drag?.Kind is DragKind.Move or DragKind.Resize ? "dragging" : null)" @ref="_element">
+    <svg class="layout" viewBox="@Document.Viewport.ViewBox" preserveAspectRatio="xMinYMin meet">
+        <LayoutLayer Scene="Scene" Selected="Document.SelectedLeds" />
+        <SelectionLayer Scene="Scene" Selection="Document.Selection" Drag="_drag" CanEdit="Document.CanEdit" Scale="Document.Viewport.Scale" />
     </svg>
 
     <div class="view-tools">
@@ -10,6 +11,16 @@
         <span class="zoom" title="100% is the real size on a screen of 96 dpi">@DisplayFormat.Number(Math.Round(Document.Viewport.Zoom * 100))%</span>
     </div>
 
+    @if (Document.IsRewritten)
+    {
+        <div class="view-notice">The changed layout is written anew, comments and the formatting of the opened file are gone. Undo every change to get them back.</div>
+    }
+
+    @if (DragText is { } dragText)
+    {
+        <div class="drag-readout">@dragText</div>
+    }
+
     <PointerReadout @ref="_readout" />
-    <div class="view-hint">Wheel: zoom · Middle mouse or Space + drag: pan</div>
+    <div class="view-hint">@(Document.CanEdit ? "Drag: move · Alt: no grid · Arrows: nudge · " : null)Wheel: zoom · Middle mouse or Space + drag: pan</div>
 </div>
