@@ -62,17 +62,27 @@ public sealed class LayoutPreset
     /// </summary>
     /// <param name="vendor">The vendor of the device. The preset has a placeholder if <c>null</c>.</param>
     /// <param name="model">The model of the device. The preset has a placeholder if <c>null</c>.</param>
-    /// <returns>The layout file. Its name is the vendor and model if one of them is set.</returns>
+    /// <returns>The layout file. Its name is the vendor and model if one of them is set, the vendor only once if the model starts with it.</returns>
     public string Create(string? vendor = null, string? model = null)
     {
         Dictionary<string, string> values = new(StringComparer.Ordinal);
         if (vendor != null) values["vendor"] = vendor;
         if (model != null) values["model"] = model;
 
-        string name = string.Join(' ', new[] { vendor, model }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!.Trim()));
+        string name = GetName(vendor?.Trim(), model?.Trim());
         if (name.Length > 0) values["name"] = name;
 
         return values.Count == 0 ? Text : Replace(values);
+    }
+
+    // Models like "Vendor K1" already name the vendor
+    private static string GetName(string? vendor, string? model)
+    {
+        if (string.IsNullOrEmpty(vendor)) return model ?? string.Empty;
+        if (string.IsNullOrEmpty(model)) return vendor;
+
+        bool hasVendor = model.StartsWith(vendor, StringComparison.OrdinalIgnoreCase) && ((model.Length == vendor.Length) || (model[vendor.Length] == ' '));
+        return hasVendor ? model : $"{vendor} {model}";
     }
 
     // The values are replaced in the text, so the comments stay

@@ -149,6 +149,12 @@ public class LayoutCommandsTest
         Assert.Contains($"{missing}: error: The file does not exist.", output);
         Assert.Contains($"{invalid}(1,10): error: 'wide' is not a valid value for 'Width'.", output);
         Assert.EndsWith("Checked 2 files: 2 errors, 0 warnings.\n", output);
+
+        // Unknown options are no files
+        (code, _, string error) = Run("check", invalid, "--variant", "ISO");
+        Assert.AreEqual(1, code);
+        Assert.Contains("'--variant' is not an option of this command. check checks the layout and all of its variants.", error);
+        Assert.Contains("'--frm' is not an option of this command.", Run("convert", invalid, "--frm", "kle").Error);
     }
 
     [TestMethod]
@@ -202,6 +208,14 @@ public class LayoutCommandsTest
         Assert.AreEqual((0, $"Rendered 1 LED to {svg}, 71 x 71 px at 2 px per mm.\n", "The layout has no variant for JIS, the LEDs of the layout are drawn.\n"),
                         Run("render", path, "--scale", "2", "--variant", "JIS", "-o", svg, "--no-labels", "--no-images"));
         StringAssert.Contains(File.ReadAllText(svg), "<svg");
+
+        // A photo instead of the image of the device
+        string sized = Write("Sized.json", """{ "format": 2, "w": 20, "h": 20, "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0 } ] }""");
+        string photo = Path.Combine(_root, "Photo.png");
+        File.Copy(png, photo);
+        string overlay = Path.Combine(_root, "Overlay.svg");
+        Assert.AreEqual((0, $"Rendered 1 LED to {overlay}, 72 x 72 px at 2 px per mm.\n", ""), Run("render", sized, "--scale", "2", "-o", overlay, "--image", photo));
+        StringAssert.Contains(File.ReadAllText(overlay), "<image");
     }
 
     [TestMethod]
@@ -237,6 +251,7 @@ public class LayoutCommandsTest
 
         string missing = Path.Combine(_root, "Missing.json");
         Assert.AreEqual((1, "", $"{missing}: error: The file does not exist.\n"), Run("render", missing));
+        Assert.AreEqual((1, "", $"{missing}: error: The image does not exist.\n"), Run("render", path, "--image", missing));
 
         // Nothing is written if the layout cannot be loaded or the image would be too large
         string invalid = Write("Invalid.xml", INVALID_XML);

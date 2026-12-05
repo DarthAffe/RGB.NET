@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.CommandLine;
+using System.CommandLine.Parsing;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
@@ -104,9 +105,10 @@ internal static class LayoutCommands
     private static Command CreateCheck()
     {
         Argument<string[]> files = new("files") { Description = "The layout files or directories with layout files to check.", Arity = ArgumentArity.OneOrMore };
+        RejectOptions(files, " check checks the layout and all of its variants.");
         Option<bool> json = new("--json") { Description = "Writes the problems as JSON." };
 
-        Command command = new("check", "Checks layouts for errors and likely mistakes like overlapping LEDs or unknown LED ids. Exits with 1 if there are errors.") { files, json };
+        Command command = new("check", "Checks layouts and their variants for errors and likely mistakes like overlapping LEDs or unknown LED ids. Exits with 1 if there are errors.") { files, json };
         command.SetAction(result => Check(result.GetValue(files)!, result.GetValue(json), result.InvocationConfiguration.Output));
         return command;
     }
@@ -180,18 +182,20 @@ internal static class LayoutCommands
         Option<float?> scale = new("--scale") { Description = "The pixels per mm. Chosen from the size of the layout if not set." };
         Option<bool> noLabels = new("--no-labels") { Description = "Draws the LEDs without their ids." };
         Option<bool> noImages = new("--no-images") { Description = "Draws the device and LEDs without their images." };
+        Option<string?> image = new("--image") { Description = "Draws this image as the image of the device, like a photo taken from above to compare the LEDs with. It is stretched to the size of the device." };
 
         Command command = new("render", "Draws a layout as an image to look at: the device, its image, the LEDs by shape and their ids. "
                                       + "LEDs with problems are red, the problems are listed like by check.")
         {
-            file, output, variant, scale, noLabels, noImages
+            file, output, variant, scale, noLabels, noImages, image
         };
         command.SetAction(result => Render(result.GetValue(file)!, result.GetValue(output), result.GetValue(variant), result.GetValue(scale),
-                                           !result.GetValue(noLabels), !result.GetValue(noImages), result.InvocationConfiguration.Output, result.InvocationConfiguration.Error));
+                                           !result.GetValue(noLabels), !result.GetValue(noImages), result.GetValue(image),
+                                           result.InvocationConfiguration.Output, result.InvocationConfiguration.Error));
         return command;
     }
 
-    private static int Render(string path, string? outputPath, string? variant, float? scale, bool labels, bool images, TextWriter output, TextWriter error)
+    private static int Render(string path, string? outputPath, string? variant, float? scale, bool labels, bool images, string? deviceImage, TextWriter output, TextWriter error)
     {
         KeyboardLayoutType type = KeyboardLayoutType.Unknown;
         if ((variant != null) && !TryParseLayoutType(variant, out type))
@@ -226,6 +230,12 @@ internal static class LayoutCommands
             return 1;
         }
 
+        if ((deviceImage != null) && !File.Exists(deviceImage))
+        {
+            error.WriteLine($"{deviceImage}: error: The image does not exist.");
+            return 1;
+        }
+
         LayoutCheckResult checkResult = LayoutChecker.Check(path);
         foreach (LayoutProblem problem in checkResult.Problems)
             (checkResult.Layout == null ? error : output).WriteLine(problem);
@@ -245,6 +255,7 @@ internal static class LayoutCommands
             Scale = scale,
             Labels = labels,
             ImageDirectory = images ? Path.GetDirectoryName(Path.GetFullPath(path)) : null,
+            DeviceImage = deviceImage == null ? null : Path.GetFullPath(deviceImage),
             MarkedLeds = marked
         };
 
@@ -380,6 +391,7 @@ internal static class LayoutCommands
     private static Command CreateConvert()
     {
         Argument<string[]> files = new("files") { Description = "The files or directories with files to convert.", Arity = ArgumentArity.OneOrMore };
+        RejectOptions(files);
         Option<string> from = new("--from") { Description = "The format of the files: the deprecated XML layouts or keyboards from keyboard-layout-editor.com.", DefaultValueFactory = _ => FROM_XML };
         from.AcceptOnlyFromAmong(FROM_XML, FROM_KLE);
         Option<string?> output = new("--output", "-o") { Description = "The directory to write the JSON layouts to. Next to the converted files if not set." };
@@ -571,6 +583,15 @@ internal static class LayoutCommands
             return false;
         }
     }
+
+    // Unknown options would be taken as files by an argument with more values
+    private static void RejectOptions(Argument<string[]> argument, string? hint = null)
+        => argument.Validators.Add(result =>
+        {
+            foreach (Token token in result.Tokens)
+                if (token.Value.StartsWith('-') && !File.Exists(token.Value) && !Directory.Exists(token.Value))
+                    result.AddError($"'{token.Value}' is not an option of this command.{hint}");
+        });
 
     // Directories are searched for the patterns, not recursively
     private static List<string> GetFiles(string[] paths, string[] patterns, List<LayoutProblem> problems)

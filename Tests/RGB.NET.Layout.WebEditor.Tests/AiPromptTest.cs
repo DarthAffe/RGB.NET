@@ -31,8 +31,10 @@ public class AiPromptTest
         Assert.Contains("### Units and rows", prompt);
         Assert.Contains("### Measuring", prompt);
 
-        // The guide is a part of the prompt, its title is not one of the prompt
+        // The topics of the guide are sections of the prompt
         Assert.DoesNotContain("\n# ", prompt);
+        Assert.Contains("\n## The layout format\n", prompt);
+        Assert.Contains("\n### Lengths\n", prompt);
     }
 
     [TestMethod]

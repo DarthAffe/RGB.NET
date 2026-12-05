@@ -19,16 +19,17 @@ The tool `rgbnet-layout` does everything that needs exact numbers. Don't add up 
      keyboards use names like `Keyboard_Escape`, most other devices numbered ids like `Mouse1` or `LedStripe1` in the order the device reports its LEDs.
      `rgbnet-layout ids <filter>` lists the ids, like `rgbnet-layout ids mouse`.
    - The size of the device and where the LEDs are: measurements, a photo from above, a product drawing or a KLE layout of a keyboard.
+     How to measure a photo is in [references/devices.md](references/devices.md), under Measuring. Measure, presets and references give typical values only.
 2. **Start from something close to the device:**
    - `rgbnet-layout new` lists the presets (keyboards, mouse, strip, fan, matrix, generic),
      `rgbnet-layout new keyboard --vendor "Vendor" --model "Model"` creates one. The comments in it say what to change.
    - `rgbnet-layout convert --from kle keyboard.json --vendor "Vendor" --model "Model"` imports a keyboard from KLE.
    - `rgbnet-layout convert Model.xml` converts a layout of the deprecated XML format.
 3. **Edit the layout** with the format in [references/format.md](references/format.md).
-4. **Check it:** `rgbnet-layout check Model.json` until there are no errors. Fix the warnings unless they are intended.
+4. **Check it:** `rgbnet-layout check Model.json` until there are no errors. Fix the warnings unless they are intended. It checks the variants too.
 5. **Look at it:** `rgbnet-layout render Model.json` writes `Model.png`, open the image and compare it with the device or photo.
    Are the LEDs where they are on the device, is something overlapping, missing or the wrong size? LEDs with problems are red.
-   `--variant ISO` draws a variant of a keyboard.
+   `--variant ISO` draws a variant of a keyboard, `--image photo.png` draws a photo of the device from above under the LEDs to see whether they sit where they light up.
 6. **Compare numbers:** `rgbnet-layout inspect Model.json` lists every LED with x, y, w and h in mm.
 7. Repeat from 3 until check is clean and the image matches the device.
    Then tell the user what you assumed, like sizes you estimated or ids you are not sure about.

@@ -11,10 +11,11 @@ dotnet tool install -g RGB.NET.Layout.Tool
 - `rgbnet-layout new [preset] [--model K1] [--vendor Name] [-o file] [--force]` creates a layout from a preset: `keyboard` (full-size), `keyboard-tkl`, `keyboard-60`,
   `mouse`, `strip`, `fan`, `matrix` or `generic`. The keyboards have an ISO variant, comments in the layout describe how to fit it to the device.
   Without a preset the presets are listed.
-- `rgbnet-layout check <files> [--json]` checks layouts for errors and likely mistakes like overlapping LEDs, unknown LED ids or missing images. Exits with 1 if there are errors.
+- `rgbnet-layout check <files> [--json]` checks layouts and their variants for errors and likely mistakes like overlapping LEDs, unknown LED ids or missing images. Exits with 1 if there are errors.
 - `rgbnet-layout inspect <file> [--variant ISO]` lists the LEDs with their resolved position, size and shape in mm.
-- `rgbnet-layout render <file> [-o file.png|file.svg] [--variant ISO] [--scale 4] [--no-labels] [--no-images]` draws the layout as an image to look at:
+- `rgbnet-layout render <file> [-o file.png|file.svg] [--variant ISO] [--scale 4] [--no-labels] [--no-images] [--image photo.png]` draws the layout as an image to look at:
   the device, its image, the LEDs by shape and their ids. LEDs with problems are red and the problems are listed like by `check`.
+  `--image` draws a photo of the device from above instead of its image, to compare the LEDs with it.
 - `rgbnet-layout ids [filter] [--all]` lists the LED ids a layout can use.
 - `rgbnet-layout schema [-o file]` writes the JSON schema of the layout format.
 - `rgbnet-layout convert <files> [-o directory] [--force]` converts layouts of the deprecated XML format to JSON.

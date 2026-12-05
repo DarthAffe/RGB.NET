@@ -2,14 +2,18 @@
 
 ## Units and rows
 - 1u is 19.05 mm, the distance from one key to the next. Layouts use the full distance, so neighboring keys touch: a LED is the area of its key, not the keycap.
+  On a photo the top of a keycap is smaller than the key and often not centered in it, as the front of the keycap is visible too.
+  Place the rows by the outer edges of the keycaps and the pitch, not by the centers of the keycap tops.
 - Write keyboards as rows: one `row` per row of keys, widths and gaps in units. The rows are 1u apart.
-- Full-size and tenkeyless keyboards have a gap of 0.5u between the function row and the number row.
-  In the function row Escape is followed by a 1u gap, then F1–F4, a 0.5u gap, F5–F8, a 0.5u gap and F9–F12.
+- Most full-size and tenkeyless keyboards have a gap of 0.5u between the function row and the number row.
+  In their function row Escape is followed by a 1u gap, then F1–F4, a 0.5u gap, F5–F8, a 0.5u gap and F9–F12.
+  Many keyboards differ, like a gap of a few mm above the number row or F-key blocks 2/3u apart: measure these gaps, don't take them from here.
 - The blocks are 0.25u apart: the main block is 15u wide, the navigation block 3u and the numpad 4u.
 - Compact keyboards (75%, 65%) often have no gaps, extra keys like a macro column or media keys are placed where they are.
-- To check the unit of a keyboard, measure the distance across many keys of a row and divide it by the number of keys.
-  Most keyboards are close to 19.05 mm, if not, use a number in mm or set `unit`.
+- To check the unit of a keyboard, measure from the left edge of the first key of a long row to the left edge of its last key and divide by the number of keys minus one.
+  Most keyboards are 19.05 mm. If it is more than about 0.1 mm off, which is 1.5 mm over 15 keys, set `unit`, like `"unit": 19`.
 - The presets `keyboard`, `keyboard-tkl` and `keyboard-60` (`rgbnet-layout new`) are complete keyboards with an ISO variant.
+  Keep the variant if the model is sold with ANSI and ISO keys. A model with one physical layout needs no variants: its keys are the base, also if they are ISO.
 
 ## ANSI
 The main block, every row is 15u wide. Keys are 1u unless a width is given.
@@ -21,6 +25,8 @@ The main block, every row is 15u wide. Keys are 1u unless a width is given.
 | Caps | `Keyboard_CapsLock` 1.75u, `Keyboard_A` – `Keyboard_L`, `Keyboard_SemicolonAndColon`, `Keyboard_ApostropheAndDoubleQuote`, `Keyboard_Enter` 2.25u |
 | Shift | `Keyboard_LeftShift` 2.25u, `Keyboard_Z` – `Keyboard_M`, `Keyboard_CommaAndLessThan`, `Keyboard_PeriodAndBiggerThan`, `Keyboard_SlashAndQuestionMark`, `Keyboard_RightShift` 2.75u |
 | Bottom | `Keyboard_LeftCtrl`, `Keyboard_LeftGui`, `Keyboard_LeftAlt` 1.25u each, `Keyboard_Space` 6.25u, `Keyboard_RightAlt`, `Keyboard_RightGui` (or `Keyboard_Function`), `Keyboard_Application`, `Keyboard_RightCtrl` 1.25u each |
+
+The bottom row differs the most between keyboards, like 1.5u, 1u and 1.25u keys around a 6.5u space. Measure it.
 
 - Function row: `Keyboard_Escape`, `Keyboard_F1` – `Keyboard_F12`, then `Keyboard_PrintScreen`, `Keyboard_ScrollLock` and `Keyboard_PauseBreak` above the navigation block.
 - Navigation block: `Keyboard_Insert`, `Keyboard_Home`, `Keyboard_PageUp` in the number row, `Keyboard_Delete`, `Keyboard_End`, `Keyboard_PageDown` in the tab row,

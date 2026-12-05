@@ -43,7 +43,7 @@ public static partial class AiPrompt
               .Append("- Answer with the complete layout in one ```jsonc code block, it is pasted back into the editor as it is. Short comments in it are fine.\n")
               .Append("- Keep `\"format\": 2`. A number is mm, a string like `\"1.5u\"` is in units. Use rows for keys and `grid`, `ring` or `first` with `count` for numbered LEDs instead of listing them one by one.\n")
               .Append("- Use the LED ids RGB.NET uses for the device, like `Keyboard_Escape` or `Mouse1`. Don't invent ids.\n")
-              .Append("- You have no tool to check or draw the layout. Work out positions step by step instead of guessing, ")
+              .Append("- You have no tool to check or draw the layout, the `rgbnet-layout` commands in the guide are not available. Work out positions step by step instead of guessing, ")
               .Append("and say below the code block what you assumed or estimated, like sizes you measured from a photo.\n\n");
 
         if (document != null)
@@ -65,7 +65,7 @@ public static partial class AiPrompt
             }
         }
 
-        prompt.Append("## Guide\n\n");
+        // The topics of the guide are sections of the prompt
         foreach (string topic in GetTopics(document?.Layout?.Type))
             if (LayoutGuide.TryGetTopic(topic, out string? text))
                 prompt.Append(ShiftHeadings(text.Trim())).Append("\n\n");
@@ -100,7 +100,7 @@ public static partial class AiPrompt
             _ => ["format", "devices"]
         };
 
-    // The guide is a section of the prompt, so its headings are one level lower
+    // The title of a topic is a section of the prompt, so its headings are one level lower
     private static string ShiftHeadings(string text) => Heading().Replace(text, "#$1");
 
     [GeneratedRegex(@"```[a-zA-Z]*[ \t]*\r?\n(?<code>.*?)\r?\n[ \t]*```", RegexOptions.Singleline)]

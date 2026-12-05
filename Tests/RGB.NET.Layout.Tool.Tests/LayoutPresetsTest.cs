@@ -97,6 +97,11 @@ public class LayoutPresetsTest
         Assert.AreEqual("K1", model.Name);
         Assert.AreEqual("Vendor", model.Vendor);
         Assert.AreEqual("K1", model.Model);
+
+        // The vendor is named once
+        Assert.AreEqual("Vendor K1 Pro", Load(preset.Create("Vendor", "Vendor K1 Pro")).Name);
+        Assert.AreEqual("vendor K1", Load(preset.Create("Vendor", "vendor K1")).Name);
+        Assert.AreEqual("Vendor VendorK1", Load(preset.Create("Vendor", "VendorK1")).Name);
     }
 
     #endregion

@@ -41,6 +41,11 @@ internal sealed class LayoutRenderOptions
     public string? ImageDirectory { get; init; }
 
     /// <summary>
+    /// Gets the path of an image drawn instead of the image of the device, like a photo to compare the LEDs with.
+    /// </summary>
+    public string? DeviceImage { get; init; }
+
+    /// <summary>
     /// Gets the ids of the LEDs that are drawn red.
     /// </summary>
     public IReadOnlySet<string> MarkedLeds { get; init; } = ImmutableHashSet<string>.Empty;
@@ -192,7 +197,7 @@ internal static class LayoutRenderer
             fill.Color = DEVICE_FILL;
             canvas.DrawPath(shape, fill);
 
-            if (images.Get(layout.Image) is { } image)
+            if ((options.DeviceImage != null ? images.GetFile(options.DeviceImage) : images.Get(layout.Image)) is { } image)
                 canvas.DrawImage(image, device, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear), imagePaint);
 
             stroke.Color = DEVICE_STROKE;
@@ -337,12 +342,14 @@ internal static class LayoutRenderer
 
         #region Methods
 
-        public SKImage? Get(string? path)
+        public SKImage? Get(string? path) => (path == null) || (directory == null) ? null : Load(path, Path.Combine(directory, path));
+
+        public SKImage? GetFile(string file) => Load(file, file);
+
+        private SKImage? Load(string path, string file)
         {
-            if ((path == null) || (directory == null)) return null;
             if (_images.TryGetValue(path, out SKImage? image)) return image;
 
-            string file = Path.Combine(directory, path);
             if (File.Exists(file))
             {
                 try

@@ -120,6 +120,9 @@ A `ring` spreads its LEDs over a circle or an arc, each LED centered on its poin
 `shape` is `Rectangle` (the default), `Circle` (an ellipse in the box of the LED) or an SVG path.
 The path is in 0..1 of the box and scaled to the size of the LED or device: `M0,0 L1,0 L1,1 L0,1 Z` is the full box.
 It is SVG path data with the commands `M L H V C S Q T A Z` (lower case is relative). RGB.NET keeps it for apps to draw, `check` reports paths it cannot read.
+- A point in mm becomes a point of the path by subtracting `x` and `y` of the LED and dividing by `w` and `h`.
+- A path can have more parts, each starting with `M`. That is one LED lighting up in more places, like the two light bars of one zone:
+  `"shape": "M0,0 L0.1,0 L0.1,1 L0,1 Z M0.9,0 L1,0 L1,1 L0.9,1 Z"` is a bar on the left and one on the right of the box.
 
 The ISO enter is 1.5u x 2u, the lower part is 0.25u narrower on the left:
 
@@ -135,10 +138,12 @@ Paths are relative to the layout file, `check` warns about images that don't exi
 ## Variants
 Keyboards are sold with different physical layouts. `variants` has the changes for each of them by name: `ANSI`, `ISO`, `JIS`, `ABNT` or `KS`.
 A keyboard reporting one of these layouts gets the base LEDs with the changes of its variant, all others get the base LEDs.
-Put the most common layout in the base, usually ANSI.
+Put the most common layout in the base, usually ANSI. A keyboard sold with one physical layout only needs no variants, its keys are the base.
 
 - `remove` lists base LEDs the variant doesn't have. They are removed first.
 - `leds` are entries like in the base. A LED with the id of a base LED replaces it, other LEDs are added. Groups work too.
+- The entries of a variant are placed on their own, the base is not placed again: a replaced LED doesn't move the LEDs after it in its base row.
+  A row in a variant places only the LEDs listed in it.
 - A variant can only remove LEDs of the base and cannot remove and define the same LED.
 
 ```jsonc
@@ -169,6 +174,7 @@ and a suggestion for typos, like `Model.json(12,51): error: Unknown property 'wi
 Names and keywords are case sensitive, LED ids are not.
 `check` adds warnings for things that load but are probably wrong: unknown LED ids, overlapping LEDs, LEDs outside the device, LEDs without a size,
 paths that cannot be read and missing images.
+It checks the base and every variant as it is applied. Overlaps are found by the shapes of the LEDs, a LED is outside the device if its box is outside `w` and `h`.
 
 ## The old XML format
 Layouts used to be XML files. RGB.NET still reads them, but they are deprecated: `rgbnet-layout convert Model.xml` converts them.
