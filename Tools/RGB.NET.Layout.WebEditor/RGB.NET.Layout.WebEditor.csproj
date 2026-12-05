@@ -1,0 +1,44 @@
+﻿<Project Sdk="Microsoft.NET.Sdk.BlazorWebAssembly">
+  <PropertyGroup>
+    <Description>The RGB.NET layout editor, a static web app that runs in the browser</Description>
+    <RootNamespace>RGB.NET.Layout.WebEditor</RootNamespace>
+
+    <!-- One framework, so publish and run need no -f -->
+    <TargetFrameworks></TargetFrameworks>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <OverrideHtmlAssetPlaceholders>true</OverrideHtmlAssetPlaceholders>
+
+    <!-- The texts are English, so the download needs no culture data -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <!-- An app, the components are not documented like a library -->
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+
+    <!-- Not one of the libraries, so it stays out of the shared output that is attached to releases -->
+    <OutputPath>bin\</OutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The font of the labels, the same the tool renders with -->
+    <Content Include="..\RGB.NET.Layout.Tool\Fonts\RobotoCondensed-Medium.ttf" Link="wwwroot\fonts\RobotoCondensed-Medium.ttf" />
+    <Content Include="..\RGB.NET.Layout.Tool\Fonts\OFL.txt" Link="wwwroot\fonts\OFL.txt" />
+
+    <!-- The icon of the packages is the one of the page -->
+    <Content Update="$(MSBuildThisFileDirectory)..\..\Resources\icon.png" Link="wwwroot\icon.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RGB.NET.Layout.WebEditor.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RGB.NET.Layout.Authoring\RGB.NET.Layout.Authoring.csproj" />
+  </ItemGroup>
+</Project>

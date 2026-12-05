@@ -28,7 +28,6 @@
   </Folder>
   <Folder Name="/Samples/">
     <Project Path="Samples/RGB.NET.Samples.Console/RGB.NET.Samples.Console.csproj" />
-    <Project Path="Samples/RGB.NET.Samples.LayoutEditor/RGB.NET.Samples.LayoutEditor.csproj" />
     <Project Path="Samples/RGB.NET.Samples.Playground/RGB.NET.Samples.Playground.csproj" />
     <Project Path="Samples/RGB.NET.Samples.Worker/RGB.NET.Samples.Worker.csproj" />
     <Project Path="Samples/RGB.NET.Samples.Wpf/RGB.NET.Samples.Wpf.csproj" />
@@ -36,6 +35,7 @@
   <Folder Name="/Tools/">
     <Project Path="Tools/RGB.NET.Layout.Authoring/RGB.NET.Layout.Authoring.csproj" />
     <Project Path="Tools/RGB.NET.Layout.Tool/RGB.NET.Layout.Tool.csproj" />
+    <Project Path="Tools/RGB.NET.Layout.WebEditor/RGB.NET.Layout.WebEditor.csproj" />
   </Folder>
   <Folder Name="/Tests/">
     <Project Path="Tests/RGB.NET.Core.Tests/RGB.NET.Core.Tests.csproj" />
@@ -46,6 +46,7 @@
     <Project Path="Tests/RGB.NET.Integration.Tests/RGB.NET.Integration.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Layout.Tests/RGB.NET.Layout.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Layout.Tool.Tests/RGB.NET.Layout.Tool.Tests.csproj" />
+    <Project Path="Tests/RGB.NET.Layout.WebEditor.Tests/RGB.NET.Layout.WebEditor.Tests.csproj" />
     <Project Path="Tests/RGB.NET.Rendering.Tests/RGB.NET.Rendering.Tests.csproj" />
   </Folder>
   <Project Path="RGB.NET.Core/RGB.NET.Core.csproj" />

@@ -1,0 +1,12 @@
+{
+  "profiles": {
+    "RGB.NET.Layout.WebEditor": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      },
+      "applicationUrl": "https://localhost:51114;http://localhost:51115"
+    }
+  }
+}

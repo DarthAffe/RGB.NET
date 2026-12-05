@@ -1,0 +1,37 @@
+﻿<section class="panel problems">
+    <h2>Problems <span class="count">@Document.Problems.Length</span></h2>
+    @if (Document.Problems.IsEmpty)
+    {
+        <p class="hint">Nothing found.</p>
+    }
+    else
+    {
+        <ul>
+            @foreach (LayoutProblem problem in Document.Problems)
+            {
+                <li class="problem @Severity(problem) @(problem.Led != null ? "selectable" : null)" title="@(problem.Led != null ? "Select the LED" : null)" @onclick="() => OnSelect.InvokeAsync(problem)">
+                    <span class="location">@Location(problem)</span>
+                    <span class="message">@problem.Message</span>
+                    @if (problem.Variant != KeyboardLayoutType.Unknown)
+                    {
+                        <span class="badge">@problem.Variant</span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (!Document.ImportProblems.IsEmpty)
+    {
+        <h3>@(Document.Origin == LayoutOrigin.Kle ? "Import" : "Conversion")</h3>
+        <ul>
+            @foreach (LayoutProblem problem in Document.ImportProblems)
+            {
+                <li class="problem @Severity(problem)">
+                    <span class="location">@Location(problem)</span>
+                    <span class="message">@problem.Message</span>
+                </li>
+            }
+        </ul>
+    }
+</section>

@@ -1,0 +1,27 @@
+﻿<div class="dialog-backdrop" @onclick="() => OnCancel.InvokeAsync()">
+    <div class="dialog" @onclick:stopPropagation>
+        <h2>New layout</h2>
+        <label>
+            Preset
+            <select @bind="_preset">
+                @foreach (LayoutPreset preset in LayoutPresets.All)
+                {
+                    <option value="@preset.Name">@preset.Name</option>
+                }
+            </select>
+        </label>
+        <p class="hint">@Preset?.Description</p>
+        <label>
+            Vendor
+            <input type="text" @bind="_vendor" placeholder="Like the provider names it" />
+        </label>
+        <label>
+            Model
+            <input type="text" @bind="_model" placeholder="Like the provider names it, the file is named after it" />
+        </label>
+        <div class="dialog-buttons">
+            <button type="button" class="primary" disabled="@(Preset == null)" @onclick="CreateAsync">Create</button>
+            <button type="button" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
+        </div>
+    </div>
+</div>

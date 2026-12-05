@@ -239,7 +239,7 @@ internal static class LayoutCommands
         }
 
         DeviceLayout applied = layout.GetVariant(type);
-        HashSet<string> marked = GetMarkedLeds(layout, type, checkResult.Problems);
+        IReadOnlySet<string> marked = LayoutDrawing.GetMarkedLeds(layout, type, checkResult.Problems);
         LayoutRenderOptions options = new()
         {
             Scale = scale,
@@ -269,28 +269,6 @@ internal static class LayoutCommands
         output.WriteLine($"Rendered {Count(applied.Leds.Length, "LED")} to {outputPath}, {rendered.Width} x {rendered.Height} px at {rendered.Scale:0.##} px per mm."
                        + (markedCount > 0 ? $" {Count(markedCount, "LED")} with problems {(markedCount == 1 ? "is" : "are")} red." : string.Empty));
         return 0;
-    }
-
-    // Problems with the LED itself, a missing image is no reason to look at it. A variant has the problems of its own LEDs and of the base LEDs it keeps.
-    private static HashSet<string> GetMarkedLeds(DeviceLayout layout, KeyboardLayoutType type, IEnumerable<LayoutProblem> problems)
-    {
-        HashSet<string> own = new(StringComparer.OrdinalIgnoreCase);
-        if (layout.Variants.TryGetValue(type, out LayoutVariant? variant))
-        {
-            own.UnionWith(variant.Leds.Select(x => x.Id));
-            own.UnionWith(variant.RemovedLeds);
-        }
-
-        HashSet<string> marked = new(StringComparer.OrdinalIgnoreCase);
-        foreach (LayoutProblem problem in problems)
-        {
-            if ((problem.Led == null) || (problem.Kind is LayoutProblemKind.Load or LayoutProblemKind.MissingImage)) continue;
-
-            if ((problem.Variant == type) || ((problem.Variant == KeyboardLayoutType.Unknown) && !own.Contains(problem.Led)))
-                marked.Add(problem.Led);
-        }
-
-        return marked;
     }
 
     #endregion

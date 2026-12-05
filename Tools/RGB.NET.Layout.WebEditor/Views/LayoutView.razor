@@ -1,0 +1,15 @@
+﻿<div class="view" @ref="_element">
+    <svg class="layout" viewBox="@Document.Viewport.ViewBox" preserveAspectRatio="xMinYMin meet" @onclick="() => OnSelect.InvokeAsync(null)">
+        <LayoutLayer Scene="Scene" Selected="@Document.SelectedLed" OnSelect="OnSelect" />
+    </svg>
+
+    <div class="view-tools">
+        <button type="button" title="Zoom out" @onclick="() => ZoomBy(1 / ZOOM_STEP)">−</button>
+        <button type="button" title="Fit the layout into the view" @onclick="Fit">Fit</button>
+        <button type="button" title="Zoom in" @onclick="() => ZoomBy(ZOOM_STEP)">+</button>
+        <span class="zoom" title="100% is the real size on a screen of 96 dpi">@DisplayFormat.Number(Math.Round(Document.Viewport.Zoom * 100))%</span>
+    </div>
+
+    <PointerReadout @ref="_readout" />
+    <div class="view-hint">Wheel: zoom · Middle mouse or Space + drag: pan</div>
+</div>

@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using RGB.NET.Core;
+using RGB.NET.Layout.Authoring;
 using SkiaSharp;
 
 namespace RGB.NET.Layout.Tool;
@@ -245,7 +246,7 @@ internal static class LayoutRenderer
         float maxSize = Math.Max(MAX_LABEL_SIZE, MAX_FONT_SIZE / scale);
         string[]? best = null;
         float bestSize = 0;
-        foreach (string[] lines in GetLabels(led.Id))
+        foreach (string[] lines in LayoutDrawing.GetLabels(led.Id))
         {
             float widest = lines.Max(x => font.MeasureText(x)) / 100;
             float size = Math.Min(maxSize, Math.Min((led.Width * 0.88f) / widest, (led.Height * 0.8f) / (lines.Length * LINE_HEIGHT)));
@@ -283,35 +284,6 @@ internal static class LayoutRenderer
         canvas.DrawPath(text, paint);
     }
 
-    /// <summary>
-    /// Gets the labels to try for a LED, from the longest to the shortest.
-    /// </summary>
-    /// <param name="id">The id of the LED.</param>
-    /// <returns>The labels, each as its lines.</returns>
-    internal static IEnumerable<string[]> GetLabels(string id)
-    {
-        // "Keyboard_Escape" is "Escape", the device type is known
-        int separator = id.IndexOf('_');
-        string name = (separator >= 0) && (separator < (id.Length - 1)) ? id[(separator + 1)..] : id;
-        yield return [name];
-
-        // Split at the word that gives the shortest lines, "GraveAccent" "AndTilde"
-        int split = -1;
-        for (int i = 1; i < name.Length; i++)
-            if ((char.IsUpper(name[i]) && !char.IsUpper(name[i - 1])) || (char.IsDigit(name[i]) && !char.IsDigit(name[i - 1])))
-                if ((split < 0) || (Math.Max(i, name.Length - i) < Math.Max(split, name.Length - split)))
-                    split = i;
-
-        if (split > 0)
-            yield return [name[..split], name[split..]];
-
-        // Only the number of numbered ids like "LedStripe12", a keyboard has keys that are only numbers
-        int digits = name.Length;
-        while ((digits > 0) && char.IsDigit(name[digits - 1])) digits--;
-        if ((separator < 0) && (digits > 0) && (digits < name.Length))
-            yield return [name[digits..]];
-    }
-
     private static SKPath CreateShape(Shape shape, string? data, SKRect box)
     {
         if ((shape == Shape.Custom) && (data != null) && (SKPath.ParseSvgPathData(data) is { } path))
@@ -334,18 +306,8 @@ internal static class LayoutRenderer
     // The device and every LED, in mm
     private static SKRect GetBounds(DeviceLayout layout)
     {
-        float left = 0, top = 0;
-        float right = Math.Max(layout.Width, 0), bottom = Math.Max(layout.Height, 0);
-        foreach (LedLayout led in layout.Leds)
-        {
-            left = Math.Min(left, led.X);
-            top = Math.Min(top, led.Y);
-            right = Math.Max(right, led.X + Math.Max(led.Width, 0));
-            bottom = Math.Max(bottom, led.Y + Math.Max(led.Height, 0));
-        }
-
-        // Nothing to draw is still an image
-        return new SKRect(left, top, Math.Max(right, left + 1), Math.Max(bottom, top + 1));
+        Rectangle bounds = LayoutDrawing.GetBounds(layout);
+        return SKRect.Create(bounds.Location.X, bounds.Location.Y, bounds.Size.Width, bounds.Size.Height);
     }
 
     private static SKTypeface LoadTypeface()

@@ -1,0 +1,57 @@
+﻿<section class="panel">
+    <h2>LED</h2>
+    @if (Document.SelectedLed == null)
+    {
+        <p class="hint">Click a LED to see it.</p>
+    }
+    else if (Document.Selection is { } led)
+    {
+        <dl>
+            <dt>Id</dt>
+            <dd>
+                @led.Id
+                @if (led.LedId == null)
+                {
+                    <span class="badge warning" title="This version of RGB.NET does not know the id, the LED is skipped">unknown</span>
+                }
+            </dd>
+
+            <dt>x</dt>
+            <dd>@DisplayFormat.Length(led.X, Unit.Width)</dd>
+            <dt>y</dt>
+            <dd>@DisplayFormat.Length(led.Y, Unit.Height)</dd>
+            <dt>w</dt>
+            <dd>@DisplayFormat.Length(led.Width, Unit.Width)</dd>
+            <dt>h</dt>
+            <dd>@DisplayFormat.Length(led.Height, Unit.Height)</dd>
+
+            <dt>Shape</dt>
+            <dd>
+                @if (led.Shape == Shape.Custom)
+                {
+                    <code class="path" title="@led.ShapeData">@led.ShapeData</code>
+                }
+                else
+                {
+                    @led.Shape
+                }
+            </dd>
+
+            @if (led.Image != null)
+            {
+                <dt>Image</dt>
+                <dd>@led.Image@ImageState(led.Image)</dd>
+            }
+
+            @foreach ((string key, string image) in led.Images.OrderBy(x => x.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                <dt>Image @key</dt>
+                <dd>@image@ImageState(image)</dd>
+            }
+        </dl>
+    }
+    else
+    {
+        <p class="hint">'@Document.SelectedLed' is not in @(Document.Variant == KeyboardLayoutType.Unknown ? "the layout" : $"the variant {Document.Variant}").</p>
+    }
+</section>

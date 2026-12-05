@@ -1,0 +1,11 @@
+﻿<div class="dialog-backdrop" @onclick="() => OnCancel.InvokeAsync()">
+    <div class="dialog wide" @onclick:stopPropagation>
+        <h2>Paste a layout</h2>
+        <p class="hint">A layout in the JSON or the XML format or the data of a keyboard of keyboard-layout-editor.com, the downloaded JSON or the raw data.</p>
+        <textarea @bind="_text" @bind:event="oninput" spellcheck="false" rows="16"></textarea>
+        <div class="dialog-buttons">
+            <button type="button" class="primary" disabled="@string.IsNullOrWhiteSpace(_text)" @onclick="() => OnOpen.InvokeAsync(_text)">Open</button>
+            <button type="button" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
+        </div>
+    </div>
+</div>

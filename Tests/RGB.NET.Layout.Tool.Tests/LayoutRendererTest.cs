@@ -184,23 +184,6 @@ public class LayoutRendererTest
     }
 
     [TestMethod]
-    [DataRow("Keyboard_Escape", "Escape", "", "")]
-    [DataRow("Keyboard_GraveAccentAndTilde", "GraveAccentAndTilde", "GraveAccent|AndTilde", "")]
-    [DataRow("Keyboard_NumPad7", "NumPad7", "Num|Pad7", "")]
-    [DataRow("Keyboard_F12", "F12", "F|12", "")]
-    [DataRow("LedStripe12", "LedStripe12", "Led|Stripe12", "12")]
-    [DataRow("Fan1", "Fan1", "Fan|1", "1")]
-    [DataRow("Logo", "Logo", "", "")]
-    [DataRow("Keyboard_", "Keyboard_", "", "")]
-    public void GetLabelsTest(string id, string full, string split, string number)
-    {
-        string[] expected = new[] { full, split, number }.Where(x => x.Length > 0).ToArray();
-        string[] actual = LayoutRenderer.GetLabels(id).Select(x => string.Join("|", x)).ToArray();
-
-        CollectionAssert.AreEqual(expected, actual);
-    }
-
-    [TestMethod]
     public void ImagesTest()
     {
         WriteImage("Device.png", SKColors.Lime);

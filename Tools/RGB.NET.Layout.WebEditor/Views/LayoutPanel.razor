@@ -1,0 +1,77 @@
+﻿<section class="panel">
+    <h2>Layout</h2>
+    @if (Document.Note != null)
+    {
+        <p class="note">@Document.Note</p>
+    }
+
+    @if (Document.Layout is { } device)
+    {
+        <dl>
+            @if (device.Name != null)
+            {
+                <dt>Name</dt>
+                <dd>@device.Name</dd>
+            }
+            @if (device.Description != null)
+            {
+                <dt>Description</dt>
+                <dd>@device.Description</dd>
+            }
+            @if (device.Author != null)
+            {
+                <dt>Author</dt>
+                <dd>@device.Author</dd>
+            }
+
+            <dt>Type</dt>
+            <dd>@device.Type</dd>
+            @if (device.Vendor != null)
+            {
+                <dt>Vendor</dt>
+                <dd>@device.Vendor</dd>
+            }
+            @if (device.Model != null)
+            {
+                <dt>Model</dt>
+                <dd>@device.Model</dd>
+            }
+            @if (!device.Models.IsEmpty)
+            {
+                <dt>Models</dt>
+                <dd>@string.Join(", ", device.Models)</dd>
+            }
+
+            <dt>Size</dt>
+            <dd>@DisplayFormat.Number(device.Width) × @DisplayFormat.Number(device.Height) mm</dd>
+            <dt>Unit</dt>
+            <dd>
+                @(device.Unit.Width == device.Unit.Height
+                      ? $"{DisplayFormat.Number(device.Unit.Width)} mm"
+                      : $"{DisplayFormat.Number(device.Unit.Width)} × {DisplayFormat.Number(device.Unit.Height)} mm")
+            </dd>
+            <dt>LEDs</dt>
+            <dd>@(Document.View?.Leds.Length ?? 0)</dd>
+            @if (!device.Variants.IsEmpty)
+            {
+                <dt>Variants</dt>
+                <dd>@string.Join(", ", device.Variants.Keys.Order())</dd>
+            }
+            <dt>File</dt>
+            <dd>@Document.FileName</dd>
+        </dl>
+
+        @if (!Document.Images.IsEmpty)
+        {
+            int missing = Document.MissingImages.Count();
+            if (Images.Count == 0)
+            {
+                <p class="hint">The layout uses @Count(Document.Images.Length, "image"). Open them together with the layout to see them.</p>
+            }
+            else if (missing > 0)
+            {
+                <p class="hint">@Count(missing, "image") of @Document.Images.Length @(missing == 1 ? "is" : "are") not opened.</p>
+            }
+        }
+    }
+</section>
