@@ -70,6 +70,7 @@ public partial class App : IAsyncDisposable
     {
         EditorTool.EditShape when Active is not { CanEdit: true, Selection: [_] } => EditorTool.Select,
         EditorTool.Slice when (_slice == null) || (Active is not { CanEdit: true }) => EditorTool.Select,
+        EditorTool.EditOutline when Active is not { CanEdit: true } => EditorTool.Select,
         _ => _tool
     };
 
@@ -171,7 +172,19 @@ public partial class App : IAsyncDisposable
 
         // A shape that is not added is dropped with the pen, cuts with slicing
         if (tool != EditorTool.Pen) _pen.Clear();
+        _pen.IsOutline = false;
         if (tool != EditorTool.Slice) _slice = null;
+
+        if (tool == EditorTool.EditOutline)
+        {
+            if (Active is not { CanEdit: true, View: { } view }) return;
+
+            if (PathEditor.GetOutline(view) == null)
+            {
+                _messages = ["error: The path of the outline of the device has errors, it cannot be edited in the view before they are fixed."];
+                return;
+            }
+        }
 
         if (tool is EditorTool.EditShape or EditorTool.Slice)
         {
@@ -214,13 +227,22 @@ public partial class App : IAsyncDisposable
             _messages = [$"error: {error}"];
     }
 
-    // The drawn shape becomes a LED, it is selected
+    // The outline of the device is drawn with the pen
+    private void DrawOutline()
+    {
+        SetTool(EditorTool.Pen);
+        if (_tool == EditorTool.Pen) _pen.IsOutline = true;
+    }
+
+    // The drawn shape becomes a LED, it is selected, or the outline of the device
     private void AddPenShape()
     {
         if (Active is not { } document) return;
 
         string? error;
-        if (_pen.CreateLed(out error) is { } led)
+        if (_pen.IsOutline)
+            error = _pen.ToOutline() is { } outline && _pen.IsClosed ? PathEditor.ApplyToDevice(document, outline) : "Close the shape first, click its first point or press Enter.";
+        else if (_pen.CreateLed(out error) is { } led)
             error = document.Add([led]);
 
         _pen.Error = error;
@@ -295,7 +317,7 @@ public partial class App : IAsyncDisposable
     private string ToolHint(LayoutDocument document)
         => Tool switch
         {
-            EditorTool.EditShape => "Drag: points and handles · Double-click a line: add a point · Del: remove the point · C: corner or smooth · Alt: no grid · Esc: done",
+            EditorTool.EditShape or EditorTool.EditOutline => "Drag: points and handles · Double-click a line: add a point · Del: remove the point · C: corner or smooth · Alt: no grid · Esc: done",
             EditorTool.Select when document.CanEdit => "Drag: move · Double-click: edit the shape · Alt: no grid · Arrows: nudge · Shift + click: select more",
             EditorTool.Select => "Click a LED to see it",
             EditorTool.Pan => "Drag: pan · Wheel: zoom",

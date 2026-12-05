@@ -1,8 +1,10 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using RGB.NET.Core;
+using RGB.NET.Layout.Authoring;
 using RGB.NET.Layout.Authoring.Shapes;
 
 namespace RGB.NET.Layout.WebEditor.Editing;
@@ -73,11 +75,12 @@ public readonly record struct PathTarget(PathPart Part, int Figure, int Index)
 }
 
 /// <summary>
-/// Edits the shape of a LED as a path with curves: its points and handles are dragged, points are added, removed and made corners or smooth.
+/// Edits the shape of a LED or the outline of the device as a path with curves: its points and handles are dragged, points are added, removed and made corners or smooth.
 /// The path is edited in mm, so points can be dragged out of the LED; every change fits the LED to its shape again.
+/// The device starts at 0,0 and its size is fitted to the outline. An outline that goes left of or above it moves 0,0 there and the LEDs along with it.
 /// </summary>
 /// <remarks>
-/// The path follows the LED, a change is made to the layout and comes back through <see cref="Sync"/>, so undo works like for every change.
+/// The path follows the LED or device, a change is made to the layout and comes back through <see cref="Sync(LedLayout)"/>, so undo works like for every change.
 /// Only a drag is shown before it is made.
 /// </remarks>
 public sealed class PathEditor
@@ -104,9 +107,14 @@ public sealed class PathEditor
     private bool _wasSmooth;
 
     /// <summary>
-    /// Gets the id of the edited LED.
+    /// Gets the id of the edited LED, <c>null</c> if the outline of the device is edited.
     /// </summary>
-    public string LedId { get; }
+    public string? LedId { get; }
+
+    /// <summary>
+    /// Gets a value indicating whether the outline of the device is edited.
+    /// </summary>
+    public bool IsDevice => LedId == null;
 
     /// <summary>
     /// Gets the path in mm, while a drag goes on with the drag.
@@ -132,7 +140,7 @@ public sealed class PathEditor
 
     #region Constructors
 
-    private PathEditor(string ledId, ShapeOutline outline)
+    private PathEditor(string? ledId, ShapeOutline outline)
     {
         LedId = ledId;
         Outline = _synced = outline;
@@ -175,6 +183,105 @@ public sealed class PathEditor
     }
 
     /// <summary>
+    /// Starts editing the outline of a device. A rectangle or circle becomes a path.
+    /// </summary>
+    /// <param name="layout">The layout of the device.</param>
+    /// <returns>The editor, <c>null</c> if the path of the device is invalid.</returns>
+    public static PathEditor? Create(DeviceLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+
+        return GetOutline(layout) is { } outline ? new PathEditor(null, outline) : null;
+    }
+
+    /// <summary>
+    /// Gets the outline of a device as a path in mm, from 0,0. A rectangle or circle becomes a path.
+    /// A device without a size gets the size of its LEDs.
+    /// </summary>
+    /// <param name="layout">The layout of the device.</param>
+    /// <returns>The path, <c>null</c> if the path of the device is invalid or empty.</returns>
+    public static ShapeOutline? GetOutline(DeviceLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+
+        ShapeOutline? outline = layout.Shape switch
+        {
+            Shape.Circle => ShapeOutline.Ellipse,
+            Shape.Custom when (layout.ShapeData != null) && ShapeOutline.TryParse(layout.ShapeData, out ShapeOutline? parsed, out _) => parsed,
+            Shape.Custom => null,
+            _ => ShapeOutline.Rectangle
+        };
+
+        Rectangle bounds = LayoutDrawing.GetBounds(layout);
+        double width = layout.Width > 0 ? layout.Width : Math.Max(bounds.Location.X + bounds.Size.Width, 1);
+        double height = layout.Height > 0 ? layout.Height : Math.Max(bounds.Location.Y + bounds.Size.Height, 1);
+        return outline is { Figures.IsEmpty: false } ? outline.Transform(width, height, 0, 0) : null;
+    }
+
+    /// <summary>
+    /// Changes the outline of the device of a layout to a path in mm: its size is fitted to the path from 0,0 and the path put in 0 to 1 of it.
+    /// A path that goes left of or above 0,0 moves 0,0 there, the LEDs of the layout and its variants are moved along, so they stay where they are on the device.
+    /// The view is moved along as well.
+    /// </summary>
+    /// <param name="document">The layout.</param>
+    /// <param name="outline">The path in mm.</param>
+    /// <returns>The reason the outline cannot be changed, <c>null</c> if it was.</returns>
+    public static string? ApplyToDevice(LayoutDocument document, ShapeOutline outline)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(outline);
+
+        // Rounded up to 0.01 mm like the box of a LED
+        ShapeBounds bounds = outline.Bounds;
+        double offsetX = bounds.X < 0 ? Math.Ceiling(Math.Round(-bounds.X * 100, 6)) / 100 : 0;
+        double offsetY = bounds.Y < 0 ? Math.Ceiling(Math.Round(-bounds.Y * 100, 6)) / 100 : 0;
+        if ((offsetX != 0) || (offsetY != 0))
+        {
+            outline = outline.Transform(1, 1, offsetX, offsetY);
+            bounds = outline.Bounds;
+        }
+
+        double width = Math.Ceiling(Math.Round(bounds.Right * 100, 6)) / 100;
+        double height = Math.Ceiling(Math.Round(bounds.Bottom * 100, 6)) / 100;
+        if ((width <= 0) || (height <= 0) || (bounds.Width <= 0) || (bounds.Height <= 0)) return "The outline has no width or no height.";
+
+        string path = outline.Transform(1 / width, 1 / height, 0, 0).ToString();
+        string? error = document.ChangeDevice(device =>
+        {
+            device.Width = (float)width;
+            device.Height = (float)height;
+            device.Shape = Shape.Custom;
+            device.ShapeData = path;
+
+            if ((offsetX == 0) && (offsetY == 0)) return;
+
+            Size unit = device.Unit;
+            LedLayout Move(LedLayout led) => LayoutChanges.Change(led, x =>
+            {
+                x.X = Snapping.Clean(led.X + offsetX, unit.Width);
+                x.Y = Snapping.Clean(led.Y + offsetY, unit.Height);
+            });
+
+            device.Leds = [.. device.Leds.Select(Move)];
+            device.Variants = device.Variants.ToImmutableDictionary(x => x.Key, x => new LayoutVariant { Leds = [.. x.Value.Leds.Select(Move)], RemovedLeds = x.Value.RemovedLeds });
+        });
+
+        // Everything stays where it is on the screen
+        if ((error == null) && ((offsetX != 0) || (offsetY != 0)))
+            document.Viewport.Pan(-offsetX * document.Viewport.Scale, -offsetY * document.Viewport.Scale);
+
+        return error;
+    }
+
+    /// <summary>
+    /// Changes the edited LED or device of a layout to a path in mm, see <see cref="Apply(LayoutDocument, string, ShapeOutline)"/> and <see cref="ApplyToDevice"/>.
+    /// </summary>
+    /// <param name="document">The layout.</param>
+    /// <param name="outline">The path in mm.</param>
+    /// <returns>The reason the shape cannot be changed, <c>null</c> if it was.</returns>
+    public string? Apply(LayoutDocument document, ShapeOutline outline) => LedId == null ? ApplyToDevice(document, outline) : Apply(document, LedId, outline);
+
+    /// <summary>
     /// Changes the edited LED of a layout to a path in mm: its box is fitted to the path and the path put in 0 to 1 of it.
     /// </summary>
     /// <param name="document">The layout, the LED has to be the only selected one.</param>
@@ -210,6 +317,21 @@ public sealed class PathEditor
         ArgumentNullException.ThrowIfNull(led);
 
         if ((Dragged != null) || (GetOutline(led) is not { } outline)) return;
+
+        Outline = _synced = outline;
+        if (Selected is { } selected && !IsNode(selected))
+            Selected = null;
+    }
+
+    /// <summary>
+    /// Takes the outline of the device again, after it was changed or undone. A drag keeps its path.
+    /// </summary>
+    /// <param name="layout">The layout of the device.</param>
+    public void Sync(DeviceLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+
+        if ((Dragged != null) || (GetOutline(layout) is not { } outline)) return;
 
         Outline = _synced = outline;
         if (Selected is { } selected && !IsNode(selected))
@@ -390,7 +512,8 @@ public sealed class PathEditor
         if (Selected is not { } node) return null;
 
         ShapeFigure figure = Outline.Figures[node.Figure];
-        return Replace(Outline, node.Figure, MoveNode(figure, node.Index, figure.Segments[node.Index].End + new ShapePoint(x, y)));
+        ShapePoint position = figure.Segments[node.Index].End + new ShapePoint(x, y);
+        return Replace(Outline, node.Figure, MoveNode(figure, node.Index, position));
     }
 
     /// <summary>

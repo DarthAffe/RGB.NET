@@ -347,7 +347,8 @@ public partial class LayoutView : IAsyncDisposable
                     return;
             }
 
-            if (string.Equals(id, editor.LedId, StringComparison.OrdinalIgnoreCase))
+            // The outline of the device is edited until a LED is clicked
+            if (string.Equals(id, editor.LedId, StringComparison.OrdinalIgnoreCase) || (editor.IsDevice && (id == null)))
             {
                 editor.Select(null);
                 StateHasChanged();
@@ -361,7 +362,7 @@ public partial class LayoutView : IAsyncDisposable
             await OnPlace.InvokeAsync(Document.Viewport.ToLayout(x, y));
             return;
         }
-        else if (Tool is not (EditorTool.Select or EditorTool.EditShape))
+        else if (Tool is not (EditorTool.Select or EditorTool.EditShape or EditorTool.EditOutline))
         {
             _measurement = null;
             StateHasChanged();
@@ -397,12 +398,12 @@ public partial class LayoutView : IAsyncDisposable
         {
             (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
             if (editor.Insert(segment, layoutX, layoutY) is { } outline)
-                await OnChanged.InvokeAsync(PathEditor.Apply(Document, editor.LedId, outline));
+                await OnChanged.InvokeAsync(editor.Apply(Document, outline));
 
             return;
         }
 
-        if ((id == null) || (Tool is not (EditorTool.Select or EditorTool.EditShape))) return;
+        if ((id == null) || (Tool is not (EditorTool.Select or EditorTool.EditShape or EditorTool.EditOutline))) return;
 
         Document.Select([id]);
         await OnTool.InvokeAsync(EditorTool.EditShape);
@@ -455,7 +456,7 @@ public partial class LayoutView : IAsyncDisposable
                 return;
             }
 
-            if (!string.Equals(id, editor.LedId, StringComparison.OrdinalIgnoreCase) || Document.Selection is not [{ } edited]) return;
+            if (editor.IsDevice || !string.Equals(id, editor.LedId, StringComparison.OrdinalIgnoreCase) || Document.Selection is not [{ } edited]) return;
 
             _drag = LayoutDrag.Move([edited], edited, layoutX, layoutY, Unit, Snap);
             await OnChanged.InvokeAsync(null);
@@ -557,7 +558,7 @@ public partial class LayoutView : IAsyncDisposable
         if (_pathEditor is { Dragged: not null } editor)
         {
             if (editor.EndDrag(layoutX, layoutY, isFree) is { } outline)
-                await OnChanged.InvokeAsync(PathEditor.Apply(Document, editor.LedId, outline));
+                await OnChanged.InvokeAsync(editor.Apply(Document, outline));
             else
                 StateHasChanged();
 
@@ -728,7 +729,7 @@ public partial class LayoutView : IAsyncDisposable
 
         // Without a selected point Delete does not delete the LED
         if (outline != null)
-            error = PathEditor.Apply(Document, editor.LedId, outline);
+            error = editor.Apply(Document, outline);
 
         await OnChanged.InvokeAsync(error);
         return true;
@@ -747,8 +748,9 @@ public partial class LayoutView : IAsyncDisposable
             return false;
         }
 
+        // The panel counts the points
         pen.Add(SnapPoint(layoutX, layoutY, isFree));
-        StateHasChanged();
+        await OnChanged.InvokeAsync(null);
         return true;
     }
 
@@ -771,7 +773,7 @@ public partial class LayoutView : IAsyncDisposable
                 return false;
         }
 
-        StateHasChanged();
+        await OnChanged.InvokeAsync(null);
         return true;
     }
 
@@ -803,6 +805,16 @@ public partial class LayoutView : IAsyncDisposable
     // The shape follows the selected LED, undo and changes elsewhere come back here
     private void SyncPathEditor()
     {
+        if ((Tool == EditorTool.EditOutline) && Document.CanEdit && (Document.View is { } view))
+        {
+            if (_pathEditor is { IsDevice: true } device)
+                device.Sync(view);
+            else
+                _pathEditor = PathEditor.Create(view);
+
+            return;
+        }
+
         LedLayout? led = (Tool == EditorTool.EditShape) && Document.CanEdit && (Document.Selection is [{ } selected]) ? selected : null;
         if (led == null)
             _pathEditor = null;

@@ -155,7 +155,7 @@
                     </section>
                 }
 
-                <LayoutPanel Document="shown" Images="_session.Images" OnChanged="Edited" />
+                <LayoutPanel Document="shown" Images="_session.Images" OnChanged="Edited" OnEditOutline="() => SetTool(EditorTool.EditOutline)" OnDrawOutline="DrawOutline" />
             </aside>
         }
         else

@@ -1,4 +1,5 @@
 ﻿using System.Globalization;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using RGB.NET.Core;
 using RGB.NET.Layout.WebEditor.Editing;
@@ -30,12 +31,28 @@ public partial class LayoutPanel
     [Parameter]
     public EventCallback<string?> OnChanged { get; set; }
 
+    /// <summary>
+    /// Gets or sets what is called to edit the outline of the device in the view.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnEditOutline { get; set; }
+
+    /// <summary>
+    /// Gets or sets what is called to draw the outline of the device with the pen.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnDrawOutline { get; set; }
+
+    private static readonly (Shape Shape, string Label)[] SHAPES = [(Shape.Rectangle, "Rectangle"), (Shape.Circle, "Circle"), (Shape.Custom, "Path")];
+
     // The facts are shown until the device is edited
     private bool _isEditing;
 
     #endregion
 
     #region Methods
+
+    private async Task SetShapeAsync(Shape shape) => await OnChanged.InvokeAsync(PropertyEdits.SetDeviceShape(Document, shape));
 
     private static string Count(int count, string name) => count == 1 ? $"1 {name}" : $"{count} {name}s";
 

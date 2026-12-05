@@ -8,7 +8,7 @@
 
         bool disabled = ((button.Tool.GetNewLedsKind() != null) || (button.Tool == EditorTool.Pen)) && !CanEdit;
         // Editing and slicing a shape are a part of selecting
-        bool active = (button.Tool == Tool) || ((button.Tool == EditorTool.Select) && (Tool is EditorTool.EditShape or EditorTool.Slice));
+        bool active = (button.Tool == Tool) || ((button.Tool == EditorTool.Select) && (Tool is EditorTool.EditShape or EditorTool.Slice or EditorTool.EditOutline));
         <button type="button" class="tool @(active ? "active" : null)" aria-label="@button.Title" aria-pressed="@(active ? "true" : "false")"
                 title="@button.Title" disabled="@disabled" @onclick="() => OnTool.InvokeAsync(button.Tool)">
             <Icon Name="@button.Icon" Size="18" />

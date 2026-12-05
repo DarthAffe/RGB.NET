@@ -698,6 +698,10 @@ svg.layout {
         pointer-events: none;
     }
 
+    .view.tool-editoutline svg.layout .device-outline {
+        stroke-dasharray: 4 3;
+    }
+
     .view.tool-editshape svg.layout .led.selected .shape {
         fill: none;
         stroke-dasharray: 4 3;
@@ -889,7 +893,9 @@ svg.layout {
 }
 
 /* Below the variants, they are at the top as well */
+/* Only text, the view below it can be clicked */
 .view-notice {
+    pointer-events: none;
     position: absolute;
     top: 58px;
     left: 50%;

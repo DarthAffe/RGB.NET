@@ -16,7 +16,7 @@ public readonly record struct PenNode(ShapePoint Point, ShapePoint? HandleIn = n
 
 /// <summary>
 /// Represents a shape drawn with the pen: a click adds a corner, a drag a smooth point with the drag as its handle.
-/// Closed it becomes a LED with the shape, its box fitted to it.
+/// Closed it becomes a LED with the shape, its box fitted to it, or the outline of the device.
 /// </summary>
 public sealed class PenDrawing
 {
@@ -33,6 +33,11 @@ public sealed class PenDrawing
     /// Gets or sets the id of the LED.
     /// </summary>
     public string Id { get; set; } = "";
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the outline of the device is drawn, not a LED.
+    /// </summary>
+    public bool IsOutline { get; set; }
 
     /// <summary>
     /// Gets a value indicating whether the shape is closed, it can be added then.

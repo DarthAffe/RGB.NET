@@ -58,7 +58,12 @@ public enum EditorTool
     /// <summary>
     /// Slices the shape of the selected LED into LEDs.
     /// </summary>
-    Slice
+    Slice,
+
+    /// <summary>
+    /// Edits the points and curves of the outline of the device.
+    /// </summary>
+    EditOutline
 }
 
 /// <summary>

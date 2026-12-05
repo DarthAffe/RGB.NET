@@ -46,7 +46,8 @@ const CONTROL_KEYS = ['a', 'y', 'z'];
 const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace', 'Escape'];
 const TOOL_KEYS = ['v', 'h', 'm', 'p'];
 
-// Keys of an edited shape (the class tool-editshape): corner or smooth and done, Enter closes a shape drawn with the pen (tool-pen) and slices (tool-slice)
+// Keys of an edited shape or outline (the classes tool-editshape and tool-editoutline): corner or smooth and done,
+// Enter closes a shape drawn with the pen (tool-pen) and slices (tool-slice)
 const SHAPE_KEYS = ['c', 'Enter'];
 
 // A press that moves less than this in px is a click
@@ -222,13 +223,15 @@ export function attachView(element, target) {
         target.invokeMethodAsync('Leave');
     };
 
+    // The pointer is captured by the view while pressed, so the target is the view and not what is under the pointer
     const onDoubleClick = e => {
-        if ((e.button !== 0) || !e.target.closest('svg.layout') || space || element.classList.contains('tool-pan')) return;
+        const hit = document.elementFromPoint(e.clientX, e.clientY);
+        if ((e.button !== 0) || !hit?.closest('svg.layout') || space || element.classList.contains('tool-pan')) return;
 
         const position = toView(e);
         target.invokeMethodAsync('DoubleClick', position.x, position.y,
-            e.target.closest('[data-id]')?.getAttribute('data-id') ?? null,
-            e.target.closest('[data-handle]')?.getAttribute('data-handle') ?? null);
+            hit.closest('[data-id]')?.getAttribute('data-id') ?? null,
+            hit.closest('[data-handle]')?.getAttribute('data-handle') ?? null);
     };
 
     const onClick = e => {
@@ -263,7 +266,7 @@ export function attachView(element, target) {
         }
 
         const control = e.ctrlKey || e.metaKey;
-        const shapeKeys = element.classList.contains('tool-editshape') ? SHAPE_KEYS
+        const shapeKeys = element.classList.contains('tool-editshape') || element.classList.contains('tool-editoutline') ? SHAPE_KEYS
             : element.classList.contains('tool-pen') || element.classList.contains('tool-slice') ? ['Enter'] : [];
         if (!e.altKey && !control && !e.shiftKey && shapeKeys.includes(e.key)) {
             e.preventDefault();

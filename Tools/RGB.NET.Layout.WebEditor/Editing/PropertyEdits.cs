@@ -391,6 +391,44 @@ public static class PropertyEdits
         });
     }
 
+    /// <summary>
+    /// Sets the outline of the device.
+    /// </summary>
+    /// <param name="document">The layout.</param>
+    /// <param name="shape">The shape. A device that gets a <see cref="Shape.Custom"/> shape keeps its path or gets the full box.</param>
+    /// <returns>The reason the outline cannot be set, <c>null</c> if it was.</returns>
+    public static string? SetDeviceShape(LayoutDocument document, Shape shape)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        return document.ChangeDevice(device =>
+        {
+            device.ShapeData = shape == Shape.Custom ? device.ShapeData ?? DEFAULT_PATH : null;
+            device.Shape = shape;
+        });
+    }
+
+    /// <summary>
+    /// Sets the path of the outline of the device, it gets a <see cref="Shape.Custom"/> shape.
+    /// </summary>
+    /// <param name="document">The layout.</param>
+    /// <param name="text">The SVG path in 0..1 of the device.</param>
+    /// <returns>The reason the path cannot be set, <c>null</c> if it was.</returns>
+    public static string? SetDevicePath(LayoutDocument document, string text)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(text);
+
+        string path = text.Trim();
+        if (!ShapePath.TryParse(path, out _, out string? error)) return error;
+
+        return document.ChangeDevice(device =>
+        {
+            device.Shape = Shape.Custom;
+            device.ShapeData = path;
+        });
+    }
+
     private static string? ParseLength(string text, float unit, string name, bool isSize, out float value)
     {
         if (!LengthText.TryParse(text, unit, out value))

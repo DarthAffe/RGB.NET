@@ -36,6 +36,24 @@
                 <PropertyField Label="h" IsInline="true" Value="@(device.Height > 0 ? LengthText.Format(device.Height, device.Unit.Height) : null)" Placeholder="none" Disabled="!canEdit"
                                Commit="text => PropertyEdits.SetSize(Document, true, text)" OnChanged="OnChanged" Title="The height of the device in mm, like 150, or in units, like 6.5u" />
             </div>
+            <div class="prop-label">Outline</div>
+            <div class="segmented stretch" role="group" aria-label="Outline">
+                @foreach ((Shape value, string label) in SHAPES)
+                {
+                    Shape option = value;
+                    bool isActive = device.Shape == option;
+                    <button type="button" class="@(isActive ? "active" : null)" aria-pressed="@(isActive ? "true" : "false")" disabled="@(!canEdit)" @onclick="() => SetShapeAsync(option)">@label</button>
+                }
+            </div>
+            @if (device.Shape == Shape.Custom)
+            {
+                <PropertyField Label="Path" Value="@device.ShapeData" Placeholder="none" Disabled="!canEdit" Commit="text => PropertyEdits.SetDevicePath(Document, text)" OnChanged="OnChanged"
+                               Title="SVG path data in 0..1 of the device, like M0,0 L1,0 L1,1 L0,1 Z" />
+            }
+            <div class="section-actions">
+                <button type="button" class="btn grow" disabled="@(!canEdit)" title="Drag the points and curves of the outline in the view" @onclick="() => OnEditOutline.InvokeAsync()">Edit outline</button>
+                <button type="button" class="btn grow" disabled="@(!canEdit)" title="Draw the outline with the pen, like around the device on a photo" @onclick="() => OnDrawOutline.InvokeAsync()">Draw outline</button>
+            </div>
             <PropertyField Label="Unit" Value="@UnitText(device.Unit)" Disabled="!canEdit" Commit="text => PropertyEdits.SetUnit(Document, text)" OnChanged="OnChanged"
                            Title="The size of 1u in mm, like 19.05, or its width and height, like 19.05 × 17. The LEDs stay where they are." />
             <PropertyField Label="Image" Value="@device.Image" Placeholder="none" Disabled="!canEdit" Commit="text => PropertyEdits.SetDeviceImage(Document, null, text)" OnChanged="OnChanged"
