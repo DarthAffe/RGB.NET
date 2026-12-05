@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <None Include="..\..\RGB.NET.Layout\DeviceLayout.schema.json" Link="DeviceLayout.schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Kle\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

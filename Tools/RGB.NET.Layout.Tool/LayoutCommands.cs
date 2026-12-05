@@ -4,6 +4,7 @@ using System.CommandLine;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using RGB.NET.Core;
 using RGB.NET.Layout.Authoring;
 
@@ -18,6 +19,10 @@ internal static class LayoutCommands
 
     private static readonly string[] LAYOUT_PATTERNS = ["*.json", "*.xml"];
     private static readonly string[] XML_PATTERNS = ["*.xml"];
+    private static readonly string[] KLE_PATTERNS = ["*.json", "*.txt"];
+
+    private const string FROM_XML = "xml";
+    private const string FROM_KLE = "kle";
 
     private static readonly string KEYBOARD_LAYOUTS = string.Join(", ", Enum.GetNames<KeyboardLayoutType>().Where(x => x != nameof(KeyboardLayoutType.Unknown)));
 
@@ -280,17 +285,38 @@ internal static class LayoutCommands
 
     private static Command CreateConvert()
     {
-        Argument<string[]> files = new("files") { Description = "The XML layout files or directories with XML layout files to convert.", Arity = ArgumentArity.OneOrMore };
-        Option<string?> output = new("--output", "-o") { Description = "The directory to write the JSON layouts to. Next to the XML files if not set." };
+        Argument<string[]> files = new("files") { Description = "The files or directories with files to convert.", Arity = ArgumentArity.OneOrMore };
+        Option<string> from = new("--from") { Description = "The format of the files: the deprecated XML layouts or keyboards from keyboard-layout-editor.com.", DefaultValueFactory = _ => FROM_XML };
+        from.AcceptOnlyFromAmong(FROM_XML, FROM_KLE);
+        Option<string?> output = new("--output", "-o") { Description = "The directory to write the JSON layouts to. Next to the converted files if not set." };
         Option<bool> force = new("--force") { Description = "Overwrites existing JSON layouts." };
+        Option<string?> map = new("--map") { Description = "KLE only: a JSON file with LED ids for legends, like { \"Fn\": \"Keyboard_Function\" }." };
+        Option<string?> vendor = new("--vendor") { Description = "KLE only: the vendor of the keyboard." };
+        Option<string?> model = new("--model") { Description = "KLE only: the model of the keyboard, it is the file name of the layout." };
 
-        Command command = new("convert", "Converts layouts of the deprecated XML format to JSON. Images in the custom data become images of the layout "
-                                       + "and files for different physical layouts like \"K95-ANSI.xml\" and \"K95-ISO.xml\" are merged into one layout with variants.")
+        Command command = new("convert", "Converts layouts of the deprecated XML format or keyboards from keyboard-layout-editor.com (KLE) to JSON. "
+                                       + "XML: Images in the custom data become images of the layout and files for different physical layouts like \"K95-ANSI.xml\" "
+                                       + "and \"K95-ISO.xml\" are merged into one layout with variants. "
+                                       + "KLE: The downloaded JSON or the raw data, legends become LED ids, a legend can be a LED id as well.")
         {
-            files, output, force
+            files, from, output, force, map, vendor, model
         };
-        command.SetAction(result => Convert(result.GetValue(files)!, result.GetValue(output), result.GetValue(force),
-                                            result.InvocationConfiguration.Output, result.InvocationConfiguration.Error));
+        command.SetAction(result =>
+        {
+            TextWriter outputWriter = result.InvocationConfiguration.Output;
+            TextWriter error = result.InvocationConfiguration.Error;
+            if (result.GetValue(from) == FROM_KLE)
+                return ConvertKle(result.GetValue(files)!, result.GetValue(output), result.GetValue(force), result.GetValue(map), result.GetValue(vendor), result.GetValue(model),
+                                  outputWriter, error);
+
+            if ((result.GetValue(map) != null) || (result.GetValue(vendor) != null) || (result.GetValue(model) != null))
+            {
+                error.WriteLine("--map, --vendor and --model are only used with --from kle.");
+                return 1;
+            }
+
+            return Convert(result.GetValue(files)!, result.GetValue(output), result.GetValue(force), outputWriter, error);
+        });
         return command;
     }
 
@@ -334,6 +360,101 @@ internal static class LayoutCommands
     private static bool Save(ConvertedLayout converted, string directory, bool force, TextWriter output, TextWriter error)
     {
         string path = Path.Combine(directory, converted.Name + ".json");
+        if (!Save(converted.Layout, path, force, error)) return false;
+
+        output.WriteLine($"{string.Join(", ", converted.Sources.Select(x => x + ".xml"))} -> {path}");
+        foreach (string note in converted.Notes)
+            output.WriteLine($"  {note}");
+
+        return true;
+    }
+
+    private static int ConvertKle(string[] paths, string? outputDirectory, bool force, string? mapPath, string? vendor, string? model, TextWriter output, TextWriter error)
+    {
+        IReadOnlyDictionary<string, string> map = ImmutableDictionary<string, string>.Empty;
+        if ((mapPath != null) && !TryReadMap(mapPath, out map, error)) return 1;
+
+        List<LayoutProblem> problems = [];
+        List<string> files = GetFiles(paths, KLE_PATTERNS, problems);
+        int errors = problems.Count;
+        foreach (LayoutProblem problem in problems)
+            error.WriteLine(problem);
+
+        KleImportOptions options = new() { Vendor = vendor, Model = model, Map = map };
+        foreach (string file in files)
+        {
+            // The downloaded JSON of KLE is a .json as well
+            string name = string.Concat((model ?? Path.GetFileNameWithoutExtension(file)).Select(x => Path.GetInvalidFileNameChars().Contains(x) ? '_' : x));
+            string path = Path.Combine(outputDirectory ?? Path.GetDirectoryName(Path.GetFullPath(file)) ?? string.Empty, name + ".json");
+            if (string.Equals(Path.GetFullPath(path), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
+            {
+                error.WriteLine($"{path}: error: The layout would overwrite the KLE file. Use --output or --model.");
+                errors++;
+                continue;
+            }
+
+            string text;
+            try
+            {
+                text = File.ReadAllText(file);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                error.WriteLine($"{file}: error: {ex.Message}");
+                errors++;
+                continue;
+            }
+
+            KleImportResult result = KleImporter.Import(text, file, options);
+            foreach (LayoutProblem problem in result.Problems)
+                (problem.Severity == LayoutProblemSeverity.Error ? error : output).WriteLine(problem);
+
+            if (result.Layout == null)
+            {
+                errors++;
+                continue;
+            }
+
+            if (!Save(result.Layout, path, force, error))
+            {
+                errors++;
+                continue;
+            }
+
+            output.WriteLine($"{file} -> {path}");
+        }
+
+        return errors > 0 ? 1 : 0;
+    }
+
+    private static bool TryReadMap(string path, out IReadOnlyDictionary<string, string> map, TextWriter error)
+    {
+        map = ImmutableDictionary<string, string>.Empty;
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
+            if ((document.RootElement.ValueKind == JsonValueKind.Object) && document.RootElement.EnumerateObject().All(x => x.Value.ValueKind == JsonValueKind.String))
+            {
+                map = document.RootElement.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()!, StringComparer.Ordinal);
+                return true;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error.WriteLine($"{path}: error: {ex.Message}");
+            return false;
+        }
+        catch (JsonException)
+        {
+            // Reported below
+        }
+
+        error.WriteLine($"{path}: error: The map has to be a JSON object with legends and LED ids, like {{ \"Fn\": \"Keyboard_Function\" }}.");
+        return false;
+    }
+
+    private static bool Save(DeviceLayout layout, string path, bool force, TextWriter error)
+    {
         if (!force && File.Exists(path))
         {
             error.WriteLine($"{path}: error: The file exists already. Use --force to overwrite it.");
@@ -342,20 +463,15 @@ internal static class LayoutCommands
 
         try
         {
-            Directory.CreateDirectory(directory);
-            DeviceLayoutSerializer.Save(converted.Layout, path);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            DeviceLayoutSerializer.Save(layout, path);
+            return true;
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
         {
             error.WriteLine($"{path}: error: {ex.Message}");
             return false;
         }
-
-        output.WriteLine($"{string.Join(", ", converted.Sources.Select(x => x + ".xml"))} -> {path}");
-        foreach (string note in converted.Notes)
-            output.WriteLine($"  {note}");
-
-        return true;
     }
 
     #endregion

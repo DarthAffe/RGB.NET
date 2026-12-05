@@ -16,6 +16,10 @@ dotnet tool install -g RGB.NET.Layout.Tool
 - `rgbnet-layout schema [-o file]` writes the JSON schema of the layout format.
 - `rgbnet-layout convert <files> [-o directory] [--force]` converts layouts of the deprecated XML format to JSON.
   Images in the custom data become images of the layout and files like `K95-ANSI.xml` and `K95-ISO.xml` are merged into one layout with variants.
+- `rgbnet-layout convert --from kle <files> [--model K1] [--vendor Name] [--map legends.json] [-o directory] [--force]` converts keyboards from
+  [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com), the downloaded JSON or the raw data. The legends become LED ids, like `Esc` is `Keyboard_Escape`,
+  a legend can be a LED id as well. Unknown legends become `Keyboard_Custom` LEDs with a warning, `--map` maps them: `{ "Fn": "Keyboard_Function" }`.
+  Keys like the ISO enter get a shape, rotated keys are placed unrotated.
 
 ## Third-party
 The labels of `render` use [Roboto Condensed](https://github.com/googlefonts/RobotoCondensed), licensed under the [SIL Open Font License 1.1](Fonts/OFL.txt).

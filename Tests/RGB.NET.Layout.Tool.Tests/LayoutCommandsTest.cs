@@ -193,6 +193,48 @@ public class LayoutCommandsTest
     }
 
     [TestMethod]
+    public void ConvertKleTest()
+    {
+        string kle = Write("Keyboard.json", """[["Esc", "?!"]]""");
+        Assert.AreEqual((1, "", $"{kle}: error: The layout would overwrite the KLE file. Use --output or --model.\n"), Run("convert", "--from", "kle", kle));
+
+        // The model is the name of the file
+        string map = Write("Map.json", """{ "?!": "Keyboard_Function" } // Fn on this one""");
+        string target = Path.Combine(_root, "K1 _ Pro.json");
+        Assert.AreEqual((0, $"{kle} -> {target}\n", ""), Run("convert", "--from", "kle", kle, "--model", "K1 / Pro", "--vendor", "RGB.NET", "--map", map));
+
+        DeviceLayout layout = DeviceLayoutSerializer.Load(target);
+        Assert.AreEqual(("RGB.NET", "K1 / Pro"), (layout.Vendor, layout.Model));
+        CollectionAssert.AreEqual(new[] { "Keyboard_Escape", "Keyboard_Function" }, layout.Leds.Select(x => x.Id).ToArray());
+
+        // Warnings like by check, the raw data as well
+        string raw = Write("Raw.txt", """["Esc", "?!"]""");
+        (int code, string output, string error) = Run("convert", "--from", "kle", raw);
+        Assert.AreEqual((0, ""), (code, error));
+        Assert.AreEqual($"{raw}(1,9): warning: The key '?!' has no known legend, it is Keyboard_Custom1. Use a LED id as legend or map the legend to one.\n"
+                      + $"{raw} -> {Path.Combine(_root, "Raw.json")}\n", output);
+
+        (code, _, error) = Run("convert", "--from", "kle", raw);
+        Assert.AreEqual((1, $"{Path.Combine(_root, "Raw.json")}: error: The file exists already. Use --force to overwrite it.\n"), (code, error));
+    }
+
+    [TestMethod]
+    public void ConvertKleErrorsTest()
+    {
+        string kle = Write("Keyboard.txt", """["Esc" "F1"]""");
+        Assert.AreEqual((1, "", $"{kle}(1,8): error: Expected ',', not '\"'.\n"), Run("convert", "--from", "kle", kle));
+
+        string map = Write("Map.json", """[ "Keyboard_Function" ]""");
+        Assert.AreEqual((1, "", $"{map}: error: The map has to be a JSON object with legends and LED ids, like {{ \"Fn\": \"Keyboard_Function\" }}.\n"),
+                        Run("convert", "--from", "kle", kle, "--map", map));
+
+        string xml = Write("Layout.xml", Xml("Layout", ""));
+        Assert.AreEqual((1, "", "--map, --vendor and --model are only used with --from kle.\n"), Run("convert", xml, "--model", "K1"));
+        Assert.AreEqual(1, Run("convert", "--from", "json", xml).Code);
+        Assert.IsFalse(File.Exists(Path.Combine(_root, "Layout.json")));
+    }
+
+    [TestMethod]
     public void IdsTest()
     {
         Assert.AreEqual((0, "Mouse1\nMouse10..Mouse19\nMouse100..Mouse128\n", ""), Run("ids", "Mouse1"));

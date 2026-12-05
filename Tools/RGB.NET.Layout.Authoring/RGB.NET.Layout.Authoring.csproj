@@ -1,6 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Checks, converts and inspects RGB.NET layouts for the rgbnet-layout tool and the layout editor</Description>
+    <Description>Checks, converts, imports and inspects RGB.NET layouts for the rgbnet-layout tool and the layout editor</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
     <IsPackable>false</IsPackable>
@@ -8,6 +8,10 @@
     <!-- Not one of the libraries, so it stays out of the shared output that is attached to releases -->
     <OutputPath>bin\</OutputPath>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RGB.NET.Layout.Tool.Tests" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\RGB.NET.Layout\RGB.NET.Layout.csproj" />

@@ -64,7 +64,12 @@ public enum LayoutProblemKind
     /// <summary>
     /// An image does not exist.
     /// </summary>
-    MissingImage
+    MissingImage,
+
+    /// <summary>
+    /// Something of an imported file could not be taken over as it is.
+    /// </summary>
+    Import
 }
 
 /// <summary>
