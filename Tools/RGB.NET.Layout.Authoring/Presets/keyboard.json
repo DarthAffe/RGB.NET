@@ -1,0 +1,88 @@
+// Full-size keyboard: 104 keys ANSI, the ISO variant has 105.
+// The keys are in units of 19.05 mm and start half a unit from the edge of the device.
+// To fit a keyboard: set 'w' and 'h' to the measured size, move the rows to where the keys are,
+// remove the keys it does not have and add its other LEDs like media keys or a logo (rgbnet-layout ids).
+{
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "format": 2,
+  "name": "Full-size keyboard",
+  "description": "Full-size keyboard with 104 keys (ANSI) and the ISO variant with 105 keys.",
+  "type": "Keyboard",
+  "vendor": "Vendor",
+  "model": "Model",
+  "w": "23.5u",
+  "h": "7.5u",
+  "leds": [
+    // Every row starts at its x and y, keys follow each other from left to right.
+    // A 'gap' is the space before the key, 'w' and 'h' default to 1u.
+    {
+      "row": { "x": "0.5u", "y": "0.5u" },
+      "leds": [
+        "Keyboard_Escape",
+        { "id": "Keyboard_F1", "gap": "1u" }, "Keyboard_F2", "Keyboard_F3", "Keyboard_F4",
+        { "id": "Keyboard_F5", "gap": "0.5u" }, "Keyboard_F6", "Keyboard_F7", "Keyboard_F8",
+        { "id": "Keyboard_F9", "gap": "0.5u" }, "Keyboard_F10", "Keyboard_F11", "Keyboard_F12",
+        { "id": "Keyboard_PrintScreen", "gap": "0.25u" }, "Keyboard_ScrollLock", "Keyboard_PauseBreak"
+      ]
+    },
+    {
+      "row": { "x": "0.5u", "y": "2u" },
+      "leds": [
+        "Keyboard_GraveAccentAndTilde", "Keyboard_1", "Keyboard_2", "Keyboard_3", "Keyboard_4", "Keyboard_5", "Keyboard_6", "Keyboard_7",
+        "Keyboard_8", "Keyboard_9", "Keyboard_0", "Keyboard_MinusAndUnderscore", "Keyboard_EqualsAndPlus", { "id": "Keyboard_Backspace", "w": "2u" },
+        { "id": "Keyboard_Insert", "gap": "0.25u" }, "Keyboard_Home", "Keyboard_PageUp",
+        { "id": "Keyboard_NumLock", "gap": "0.25u" }, "Keyboard_NumSlash", "Keyboard_NumAsterisk", "Keyboard_NumMinus"
+      ]
+    },
+    {
+      "row": { "x": "0.5u", "y": "3u" },
+      "leds": [
+        { "id": "Keyboard_Tab", "w": "1.5u" }, "Keyboard_Q", "Keyboard_W", "Keyboard_E", "Keyboard_R", "Keyboard_T", "Keyboard_Y", "Keyboard_U",
+        "Keyboard_I", "Keyboard_O", "Keyboard_P", "Keyboard_BracketLeft", "Keyboard_BracketRight", { "id": "Keyboard_Backslash", "w": "1.5u" },
+        { "id": "Keyboard_Delete", "gap": "0.25u" }, "Keyboard_End", "Keyboard_PageDown",
+        // Keys in a row are aligned at the top, so the tall plus reaches into the next row
+        { "id": "Keyboard_Num7", "gap": "0.25u" }, "Keyboard_Num8", "Keyboard_Num9", { "id": "Keyboard_NumPlus", "h": "2u" }
+      ]
+    },
+    {
+      "row": { "x": "0.5u", "y": "4u" },
+      "leds": [
+        { "id": "Keyboard_CapsLock", "w": "1.75u" }, "Keyboard_A", "Keyboard_S", "Keyboard_D", "Keyboard_F", "Keyboard_G", "Keyboard_H", "Keyboard_J",
+        "Keyboard_K", "Keyboard_L", "Keyboard_SemicolonAndColon", "Keyboard_ApostropheAndDoubleQuote", { "id": "Keyboard_Enter", "w": "2.25u" },
+        { "id": "Keyboard_Num4", "gap": "3.5u" }, "Keyboard_Num5", "Keyboard_Num6"
+      ]
+    },
+    {
+      "row": { "x": "0.5u", "y": "5u" },
+      "leds": [
+        { "id": "Keyboard_LeftShift", "w": "2.25u" }, "Keyboard_Z", "Keyboard_X", "Keyboard_C", "Keyboard_V", "Keyboard_B", "Keyboard_N", "Keyboard_M",
+        "Keyboard_CommaAndLessThan", "Keyboard_PeriodAndBiggerThan", "Keyboard_SlashAndQuestionMark", { "id": "Keyboard_RightShift", "w": "2.75u" },
+        { "id": "Keyboard_ArrowUp", "gap": "1.25u" },
+        { "id": "Keyboard_Num1", "gap": "1.25u" }, "Keyboard_Num2", "Keyboard_Num3", { "id": "Keyboard_NumEnter", "h": "2u" }
+      ]
+    },
+    {
+      "row": { "x": "0.5u", "y": "6u" },
+      "leds": [
+        { "id": "Keyboard_LeftCtrl", "w": "1.25u" }, { "id": "Keyboard_LeftGui", "w": "1.25u" }, { "id": "Keyboard_LeftAlt", "w": "1.25u" },
+        { "id": "Keyboard_Space", "w": "6.25u" },
+        { "id": "Keyboard_RightAlt", "w": "1.25u" }, { "id": "Keyboard_RightGui", "w": "1.25u" }, { "id": "Keyboard_Application", "w": "1.25u" },
+        { "id": "Keyboard_RightCtrl", "w": "1.25u" },
+        { "id": "Keyboard_ArrowLeft", "gap": "0.25u" }, "Keyboard_ArrowDown", "Keyboard_ArrowRight",
+        { "id": "Keyboard_Num0", "gap": "0.25u", "w": "2u" }, "Keyboard_NumPeriodAndDelete"
+      ]
+    }
+  ],
+  "variants": {
+    // ISO keyboards have the tall enter, the key left of it is NonUsTilde (#) and the short left shift is followed by NonUsBackslash (<).
+    // The LEDs of a variant replace the LEDs with the same id or are added, 'remove' removes LEDs.
+    "ISO": {
+      "remove": [ "Keyboard_Backslash" ],
+      "leds": [
+        { "id": "Keyboard_Enter", "x": "14u", "y": "3u", "w": "1.5u", "h": "2u", "shape": "M0,0 L1,0 L1,1 L0.166667,1 L0.166667,0.5 L0,0.5 Z" },
+        { "id": "Keyboard_NonUsTilde", "x": "13.25u", "y": "4u" },
+        { "row": { "x": "0.5u", "y": "5u" }, "leds": [ { "id": "Keyboard_LeftShift", "w": "1.25u" }, "Keyboard_NonUsBackslash" ] }
+      ]
+    }
+  }
+}

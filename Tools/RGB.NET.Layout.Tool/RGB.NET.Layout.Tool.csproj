@@ -1,8 +1,8 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <Description>The rgbnet-layout tool checks, converts, inspects and renders RGB.NET device layouts</Description>
-    <Summary>The rgbnet-layout tool checks, converts, inspects and renders RGB.NET device layouts</Summary>
+    <Description>The rgbnet-layout tool creates, checks, converts, inspects and renders RGB.NET device layouts</Description>
+    <Summary>The rgbnet-layout tool creates, checks, converts, inspects and renders RGB.NET device layouts</Summary>
     <AssemblyName>rgbnet-layout</AssemblyName>
     <PackageId>RGB.NET.Layout.Tool</PackageId>
     <RootNamespace>RGB.NET.Layout.Tool</RootNamespace>

@@ -1,6 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <Description>Checks, converts, imports and inspects RGB.NET layouts for the rgbnet-layout tool and the layout editor</Description>
+    <Description>Checks, converts, imports and inspects RGB.NET layouts and provides presets for the rgbnet-layout tool and the layout editor</Description>
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
     <IsPackable>false</IsPackable>
@@ -19,5 +19,6 @@
 
   <ItemGroup>
     <EmbeddedResource Include="..\..\RGB.NET.Layout\DeviceLayout.schema.json" Link="DeviceLayout.schema.json" LogicalName="DeviceLayout.schema.json" />
+    <EmbeddedResource Include="Presets\*.json" LogicalName="Presets.%(Filename).json" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,18 @@
+// LED strip with 30 LEDs, 10 mm apart.
+// Lengths without unit are mm. To fit a strip: set 'count' to the number of LEDs, 'gap' to the space between two LEDs
+// and 'w' of the device to the length of the strip. A vertical strip is a 'column' instead of a 'row'.
+{
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "format": 2,
+  "name": "LED strip",
+  "description": "LED strip with 30 LEDs, 10 mm apart.",
+  "type": "LedStripe",
+  "vendor": "Vendor",
+  "model": "Model",
+  "w": 300,
+  "h": 10,
+  "leds": [
+    // LedStripe1 to LedStripe30, each 5 mm wide with 5 mm between them
+    { "row": { "x": 2.5, "y": 2.5 }, "first": "LedStripe1", "count": 30, "w": 5, "h": 5, "gap": 5 }
+  ]
+}

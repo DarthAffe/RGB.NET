@@ -1,6 +1,6 @@
 ﻿[RGB.NET](https://github.com/DarthAffe/RGB.NET) Layout-Tool.
 
-`rgbnet-layout` checks, converts, inspects and renders RGB.NET device layouts.
+`rgbnet-layout` creates, checks, converts, inspects and renders RGB.NET device layouts.
 
 ## Installation
 ```
@@ -8,6 +8,9 @@ dotnet tool install -g RGB.NET.Layout.Tool
 ```
 
 ## Commands
+- `rgbnet-layout new [preset] [--model K1] [--vendor Name] [-o file] [--force]` creates a layout from a preset: `keyboard` (full-size), `keyboard-tkl`, `keyboard-60`,
+  `mouse`, `strip`, `fan`, `matrix` or `generic`. The keyboards have an ISO variant, comments in the layout describe how to fit it to the device.
+  Without a preset the presets are listed.
 - `rgbnet-layout check <files> [--json]` checks layouts for errors and likely mistakes like overlapping LEDs, unknown LED ids or missing images. Exits with 1 if there are errors.
 - `rgbnet-layout inspect <file> [--variant ISO]` lists the LEDs with their resolved position, size and shape in mm.
 - `rgbnet-layout render <file> [-o file.png|file.svg] [--variant ISO] [--scale 4] [--no-labels] [--no-images]` draws the layout as an image to look at:

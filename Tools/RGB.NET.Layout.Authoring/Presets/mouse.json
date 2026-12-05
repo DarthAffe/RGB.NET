@@ -1,0 +1,22 @@
+// Mouse with LEDs at the scroll wheel, the logo and the left side.
+// Lengths without unit are mm. To fit a mouse: set 'w' and 'h' to the measured size and place the LEDs where they are,
+// measured from the top left corner of the device, a photo from above helps. The order of the ids is the order the device reports them.
+{
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "format": 2,
+  "name": "Mouse",
+  "description": "Mouse with LEDs at the scroll wheel, the logo and four on the left side.",
+  "type": "Mouse",
+  "vendor": "Vendor",
+  "model": "Model",
+  "w": 66,
+  "h": 124,
+  // The outline as SVG path, scaled from 0..1 to the size of the device
+  "shape": "M0.5,0 C0.85,0 1,0.15 1,0.4 L1,0.75 C1,0.92 0.8,1 0.5,1 C0.2,1 0,0.92 0,0.75 L0,0.4 C0,0.15 0.15,0 0.5,0 Z",
+  "leds": [
+    { "id": "Mouse1", "x": 29, "y": 14, "w": 8, "h": 16 },
+    { "id": "Mouse2", "x": 21, "y": 78, "w": 24, "h": 24, "shape": "Circle" },
+    // Numbered LEDs: Mouse3, Mouse4, Mouse5 and Mouse6 from top to bottom
+    { "column": { "x": 3, "y": 45 }, "first": "Mouse3", "count": 4, "w": 3, "h": 8, "gap": 2 }
+  ]
+}

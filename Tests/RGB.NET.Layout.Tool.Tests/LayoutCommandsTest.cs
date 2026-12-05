@@ -66,6 +66,37 @@ public class LayoutCommandsTest
     #region Tests
 
     [TestMethod]
+    public void NewTest()
+    {
+        (int code, string output, string error) = Run("new");
+        Assert.AreEqual((0, ""), (code, error));
+        Assert.StartsWith("keyboard      Full-size keyboard with 104 keys (ANSI) and the ISO variant with 105 keys.\n", output);
+        Assert.HasCount(LayoutPresets.All.Length, output.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+
+        string path = Path.Combine(_root, "Strip.json");
+        Assert.AreEqual((0, $"Created {path} from the preset strip. Fit it to the device as its comments describe, then look at it with check and render.\n", ""),
+                        Run("new", "strip", "-o", path));
+        Assert.IsTrue(LayoutPresets.TryGet("strip", out LayoutPreset strip));
+        Assert.AreEqual(strip.Text, File.ReadAllText(path));
+
+        Assert.AreEqual((1, "", $"{path}: error: The file exists already. Use --force to overwrite it.\n"), Run("new", "fan", "-o", path));
+        Assert.AreEqual(0, Run("new", "fan", "-o", path, "--force").Code);
+        Assert.AreEqual(RGBDeviceType.Fan, DeviceLayoutSerializer.Load(path).Type);
+
+        // The model is the name of the file in a directory
+        string target = Path.Combine(_root, "K1 _ Pro.json");
+        Assert.AreEqual(0, Run("new", "Keyboard-60", "-o", _root, "--vendor", "RGB.NET", "--model", "K1 / Pro").Code);
+        DeviceLayout layout = DeviceLayoutSerializer.Load(target);
+        Assert.AreEqual(("RGB.NET K1 / Pro", "RGB.NET", "K1 / Pro"), (layout.Name, layout.Vendor, layout.Model));
+        Assert.HasCount(61, layout.Leds);
+    }
+
+    [TestMethod]
+    public void NewErrorsTest()
+        => Assert.AreEqual((1, "", "'keyboard-40' is not a preset. The presets are: keyboard, keyboard-tkl, keyboard-60, mouse, strip, fan, matrix, generic.\n"),
+                           Run("new", "keyboard-40", "-o", _root));
+
+    [TestMethod]
     public void CheckTest()
     {
         string valid = Write("Valid.json", VALID);

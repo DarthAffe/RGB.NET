@@ -1,0 +1,18 @@
+// 120 mm fan with a ring of 12 LEDs.
+// Lengths without unit are mm. To fit a fan: set 'w' and 'h' to the size of the frame, 'count' to the number of LEDs
+// and 'start' to the angle of the first LED (0 is at the top, 90 at the right). A second ring, for example around the hub, is another entry.
+{
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "format": 2,
+  "name": "Fan",
+  "description": "120 mm fan with a ring of 12 LEDs.",
+  "type": "Fan",
+  "vendor": "Vendor",
+  "model": "Model",
+  "w": 120,
+  "h": 120,
+  "leds": [
+    // Fan1 to Fan12 clockwise from the top, centered on a circle around the middle of the fan
+    { "ring": { "x": 60, "y": 60, "radius": 50, "start": 0 }, "first": "Fan1", "count": 12, "w": 8, "h": 8, "shape": "Circle" }
+  ]
+}

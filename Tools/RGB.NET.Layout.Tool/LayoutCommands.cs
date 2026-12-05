@@ -36,7 +36,8 @@ internal static class LayoutCommands
     /// <returns>The root command.</returns>
     public static RootCommand Create()
     {
-        RootCommand root = new("Checks, converts, inspects and renders RGB.NET device layouts.");
+        RootCommand root = new("Creates, checks, converts, inspects and renders RGB.NET device layouts.");
+        root.Subcommands.Add(CreateNew());
         root.Subcommands.Add(CreateCheck());
         root.Subcommands.Add(CreateInspect());
         root.Subcommands.Add(CreateRender());
@@ -45,6 +46,56 @@ internal static class LayoutCommands
         root.Subcommands.Add(CreateConvert());
         return root;
     }
+
+    #region New
+
+    private static Command CreateNew()
+    {
+        Argument<string?> preset = new("preset")
+        {
+            Description = $"The preset: {string.Join(", ", LayoutPresets.All.Select(x => x.Name))}. The presets are listed if not set.",
+            Arity = ArgumentArity.ZeroOrOne
+        };
+        Option<string?> output = new("--output", "-o") { Description = "The file or directory to write the layout to. The model or preset as .json in the current directory if not set." };
+        Option<string?> vendor = new("--vendor") { Description = "The vendor of the device." };
+        Option<string?> model = new("--model") { Description = "The model of the device, it is the file name of the layout." };
+        Option<bool> force = new("--force") { Description = "Overwrites an existing layout." };
+
+        Command command = new("new", "Creates a layout from a preset like a keyboard, mouse or LED strip. The comments in the layout describe how to fit it to the device.")
+        {
+            preset, output, vendor, model, force
+        };
+        command.SetAction(result => New(result.GetValue(preset), result.GetValue(output), result.GetValue(vendor), result.GetValue(model), result.GetValue(force),
+                                        result.InvocationConfiguration.Output, result.InvocationConfiguration.Error));
+        return command;
+    }
+
+    private static int New(string? name, string? outputPath, string? vendor, string? model, bool force, TextWriter output, TextWriter error)
+    {
+        if (name == null)
+        {
+            int width = LayoutPresets.All.Max(x => x.Name.Length);
+            foreach (LayoutPreset item in LayoutPresets.All)
+                output.WriteLine($"{item.Name.PadRight(width)}  {item.Description}");
+
+            return 0;
+        }
+
+        if (!LayoutPresets.TryGet(name, out LayoutPreset? preset))
+        {
+            error.WriteLine($"'{name}' is not a preset. The presets are: {string.Join(", ", LayoutPresets.All.Select(x => x.Name))}.");
+            return 1;
+        }
+
+        string fileName = ToFileName(model ?? preset.Name) + ".json";
+        string path = outputPath == null ? fileName : Directory.Exists(outputPath) ? Path.Combine(outputPath, fileName) : outputPath;
+        if (!Write(path, force, x => File.WriteAllText(x, preset.Create(vendor, model)), error)) return 1;
+
+        output.WriteLine($"Created {path} from the preset {preset.Name}. Fit it to the device as its comments describe, then look at it with check and render.");
+        return 0;
+    }
+
+    #endregion
 
     #region Check
 
@@ -384,8 +435,7 @@ internal static class LayoutCommands
         foreach (string file in files)
         {
             // The downloaded JSON of KLE is a .json as well
-            string name = string.Concat((model ?? Path.GetFileNameWithoutExtension(file)).Select(x => Path.GetInvalidFileNameChars().Contains(x) ? '_' : x));
-            string path = Path.Combine(outputDirectory ?? Path.GetDirectoryName(Path.GetFullPath(file)) ?? string.Empty, name + ".json");
+            string path = Path.Combine(outputDirectory ?? Path.GetDirectoryName(Path.GetFullPath(file)) ?? string.Empty, ToFileName(model ?? Path.GetFileNameWithoutExtension(file)) + ".json");
             if (string.Equals(Path.GetFullPath(path), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
             {
                 error.WriteLine($"{path}: error: The layout would overwrite the KLE file. Use --output or --model.");
@@ -453,7 +503,11 @@ internal static class LayoutCommands
         return false;
     }
 
-    private static bool Save(DeviceLayout layout, string path, bool force, TextWriter error)
+    private static bool Save(DeviceLayout layout, string path, bool force, TextWriter error) => Write(path, force, x => DeviceLayoutSerializer.Save(layout, x), error);
+
+    #endregion
+
+    private static bool Write(string path, bool force, Action<string> write, TextWriter error)
     {
         if (!force && File.Exists(path))
         {
@@ -464,7 +518,7 @@ internal static class LayoutCommands
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-            DeviceLayoutSerializer.Save(layout, path);
+            write(path);
             return true;
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
@@ -474,7 +528,8 @@ internal static class LayoutCommands
         }
     }
 
-    #endregion
+    // Characters that cannot be in a file name, like the slash in "K70/K95", become '_'
+    private static string ToFileName(string name) => string.Concat(name.Select(x => Path.GetInvalidFileNameChars().Contains(x) ? '_' : x));
 
     // Directories are searched for the patterns, not recursively
     private static List<string> GetFiles(string[] paths, string[] patterns, List<LayoutProblem> problems)

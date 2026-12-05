@@ -1,0 +1,69 @@
+// 60% keyboard: 61 keys ANSI without function keys, navigation and numpad, the ISO variant has 62.
+// The keys are in units of 19.05 mm and start half a unit from the edge of the device.
+// To fit a keyboard: set 'w' and 'h' to the measured size, move the rows to where the keys are,
+// remove the keys it does not have and add its other LEDs like arrow keys or a logo (rgbnet-layout ids).
+{
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "format": 2,
+  "name": "60% keyboard",
+  "description": "60% keyboard with 61 keys (ANSI) and the ISO variant with 62 keys.",
+  "type": "Keyboard",
+  "vendor": "Vendor",
+  "model": "Model",
+  "w": "16u",
+  "h": "6u",
+  "leds": [
+    // Every row starts at its x and y, keys follow each other from left to right.
+    // A 'gap' is the space before the key, 'w' and 'h' default to 1u.
+    {
+      "row": { "x": "0.5u", "y": "0.5u" },
+      "leds": [
+        // Most 60% keyboards have escape where the ` key is
+        "Keyboard_Escape", "Keyboard_1", "Keyboard_2", "Keyboard_3", "Keyboard_4", "Keyboard_5", "Keyboard_6", "Keyboard_7",
+        "Keyboard_8", "Keyboard_9", "Keyboard_0", "Keyboard_MinusAndUnderscore", "Keyboard_EqualsAndPlus", { "id": "Keyboard_Backspace", "w": "2u" }
+      ]
+    },
+    {
+      "row": { "x": "0.5u", "y": "1.5u" },
+      "leds": [
+        { "id": "Keyboard_Tab", "w": "1.5u" }, "Keyboard_Q", "Keyboard_W", "Keyboard_E", "Keyboard_R", "Keyboard_T", "Keyboard_Y", "Keyboard_U",
+        "Keyboard_I", "Keyboard_O", "Keyboard_P", "Keyboard_BracketLeft", "Keyboard_BracketRight", { "id": "Keyboard_Backslash", "w": "1.5u" }
+      ]
+    },
+    {
+      "row": { "x": "0.5u", "y": "2.5u" },
+      "leds": [
+        { "id": "Keyboard_CapsLock", "w": "1.75u" }, "Keyboard_A", "Keyboard_S", "Keyboard_D", "Keyboard_F", "Keyboard_G", "Keyboard_H", "Keyboard_J",
+        "Keyboard_K", "Keyboard_L", "Keyboard_SemicolonAndColon", "Keyboard_ApostropheAndDoubleQuote", { "id": "Keyboard_Enter", "w": "2.25u" }
+      ]
+    },
+    {
+      "row": { "x": "0.5u", "y": "3.5u" },
+      "leds": [
+        { "id": "Keyboard_LeftShift", "w": "2.25u" }, "Keyboard_Z", "Keyboard_X", "Keyboard_C", "Keyboard_V", "Keyboard_B", "Keyboard_N", "Keyboard_M",
+        "Keyboard_CommaAndLessThan", "Keyboard_PeriodAndBiggerThan", "Keyboard_SlashAndQuestionMark", { "id": "Keyboard_RightShift", "w": "2.75u" }
+      ]
+    },
+    {
+      "row": { "x": "0.5u", "y": "4.5u" },
+      "leds": [
+        { "id": "Keyboard_LeftCtrl", "w": "1.25u" }, { "id": "Keyboard_LeftGui", "w": "1.25u" }, { "id": "Keyboard_LeftAlt", "w": "1.25u" },
+        { "id": "Keyboard_Space", "w": "6.25u" },
+        { "id": "Keyboard_RightAlt", "w": "1.25u" }, { "id": "Keyboard_Function", "w": "1.25u" }, { "id": "Keyboard_Application", "w": "1.25u" },
+        { "id": "Keyboard_RightCtrl", "w": "1.25u" }
+      ]
+    }
+  ],
+  "variants": {
+    // ISO keyboards have the tall enter, the key left of it is NonUsTilde (#) and the short left shift is followed by NonUsBackslash (<).
+    // The LEDs of a variant replace the LEDs with the same id or are added, 'remove' removes LEDs.
+    "ISO": {
+      "remove": [ "Keyboard_Backslash" ],
+      "leds": [
+        { "id": "Keyboard_Enter", "x": "14u", "y": "1.5u", "w": "1.5u", "h": "2u", "shape": "M0,0 L1,0 L1,1 L0.166667,1 L0.166667,0.5 L0,0.5 Z" },
+        { "id": "Keyboard_NonUsTilde", "x": "13.25u", "y": "2.5u" },
+        { "row": { "x": "0.5u", "y": "3.5u" }, "leds": [ { "id": "Keyboard_LeftShift", "w": "1.25u" }, "Keyboard_NonUsBackslash" ] }
+      ]
+    }
+  }
+}
