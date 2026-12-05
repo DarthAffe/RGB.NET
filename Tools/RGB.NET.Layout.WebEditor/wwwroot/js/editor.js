@@ -41,10 +41,10 @@ export function attachPaste(target) {
     return { dispose: () => document.removeEventListener('paste', onPaste) };
 }
 
-// The keys that edit the layout, with ctrl or cmd and without, and the ones that choose a tool
+// The keys that edit the layout, with ctrl or cmd and without, and the ones that choose a tool or turn the grid off and on
 const CONTROL_KEYS = ['a', 'y', 'z'];
 const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace', 'Escape'];
-const TOOL_KEYS = ['v', 'h', 'm', 'p'];
+const TOOL_KEYS = ['v', 'h', 'm', 'p', 'g'];
 
 // Keys of an edited shape or outline (the classes tool-editshape and tool-editoutline): corner or smooth and done,
 // Enter closes a shape drawn with the pen (tool-pen) and slices (tool-slice)

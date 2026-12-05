@@ -13,12 +13,7 @@
         <div class="prop">
             <label for="pen-id">Id</label>
             <input id="pen-id" type="text" @bind="Pen.Id" @bind:event="oninput" list="pen-led-ids" spellcheck="false" autocomplete="off" placeholder="Like Mouse1" />
-            <datalist id="pen-led-ids">
-                @foreach (string id in LedIdSuggestions.Find(Pen.Id.Trim()))
-                {
-                    <option value="@id"></option>
-                }
-            </datalist>
+            <LedIdList Id="pen-led-ids" Text="@Pen.Id" Layout="Document.View" />
         </div>
     }
 

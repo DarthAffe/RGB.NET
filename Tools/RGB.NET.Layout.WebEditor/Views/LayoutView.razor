@@ -30,7 +30,7 @@
     <PointerReadout @ref="_readout" />
 
     <div class="view-tools" role="toolbar" aria-label="View">
-        <span class="view-tools-label" title="The grid LEDs are moved and resized on, Alt ignores it while dragging">Snap</span>
+        <span class="view-tools-label" title="@(IsShapeSnap ? "The grid the points of shapes and cuts are placed on, the one of the LEDs is kept" : "The grid LEDs are moved and resized on"). G turns it off and on, Alt ignores it while dragging">@(IsShapeSnap ? "Snap points" : "Snap")</span>
         <div class="segmented" role="group" aria-label="Snap">
             @foreach ((SnapMode mode, string label) in SNAP_MODES)
             {

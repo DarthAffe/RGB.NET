@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
+using RGB.NET.Layout.WebEditor.Editing;
 
 namespace RGB.NET.Layout.WebEditor.Views;
 
@@ -71,13 +72,13 @@ public partial class PropertyField
     /// Gets or sets what finds the suggestions for a typed text, <c>null</c> for none.
     /// </summary>
     [Parameter]
-    public Func<string, IEnumerable<string>>? Suggest { get; set; }
+    public Func<string, IEnumerable<Suggestion>>? Suggest { get; set; }
 
     // A new input shows the value, even if it is the one shown before the text was typed
     private int _version;
     private string? _shownValue;
     private string? _error;
-    private ImmutableArray<string> _suggestions = [];
+    private ImmutableArray<Suggestion> _suggestions = [];
 
     #endregion
 
@@ -91,12 +92,15 @@ public partial class PropertyField
         // The value was changed elsewhere, the typed text is gone
         _shownValue = Value;
         _error = null;
+        UpdateSuggestions(Value ?? "");
     }
 
-    private void OnInput(ChangeEventArgs e)
+    private void OnInput(ChangeEventArgs e) => UpdateSuggestions(e.Value as string ?? "");
+
+    private void UpdateSuggestions(string text)
     {
         if (Suggest != null)
-            _suggestions = [.. Suggest(e.Value as string ?? "")];
+            _suggestions = [.. Suggest(text)];
     }
 
     private async Task CommitAsync(ChangeEventArgs e)

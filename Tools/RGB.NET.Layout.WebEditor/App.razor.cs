@@ -49,6 +49,11 @@ public partial class App : IAsyncDisposable
     private Dialog _dialog;
     private SnapMode _snap;
     private EditorTool _tool;
+
+    // The shape tools have their own grid, points of a shape are rarely on the one of the LEDs. G turns it off and back on to the last one
+    private SnapMode _shapeSnap = SnapMode.Off;
+    private SnapMode _lastSnap = SnapMode.QuarterUnit;
+    private SnapMode _lastShapeSnap = SnapMode.Millimeter;
     private BottomPanel? _bottom;
 
     // What the tools that add LEDs add, it is kept for the next time
@@ -73,6 +78,11 @@ public partial class App : IAsyncDisposable
         EditorTool.EditOutline when Active is not { CanEdit: true } => EditorTool.Select,
         _ => _tool
     };
+
+    private bool IsShapeTool => Tool is EditorTool.EditShape or EditorTool.Pen or EditorTool.Slice or EditorTool.EditOutline;
+
+    // The grid of the tool in use
+    private SnapMode Snap => IsShapeTool ? _shapeSnap : _snap;
 
     // Drawn anew with every change, the LEDs are placed like the layout does
     private ImmutableArray<LedLayout> Preview => (_tool.GetNewLedsKind() != null) && (Active?.View is { } view) ? _newLeds.CreatePreview(view.Unit) : [];
@@ -290,6 +300,22 @@ public partial class App : IAsyncDisposable
         SnapMode mode = _snap == SnapMode.Off ? SnapMode.Millimeter : _snap;
         return (LengthText.Format(Snapping.Snap(x, unit.Width, mode), unit.Width), LengthText.Format(Snapping.Snap(y, unit.Height, mode), unit.Height));
     }
+
+    private void SetSnap(SnapMode mode)
+    {
+        if (IsShapeTool)
+        {
+            _shapeSnap = mode;
+            if (mode != SnapMode.Off) _lastShapeSnap = mode;
+        }
+        else
+        {
+            _snap = mode;
+            if (mode != SnapMode.Off) _lastSnap = mode;
+        }
+    }
+
+    private void ToggleSnap() => SetSnap(Snap != SnapMode.Off ? SnapMode.Off : IsShapeTool ? _lastShapeSnap : _lastSnap);
 
     private void SelectProblem(LayoutProblem problem) => Active?.Select(problem);
 

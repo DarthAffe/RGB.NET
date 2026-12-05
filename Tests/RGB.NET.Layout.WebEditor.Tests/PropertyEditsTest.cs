@@ -1,4 +1,5 @@
-﻿using System.Collections.Immutable;
+﻿using System;
+using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
@@ -136,15 +137,45 @@ public class PropertyEditsTest
     [TestMethod]
     public void SuggestionsTest()
     {
-        ImmutableArray<string> ids = LedIdSuggestions.Find("keyboard_f1");
+        string[] ids = [.. LedIdSuggestions.Find("keyboard_f1", null).Select(x => x.Value)];
         Assert.AreEqual("Keyboard_F1", ids[0]);
-        Assert.Contains("Keyboard_F12", ids.ToArray());
+        Assert.Contains("Keyboard_F12", ids);
 
         // Also found inside the name
-        Assert.Contains("Keyboard_Escape", LedIdSuggestions.Find("escape").ToArray());
+        Assert.Contains(new Suggestion("Keyboard_Escape"), LedIdSuggestions.Find("escape", null).ToArray());
 
-        Assert.IsEmpty(LedIdSuggestions.Find(" "));
-        Assert.HasCount(5, LedIdSuggestions.Find("Led", 5));
+        Assert.HasCount(5, LedIdSuggestions.Find("Led", null, 5));
+    }
+
+    [TestMethod]
+    public void LayoutSuggestionsTest()
+    {
+        DeviceLayout layout = new()
+        {
+            Type = RGBDeviceType.Mouse,
+            Leds = [new LedLayout { Id = "Mouse1" }, new LedLayout { Id = "Mouse2" }, new LedLayout { Id = "Logo" }, new LedLayout { Id = "Fan1" }]
+        };
+
+        // Without a text the next free ids of the mouse and the used fan first, then where every family starts
+        ImmutableArray<Suggestion> all = LedIdSuggestions.Find("", layout);
+        Assert.AreEqual(new Suggestion("Mouse3", "next free"), all[0]);
+        Assert.AreEqual(new Suggestion("Fan2", "next free"), all[1]);
+        Assert.AreEqual(new Suggestion("Mouse1", "to Mouse128"), all[2]);
+        Assert.Contains(new Suggestion("LedStripe1", "to LedStripe2048"), all.ToArray());
+        Assert.Contains(new Suggestion("Logo"), all.ToArray());
+        Assert.AreEqual(1, all.Count(x => x.Value.StartsWith("Keyboard_", StringComparison.Ordinal)));
+        Assert.AreEqual(all.Length, all.Select(x => x.Value).Distinct().Count());
+
+        // With a text the free id first, used ones are marked
+        ImmutableArray<Suggestion> mouse = LedIdSuggestions.Find("mouse", layout);
+        Assert.AreEqual(new Suggestion("Mouse3", "next free"), mouse[0]);
+        Assert.AreEqual(new Suggestion("Mouse1", "in use"), mouse[1]);
+        Assert.AreEqual(new Suggestion("Mouse4"), mouse[3]);
+        Assert.AreEqual(new Suggestion("Mouse3", "next free"), LedIdSuggestions.Find("Mouse3", layout)[0]);
+        Assert.AreEqual(new Suggestion("Mousepad1"), LedIdSuggestions.Find("Mousep", layout)[0]);
+
+        // Without a layout there is nothing free or used
+        Assert.AreEqual(new Suggestion("Logo"), LedIdSuggestions.Find("", null)[0]);
     }
 
     #endregion

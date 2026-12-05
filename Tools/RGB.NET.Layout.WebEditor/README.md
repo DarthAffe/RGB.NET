@@ -29,6 +29,7 @@ The tools on the left decide what the mouse does in the view:
 | | |
 |---|---|
 | Arrows, Shift + arrows | Move the selected LEDs by a step of the grid or by a larger one |
+| G | Turns the grid off and back on |
 | Delete | Delete the selected LEDs, in a variant remove them from it |
 | Ctrl+Z, Ctrl+Y, Ctrl+A, Esc | Undo, redo, select everything, select nothing or go back to the select tool |
 
@@ -39,7 +40,7 @@ A double-click on a LED, or **Edit shape** in the panel, edits its shape in the 
 
 | | |
 |---|---|
-| Drag a point | Moves it on the grid, Alt ignores the grid |
+| Drag a point | Moves it on the grid, Alt ignores the grid. The shape tools have their own grid, it starts off |
 | Drag a handle | Bends the curves at the point. The handles of a smooth point stay on a line, Alt lets them go apart |
 | Double-click a line | Adds a point there |
 | Delete | Removes the selected point |

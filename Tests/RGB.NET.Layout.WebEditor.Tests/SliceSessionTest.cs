@@ -1,4 +1,5 @@
-﻿using System.Collections.Immutable;
+﻿using System;
+using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
@@ -209,6 +210,28 @@ public class SliceSessionTest
         CollectionAssert.AreEqual(new[] { "Mouse1", "Mouse3", "Mouse2" }, document.Layout!.Leds.Select(x => x.Id).ToArray());
 
         Assert.AreEqual("There is no LED 'Mouse7'.", document.Split("Mouse7", slice.CreateLeds(out _)));
+    }
+
+    [TestMethod]
+    public void NoOverlapTest()
+    {
+        // A ring of slanted cuts through a circle, the pieces share their edges but do not overlap
+        LayoutDocument document = new("Test", LayoutOrigin.Json, """{ "format": 2, "leds": [ { "id": "Fan1", "x": 3.7, "y": 1.3, "w": 47.3, "h": 31.9, "shape": "Circle" } ] }""",
+                                      null, null, [], new ImageLibrary());
+        SliceSession slice = SliceSession.Create(Led(document, "Fan1"));
+        for (int i = 0; i < 7; i++)
+        {
+            double angle = (i * 0.83) + 0.1;
+            (double x, double y) = (27.35 + (Math.Cos(angle) * 3.3), 17.25 + (Math.Sin(angle) * 2.1));
+            slice.StartDrag(null, x + (Math.Cos(angle + 1.2) * 40), y + (Math.Sin(angle + 1.2) * 40), UNIT, SnapMode.Off, true);
+            slice.UpdateDrag(x - (Math.Cos(angle + 1.2) * 40), y - (Math.Sin(angle + 1.2) * 40), true);
+            slice.EndDrag(x - (Math.Cos(angle + 1.2) * 40), y - (Math.Sin(angle + 1.2) * 40), true);
+        }
+
+        Assert.IsNull(slice.Error);
+        Assert.IsNull(document.Split(slice.LedId, slice.CreateLeds(out _)));
+        Assert.IsGreaterThan(7, document.View!.Leds.Length);
+        Assert.IsEmpty(document.Problems, string.Join(Environment.NewLine, document.Problems));
     }
 
     [TestMethod]

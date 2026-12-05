@@ -1,0 +1,6 @@
+﻿<datalist id="@Id">
+    @foreach (Suggestion suggestion in Suggestions)
+    {
+        <option value="@suggestion.Value" label="@suggestion.Note"></option>
+    }
+</datalist>

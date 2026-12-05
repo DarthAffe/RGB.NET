@@ -76,7 +76,7 @@
                 <div class="view-area">
                     @if (shown.LastScene is { } scene)
                     {
-                        <LayoutView Document="shown" Scene="scene" Tool="Tool" OnTool="SetTool" @bind-Snap="_snap" Preview="Preview" OnPlace="Place" OnChanged="Edited"
+                        <LayoutView Document="shown" Scene="scene" Tool="Tool" OnTool="SetTool" Snap="Snap" SnapChanged="SetSnap" OnToggleSnap="ToggleSnap" IsShapeSnap="IsShapeTool" Preview="Preview" OnPlace="Place" OnChanged="Edited"
                                     Pen="_pen" OnPenClosed="AddPenShape" Slice="_slice" OnSliceApply="ApplySlice" />
                     }
                     else
@@ -129,7 +129,7 @@
             <aside class="inspector" aria-label="Inspector">
                 @if ((Tool == EditorTool.Slice) && (_slice != null))
                 {
-                    <SlicePanel Slice="_slice" OnApply="ApplySlice" OnCancel="() => SetTool(EditorTool.Select)" />
+                    <SlicePanel Document="shown" Slice="_slice" OnApply="ApplySlice" OnCancel="() => SetTool(EditorTool.Select)" />
                 }
                 else if (Tool == EditorTool.Pen)
                 {

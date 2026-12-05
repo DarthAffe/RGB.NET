@@ -11,6 +11,12 @@ public partial class SlicePanel
     #region Properties & Fields
 
     /// <summary>
+    /// Gets or sets the layout of the sliced LED.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public LayoutDocument Document { get; set; } = null!;
+
+    /// <summary>
     /// Gets or sets the shape that is sliced.
     /// </summary>
     [Parameter, EditorRequired]

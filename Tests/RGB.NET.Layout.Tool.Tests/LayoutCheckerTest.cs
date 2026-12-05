@@ -96,6 +96,18 @@ public class LayoutCheckerTest
         Assert.IsEmpty(Check($$"""{ "format": 2, "leds": [ {{ENTER}}, { "id": "Keyboard_NonUsTilde", "x": -15, "y": 20, "w": 20, "h": 20 } ] }""").Problems);
         Assert.AreEqual("The LED 'Keyboard_NonUsTilde' overlaps 'Keyboard_Enter'.",
                         Single($$"""{ "format": 2, "leds": [ {{ENTER}}, { "id": "Keyboard_NonUsTilde", "x": -15, "y": 10, "w": 20, "h": 20 } ] }""").Message);
+
+        // Pieces of a slice share an edge, the rounding of their paths moves it by less than 0.01 mm
+        Assert.IsEmpty(Check("""
+                             { "format": 2, "leds": [
+                               { "id": "Mouse1", "x": 0, "y": 0, "w": 40, "h": 10, "shape": "M0,0 L1,0 L0.0002,1 Z" },
+                               { "id": "Mouse2", "x": 0, "y": 0, "w": 40, "h": 10, "shape": "M1,0 L1,1 L0,1 Z" } ] }
+                             """).Problems);
+        Assert.HasCount(1, Check("""
+                                 { "format": 2, "leds": [
+                                   { "id": "Mouse1", "x": 0, "y": 0, "w": 40, "h": 10, "shape": "M0,0 L1,0 L0.25,1 Z" },
+                                   { "id": "Mouse2", "x": 0, "y": 0, "w": 40, "h": 10, "shape": "M1,0 L1,1 L0,1 Z" } ] }
+                                 """).Problems);
     }
 
     [TestMethod]

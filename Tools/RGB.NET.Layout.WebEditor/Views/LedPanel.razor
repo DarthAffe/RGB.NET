@@ -35,7 +35,7 @@
 
         @if (single != null)
         {
-            <PropertyField Label="Id" Value="@single.Id" Disabled="!canEdit" Commit="Document.Rename" OnChanged="OnChanged" Suggest="x => LedIdSuggestions.Find(x)"
+            <PropertyField Label="Id" Value="@single.Id" Disabled="!canEdit" Commit="Document.Rename" OnChanged="OnChanged" Suggest="x => LedIdSuggestions.Find(x, Document.View)"
                            Title="The LedId, it is changed in the layout and every variant" />
         }
 

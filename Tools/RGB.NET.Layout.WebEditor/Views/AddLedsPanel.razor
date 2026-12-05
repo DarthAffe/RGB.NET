@@ -20,12 +20,7 @@
         <label for="add-ids">@(Leds.Kind == NewLedsKind.Led ? "Id" : "First id or ids")</label>
         <input id="add-ids" type="text" @bind="Leds.Ids" @bind:event="oninput" @bind:after="ChangedAsync" list="add-led-ids" spellcheck="false" autocomplete="off"
                placeholder="@(Leds.Kind == NewLedsKind.Led ? "Like Keyboard_Escape" : "Like LedStripe1, counted up, or ids separated by commas")" />
-        <datalist id="add-led-ids">
-            @foreach (string id in LedIdSuggestions.Find(TypedId))
-            {
-                <option value="@id"></option>
-            }
-        </datalist>
+        <LedIdList Id="add-led-ids" Text="@TypedId" Layout="Document.View" />
     </div>
 
     <div class="prop-grid">

@@ -61,6 +61,18 @@ public partial class LayoutView : IAsyncDisposable
     public EventCallback<SnapMode> SnapChanged { get; set; }
 
     /// <summary>
+    /// Gets or sets what is called to turn the grid off or back on, like with G.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnToggleSnap { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the grid is the one of the shape tools, the points of shapes are placed on it.
+    /// </summary>
+    [Parameter]
+    public bool IsShapeSnap { get; set; }
+
+    /// <summary>
     /// Gets or sets what the pointer does.
     /// </summary>
     [Parameter]
@@ -681,6 +693,9 @@ public partial class LayoutView : IAsyncDisposable
                 return;
             case "p" when !isControl:
                 await OnTool.InvokeAsync(EditorTool.Pen);
+                return;
+            case "g" when !isControl:
+                await OnToggleSnap.InvokeAsync();
                 return;
             case "a" when isControl:
                 Document.SelectAll();

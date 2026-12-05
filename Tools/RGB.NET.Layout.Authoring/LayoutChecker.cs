@@ -185,25 +185,52 @@ public static class LayoutChecker
                 {
                     double x = left + (((i + 0.5) * (right - left)) / SAMPLES);
                     double y = top + (((j + 0.5) * (bottom - top)) / SAMPLES);
-                    if (Contains(a, x, y) && Contains(b, x, y)) return true;
+                    if (IsInside(a, x, y) && IsInside(b, x, y)) return true;
                 }
 
             return false;
         }
 
-        private bool Contains(LedLayout led, double x, double y)
+        // Inside by more than the tolerance, shapes that share an edge differ a bit by the rounding of their paths
+        private bool IsInside(LedLayout led, double x, double y)
         {
-            double u = (x - led.X) / led.Width;
-            double v = (y - led.Y) / led.Height;
+            double dx = x - led.X;
+            double dy = y - led.Y;
 
-            return led.Shape switch
+            switch (led.Shape)
             {
-                Shape.Circle => (((u - 0.5) * (u - 0.5)) + ((v - 0.5) * (v - 0.5))) <= 0.25,
+                case Shape.Circle:
+                    double radiusX = led.Width / 2.0;
+                    double radiusY = led.Height / 2.0;
+                    double distance = Math.Sqrt(Math.Pow((dx - radiusX) / radiusX, 2) + Math.Pow((dy - radiusY) / radiusY, 2));
+                    return ((1 - distance) * Math.Min(radiusX, radiusY)) > TOLERANCE;
 
                 // An invalid path is reported on its own and counts as a rectangle
-                Shape.Custom when led.ShapeData != null => GetPath(led.ShapeData, out _)?.Contains(u, v) ?? true,
-                _ => true
-            };
+                case Shape.Custom when (led.ShapeData != null) && (GetPath(led.ShapeData, out _) is { } path):
+                    return path.Contains(dx / led.Width, dy / led.Height) && (GetDistanceToEdge(path, led.Width, led.Height, dx, dy) > TOLERANCE);
+
+                default:
+                    return Math.Min(Math.Min(dx, led.Width - dx), Math.Min(dy, led.Height - dy)) > TOLERANCE;
+            }
+        }
+
+        // In mm, the path is in 0 to 1 of the size
+        private static double GetDistanceToEdge(ShapePath path, double width, double height, double x, double y)
+        {
+            double distance = double.MaxValue;
+            foreach (ImmutableArray<(double X, double Y)> figure in path.Figures)
+                for (int i = 0, j = figure.Length - 1; i < figure.Length; j = i++)
+                {
+                    double x1 = figure[j].X * width;
+                    double y1 = figure[j].Y * height;
+                    double edgeX = (figure[i].X * width) - x1;
+                    double edgeY = (figure[i].Y * height) - y1;
+                    double length = (edgeX * edgeX) + (edgeY * edgeY);
+                    double t = length > 0 ? Math.Clamp((((x - x1) * edgeX) + ((y - y1) * edgeY)) / length, 0, 1) : 0;
+                    distance = Math.Min(distance, Math.Sqrt(Math.Pow(x - (x1 + (t * edgeX)), 2) + Math.Pow(y - (y1 + (t * edgeY)), 2)));
+                }
+
+            return distance;
         }
 
         private ShapePath? GetPath(string data, out string? error)

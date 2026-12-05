@@ -18,12 +18,7 @@
             <label for="slice-first">First id</label>
             <input id="slice-first" type="text" value="@Slice.FirstId" @oninput="e => Slice.FirstId = e.Value?.ToString() ?? string.Empty" list="slice-led-ids"
                    spellcheck="false" autocomplete="off" title="The pieces get ids counted up from it in the order of their numbers, like Mouse3, Mouse4, …" />
-            <datalist id="slice-led-ids">
-                @foreach (string id in LedIdSuggestions.Find(Slice.FirstId.Trim()))
-                {
-                    <option value="@id"></option>
-                }
-            </datalist>
+            <LedIdList Id="slice-led-ids" Text="@Slice.FirstId" Layout="Document.View" />
         </div>
 
         <div class="slice-pieces">

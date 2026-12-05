@@ -5,9 +5,9 @@
     @if (Suggest != null)
     {
         <datalist id="@($"{_id}-list")">
-            @foreach (string suggestion in _suggestions)
+            @foreach (Suggestion suggestion in _suggestions)
             {
-                <option value="@suggestion"></option>
+                <option value="@suggestion.Value" label="@suggestion.Note"></option>
             }
         </datalist>
     }
