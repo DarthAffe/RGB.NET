@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using RGB.NET.Core;
+using RGB.NET.Layout.Authoring.Shapes;
 using RGB.NET.Layout.WebEditor.Editing;
 
 namespace RGB.NET.Layout.WebEditor.Views;
@@ -13,6 +14,7 @@ namespace RGB.NET.Layout.WebEditor.Views;
 /// Shows a layout, zoomed with the wheel and panned with the middle mouse button, with space held or with the pan tool.
 /// With the select tool LEDs are selected by clicking them or dragging a box around them, dragged to move them and resized at the handles of a selected LED.
 /// The measure tool measures what is dragged over, the tools that add LEDs place them where the view is clicked.
+/// While the shape of a LED is edited its points and handles are dragged, a double-click on a line adds a point.
 /// </summary>
 public partial class LayoutView : IAsyncDisposable
 {
@@ -100,10 +102,13 @@ public partial class LayoutView : IAsyncDisposable
     // The last measured distance, it stays until the next click
     private LayoutDrag? _measurement;
 
+    // The shape of the selected LED while it is edited
+    private PathEditor? _pathEditor;
+
     private Size Unit => Document.View?.Unit ?? new Size(1, 1);
 
     // What a drag changes, in units if those are exact
-    private string? DragText => (_drag ?? _measurement) switch
+    private string? DragText => _pathEditor is { Dragged: { } dragged } editor ? PathDragText(editor, dragged) : (_drag ?? _measurement) switch
     {
         { Kind: DragKind.Move } drag => $"Δx {LengthText.Format((float)drag.OffsetX, Unit.Width)} · Δy {LengthText.Format((float)drag.OffsetY, Unit.Height)}",
         { Kind: DragKind.Resize } drag => $"w {LengthText.Format(drag.Bounds.Size.Width, Unit.Width)} · h {LengthText.Format(drag.Bounds.Size.Height, Unit.Height)}",
@@ -154,6 +159,8 @@ public partial class LayoutView : IAsyncDisposable
             _measurement = null;
             _shownTool = Tool;
         }
+
+        SyncPathEditor();
 
         // A LED selected elsewhere, like in the problems, is moved into the view
         if ((Document != _shownDocument) || (Document.SelectedLeds != _shownSelection))
@@ -241,18 +248,40 @@ public partial class LayoutView : IAsyncDisposable
     /// <param name="x">The horizontal position in the view in px.</param>
     /// <param name="y">The vertical position in the view in px.</param>
     /// <param name="id">The id of the LED, <c>null</c> if no LED was clicked.</param>
+    /// <param name="handle">The name of the handle that was clicked, <c>null</c> if none.</param>
     /// <param name="isAdding"><c>true</c> if shift or ctrl was held, the LED is added to the selection or removed from it.</param>
     /// <returns>A task that completes when the LED is selected.</returns>
     [JSInvokable]
-    public async Task Click(double x, double y, string? id, bool isAdding)
+    public async Task Click(double x, double y, string? id, string? handle, bool isAdding)
     {
-        if (Tool.GetNewLedsKind() != null)
+        if (_pathEditor is { } editor)
+        {
+            // A point is selected, a click next to the shape ends editing it
+            switch (PathTarget.Parse(handle))
+            {
+                case { Part: PathPart.Node } node:
+                    editor.Select(node);
+                    StateHasChanged();
+                    return;
+                case not null:
+                    return;
+            }
+
+            if (string.Equals(id, editor.LedId, StringComparison.OrdinalIgnoreCase))
+            {
+                editor.Select(null);
+                StateHasChanged();
+                return;
+            }
+
+            await OnTool.InvokeAsync(EditorTool.Select);
+        }
+        else if (Tool.GetNewLedsKind() != null)
         {
             await OnPlace.InvokeAsync(Document.Viewport.ToLayout(x, y));
             return;
         }
-
-        if (Tool != EditorTool.Select)
+        else if (Tool is not (EditorTool.Select or EditorTool.EditShape))
         {
             _measurement = null;
             StateHasChanged();
@@ -268,6 +297,35 @@ public partial class LayoutView : IAsyncDisposable
         else
             Document.Select([id]);
 
+        await OnChanged.InvokeAsync(null);
+    }
+
+    /// <summary>
+    /// Edits the shape of a double-clicked LED, or adds a point to the edited shape where a line of it is double-clicked. Called by the browser.
+    /// </summary>
+    /// <param name="x">The horizontal position in the view in px.</param>
+    /// <param name="y">The vertical position in the view in px.</param>
+    /// <param name="id">The id of the LED, <c>null</c> if no LED was double-clicked.</param>
+    /// <param name="handle">The name of the handle that was double-clicked, <c>null</c> if none.</param>
+    /// <returns>A task that completes when the shape is edited.</returns>
+    [JSInvokable]
+    public async Task DoubleClick(double x, double y, string? id, string? handle)
+    {
+        if (!Document.CanEdit) return;
+
+        if ((_pathEditor is { } editor) && (PathTarget.Parse(handle) is { Part: PathPart.Segment } segment))
+        {
+            (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
+            if (editor.Insert(segment, layoutX, layoutY) is { } outline)
+                await OnChanged.InvokeAsync(PathEditor.Apply(Document, editor.LedId, outline));
+
+            return;
+        }
+
+        if ((id == null) || (Tool is not (EditorTool.Select or EditorTool.EditShape))) return;
+
+        Document.Select([id]);
+        await OnTool.InvokeAsync(EditorTool.EditShape);
         await OnChanged.InvokeAsync(null);
     }
 
@@ -289,6 +347,22 @@ public partial class LayoutView : IAsyncDisposable
             _drag = LayoutDrag.Measure(layoutX, layoutY);
             _measurement = null;
             StateHasChanged();
+            return;
+        }
+
+        // The LED of an edited shape is moved as a whole
+        if (_pathEditor is { } editor)
+        {
+            if (PathTarget.Parse(handle) is { } target)
+            {
+                if (editor.StartDrag(target, layoutX, layoutY, Unit, Snap)) StateHasChanged();
+                return;
+            }
+
+            if (!string.Equals(id, editor.LedId, StringComparison.OrdinalIgnoreCase) || Document.Selection is not [{ } edited]) return;
+
+            _drag = LayoutDrag.Move([edited], edited, layoutX, layoutY, Unit, Snap);
+            await OnChanged.InvokeAsync(null);
             return;
         }
 
@@ -329,9 +403,16 @@ public partial class LayoutView : IAsyncDisposable
     [JSInvokable]
     public void DragMove(double x, double y, bool isFree)
     {
+        (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
+        if (_pathEditor is { Dragged: not null } editor)
+        {
+            editor.UpdateDrag(layoutX, layoutY, isFree);
+            StateHasChanged();
+            return;
+        }
+
         if (_drag == null) return;
 
-        (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
         _drag.Update(layoutX, layoutY, isFree);
         StateHasChanged();
     }
@@ -346,9 +427,19 @@ public partial class LayoutView : IAsyncDisposable
     [JSInvokable]
     public async Task DragEnd(double x, double y, bool isFree)
     {
+        (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
+        if (_pathEditor is { Dragged: not null } editor)
+        {
+            if (editor.EndDrag(layoutX, layoutY, isFree) is { } outline)
+                await OnChanged.InvokeAsync(PathEditor.Apply(Document, editor.LedId, outline));
+            else
+                StateHasChanged();
+
+            return;
+        }
+
         if (_drag is not { } drag) return;
 
-        (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
         drag.Update(layoutX, layoutY, isFree);
         _drag = null;
 
@@ -393,6 +484,7 @@ public partial class LayoutView : IAsyncDisposable
     [JSInvokable]
     public void DragCancel()
     {
+        _pathEditor?.CancelDrag();
         _drag = null;
         StateHasChanged();
     }
@@ -400,13 +492,15 @@ public partial class LayoutView : IAsyncDisposable
     /// <summary>
     /// Handles a key that edits the layout, called by the browser if nothing is typed into an input.
     /// </summary>
-    /// <param name="key">The key, like "ArrowLeft", "Delete", "z" or "v" for the select tool.</param>
+    /// <param name="key">The key, like "ArrowLeft", "Delete", "z" or "v" for the select tool. "c" and "Enter" only come while a shape is edited.</param>
     /// <param name="isShift"><c>true</c> if shift is held.</param>
     /// <param name="isControl"><c>true</c> if ctrl or cmd is held.</param>
     /// <returns>A task that completes when the key is handled.</returns>
     [JSInvokable]
     public async Task Key(string key, bool isShift, bool isControl)
     {
+        if ((_pathEditor != null) && !isControl && (await PathKeyAsync(key, isShift))) return;
+
         string? error = null;
         switch (isControl ? key.ToLowerInvariant() : key)
         {
@@ -461,6 +555,72 @@ public partial class LayoutView : IAsyncDisposable
         }
 
         await OnChanged.InvokeAsync(error);
+    }
+
+    // The keys of an edited shape, the others are the ones of the select tool
+    private async Task<bool> PathKeyAsync(string key, bool isShift)
+    {
+        PathEditor editor = _pathEditor!;
+        ShapeOutline? outline;
+        string? error = null;
+        switch (key)
+        {
+            case "Escape" or "Enter":
+                await OnTool.InvokeAsync(EditorTool.Select);
+                return true;
+            case "Delete" or "Backspace":
+                outline = editor.DeleteSelected(out error);
+                break;
+            case "c":
+                outline = editor.ToggleSelected();
+                break;
+            case "ArrowLeft" or "ArrowRight" or "ArrowUp" or "ArrowDown" when editor.Selected != null:
+                float stepX = Snapping.GetStep(Unit.Width, Snap, isShift);
+                float stepY = Snapping.GetStep(Unit.Height, Snap, isShift);
+                outline = key switch
+                {
+                    "ArrowLeft" => editor.MoveSelected(-stepX, 0),
+                    "ArrowRight" => editor.MoveSelected(stepX, 0),
+                    "ArrowUp" => editor.MoveSelected(0, -stepY),
+                    _ => editor.MoveSelected(0, stepY)
+                };
+                break;
+            default:
+                return false;
+        }
+
+        // Without a selected point Delete does not delete the LED
+        if (outline != null)
+            error = PathEditor.Apply(Document, editor.LedId, outline);
+
+        await OnChanged.InvokeAsync(error);
+        return true;
+    }
+
+    // The shape follows the selected LED, undo and changes elsewhere come back here
+    private void SyncPathEditor()
+    {
+        LedLayout? led = (Tool == EditorTool.EditShape) && Document.CanEdit && (Document.Selection is [{ } selected]) ? selected : null;
+        if (led == null)
+            _pathEditor = null;
+        else if ((_pathEditor == null) || !string.Equals(_pathEditor.LedId, led.Id, StringComparison.OrdinalIgnoreCase))
+            _pathEditor = PathEditor.Create(led);
+        else
+            _pathEditor.Sync(led);
+    }
+
+    // Where the dragged point is, or how long and in which direction the dragged handle is
+    private static string? PathDragText(PathEditor editor, PathTarget dragged)
+    {
+        ShapeFigure figure = editor.Outline.Figures[dragged.Figure];
+        ShapePoint point = figure.Segments[dragged.Index].End;
+        if (dragged.Part == PathPart.Node)
+            return $"x {DisplayFormat.Number(Math.Round(point.X, 2))} mm · y {DisplayFormat.Number(Math.Round(point.Y, 2))} mm";
+
+        if (PathEditor.GetHandle(figure, dragged.Index, dragged.Part == PathPart.In) is not { } handle) return null;
+
+        double angle = Math.Atan2(handle.Y - point.Y, handle.X - point.X) * (180 / Math.PI);
+        return $"length {DisplayFormat.Number(Math.Round(point.DistanceTo(handle), 2))} mm · angle {DisplayFormat.Number(Math.Round(angle, 1))}°";
     }
 
     private void ZoomBy(double factor) => Document.Viewport.ZoomBy(factor);

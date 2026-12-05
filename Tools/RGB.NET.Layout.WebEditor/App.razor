@@ -70,13 +70,13 @@
     <main class="workspace">
         @if (Active is { } shown)
         {
-            <ToolRail Tool="_tool" CanEdit="shown.CanEdit" OnTool="SetTool" />
+            <ToolRail Tool="Tool" CanEdit="shown.CanEdit" OnTool="SetTool" />
 
             <section class="center">
                 <div class="view-area">
                     @if (shown.LastScene is { } scene)
                     {
-                        <LayoutView Document="shown" Scene="scene" Tool="_tool" OnTool="SetTool" @bind-Snap="_snap" Preview="Preview" OnPlace="Place" OnChanged="Edited" />
+                        <LayoutView Document="shown" Scene="scene" Tool="Tool" OnTool="SetTool" @bind-Snap="_snap" Preview="Preview" OnPlace="Place" OnChanged="Edited" />
                     }
                     else
                     {
@@ -132,7 +132,7 @@
                 }
                 else
                 {
-                    <LedPanel Document="shown" Images="_session.Images" OnChanged="Edited" />
+                    <LedPanel Document="shown" Images="_session.Images" OnChanged="Edited" OnEditShape="() => SetTool(EditorTool.EditShape)" />
 
                     <section class="inspector-section">
                         <header class="section-header"><h2>Add</h2></header>

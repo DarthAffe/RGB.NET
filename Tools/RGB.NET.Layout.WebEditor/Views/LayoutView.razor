@@ -2,7 +2,7 @@
     <svg class="layout" viewBox="@Document.Viewport.ViewBox" preserveAspectRatio="xMinYMin meet">
         <LayoutLayer Scene="Scene" Selected="Document.SelectedLeds" />
         <SelectionLayer Scene="Scene" Selection="Document.Selection" Drag="_drag" Measurement="_measurement" Preview="Preview" CanEdit="Document.CanEdit && (Tool == EditorTool.Select)"
-                        Scale="Document.Viewport.Scale" />
+                        PathEditor="_pathEditor" Scale="Document.Viewport.Scale" />
     </svg>
 
     @if (SelectionTag is { } tag)

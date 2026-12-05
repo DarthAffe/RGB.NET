@@ -42,6 +42,12 @@ public partial class LedPanel
     [Parameter]
     public EventCallback<string?> OnChanged { get; set; }
 
+    /// <summary>
+    /// Gets or sets what is called to edit the shape of the selected LED in the view.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnEditShape { get; set; }
+
     // A LED is only shown if there is a view
     private Size Unit => Document.View?.Unit ?? default;
 

@@ -43,7 +43,12 @@ public enum EditorTool
     /// <summary>
     /// Places a new ring.
     /// </summary>
-    AddRing
+    AddRing,
+
+    /// <summary>
+    /// Edits the points and curves of the shape of the selected LED.
+    /// </summary>
+    EditShape
 }
 
 /// <summary>

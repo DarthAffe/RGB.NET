@@ -33,6 +33,21 @@ The tools on the left decide what the mouse does in the view:
 
 The panel on the right shows and changes the selected LEDs and the device. Lengths are typed in mm, like `12.5`, or in units, like `1.5u`.
 
+### Shapes
+A double-click on a LED, or **Edit shape** in the panel, edits its shape in the view. A rectangle or circle becomes a path.
+
+| | |
+|---|---|
+| Drag a point | Moves it on the grid, Alt ignores the grid |
+| Drag a handle | Bends the curves at the point. The handles of a smooth point stay on a line, Alt lets them go apart |
+| Double-click a line | Adds a point there |
+| Delete | Removes the selected point |
+| C | Makes the selected point a corner or smooth |
+| Arrows | Move the selected point |
+| Esc, Enter | Done |
+
+Every change fits the LED to its shape: RGB.NET takes the color of a LED from its box, so the box should not be larger than the shape.
+
 In a variant like `ISO` a change is made where the LED is defined: a LED of the layout itself changes for every variant without an own one.
 **Own LED in ISO** gives the variant its own copy to change.
 

@@ -58,6 +58,9 @@ public partial class App : IAsyncDisposable
 
     private LayoutDocument? Active => _session.Active;
 
+    // Editing a shape ends with the selection of its LED
+    private EditorTool Tool => (_tool == EditorTool.EditShape) && (Active is not { CanEdit: true, Selection: [_] }) ? EditorTool.Select : _tool;
+
     // Drawn anew with every change, the LEDs are placed like the layout does
     private ImmutableArray<LedLayout> Preview => (_tool.GetNewLedsKind() != null) && (Active?.View is { } view) ? _newLeds.CreatePreview(view.Unit) : [];
 
@@ -149,9 +152,20 @@ public partial class App : IAsyncDisposable
             _tool = EditorTool.Select;
     }
 
-    // The tools that add LEDs start in the middle of the view
+    // The tools that add LEDs start in the middle of the view, a shape is edited if the selected LED has one
     private void SetTool(EditorTool tool)
     {
+        if (tool == EditorTool.EditShape)
+        {
+            if (Active is not { CanEdit: true, Selection: [{ } led] }) return;
+
+            if (PathEditor.GetOutline(led) == null)
+            {
+                _messages = [$"error: The path of '{led.Id}' has errors, it cannot be edited in the view before they are fixed."];
+                return;
+            }
+        }
+
         if (tool.GetNewLedsKind() is { } kind)
         {
             if (Active is not { CanEdit: true } document) return;
@@ -226,9 +240,10 @@ public partial class App : IAsyncDisposable
     }
 
     private string ToolHint(LayoutDocument document)
-        => _tool switch
+        => Tool switch
         {
-            EditorTool.Select when document.CanEdit => "Drag: move · Alt: no grid · Arrows: nudge · Shift + click: select more",
+            EditorTool.EditShape => "Drag: points and handles · Double-click a line: add a point · Del: remove the point · C: corner or smooth · Alt: no grid · Esc: done",
+            EditorTool.Select when document.CanEdit => "Drag: move · Double-click: edit the shape · Alt: no grid · Arrows: nudge · Shift + click: select more",
             EditorTool.Select => "Click a LED to see it",
             EditorTool.Pan => "Drag: pan · Wheel: zoom",
             EditorTool.Measure => "Drag: measure · Esc: back to selecting",

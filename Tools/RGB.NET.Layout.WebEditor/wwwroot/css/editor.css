@@ -698,6 +698,62 @@ svg.layout {
         pointer-events: none;
     }
 
+    .view.tool-editshape svg.layout .led.selected .shape {
+        fill: none;
+        stroke-dasharray: 4 3;
+        filter: none;
+    }
+
+    svg.layout .path-fill {
+        fill: rgba(78, 168, 255, 0.22);
+        fill-rule: evenodd;
+        stroke: var(--accent);
+        stroke-width: 1.5px;
+        vector-effect: non-scaling-stroke;
+        pointer-events: none;
+    }
+
+    svg.layout .path-segment {
+        fill: none;
+        stroke: transparent;
+        stroke-width: 10px;
+        vector-effect: non-scaling-stroke;
+        pointer-events: stroke;
+        cursor: copy;
+    }
+
+        svg.layout .path-segment:hover {
+            stroke: rgba(78, 168, 255, 0.3);
+        }
+
+    svg.layout .path-handle-line {
+        stroke: var(--accent);
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
+        opacity: 0.7;
+        pointer-events: none;
+    }
+
+    svg.layout .path-handle {
+        fill: var(--accent);
+        stroke: var(--bg);
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
+        cursor: move;
+    }
+
+    svg.layout .path-node {
+        fill: var(--bg);
+        stroke: var(--accent);
+        stroke-width: 1.5px;
+        vector-effect: non-scaling-stroke;
+        cursor: move;
+    }
+
+        svg.layout .path-node.selected {
+            fill: var(--accent);
+        }
+
     svg.layout .handle {
         fill: var(--bg);
         stroke: var(--accent);

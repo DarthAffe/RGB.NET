@@ -5,16 +5,18 @@ using System.Linq;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using RGB.NET.Core;
+using RGB.NET.Layout.Authoring.Shapes;
 using RGB.NET.Layout.WebEditor.Editing;
 
 namespace RGB.NET.Layout.WebEditor.Views;
 
 /// <summary>
 /// Draws what is edited on top of a <see cref="LayoutLayer"/>: the handles of the selected LED, the moved or resized LEDs while they are dragged, the selection box,
-/// the LEDs that would be added and the measured distance.
+/// the LEDs that would be added, the measured distance and the points, handles and lines of an edited shape.
 /// </summary>
 /// <remarks>
-/// It is drawn again while zooming, panning and dragging, so it only draws a few elements. The handles carry their side in <c>data-handle</c>.
+/// It is drawn again while zooming, panning and dragging, so it only draws a few elements.
+/// The handles carry their side in <c>data-handle</c>, the parts of an edited shape their <see cref="PathTarget.Name"/>.
 /// </remarks>
 public sealed class SelectionLayer : ComponentBase
 {
@@ -25,6 +27,10 @@ public sealed class SelectionLayer : ComponentBase
 
     // The radius of the ends of a measurement on the screen in px
     private const double MEASURE_END = 3.5;
+
+    // The size of a point of an edited shape and the radius of a handle on the screen in px
+    private const double NODE_SIZE = 8;
+    private const double CONTROL_RADIUS = 4;
 
     private static readonly (ResizeHandle Handle, string Name, float X, float Y)[] HANDLES =
     [
@@ -77,6 +83,12 @@ public sealed class SelectionLayer : ComponentBase
     /// </summary>
     [Parameter]
     public ImmutableArray<LedLayout> Preview { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets the edited shape, <c>null</c> if none is edited.
+    /// </summary>
+    [Parameter]
+    public PathEditor? PathEditor { get; set; }
 
     /// <summary>
     /// Gets or sets the px per mm, the handles have the same size at every zoom.
@@ -159,6 +171,14 @@ public sealed class SelectionLayer : ComponentBase
             builder.CloseRegion();
         }
 
+        // Not while the LED is moved as a whole
+        if ((PathEditor is { } editor) && (Drag == null))
+        {
+            builder.OpenRegion(13);
+            AddPath(builder, editor);
+            builder.CloseRegion();
+        }
+
         builder.CloseElement();
     }
 
@@ -197,6 +217,85 @@ public sealed class SelectionLayer : ComponentBase
             builder.CloseElement();
         }
     }
+
+    // The shape, its lines to double-click, the handles of the selected point and its neighbours and the points
+    private void AddPath(RenderTreeBuilder builder, PathEditor editor)
+    {
+        ShapeOutline outline = editor.Outline;
+
+        builder.OpenElement(0, "path");
+        builder.AddAttribute(1, "class", "path-fill");
+        builder.AddAttribute(2, "d", outline.ToString());
+        builder.CloseElement();
+
+        for (int f = 0; f < outline.Figures.Length; f++)
+        {
+            ShapeFigure figure = outline.Figures[f];
+            for (int i = 0; i < figure.Segments.Length; i++)
+            {
+                builder.OpenElement(3, "path");
+                builder.AddAttribute(4, "class", "path-segment");
+                builder.AddAttribute(5, "data-handle", new PathTarget(PathPart.Segment, f, i).Name);
+                builder.AddAttribute(6, "d", GetSegmentData(figure.GetStart(i), figure.Segments[i]));
+                builder.CloseElement();
+            }
+        }
+
+        if (editor.Selected is { } selected)
+        {
+            ShapeFigure figure = outline.Figures[selected.Figure];
+            int count = figure.Segments.Length;
+            foreach (int node in (ReadOnlySpan<int>)[(selected.Index + count - 1) % count, selected.Index, (selected.Index + 1) % count])
+                foreach (bool isIn in (ReadOnlySpan<bool>)[true, false])
+                {
+                    if (PathEditor.GetHandle(figure, node, isIn) is not { } handle) continue;
+
+                    ShapePoint point = figure.Segments[node].End;
+                    builder.OpenElement(7, "line");
+                    builder.AddAttribute(8, "class", "path-handle-line");
+                    builder.AddAttribute(9, "x1", LayoutScene.Format(point.X));
+                    builder.AddAttribute(10, "y1", LayoutScene.Format(point.Y));
+                    builder.AddAttribute(11, "x2", LayoutScene.Format(handle.X));
+                    builder.AddAttribute(12, "y2", LayoutScene.Format(handle.Y));
+                    builder.CloseElement();
+
+                    builder.OpenElement(13, "circle");
+                    builder.AddAttribute(14, "class", "path-handle");
+                    builder.AddAttribute(15, "data-handle", new PathTarget(isIn ? PathPart.In : PathPart.Out, selected.Figure, node).Name);
+                    builder.AddAttribute(16, "cx", LayoutScene.Format(handle.X));
+                    builder.AddAttribute(17, "cy", LayoutScene.Format(handle.Y));
+                    builder.AddAttribute(18, "r", LayoutScene.Format(CONTROL_RADIUS / Scale));
+                    builder.CloseElement();
+                }
+        }
+
+        // Smooth points are round, corners square
+        double size = NODE_SIZE / Scale;
+        for (int f = 0; f < outline.Figures.Length; f++)
+        {
+            ShapeFigure figure = outline.Figures[f];
+            for (int i = 0; i < figure.Segments.Length; i++)
+            {
+                PathTarget node = new(PathPart.Node, f, i);
+                ShapePoint point = figure.Segments[i].End;
+                bool isSmooth = PathEditor.IsSmooth(figure, i);
+                builder.OpenElement(19, "rect");
+                builder.AddAttribute(20, "class", $"path-node{(isSmooth ? " smooth" : null)}{(node == editor.Selected ? " selected" : null)}");
+                builder.AddAttribute(21, "data-handle", node.Name);
+                builder.AddAttribute(22, "x", LayoutScene.Format(point.X - (size / 2)));
+                builder.AddAttribute(23, "y", LayoutScene.Format(point.Y - (size / 2)));
+                builder.AddAttribute(24, "width", LayoutScene.Format(size));
+                builder.AddAttribute(25, "height", LayoutScene.Format(size));
+                builder.AddAttribute(26, "rx", LayoutScene.Format(isSmooth ? size / 2 : 0));
+                builder.CloseElement();
+            }
+        }
+    }
+
+    private static string GetSegmentData(ShapePoint start, ShapeSegment segment)
+        => segment.IsCurve
+               ? LayoutScene.Format($"M{start.X},{start.Y} C{segment.Control1.X},{segment.Control1.Y} {segment.Control2.X},{segment.Control2.Y} {segment.End.X},{segment.End.Y}")
+               : LayoutScene.Format($"M{start.X},{start.Y} L{segment.End.X},{segment.End.Y}");
 
     private void AddHandles(RenderTreeBuilder builder, LedLayout led)
     {

@@ -65,6 +65,15 @@
                            OnChanged="OnChanged" Title="SVG path data in 0..1 of the LED, like M0,0 L1,0 L1,1 L0,1 Z" />
         }
 
+        @if (single != null)
+        {
+            <div class="section-actions">
+                <button type="button" class="btn grow" disabled="@(!canEdit)" title="Drag the points and curves of the shape in the view, or double-click the LED" @onclick="() => OnEditShape.InvokeAsync()">
+                    Edit shape
+                </button>
+            </div>
+        }
+
         <PropertyField Label="Image" Value="@Common(selection, x => x.Image)" Placeholder="@(selection.Length > 1 ? "mixed or none" : "none")" Disabled="!canEdit"
                        Commit="text => PropertyEdits.SetImage(Document, null, text)" OnChanged="OnChanged" Title="The path of the image, relative to the layout file" />
 

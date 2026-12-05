@@ -46,11 +46,15 @@ const CONTROL_KEYS = ['a', 'y', 'z'];
 const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace', 'Escape'];
 const TOOL_KEYS = ['v', 'h', 'm'];
 
+// Keys of an edited shape (the class tool-editshape): corner or smooth and done
+const SHAPE_KEYS = ['c', 'Enter'];
+
 // A press that moves less than this in px is a click
 const DRAG_DISTANCE = 4;
 
 // The wheel zooms, dragging with the middle button, with space held or with the pan tool (the class tool-pan) pans.
 // Dragging with the left button selects, moves, resizes or measures, .NET decides what by the tool and the LED (data-id) or handle (data-handle) it starts on.
+// A double-click edits the shape of a LED or adds a point to it.
 // Positions are in px of the view, changes are sent once per frame, so .NET draws no more often than the screen.
 export function attachView(element, target) {
     let space = false;
@@ -175,7 +179,7 @@ export function attachView(element, target) {
     const onPointerUp = e => {
         if (press && (e.pointerId === press.id)) {
             if (!press.dragging)
-                target.invokeMethodAsync('Click', press.x, press.y, press.led, press.adding);
+                target.invokeMethodAsync('Click', press.x, press.y, press.led, press.handle, press.adding);
             else if (!press.cancelled) {
                 // The last position is sent with the end
                 const position = toView(e);
@@ -217,6 +221,15 @@ export function attachView(element, target) {
         target.invokeMethodAsync('Leave');
     };
 
+    const onDoubleClick = e => {
+        if ((e.button !== 0) || !e.target.closest('svg.layout') || space || element.classList.contains('tool-pan')) return;
+
+        const position = toView(e);
+        target.invokeMethodAsync('DoubleClick', position.x, position.y,
+            e.target.closest('[data-id]')?.getAttribute('data-id') ?? null,
+            e.target.closest('[data-handle]')?.getAttribute('data-handle') ?? null);
+    };
+
     const onClick = e => {
         if (!suppressClick) return;
 
@@ -249,6 +262,12 @@ export function attachView(element, target) {
         }
 
         const control = e.ctrlKey || e.metaKey;
+        if (!e.altKey && !control && !e.shiftKey && SHAPE_KEYS.includes(e.key) && element.classList.contains('tool-editshape')) {
+            e.preventDefault();
+            target.invokeMethodAsync('Key', e.key, false, false);
+            return;
+        }
+
         if (!e.altKey && !control && !e.shiftKey && TOOL_KEYS.includes(e.key.toLowerCase())) {
             e.preventDefault();
             target.invokeMethodAsync('Key', e.key.toLowerCase(), false, false);
@@ -280,6 +299,7 @@ export function attachView(element, target) {
     element.addEventListener('pointercancel', onPointerCancel);
     element.addEventListener('pointerleave', onPointerLeave);
     element.addEventListener('click', onClick, true);
+    element.addEventListener('dblclick', onDoubleClick);
     element.addEventListener('mousedown', onMouseDown);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -297,6 +317,7 @@ export function attachView(element, target) {
             element.removeEventListener('pointercancel', onPointerCancel);
             element.removeEventListener('pointerleave', onPointerLeave);
             element.removeEventListener('click', onClick, true);
+            element.removeEventListener('dblclick', onDoubleClick);
             element.removeEventListener('mousedown', onMouseDown);
             window.removeEventListener('keydown', onKeyDown);
             window.removeEventListener('keyup', onKeyUp);
