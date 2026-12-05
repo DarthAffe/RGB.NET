@@ -49,6 +49,9 @@ public sealed class NewLeds
 
     private const string SOURCE = "New LEDs";
 
+    // Counted up like any id, so a preview has its LEDs before an id is entered
+    private const string PREVIEW_ID = "Custom1";
+
     #endregion
 
     #region Properties & Fields
@@ -238,6 +241,27 @@ public sealed class NewLeds
         {
             error = ex.Error.Message;
             return [];
+        }
+    }
+
+    /// <summary>
+    /// Places the LEDs to show where they would be added, with an id of the preview if none is entered yet.
+    /// </summary>
+    /// <param name="unit">The unit of the layout.</param>
+    /// <returns>The LEDs, empty if they cannot be placed.</returns>
+    public ImmutableArray<LedLayout> CreatePreview(Size unit)
+    {
+        if (!string.IsNullOrWhiteSpace(Ids)) return Create(unit, out _);
+
+        string ids = Ids;
+        try
+        {
+            Ids = PREVIEW_ID;
+            return Create(unit, out _);
+        }
+        finally
+        {
+            Ids = ids;
         }
     }
 

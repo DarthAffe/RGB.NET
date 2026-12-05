@@ -10,14 +10,17 @@ using RGB.NET.Layout.WebEditor.Editing;
 namespace RGB.NET.Layout.WebEditor.Views;
 
 /// <summary>
-/// Shows a layout, zoomed with the wheel and panned with the middle mouse button or with space held.
-/// LEDs are selected by clicking them or dragging a box around them, dragged to move them and resized at the handles of a selected LED.
+/// Shows a layout, zoomed with the wheel and panned with the middle mouse button, with space held or with the pan tool.
+/// With the select tool LEDs are selected by clicking them or dragging a box around them, dragged to move them and resized at the handles of a selected LED.
+/// The measure tool measures what is dragged over, the tools that add LEDs place them where the view is clicked.
 /// </summary>
 public partial class LayoutView : IAsyncDisposable
 {
     #region Constants
 
     private const double ZOOM_STEP = 1.25;
+
+    private static readonly (SnapMode Mode, string Label)[] SNAP_MODES = [(SnapMode.QuarterUnit, "0.25u"), (SnapMode.Millimeter, "1 mm"), (SnapMode.Off, "Off")];
 
     #endregion
 
@@ -45,6 +48,36 @@ public partial class LayoutView : IAsyncDisposable
     public SnapMode Snap { get; set; }
 
     /// <summary>
+    /// Gets or sets what is called with a chosen grid.
+    /// </summary>
+    [Parameter]
+    public EventCallback<SnapMode> SnapChanged { get; set; }
+
+    /// <summary>
+    /// Gets or sets what the pointer does.
+    /// </summary>
+    [Parameter]
+    public EditorTool Tool { get; set; }
+
+    /// <summary>
+    /// Gets or sets what is called with a tool chosen by a key, like V for the select tool.
+    /// </summary>
+    [Parameter]
+    public EventCallback<EditorTool> OnTool { get; set; }
+
+    /// <summary>
+    /// Gets or sets the LEDs that would be added, drawn as a preview.
+    /// </summary>
+    [Parameter]
+    public ImmutableArray<LedLayout> Preview { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets what is called with the position in mm a tool that adds LEDs places them at.
+    /// </summary>
+    [Parameter]
+    public EventCallback<(double X, double Y)> OnPlace { get; set; }
+
+    /// <summary>
     /// Gets or sets what is called after the layout or the selection changed, with the reason a change could not be made or <c>null</c>.
     /// </summary>
     [Parameter]
@@ -62,16 +95,43 @@ public partial class LayoutView : IAsyncDisposable
     private LayoutDocument? _shownDocument;
     private ImmutableArray<string> _shownSelection;
     private LayoutDrag? _drag;
+    private EditorTool _shownTool;
+
+    // The last measured distance, it stays until the next click
+    private LayoutDrag? _measurement;
 
     private Size Unit => Document.View?.Unit ?? new Size(1, 1);
 
     // What a drag changes, in units if those are exact
-    private string? DragText => _drag switch
+    private string? DragText => (_drag ?? _measurement) switch
     {
         { Kind: DragKind.Move } drag => $"Δx {LengthText.Format((float)drag.OffsetX, Unit.Width)} · Δy {LengthText.Format((float)drag.OffsetY, Unit.Height)}",
         { Kind: DragKind.Resize } drag => $"w {LengthText.Format(drag.Bounds.Size.Width, Unit.Width)} · h {LengthText.Format(drag.Bounds.Size.Height, Unit.Height)}",
+        { Kind: DragKind.Measure } drag => $"Δx {DisplayFormat.Number(Math.Abs(drag.EndX - drag.StartX))} · Δy {DisplayFormat.Number(Math.Abs(drag.EndY - drag.StartY))} · {DisplayFormat.Number(drag.Distance)} mm",
         _ => null
     };
+
+    // The id and the size of the selection above it, in px of the view
+    private (string Text, string Style)? SelectionTag
+    {
+        get
+        {
+            if ((_drag != null) || (Tool != EditorTool.Select) || Document.Selection is not { IsEmpty: false } selection) return null;
+
+            float left = selection.Min(led => led.X);
+            float top = selection.Min(led => led.Y);
+            float width = selection.Max(led => led.X + led.Width) - left;
+            float height = selection.Max(led => led.Y + led.Height) - top;
+
+            Viewport viewport = Document.Viewport;
+            (double x, double y) = viewport.ToView(left, top);
+            if ((x > viewport.Width) || (y > viewport.Height) || ((x + (width * viewport.Scale)) < 0) || ((y + (height * viewport.Scale)) < 0)) return null;
+
+            string name = selection.Length == 1 ? selection[0].Id : $"{selection.Length} LEDs";
+            return ($"{name} · {Length(width, Unit.Width)} × {Length(height, Unit.Height)}",
+                    FormattableString.Invariant($"left: {Math.Max(x, 4):0.#}px; top: {Math.Max(y - 28, 4):0.#}px"));
+        }
+    }
 
     #endregion
 
@@ -88,8 +148,12 @@ public partial class LayoutView : IAsyncDisposable
         if (!viewport.IsPlaced && (_width > 0))
             viewport.Fit(Scene.Bounds);
 
-        if (Document != _shownDocument)
+        if ((Document != _shownDocument) || (Tool != _shownTool))
+        {
             _drag = null;
+            _measurement = null;
+            _shownTool = Tool;
+        }
 
         // A LED selected elsewhere, like in the problems, is moved into the view
         if ((Document != _shownDocument) || (Document.SelectedLeds != _shownSelection))
@@ -172,14 +236,29 @@ public partial class LayoutView : IAsyncDisposable
     public void Leave() => _readout?.Hide();
 
     /// <summary>
-    /// Selects a clicked LED, called by the browser.
+    /// Selects a clicked LED or places new LEDs, called by the browser.
     /// </summary>
+    /// <param name="x">The horizontal position in the view in px.</param>
+    /// <param name="y">The vertical position in the view in px.</param>
     /// <param name="id">The id of the LED, <c>null</c> if no LED was clicked.</param>
     /// <param name="isAdding"><c>true</c> if shift or ctrl was held, the LED is added to the selection or removed from it.</param>
     /// <returns>A task that completes when the LED is selected.</returns>
     [JSInvokable]
-    public async Task Click(string? id, bool isAdding)
+    public async Task Click(double x, double y, string? id, bool isAdding)
     {
+        if (Tool.GetNewLedsKind() != null)
+        {
+            await OnPlace.InvokeAsync(Document.Viewport.ToLayout(x, y));
+            return;
+        }
+
+        if (Tool != EditorTool.Select)
+        {
+            _measurement = null;
+            StateHasChanged();
+            return;
+        }
+
         if (id == null)
         {
             if (!isAdding) Document.Select([]);
@@ -205,6 +284,17 @@ public partial class LayoutView : IAsyncDisposable
     public async Task DragStart(double x, double y, string? id, string? handle, bool isAdding)
     {
         (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
+        if (Tool == EditorTool.Measure)
+        {
+            _drag = LayoutDrag.Measure(layoutX, layoutY);
+            _measurement = null;
+            StateHasChanged();
+            return;
+        }
+
+        // Adding LEDs only takes clicks
+        if (Tool != EditorTool.Select) return;
+
         ResizeHandle resizeHandle = SelectionLayer.GetHandle(handle);
 
         if ((resizeHandle != ResizeHandle.None) && Document.CanEdit && (Document.Selection is [{ } resized]))
@@ -265,6 +355,11 @@ public partial class LayoutView : IAsyncDisposable
         string? error = null;
         switch (drag.Kind)
         {
+            case DragKind.Measure:
+                _measurement = drag;
+                StateHasChanged();
+                return;
+
             case DragKind.Move when drag.HasChange:
                 error = Document.Move(drag.OffsetX, drag.OffsetY);
                 break;
@@ -305,7 +400,7 @@ public partial class LayoutView : IAsyncDisposable
     /// <summary>
     /// Handles a key that edits the layout, called by the browser if nothing is typed into an input.
     /// </summary>
-    /// <param name="key">The key, like "ArrowLeft", "Delete" or "z".</param>
+    /// <param name="key">The key, like "ArrowLeft", "Delete", "z" or "v" for the select tool.</param>
     /// <param name="isShift"><c>true</c> if shift is held.</param>
     /// <param name="isControl"><c>true</c> if ctrl or cmd is held.</param>
     /// <returns>A task that completes when the key is handled.</returns>
@@ -330,9 +425,25 @@ public partial class LayoutView : IAsyncDisposable
             case "Delete" or "Backspace" when !isControl:
                 error = Document.Delete();
                 break;
+            case "Escape" when _measurement != null:
+                _measurement = null;
+                StateHasChanged();
+                return;
+            case "Escape" when Tool != EditorTool.Select:
+                await OnTool.InvokeAsync(EditorTool.Select);
+                return;
             case "Escape":
                 Document.Select([]);
                 break;
+            case "v" when !isControl:
+                await OnTool.InvokeAsync(EditorTool.Select);
+                return;
+            case "h" when !isControl:
+                await OnTool.InvokeAsync(EditorTool.Pan);
+                return;
+            case "m" when !isControl:
+                await OnTool.InvokeAsync(EditorTool.Measure);
+                return;
             case "a" when isControl:
                 Document.SelectAll();
                 break;
@@ -353,6 +464,13 @@ public partial class LayoutView : IAsyncDisposable
     }
 
     private void ZoomBy(double factor) => Document.Viewport.ZoomBy(factor);
+
+    // In units if those are exact
+    private static string Length(float value, float unit)
+    {
+        string text = LengthText.Format(value, unit);
+        return text.EndsWith('u') ? text : $"{DisplayFormat.Number(value)} mm";
+    }
 
     private void Fit() => Document.Viewport.Fit(Scene.Bounds);
 

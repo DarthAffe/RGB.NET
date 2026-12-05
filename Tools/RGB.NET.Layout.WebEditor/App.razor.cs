@@ -16,7 +16,7 @@ using RGB.NET.Layout.WebEditor.Views;
 namespace RGB.NET.Layout.WebEditor;
 
 /// <summary>
-/// The editor: the toolbar, the opened layouts, the view of the shown one and its panels.
+/// The editor: the toolbar, the opened layouts, the tools, the view of the shown one, its source and problems, the inspector and the status bar.
 /// </summary>
 public partial class App : IAsyncDisposable
 {
@@ -25,6 +25,15 @@ public partial class App : IAsyncDisposable
     // Layouts are small, but images of keyboards can be large
     private const long MAX_FILE_SIZE = 64L * 1024 * 1024;
     private const int MAX_FILES = 1000;
+
+    private static readonly (EditorTool Tool, string Icon, string Label)[] ADD_TILES =
+    [
+        (EditorTool.AddLed, "led", "LED"),
+        (EditorTool.AddRow, "row", "Row"),
+        (EditorTool.AddColumn, "column", "Column"),
+        (EditorTool.AddGrid, "grid", "Grid"),
+        (EditorTool.AddRing, "ring", "Ring")
+    ];
 
     #endregion
 
@@ -38,13 +47,19 @@ public partial class App : IAsyncDisposable
     private bool _dragging;
     private Dialog _dialog;
     private SnapMode _snap;
-    private bool _showSource;
-    private SourcePane? _source;
+    private EditorTool _tool;
+    private BottomPanel? _bottom;
+
+    // What the tools that add LEDs add, it is kept for the next time
+    private readonly NewLeds _newLeds = new();
 
     private DotNetObjectReference<App>? _self;
     private IJSObjectReference? _paste;
 
     private LayoutDocument? Active => _session.Active;
+
+    // Drawn anew with every change, the LEDs are placed like the layout does
+    private ImmutableArray<LedLayout> Preview => (_tool.GetNewLedsKind() != null) && (Active?.View is { } view) ? _newLeds.CreatePreview(view.Unit) : [];
 
     #endregion
 
@@ -125,6 +140,38 @@ public partial class App : IAsyncDisposable
         _session.New(request.Preset, request.Vendor, request.Model);
     }
 
+    private void Activate(LayoutDocument document) => _session.Activate(document);
+
+    private void Close(LayoutDocument document)
+    {
+        _session.Close(document);
+        if (Active == null)
+            _tool = EditorTool.Select;
+    }
+
+    // The tools that add LEDs start in the middle of the view
+    private void SetTool(EditorTool tool)
+    {
+        if (tool.GetNewLedsKind() is { } kind)
+        {
+            if (Active is not { CanEdit: true } document) return;
+
+            if (_tool.GetNewLedsKind() == null)
+                (_newLeds.X, _newLeds.Y) = AddPosition(document);
+
+            _newLeds.Kind = kind;
+        }
+
+        _tool = tool;
+    }
+
+    // A click of a tool that adds LEDs, on the grid
+    private void Place((double X, double Y) position)
+    {
+        if (Active?.View is { } view)
+            (_newLeds.X, _newLeds.Y) = FormatPosition(position.X, position.Y, view.Unit);
+    }
+
     // Called after the layout or the selection changed, a change that could not be made says why
     private void Edited(string? error)
     {
@@ -132,44 +179,61 @@ public partial class App : IAsyncDisposable
             _messages = [$"error: {error}"];
     }
 
+    // The added LEDs are selected, the next ones get other ids
     private void Added(string? error)
     {
-        _dialog = Dialog.None;
+        _tool = EditorTool.Select;
+        _newLeds.Ids = "";
         Edited(error);
     }
 
     // The middle of the view on the grid
     private (string X, string Y) AddPosition(LayoutDocument document)
     {
-        Size unit = document.View?.Unit ?? new Size(1, 1);
         Viewport viewport = document.Viewport;
         (double x, double y) = viewport.IsPlaced ? viewport.ToLayout(viewport.Width / 2, viewport.Height / 2) : (0, 0);
-        SnapMode mode = _snap == SnapMode.Off ? SnapMode.Millimeter : _snap;
+        return FormatPosition(x, y, document.View?.Unit ?? new Size(1, 1));
+    }
 
+    // Without a grid on whole mm, nobody places LEDs more exactly with the mouse
+    private (string X, string Y) FormatPosition(double x, double y, Size unit)
+    {
+        SnapMode mode = _snap == SnapMode.Off ? SnapMode.Millimeter : _snap;
         return (LengthText.Format(Snapping.Snap(x, unit.Width, mode), unit.Width), LengthText.Format(Snapping.Snap(y, unit.Height, mode), unit.Height));
     }
 
-    private async Task SelectProblem(LayoutProblem problem)
-    {
-        Active?.Select(problem);
+    private void SelectProblem(LayoutProblem problem) => Active?.Select(problem);
 
-        // The problems are in the text the source shows
-        if ((_source != null) && (problem.Line > 0))
-            await _source.RevealAsync(problem.Line, problem.Position);
-    }
+    private void ShowProblems() => _bottom?.ShowProblems();
 
-    // The answer of an AI replaces the shown layout, undo gets it back. Without one it is opened.
-    private void LoadAnswer(string layout)
+    // The answer of an AI replaces the shown layout, undo gets it back
+    private void ReplaceWithAnswer(string layout)
     {
         _dialog = Dialog.None;
-        if (Active is { } document)
-        {
-            document.SetText(layout);
-            _messages = [];
-        }
-        else
-            _messages = _session.Paste(layout);
+        _messages = [];
+        Active?.SetText(layout);
     }
+
+    private static string Count(int count, string name) => count == 1 ? $"1 {name}" : $"{count} {name}s";
+
+    private static string StatusText(LayoutDocument document)
+    {
+        string type = document.Layout is { Type: not RGBDeviceType.None } layout ? layout.Type.ToString() : "Device";
+        string text = $"{type} · {Count(document.View?.Leds.Length ?? 0, "LED")}";
+        if (document.Variants.Length <= 1) return text;
+
+        return document.Variant == KeyboardLayoutType.Unknown ? $"{text} · base" : $"{text} · {document.Variant} variant";
+    }
+
+    private string ToolHint(LayoutDocument document)
+        => _tool switch
+        {
+            EditorTool.Select when document.CanEdit => "Drag: move · Alt: no grid · Arrows: nudge · Shift + click: select more",
+            EditorTool.Select => "Click a LED to see it",
+            EditorTool.Pan => "Drag: pan · Wheel: zoom",
+            EditorTool.Measure => "Drag: measure · Esc: back to selecting",
+            _ => "Click in the view to place the new LEDs · Esc: back to selecting"
+        };
 
     private async Task DownloadAsync()
     {
@@ -197,7 +261,7 @@ public partial class App : IAsyncDisposable
         None,
         New,
         Paste,
-        Add,
-        Ai
+        Ai,
+        Help
     }
 }

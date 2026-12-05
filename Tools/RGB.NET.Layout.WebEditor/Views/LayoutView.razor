@@ -1,15 +1,14 @@
-﻿<div class="view @(Document.CanEdit ? "editable" : null) @(_drag?.Kind is DragKind.Move or DragKind.Resize ? "dragging" : null)" @ref="_element">
+﻿<div class="view tool-@Tool.ToString().ToLowerInvariant() @(Tool.GetNewLedsKind() != null ? "tool-add" : null) @(Document.CanEdit ? "editable" : null) @(_drag?.Kind is DragKind.Move or DragKind.Resize ? "dragging" : null)" @ref="_element">
     <svg class="layout" viewBox="@Document.Viewport.ViewBox" preserveAspectRatio="xMinYMin meet">
         <LayoutLayer Scene="Scene" Selected="Document.SelectedLeds" />
-        <SelectionLayer Scene="Scene" Selection="Document.Selection" Drag="_drag" CanEdit="Document.CanEdit" Scale="Document.Viewport.Scale" />
+        <SelectionLayer Scene="Scene" Selection="Document.Selection" Drag="_drag" Measurement="_measurement" Preview="Preview" CanEdit="Document.CanEdit && (Tool == EditorTool.Select)"
+                        Scale="Document.Viewport.Scale" />
     </svg>
 
-    <div class="view-tools">
-        <button type="button" title="Zoom out" @onclick="() => ZoomBy(1 / ZOOM_STEP)">−</button>
-        <button type="button" title="Fit the layout into the view" @onclick="Fit">Fit</button>
-        <button type="button" title="Zoom in" @onclick="() => ZoomBy(ZOOM_STEP)">+</button>
-        <span class="zoom" title="100% is the real size on a screen of 96 dpi">@DisplayFormat.Number(Math.Round(Document.Viewport.Zoom * 100))%</span>
-    </div>
+    @if (SelectionTag is { } tag)
+    {
+        <div class="selection-tag" style="@tag.Style">@tag.Text</div>
+    }
 
     @if (Document.Layout == null)
     {
@@ -26,5 +25,19 @@
     }
 
     <PointerReadout @ref="_readout" />
-    <div class="view-hint">@(Document.CanEdit ? "Drag: move · Alt: no grid · Arrows: nudge · " : null)Wheel: zoom · Middle mouse or Space + drag: pan</div>
+
+    <div class="view-tools" role="toolbar" aria-label="View">
+        <span class="view-tools-label" title="The grid LEDs are moved and resized on, Alt ignores it while dragging">Snap</span>
+        <div class="segmented" role="group" aria-label="Snap">
+            @foreach ((SnapMode mode, string label) in SNAP_MODES)
+            {
+                <button type="button" class="@(mode == Snap ? "active" : null)" aria-pressed="@(mode == Snap ? "true" : "false")" @onclick="() => SnapChanged.InvokeAsync(mode)">@label</button>
+            }
+        </div>
+        <span class="view-tools-divider"></span>
+        <button type="button" class="ghost" title="Zoom out" aria-label="Zoom out" @onclick="() => ZoomBy(1 / ZOOM_STEP)">−</button>
+        <span class="zoom" title="100% is the real size on a screen of 96 dpi">@DisplayFormat.Number(Math.Round(Document.Viewport.Zoom * 100))%</span>
+        <button type="button" class="ghost" title="Zoom in" aria-label="Zoom in" @onclick="() => ZoomBy(ZOOM_STEP)">+</button>
+        <button type="button" class="ghost" title="Fit the layout into the view" @onclick="Fit"><Icon Name="fit" Size="14" />Fit</button>
+    </div>
 </div>

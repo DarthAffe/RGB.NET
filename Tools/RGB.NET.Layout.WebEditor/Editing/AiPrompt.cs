@@ -27,15 +27,18 @@ public static partial class AiPrompt
     /// </summary>
     /// <param name="document">The layout to change, <c>null</c> to create a new one.</param>
     /// <param name="task">What the AI should do, a default task if <c>null</c> or empty.</param>
+    /// <param name="includeGuide"><c>false</c> to leave out the guide, like for a chat that has the rgbnet-layout skill.</param>
     /// <returns>The prompt in Markdown.</returns>
-    public static string Create(LayoutDocument? document, string? task)
+    public static string Create(LayoutDocument? document, string? task, bool includeGuide = true)
     {
         bool hasLayout = document != null;
         task = string.IsNullOrWhiteSpace(task) ? hasLayout ? DEFAULT_TASK_FIX : DEFAULT_TASK_NEW : task.Trim();
 
         StringBuilder prompt = new();
         prompt.Append("You write a device layout for RGB.NET, a C# library for RGB devices, in its JSON layout format. ")
-              .Append("The guide below describes the format and how keyboards and other devices are laid out.\n\n");
+              .Append(includeGuide
+                          ? "The guide below describes the format and how keyboards and other devices are laid out.\n\n"
+                          : "The rgbnet-layout skill describes the format and how keyboards and other devices are laid out.\n\n");
 
         prompt.Append("## Task\n").Append(task).Append("\n\n");
 
@@ -66,7 +69,7 @@ public static partial class AiPrompt
         }
 
         // The topics of the guide are sections of the prompt
-        foreach (string topic in GetTopics(document?.Layout?.Type))
+        foreach (string topic in includeGuide ? GetTopics(document?.Layout?.Type) : [])
             if (LayoutGuide.TryGetTopic(topic, out string? text))
                 prompt.Append(ShiftHeadings(text.Trim())).Append("\n\n");
 

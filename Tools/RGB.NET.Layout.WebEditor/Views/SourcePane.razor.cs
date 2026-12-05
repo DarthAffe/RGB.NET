@@ -38,17 +38,14 @@ public partial class SourcePane : IAsyncDisposable
     [Parameter]
     public EventCallback<string?> OnChanged { get; set; }
 
-    /// <summary>
-    /// Gets or sets what is called to hide the source.
-    /// </summary>
-    [Parameter]
-    public EventCallback OnClose { get; set; }
-
     private ElementReference _element;
     private DotNetObjectReference<SourcePane>? _self;
     private IJSObjectReference? _editor;
     private string? _error;
     private bool _isDisposed;
+
+    // Shown once the editor is loaded
+    private (int Line, int Position)? _pendingReveal;
 
     // What the editor shows, it is only changed if the layout changed elsewhere
     private LayoutDocument? _shownDocument;
@@ -109,6 +106,12 @@ public partial class SourcePane : IAsyncDisposable
             await _editor.InvokeVoidAsync("setProblems", problems.Select(x => x.Line).ToArray(), problems.Select(x => x.Position).ToArray(),
                                           problems.Select(x => x.Message).ToArray(), problems.Select(x => x.Severity == LayoutProblemSeverity.Error).ToArray());
         }
+
+        if (_pendingReveal is (int line, int position))
+        {
+            _pendingReveal = null;
+            await _editor.InvokeVoidAsync("reveal", line, position);
+        }
     }
 
     /// <summary>
@@ -135,6 +138,8 @@ public partial class SourcePane : IAsyncDisposable
     {
         if (_editor != null)
             await _editor.InvokeVoidAsync("reveal", line, position);
+        else
+            _pendingReveal = (line, position);
     }
 
     /// <inheritdoc />

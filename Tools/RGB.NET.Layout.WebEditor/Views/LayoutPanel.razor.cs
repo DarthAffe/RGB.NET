@@ -30,6 +30,9 @@ public partial class LayoutPanel
     [Parameter]
     public EventCallback<string?> OnChanged { get; set; }
 
+    // The facts are shown until the device is edited
+    private bool _isEditing;
+
     #endregion
 
     #region Methods

@@ -116,5 +116,25 @@ public class NewLedsTest
         Assert.IsNotNull(error);
     }
 
+    [TestMethod]
+    public void PreviewTest()
+    {
+        // Placed before an id is entered, the ids stay empty
+        NewLeds leds = new() { Kind = NewLedsKind.Grid, Columns = 3, Rows = 2, X = "10", Y = "20", Width = "5", Height = "5" };
+        ImmutableArray<LedLayout> preview = leds.CreatePreview(UNIT_SIZE);
+        Assert.HasCount(6, preview);
+        Assert.AreEqual(10, preview[0].X, TOLERANCE);
+        Assert.AreEqual(20, preview[0].Y, TOLERANCE);
+        Assert.AreEqual("", leds.Ids);
+
+        // With ids like they are added
+        leds.Ids = "LedMatrix1";
+        Assert.AreEqual("LedMatrix6", leds.CreatePreview(UNIT_SIZE)[5].Id);
+
+        // Nothing while something cannot be placed
+        leds.X = "abc";
+        Assert.IsEmpty(leds.CreatePreview(UNIT_SIZE));
+    }
+
     #endregion
 }

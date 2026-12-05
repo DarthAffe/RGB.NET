@@ -1,20 +1,26 @@
-﻿<section class="panel problems">
-    <h2>Problems <span class="count">@Document.Problems.Length</span></h2>
-    @if (Document.Problems.IsEmpty)
+﻿<div class="problems">
+    @if (Document.Problems.IsEmpty && Document.ImportProblems.IsEmpty)
     {
-        <p class="hint">Nothing found.</p>
+        <p class="problems-empty"><Icon Name="check" /> No problems found.</p>
     }
-    else
+
+    @if (!Document.Problems.IsEmpty)
     {
         <ul>
             @foreach (LayoutProblem problem in Document.Problems)
             {
                 <li class="problem @Severity(problem) @(((problem.Led != null) || (problem.Line > 0)) ? "selectable" : null)" title="@Title(problem)" @onclick="() => OnSelect.InvokeAsync(problem)">
-                    <span class="location">@Location(problem)</span>
+                    <span class="kind">@(problem.Severity == LayoutProblemSeverity.Error ? "Error" : "Warning")</span>
                     <span class="message">@problem.Message</span>
                     @if (problem.Variant != KeyboardLayoutType.Unknown)
                     {
-                        <span class="badge">@problem.Variant</span>
+                        <span class="pill">@problem.Variant</span>
+                    }
+                    @if (problem.Line > 0)
+                    {
+                        <button type="button" class="location" title="Show the line in the source" @onclick="() => OnReveal.InvokeAsync(problem)" @onclick:stopPropagation>
+                            Line @problem.Line
+                        </button>
                     }
                 </li>
             }
@@ -28,10 +34,14 @@
             @foreach (LayoutProblem problem in Document.ImportProblems)
             {
                 <li class="problem @Severity(problem)">
-                    <span class="location">@Location(problem)</span>
+                    <span class="kind">@(problem.Severity == LayoutProblemSeverity.Error ? "Error" : "Warning")</span>
                     <span class="message">@problem.Message</span>
+                    @if (Location(problem) is { } location)
+                    {
+                        <span class="location">@location</span>
+                    }
                 </li>
             }
         </ul>
     }
-</section>
+</div>

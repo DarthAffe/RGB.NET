@@ -1,10 +1,4 @@
 ﻿<section class="source-pane">
-    <header class="source-header">
-        <h2>Source</h2>
-        <span class="hint">Checked when typing pauses. A change in the view writes the text anew, comments are lost then.</span>
-        <button type="button" class="close" title="Hide the source" @onclick="() => OnClose.InvokeAsync()">×</button>
-    </header>
-
     @if (_error != null)
     {
         <p class="source-error">@_error</p>

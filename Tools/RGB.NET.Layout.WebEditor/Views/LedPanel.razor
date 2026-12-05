@@ -1,11 +1,28 @@
-﻿<section class="panel">
-    @{
-        ImmutableArray<LedLayout> selection = Document.Selection;
-    }
-    <h2>@(selection.Length > 1 ? $"{selection.Length} LEDs" : "LED")</h2>
+﻿@{
+    ImmutableArray<LedLayout> selection = Document.Selection;
+    LedLayout? single = selection.Length == 1 ? selection[0] : null;
+    LedSource? source = (single != null) && (Document.Variant != KeyboardLayoutType.Unknown) ? Document.GetSource(single.Id) : null;
+}
+<section class="inspector-section">
+    <header class="section-header">
+        <h2>@(selection.Length > 1 ? $"{selection.Length} LEDs" : "LED")</h2>
+        @switch (source)
+        {
+            case LedSource.Base:
+                <span class="section-note" title="A change moves it in every variant without an own one">shared with the layout</span>
+                break;
+            case LedSource.Replaced:
+                <span class="section-note accent" title="The variant @Document.Variant has an own LED instead of the one of the layout">own LED in @Document.Variant</span>
+                break;
+            case LedSource.Added:
+                <span class="section-note accent">only in @Document.Variant</span>
+                break;
+        }
+    </header>
+
     @if (Document.SelectedLeds.IsEmpty)
     {
-        <p class="hint">Click a LED to see it. Shift or Ctrl + click or a box dragged around LEDs selects more.</p>
+        <p class="hint">Click a LED to see it here. Shift or Ctrl + click, or a box dragged around LEDs, selects more.</p>
     }
     else if (selection.IsEmpty)
     {
@@ -13,77 +30,55 @@
     }
     else
     {
-        LedLayout? single = selection.Length == 1 ? selection[0] : null;
         bool canEdit = Document.CanEdit;
+        string? shape = Common(selection, x => x.Shape.ToString());
 
-        @if ((single != null) && (Document.Variant != KeyboardLayoutType.Unknown))
+        @if (single != null)
         {
-            <p class="hint source">
-                @switch (Document.GetSource(single.Id))
-                {
-                    case LedSource.Base:
-                        <span>From the layout, a change moves it in every variant without an own one.</span>
-                        <button type="button" disabled="@(!canEdit)" title="Copies the LED into the variant, so it can be changed for @Document.Variant keyboards only" @onclick="ReplaceAsync">Own LED in @Document.Variant</button>
-                        break;
-                    case LedSource.Replaced:
-                        <span>The variant @Document.Variant has an own LED instead of the one of the layout.</span>
-                        <button type="button" disabled="@(!canEdit)" title="Deletes the own LED of the variant, it shows the one of the layout again" @onclick="RestoreAsync">Use the one of the layout</button>
-                        break;
-                    case LedSource.Added:
-                        <span>Only in the variant @Document.Variant.</span>
-                        break;
-                }
-            </p>
+            <PropertyField Label="Id" Value="@single.Id" Disabled="!canEdit" Commit="Document.Rename" OnChanged="OnChanged" Suggest="x => LedIdSuggestions.Find(x)"
+                           Title="The LedId, it is changed in the layout and every variant" />
         }
 
-        <div class="fields">
-            @if (single != null)
-            {
-                <PropertyField Label="Id" Value="@single.Id" Disabled="!canEdit" Commit="Document.Rename" OnChanged="OnChanged" Suggest="x => LedIdSuggestions.Find(x)"
-                               Title="The LedId, it is changed in the layout and every variant" />
-            }
-
+        <div class="prop-grid">
             @foreach (LedLength length in LENGTHS)
             {
                 LedLength field = length;
-                <PropertyField Label="@LengthLabel(field)" Value="@Common(selection, x => PropertyEdits.Format(x, field, Unit))" Placeholder="mixed" Disabled="!canEdit"
+                <PropertyField Label="@LengthLabel(field)" IsInline="true" Value="@Common(selection, x => PropertyEdits.Format(x, field, Unit))" Placeholder="mixed" Disabled="!canEdit"
                                Commit="text => PropertyEdits.SetLength(Document, field, text)" OnChanged="OnChanged" Title="In mm, like 12.5, or in units, like 1.5u" />
             }
+        </div>
+        <p class="hint small">Type mm like <code>12.5</code> or units like <code>1.5u</code>.</p>
 
-            <label class="field-label" for="led-shape">Shape</label>
-            <div class="field-value">
-                <select id="led-shape" disabled="@(!canEdit)" value="@(Common(selection, x => x.Shape.ToString()) ?? "")" @onchange="SetShapeAsync">
-                    @if (Common(selection, x => x.Shape.ToString()) == null)
-                    {
-                        <option value="">mixed</option>
-                    }
-                    <option value="@nameof(Shape.Rectangle)">Rectangle</option>
-                    <option value="@nameof(Shape.Circle)">Circle</option>
-                    <option value="@nameof(Shape.Custom)">Path</option>
-                </select>
-            </div>
-
-            @if (selection.All(x => x.Shape == Shape.Custom))
+        <div class="prop-label">Shape</div>
+        <div class="segmented stretch" role="group" aria-label="Shape">
+            @foreach ((Shape value, string label) in SHAPES)
             {
-                <PropertyField Label="Path" Value="@Common(selection, x => x.ShapeData)" Placeholder="mixed" Disabled="!canEdit" Commit="text => PropertyEdits.SetPath(Document, text)"
-                               OnChanged="OnChanged" Title="SVG path data in 0..1 of the LED, like M0,0 L1,0 L1,1 L0,1 Z" />
-            }
-
-            <PropertyField Label="Image" Value="@Common(selection, x => x.Image)" Placeholder="@(selection.Length > 1 ? "mixed or none" : "none")" Disabled="!canEdit"
-                           Commit="text => PropertyEdits.SetImage(Document, null, text)" OnChanged="OnChanged" Title="The path of the image, relative to the layout file" />
-
-            @if (Document.ImageSet is { } imageSet)
-            {
-                <PropertyField Label="@($"Image {imageSet}")" Value="@Common(selection, x => x.Images.GetValueOrDefault(imageSet))" Placeholder="the default image" Disabled="!canEdit"
-                               Commit="text => PropertyEdits.SetImage(Document, imageSet, text)" OnChanged="OnChanged" Title="@($"The image for {imageSet}, the default one is used without it")" />
+                Shape option = value;
+                bool isActive = shape == option.ToString();
+                <button type="button" class="@(isActive ? "active" : null)" aria-pressed="@(isActive ? "true" : "false")" disabled="@(!canEdit)" @onclick="() => SetShapeAsync(option)">@label</button>
             }
         </div>
+
+        @if (selection.All(x => x.Shape == Shape.Custom))
+        {
+            <PropertyField Label="Path" Value="@Common(selection, x => x.ShapeData)" Placeholder="mixed" Disabled="!canEdit" Commit="text => PropertyEdits.SetPath(Document, text)"
+                           OnChanged="OnChanged" Title="SVG path data in 0..1 of the LED, like M0,0 L1,0 L1,1 L0,1 Z" />
+        }
+
+        <PropertyField Label="Image" Value="@Common(selection, x => x.Image)" Placeholder="@(selection.Length > 1 ? "mixed or none" : "none")" Disabled="!canEdit"
+                       Commit="text => PropertyEdits.SetImage(Document, null, text)" OnChanged="OnChanged" Title="The path of the image, relative to the layout file" />
+
+        @if (Document.ImageSet is { } imageSet)
+        {
+            <PropertyField Label="@($"Image {imageSet}")" Value="@Common(selection, x => x.Images.GetValueOrDefault(imageSet))" Placeholder="the default image" Disabled="!canEdit"
+                           Commit="text => PropertyEdits.SetImage(Document, imageSet, text)" OnChanged="OnChanged" Title="@($"The image for {imageSet}, the default one is used without it")" />
+        }
 
         @if (single != null)
         {
             @if (single.LedId == null)
             {
-                <p class="hint"><span class="badge warning">unknown</span> This version of RGB.NET does not know the id, the LED is skipped.</p>
+                <p class="hint warning"><Icon Name="warning" Size="14" /> This version of RGB.NET does not know the id, the LED is skipped.</p>
             }
 
             @foreach (string image in MissingImages(single))
@@ -97,8 +92,24 @@
             }
         }
 
-        <div class="panel-buttons">
-            <button type="button" disabled="@(!canEdit)" title="Delete or Backspace" @onclick="DeleteAsync">
+        <div class="section-actions">
+            @switch (source)
+            {
+                case LedSource.Base:
+                    <button type="button" class="btn grow" disabled="@(!canEdit)" title="Copies the LED into the variant, so it can be changed for @Document.Variant keyboards only" @onclick="ReplaceAsync">
+                        Own LED in @Document.Variant
+                    </button>
+                    break;
+                case LedSource.Replaced:
+                    <button type="button" class="btn grow" disabled="@(!canEdit)" title="Deletes the own LED of the variant, it shows the one of the layout again" @onclick="RestoreAsync">
+                        Use the one of the layout
+                    </button>
+                    break;
+                default:
+                    <span class="grow"></span>
+                    break;
+            }
+            <button type="button" class="btn danger" disabled="@(!canEdit)" title="Delete or Backspace" @onclick="DeleteAsync">
                 @(Document.Variant == KeyboardLayoutType.Unknown ? "Delete" : $"Remove from {Document.Variant}")
             </button>
         </div>

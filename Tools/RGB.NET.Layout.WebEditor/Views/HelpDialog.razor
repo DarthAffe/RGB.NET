@@ -1,0 +1,55 @@
+﻿<div class="dialog-backdrop" @onclick="() => OnClose.InvokeAsync()">
+    <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="help-title" @onclick:stopPropagation>
+        <header class="dialog-header">
+            <h2 id="help-title">Help</h2>
+            <button type="button" class="ghost icon" title="Close" aria-label="Close" @onclick="() => OnClose.InvokeAsync()"><Icon Name="close" /></button>
+        </header>
+
+        <div class="help-columns">
+            <section>
+                <h3>Layouts</h3>
+                <ul class="help-list">
+                    <li><b>Open</b> or drop layouts in the JSON format, the old XML format or keyboards of keyboard-layout-editor.com, together with their images.
+                        XML layouts of the same device like <code>K95-ANSI.xml</code> and <code>K95-ISO.xml</code> become one layout with variants.</li>
+                    <li><b>New</b> starts from a preset for keyboards, mice, strips, fans and matrices.</li>
+                    <li><b>Paste</b> or Ctrl+V opens a layout or KLE data from the clipboard.</li>
+                    <li><b>Source</b> shows the text of the layout, with completion from the schema. <b>Problems</b> lists what the checks found.</li>
+                    <li><b>AI assist</b> copies a prompt for the AI chat you use and loads the layout from its answer.</li>
+                    <li><b>Download</b> saves the layout in the JSON format.</li>
+                </ul>
+                <p class="hint">Everything stays in the browser, nothing is uploaded.</p>
+            </section>
+
+            <section>
+                <h3>Keys and mouse</h3>
+                <dl class="shortcuts">
+                    <dt><kbd>V</kbd> <kbd>H</kbd> <kbd>M</kbd></dt>
+                    <dd>Select, pan and measure</dd>
+                    <dt>Wheel</dt>
+                    <dd>Zoom</dd>
+                    <dt>Middle mouse, <kbd>Space</kbd> + drag</dt>
+                    <dd>Pan</dd>
+                    <dt>Shift or Ctrl + click</dt>
+                    <dd>Select more LEDs, a box dragged around LEDs does too</dd>
+                    <dt><kbd>Alt</kbd> while dragging</dt>
+                    <dd>Ignore the grid</dd>
+                    <dt>Arrows, Shift + arrows</dt>
+                    <dd>Move the selected LEDs by a step of the grid, or by a larger one</dd>
+                    <dt><kbd>Delete</kbd></dt>
+                    <dd>Delete the selected LEDs</dd>
+                    <dt><kbd>Ctrl</kbd>+<kbd>A</kbd></dt>
+                    <dd>Select all LEDs</dd>
+                    <dt><kbd>Ctrl</kbd>+<kbd>Z</kbd>, <kbd>Ctrl</kbd>+<kbd>Y</kbd></dt>
+                    <dd>Undo and redo</dd>
+                    <dt><kbd>Esc</kbd></dt>
+                    <dd>Back to selecting, or select nothing</dd>
+                </dl>
+            </section>
+        </div>
+
+        <p class="hint">
+            The format is described in <a href="https://github.com/DarthAffe/RGB.NET/blob/master/Tools/RGB.NET.Layout.Authoring/Skill/rgbnet-layout/references/format.md" target="_blank" rel="noopener">format.md</a>,
+            the <a href="https://www.nuget.org/packages/RGB.NET.Layout.Tool" target="_blank" rel="noopener">rgbnet-layout</a> tool checks, converts and renders layouts from the command line.
+        </p>
+    </div>
+</div>

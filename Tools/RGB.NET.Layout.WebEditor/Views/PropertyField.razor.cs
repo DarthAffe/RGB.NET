@@ -50,6 +50,12 @@ public partial class PropertyField
     public bool Disabled { get; set; }
 
     /// <summary>
+    /// Gets or sets a value indicating whether the label is shown inside the field, like for x and y, instead of above it.
+    /// </summary>
+    [Parameter]
+    public bool IsInline { get; set; }
+
+    /// <summary>
     /// Gets or sets what takes a changed text, it returns the reason it cannot be taken or <c>null</c>.
     /// </summary>
     [Parameter, EditorRequired]

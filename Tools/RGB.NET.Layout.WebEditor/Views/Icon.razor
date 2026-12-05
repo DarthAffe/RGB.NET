@@ -1,0 +1,112 @@
+﻿<svg class="icon" width="@Size" height="@Size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    @switch (Name)
+    {
+        case "new":
+            <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />
+            <path d="M14 3v6h6M12 12v6M9 15h6" />
+            break;
+        case "open":
+            <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+            break;
+        case "paste":
+            <rect x="8" y="3" width="8" height="4" rx="1" />
+            <path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2" />
+            break;
+        case "download":
+            <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+            break;
+        case "upload":
+            <path d="M12 15V3M7 8l5-5 5 5M5 21h14" />
+            break;
+        case "undo":
+            <path d="M9 14L4 9l5-5" />
+            <path d="M4 9h10a6 6 0 0 1 0 12h-3" />
+            break;
+        case "redo":
+            <path d="M15 14l5-5-5-5" />
+            <path d="M20 9H10a6 6 0 0 0 0 12h3" />
+            break;
+        case "ai":
+            <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />
+            <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+            break;
+        case "help":
+            <circle cx="12" cy="12" r="9" />
+            <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01" />
+            break;
+        case "select":
+            <path d="M5 3l13 7.5-5.5 1.5L10 17.5z" />
+            <path d="M13 13l5 5" />
+            break;
+        case "pan":
+            <path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
+            break;
+        case "measure":
+            <path d="M3 17L17 3l4 4L7 21z" />
+            <path d="M7 13l2 2M10 10l2 2M13 7l2 2" />
+            break;
+        case "led":
+            <rect x="6" y="6" width="12" height="12" rx="2" />
+            break;
+        case "row":
+            <rect x="2" y="9" width="6" height="6" rx="1" />
+            <rect x="9" y="9" width="6" height="6" rx="1" />
+            <rect x="16" y="9" width="6" height="6" rx="1" />
+            break;
+        case "column":
+            <rect x="9" y="2" width="6" height="6" rx="1" />
+            <rect x="9" y="9" width="6" height="6" rx="1" />
+            <rect x="9" y="16" width="6" height="6" rx="1" />
+            break;
+        case "grid":
+            <rect x="4" y="4" width="6" height="6" rx="1" />
+            <rect x="14" y="4" width="6" height="6" rx="1" />
+            <rect x="4" y="14" width="6" height="6" rx="1" />
+            <rect x="14" y="14" width="6" height="6" rx="1" />
+            break;
+        case "ring":
+            <circle cx="12" cy="4" r="1.6" />
+            <circle cx="17.7" cy="6.3" r="1.6" />
+            <circle cx="20" cy="12" r="1.6" />
+            <circle cx="17.7" cy="17.7" r="1.6" />
+            <circle cx="12" cy="20" r="1.6" />
+            <circle cx="6.3" cy="17.7" r="1.6" />
+            <circle cx="4" cy="12" r="1.6" />
+            <circle cx="6.3" cy="6.3" r="1.6" />
+            break;
+        case "fit":
+            <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+            break;
+        case "close":
+            <path d="M6 6l12 12M18 6L6 18" />
+            break;
+        case "down":
+            <path d="M6 9l6 6 6-6" />
+            break;
+        case "up":
+            <path d="M6 15l6-6 6 6" />
+            break;
+        case "copy":
+            <rect x="9" y="9" width="12" height="12" rx="2" />
+            <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+            break;
+        case "check":
+            <path d="M5 12l5 5 9-10" />
+            break;
+        case "terminal":
+            <path d="M4 17l6-6-6-6M12 19h8" />
+            break;
+        case "book":
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z" />
+            <path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5" />
+            break;
+        case "warning":
+            <path d="M12 4L2.5 20h19z" />
+            <path d="M12 10v4M12 17v.01" />
+            break;
+        case "error":
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7.5v5M12 16v.01" />
+            break;
+    }
+</svg>

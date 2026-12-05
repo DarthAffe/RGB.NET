@@ -67,6 +67,15 @@ public sealed class EditorInterop(IJSRuntime js) : IObjectUrls, IAsyncDisposable
         => await (await Module).InvokeAsync<IJSObjectReference>("attachView", element, target);
 
     /// <summary>
+    /// Lets a handle change the height of the panel below it by dragging.
+    /// </summary>
+    /// <param name="handle">The handle.</param>
+    /// <param name="panel">The panel.</param>
+    /// <returns>The attachment, <c>dispose</c> ends it.</returns>
+    public async ValueTask<IJSObjectReference> AttachSplitterAsync(ElementReference handle, ElementReference panel)
+        => await (await Module).InvokeAsync<IJSObjectReference>("attachSplitter", handle, panel);
+
+    /// <summary>
     /// Copies a text to the clipboard.
     /// </summary>
     /// <param name="text">The text.</param>

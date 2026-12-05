@@ -1,75 +1,53 @@
 ﻿<div class="editor" @ondragenter="OnDragEnter">
-    <header class="toolbar">
-        <h1>RGB.NET Layout Editor</h1>
+    <header class="topbar">
+        <div class="brand">
+            <svg class="logo" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true">
+                <rect x="1" y="1" width="9" height="9" rx="2" fill="#F26B6B" />
+                <rect x="12" y="1" width="9" height="9" rx="2" fill="#4FD18B" />
+                <rect x="1" y="12" width="9" height="9" rx="2" fill="#4EA8FF" />
+                <rect x="12" y="12" width="9" height="9" rx="2" fill="none" stroke="#9BA3B1" stroke-width="1.5" />
+            </svg>
+            <span class="brand-name">Layout Editor</span>
+            <span class="brand-by">RGB.NET</span>
+        </div>
 
-        <label class="button" title="Open layouts in the JSON or XML format or KLE keyboards, together with their images">
-            Open…
+        <button type="button" class="btn" title="Create a layout from a preset" @onclick="() => _dialog = Dialog.New"><Icon Name="new" />New</button>
+        <label class="btn" title="Open layouts in the JSON or XML format or KLE keyboards, together with their images">
+            <Icon Name="open" />Open
             <InputFile OnChange="OpenAsync" multiple />
         </label>
-        <button type="button" @onclick="() => _dialog = Dialog.New">New…</button>
-        <button type="button" title="Opens a layout or KLE data from the clipboard, Ctrl+V works as well" @onclick="() => _dialog = Dialog.Paste">Paste…</button>
-        <button type="button" disabled="@(Active == null)" title="@(Active == null ? null : $"Downloads the layout as {Active.FileName}")" @onclick="DownloadAsync">Download</button>
-        <button type="button" title="Copies a prompt for an AI chat and loads the layout from its answer" @onclick="() => _dialog = Dialog.Ai">AI…</button>
+        <button type="button" class="btn" title="Opens a layout or KLE data from the clipboard, Ctrl+V works as well" @onclick="() => _dialog = Dialog.Paste"><Icon Name="paste" />Paste</button>
+        <button type="button" class="btn" disabled="@(Active == null)" title="@(Active == null ? null : $"Downloads the layout as {Active.FileName}")" @onclick="DownloadAsync">
+            <Icon Name="download" />Download
+        </button>
 
-        @if (Active is { } active)
-        {
-            <span class="toolbar-group">
-                <button type="button" disabled="@(!active.CanUndo)" title="Undo the last change (Ctrl+Z)" @onclick="active.Undo">Undo</button>
-                <button type="button" disabled="@(!active.CanRedo)" title="Redo the undone change (Ctrl+Y)" @onclick="active.Redo">Redo</button>
-                <button type="button" disabled="@(!active.CanEdit)" title="Add a LED, a row, a column, a grid or a ring" @onclick="() => _dialog = Dialog.Add">Add…</button>
-                <button type="button" class="@(_showSource ? "active" : null)" title="Shows the text of the layout" @onclick="() => _showSource = !_showSource">Source</button>
-            </span>
+        <span class="topbar-divider"></span>
+        <button type="button" class="btn icon" disabled="@(Active?.CanUndo != true)" title="Undo the last change (Ctrl+Z)" aria-label="Undo" @onclick="() => Active?.Undo()"><Icon Name="undo" /></button>
+        <button type="button" class="btn icon" disabled="@(Active?.CanRedo != true)" title="Redo the undone change (Ctrl+Y)" aria-label="Redo" @onclick="() => Active?.Redo()"><Icon Name="redo" /></button>
 
-            <label class="field" title="The grid LEDs are moved and resized on, Alt ignores it while dragging">
-                Grid
-                <select @bind="_snap">
-                    <option value="@SnapMode.QuarterUnit">0.25u</option>
-                    <option value="@SnapMode.Millimeter">1 mm</option>
-                    <option value="@SnapMode.Off">Off</option>
-                </select>
-            </label>
-
-            @if (active.Variants.Length > 1)
-            {
-                <label class="field" title="The LEDs of keyboards with this physical layout">
-                    Variant
-                    <select @bind="active.Variant">
-                        @foreach (KeyboardLayoutType variant in active.Variants)
-                        {
-                            <option value="@variant">@(variant == KeyboardLayoutType.Unknown ? "Base" : variant.ToString())</option>
-                        }
-                    </select>
-                </label>
-            }
-
-            @if (active.ImageSets.Length > 0)
-            {
-                <label class="field" title="The images for keyboards with these legends">
-                    Images
-                    <select @bind="active.ImageSet">
-                        <option value="">Default</option>
-                        @foreach (string imageSet in active.ImageSets)
-                        {
-                            <option value="@imageSet">@imageSet</option>
-                        }
-                    </select>
-                </label>
-            }
-        }
+        <span class="spacer"></span>
+        <button type="button" class="btn accent" title="Copies a prompt for an AI chat and loads the layout from its answer" @onclick="() => _dialog = Dialog.Ai"><Icon Name="ai" />AI assist</button>
+        <button type="button" class="btn icon" title="Help and keys" aria-label="Help" @onclick="() => _dialog = Dialog.Help"><Icon Name="help" /></button>
     </header>
 
     @if (_session.Documents.Count > 0)
     {
-        <nav class="tabs">
+        <nav class="doc-tabs" aria-label="Open layouts">
             @foreach (LayoutDocument document in _session.Documents)
             {
-                <div class="tab @(document == Active ? "active" : null)" title="@(document.Note ?? document.FileName)" @onclick="() => _session.Activate(document)">
-                    <span class="name">@document.Name@(document.IsModified ? " •" : null)</span>
-                    @if (document.Problems.Any(x => x.Severity == LayoutProblemSeverity.Error))
+                int errors = document.Problems.Count(x => x.Severity == LayoutProblemSeverity.Error);
+                <div class="doc-tab @(document == Active ? "active" : null)" title="@(document.Note ?? document.FileName)" @onclick="() => Activate(document)">
+                    <span class="dot"></span>
+                    <span class="name">@document.Name</span>
+                    @if (document.IsModified)
                     {
-                        <span class="badge error" title="The layout has errors">!</span>
+                        <span class="edited">edited</span>
                     }
-                    <button type="button" class="close" title="Close" @onclick="() => _session.Close(document)" @onclick:stopPropagation>×</button>
+                    @if (errors > 0)
+                    {
+                        <span class="pill error">@Count(errors, "error")</span>
+                    }
+                    <button type="button" class="close" title="Close" aria-label="@($"Close {document.Name}")" @onclick="() => Close(document)" @onclick:stopPropagation><Icon Name="close" Size="12" /></button>
                 </div>
             }
         </nav>
@@ -77,71 +55,158 @@
 
     @if (_messages.Length > 0)
     {
-        <div class="messages">
+        <div class="messages" role="alert">
+            <Icon Name="error" />
             <ul>
                 @foreach (string message in _messages)
                 {
                     <li>@message</li>
                 }
             </ul>
-            <button type="button" class="close" title="Dismiss" @onclick="() => _messages = []">×</button>
+            <button type="button" class="ghost icon" title="Dismiss" aria-label="Dismiss" @onclick="() => _messages = []"><Icon Name="close" /></button>
         </div>
     }
 
-    <main>
+    <main class="workspace">
         @if (Active is { } shown)
         {
-            <section class="view-pane">
+            <ToolRail Tool="_tool" CanEdit="shown.CanEdit" OnTool="SetTool" />
+
+            <section class="center">
                 <div class="view-area">
                     @if (shown.LastScene is { } scene)
                     {
-                        <LayoutView Document="shown" Scene="scene" Snap="_snap" OnChanged="Edited" />
+                        <LayoutView Document="shown" Scene="scene" Tool="_tool" OnTool="SetTool" @bind-Snap="_snap" Preview="Preview" OnPlace="Place" OnChanged="Edited" />
                     }
                     else
                     {
-                        <div class="view-error">The layout cannot be loaded, the problems tell why.@(_showSource ? null : " The source shows the text.")</div>
+                        <div class="view-error">The layout cannot be loaded, the problems tell why.</div>
+                    }
+
+                    @if ((shown.Variants.Length > 1) || (shown.ImageSets.Length > 0))
+                    {
+                        <div class="view-bar">
+                            @if (shown.Variants.Length > 1)
+                            {
+                                <div class="segmented floating" role="group" aria-label="Variant" title="The LEDs of keyboards with this physical layout">
+                                    @foreach (KeyboardLayoutType variant in shown.Variants)
+                                    {
+                                        KeyboardLayoutType option = variant;
+                                        <button type="button" class="@(variant == shown.Variant ? "active" : null)" aria-pressed="@(variant == shown.Variant ? "true" : "false")"
+                                                @onclick="() => shown.Variant = option">
+                                            @(variant == KeyboardLayoutType.Unknown ? "Base" : variant.ToString())
+                                        </button>
+                                    }
+                                </div>
+                                <span class="view-bar-hint">
+                                    @(shown.Variant == KeyboardLayoutType.Unknown
+                                          ? "Changes here apply to every variant without an own LED"
+                                          : $"The layout with the changes of {shown.Variant} · Own LEDs change {shown.Variant} only")
+                                </span>
+                            }
+
+                            @if (shown.ImageSets.Length > 0)
+                            {
+                                <label class="select floating" title="The images for keyboards with these legends">
+                                    Images
+                                    <select @bind="shown.ImageSet">
+                                        <option value="">Default</option>
+                                        @foreach (string imageSet in shown.ImageSets)
+                                        {
+                                            <option value="@imageSet">@imageSet</option>
+                                        }
+                                    </select>
+                                </label>
+                            }
+                        </div>
                     }
                 </div>
 
-                @if (_showSource)
-                {
-                    <SourcePane @ref="_source" Document="shown" OnChanged="Edited" OnClose="() => _showSource = false" />
-                }
+                <BottomPanel @ref="_bottom" Document="shown" OnChanged="Edited" OnSelect="SelectProblem" />
             </section>
-            <aside class="side">
-                <LedPanel Document="shown" Images="_session.Images" OnChanged="Edited" />
-                <ProblemPanel Document="shown" OnSelect="SelectProblem" />
+
+            <aside class="inspector" aria-label="Inspector">
+                @if (_tool.GetNewLedsKind() != null)
+                {
+                    <AddLedsPanel Document="shown" Leds="_newLeds" OnChanged="StateHasChanged" OnKind="kind => SetTool(kind.GetTool())" OnAdded="Added" OnCancel="() => SetTool(EditorTool.Select)" />
+                }
+                else
+                {
+                    <LedPanel Document="shown" Images="_session.Images" OnChanged="Edited" />
+
+                    <section class="inspector-section">
+                        <header class="section-header"><h2>Add</h2></header>
+                        <div class="add-tiles">
+                            @foreach ((EditorTool tool, string icon, string label) in ADD_TILES)
+                            {
+                                EditorTool option = tool;
+                                <button type="button" class="add-tile" disabled="@(!shown.CanEdit)" @onclick="() => SetTool(option)"><Icon Name="@icon" Size="18" />@label</button>
+                            }
+                        </div>
+                    </section>
+                }
+
                 <LayoutPanel Document="shown" Images="_session.Images" OnChanged="Edited" />
             </aside>
         }
         else
         {
-            <Welcome />
+            <Welcome OnOpen="OpenAsync" OnPaste="() => _dialog = Dialog.Paste" OnCreate="Create" OnAi="() => _dialog = Dialog.Ai" />
         }
     </main>
+
+    <footer class="statusbar">
+        @if (Active is { } status)
+        {
+            int errors = status.Problems.Count(x => x.Severity == LayoutProblemSeverity.Error);
+            int warnings = status.Problems.Length - errors;
+            <span>@StatusText(status)</span>
+            @if (errors > 0)
+            {
+                <button type="button" class="status-link error" @onclick="ShowProblems"><Icon Name="error" Size="12" />@Count(errors, "error")</button>
+            }
+            @if (warnings > 0)
+            {
+                <button type="button" class="status-link warning" @onclick="ShowProblems"><Icon Name="warning" Size="12" />@Count(warnings, "warning")</button>
+            }
+            @if ((errors == 0) && (warnings == 0))
+            {
+                <span class="status-ok"><Icon Name="check" Size="12" />No problems</span>
+            }
+            <span class="status-hint">@ToolHint(status)</span>
+        }
+        else
+        {
+            <span>No layout open</span>
+        }
+        <span class="spacer"></span>
+        <span>Stays in this browser, nothing is uploaded</span>
+    </footer>
 
     @if (_dragging)
     {
         <div class="drop" @ondragleave="() => _dragging = false">
             <InputFile OnChange="OpenAsync" multiple />
-            <p>Drop layouts and their images</p>
+            <div class="drop-message">
+                <Icon Name="upload" Size="32" />
+                <p>Drop layouts and their images</p>
+            </div>
         </div>
     }
 
-    @if (_dialog == Dialog.New)
+    @switch (_dialog)
     {
-        <NewLayoutDialog OnCreate="Create" OnCancel="() => _dialog = Dialog.None" />
-    }
-    else if (_dialog == Dialog.Paste)
-    {
-        <PasteDialog OnOpen="Paste" OnCancel="() => _dialog = Dialog.None" />
-    }
-    else if (_dialog == Dialog.Ai)
-    {
-        <AiDialog Document="Active" OnLoad="LoadAnswer" OnClose="() => _dialog = Dialog.None" />
-    }
-    else if ((_dialog == Dialog.Add) && (Active is { CanEdit: true } target))
-    {
-        <AddLedsDialog Document="target" X="@AddPosition(target).X" Y="@AddPosition(target).Y" OnAdded="Added" OnCancel="() => _dialog = Dialog.None" />
+        case Dialog.New:
+            <NewLayoutDialog OnCreate="Create" OnCancel="() => _dialog = Dialog.None" />
+            break;
+        case Dialog.Paste:
+            <PasteDialog OnOpen="Paste" OnCancel="() => _dialog = Dialog.None" />
+            break;
+        case Dialog.Ai:
+            <AiDialog Document="Active" OnOpen="Paste" OnReplace="ReplaceWithAnswer" OnClose="() => _dialog = Dialog.None" />
+            break;
+        case Dialog.Help:
+            <HelpDialog OnClose="() => _dialog = Dialog.None" />
+            break;
     }
 </div>

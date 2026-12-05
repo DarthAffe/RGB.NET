@@ -1,5 +1,12 @@
-﻿<section class="panel">
-    <h2>Layout</h2>
+﻿<section class="inspector-section">
+    <header class="section-header">
+        <h2>Device</h2>
+        @if (Document.Layout != null)
+        {
+            <button type="button" class="link" aria-expanded="@(_isEditing ? "true" : "false")" @onclick="() => _isEditing = !_isEditing">@(_isEditing ? "Done" : "Edit")</button>
+        }
+    </header>
+
     @if (Document.Note != null)
     {
         <p class="note">@Document.Note</p>
@@ -8,22 +15,27 @@
     @if (Document.Layout is { } device)
     {
         bool canEdit = Document.CanEdit;
-        <div class="fields">
+        if (_isEditing)
+        {
             <PropertyField Label="Name" Value="@device.Name" Placeholder="none" Disabled="!canEdit" Commit="text => PropertyEdits.SetText(Document, DeviceText.Name, text)" OnChanged="OnChanged" />
             <PropertyField Label="Description" Value="@device.Description" Placeholder="none" Disabled="!canEdit" Commit="text => PropertyEdits.SetText(Document, DeviceText.Description, text)" OnChanged="OnChanged" />
             <PropertyField Label="Author" Value="@device.Author" Placeholder="none" Disabled="!canEdit" Commit="text => PropertyEdits.SetText(Document, DeviceText.Author, text)" OnChanged="OnChanged" />
             <PropertyField Label="Type" Value="@(device.Type == RGBDeviceType.None ? null : device.Type.ToString())" Placeholder="none" Disabled="!canEdit"
                            Commit="text => PropertyEdits.SetType(Document, text)" OnChanged="OnChanged" Title="Like Keyboard, or the types of a combined device separated by commas" />
-            <PropertyField Label="Vendor" Value="@device.Vendor" Placeholder="none" Disabled="!canEdit" Commit="text => PropertyEdits.SetText(Document, DeviceText.Vendor, text)" OnChanged="OnChanged"
-                           Title="Like the provider names it" />
-            <PropertyField Label="Model" Value="@device.Model" Placeholder="none" Disabled="!canEdit" Commit="text => PropertyEdits.SetText(Document, DeviceText.Model, text)" OnChanged="OnChanged"
-                           Title="Like the provider names it, the file is named after it" />
-            <PropertyField Label="Models" Value="@(device.Models.IsEmpty ? null : string.Join(", ", device.Models))" Placeholder="none" Disabled="!canEdit"
+            <div class="prop-grid">
+                <PropertyField Label="Vendor" Value="@device.Vendor" Placeholder="none" Disabled="!canEdit" Commit="text => PropertyEdits.SetText(Document, DeviceText.Vendor, text)" OnChanged="OnChanged"
+                               Title="Like the provider names it" />
+                <PropertyField Label="Model" Value="@device.Model" Placeholder="none" Disabled="!canEdit" Commit="text => PropertyEdits.SetText(Document, DeviceText.Model, text)" OnChanged="OnChanged"
+                               Title="Like the provider names it, the file is named after it" />
+            </div>
+            <PropertyField Label="Other models" Value="@(device.Models.IsEmpty ? null : string.Join(", ", device.Models))" Placeholder="none" Disabled="!canEdit"
                            Commit="text => PropertyEdits.SetModels(Document, text)" OnChanged="OnChanged" Title="Other models the layout fits, separated by commas" />
-            <PropertyField Label="w" Value="@(device.Width > 0 ? LengthText.Format(device.Width, device.Unit.Width) : null)" Placeholder="none" Disabled="!canEdit"
-                           Commit="text => PropertyEdits.SetSize(Document, false, text)" OnChanged="OnChanged" Title="The width of the device in mm, like 440, or in units, like 23u" />
-            <PropertyField Label="h" Value="@(device.Height > 0 ? LengthText.Format(device.Height, device.Unit.Height) : null)" Placeholder="none" Disabled="!canEdit"
-                           Commit="text => PropertyEdits.SetSize(Document, true, text)" OnChanged="OnChanged" Title="The height of the device in mm, like 150, or in units, like 6.5u" />
+            <div class="prop-grid">
+                <PropertyField Label="w" IsInline="true" Value="@(device.Width > 0 ? LengthText.Format(device.Width, device.Unit.Width) : null)" Placeholder="none" Disabled="!canEdit"
+                               Commit="text => PropertyEdits.SetSize(Document, false, text)" OnChanged="OnChanged" Title="The width of the device in mm, like 440, or in units, like 23u" />
+                <PropertyField Label="h" IsInline="true" Value="@(device.Height > 0 ? LengthText.Format(device.Height, device.Unit.Height) : null)" Placeholder="none" Disabled="!canEdit"
+                               Commit="text => PropertyEdits.SetSize(Document, true, text)" OnChanged="OnChanged" Title="The height of the device in mm, like 150, or in units, like 6.5u" />
+            </div>
             <PropertyField Label="Unit" Value="@UnitText(device.Unit)" Disabled="!canEdit" Commit="text => PropertyEdits.SetUnit(Document, text)" OnChanged="OnChanged"
                            Title="The size of 1u in mm, like 19.05, or its width and height, like 19.05 × 17. The LEDs stay where they are." />
             <PropertyField Label="Image" Value="@device.Image" Placeholder="none" Disabled="!canEdit" Commit="text => PropertyEdits.SetDeviceImage(Document, null, text)" OnChanged="OnChanged"
@@ -33,19 +45,46 @@
                 <PropertyField Label="@($"Image {imageSet}")" Value="@device.Images.GetValueOrDefault(imageSet)" Placeholder="the default image" Disabled="!canEdit"
                                Commit="text => PropertyEdits.SetDeviceImage(Document, imageSet, text)" OnChanged="OnChanged" />
             }
-        </div>
-
-        <dl class="facts">
-            <dt>LEDs</dt>
-            <dd>@(Document.View?.Leds.Length ?? 0)</dd>
-            @if (!device.Variants.IsEmpty)
-            {
-                <dt>Variants</dt>
-                <dd>@string.Join(", ", device.Variants.Keys.Order())</dd>
-            }
-            <dt>File</dt>
-            <dd>@Document.FileName</dd>
-        </dl>
+        }
+        else
+        {
+            <dl class="facts">
+                @if (!string.IsNullOrWhiteSpace(device.Name))
+                {
+                    <dt>Name</dt>
+                    <dd>@device.Name</dd>
+                }
+                <dt>Vendor</dt>
+                <dd>@(string.IsNullOrWhiteSpace(device.Vendor) ? "–" : device.Vendor)</dd>
+                <dt>Model</dt>
+                <dd>@(string.IsNullOrWhiteSpace(device.Model) ? "–" : device.Model)</dd>
+                @if (!device.Models.IsEmpty)
+                {
+                    <dt>Also</dt>
+                    <dd>@string.Join(", ", device.Models)</dd>
+                }
+                <dt>Type</dt>
+                <dd>@(device.Type == RGBDeviceType.None ? "–" : device.Type.ToString())</dd>
+                <dt>Size</dt>
+                <dd class="mono">@(device is { Width: > 0, Height: > 0 } ? $"{DisplayFormat.Number(device.Width)} × {DisplayFormat.Number(device.Height)} mm" : "–")</dd>
+                <dt>Unit</dt>
+                <dd class="mono">@UnitText(device.Unit) mm</dd>
+                @if (device.Image != null)
+                {
+                    <dt>Image</dt>
+                    <dd>@device.Image</dd>
+                }
+                <dt>LEDs</dt>
+                <dd>@(Document.View?.Leds.Length ?? 0)</dd>
+                @if (!device.Variants.IsEmpty)
+                {
+                    <dt>Variants</dt>
+                    <dd>@string.Join(", ", device.Variants.Keys.Order())</dd>
+                }
+                <dt>File</dt>
+                <dd>@Document.FileName</dd>
+            </dl>
+        }
 
         @if (!Document.Images.IsEmpty)
         {

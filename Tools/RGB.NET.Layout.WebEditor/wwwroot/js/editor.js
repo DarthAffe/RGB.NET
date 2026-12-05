@@ -41,16 +41,17 @@ export function attachPaste(target) {
     return { dispose: () => document.removeEventListener('paste', onPaste) };
 }
 
-// The keys that edit the layout, with ctrl or cmd and without
+// The keys that edit the layout, with ctrl or cmd and without, and the ones that choose a tool
 const CONTROL_KEYS = ['a', 'y', 'z'];
 const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace', 'Escape'];
+const TOOL_KEYS = ['v', 'h', 'm'];
 
 // A press that moves less than this in px is a click
 const DRAG_DISTANCE = 4;
 
-// The wheel zooms, dragging with the middle button or with space held pans. Dragging with the left button selects, moves and resizes,
-// .NET decides what by the LED (data-id) or handle (data-handle) it starts on. Positions are in px of the view,
-// changes are sent once per frame, so .NET draws no more often than the screen.
+// The wheel zooms, dragging with the middle button, with space held or with the pan tool (the class tool-pan) pans.
+// Dragging with the left button selects, moves, resizes or measures, .NET decides what by the tool and the LED (data-id) or handle (data-handle) it starts on.
+// Positions are in px of the view, changes are sent once per frame, so .NET draws no more often than the screen.
 export function attachView(element, target) {
     let space = false;
     let pan = null;
@@ -107,7 +108,10 @@ export function attachView(element, target) {
     };
 
     const onPointerDown = e => {
-        if ((e.button === 1) || ((e.button === 0) && space)) {
+        // The buttons on the view are clicked with every tool
+        if (e.target.closest('.view-tools')) return;
+
+        if ((e.button === 1) || ((e.button === 0) && (space || element.classList.contains('tool-pan')))) {
             e.preventDefault();
             pan = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
             element.setPointerCapture(e.pointerId);
@@ -171,7 +175,7 @@ export function attachView(element, target) {
     const onPointerUp = e => {
         if (press && (e.pointerId === press.id)) {
             if (!press.dragging)
-                target.invokeMethodAsync('Click', press.led, press.adding);
+                target.invokeMethodAsync('Click', press.x, press.y, press.led, press.adding);
             else if (!press.cancelled) {
                 // The last position is sent with the end
                 const position = toView(e);
@@ -245,6 +249,12 @@ export function attachView(element, target) {
         }
 
         const control = e.ctrlKey || e.metaKey;
+        if (!e.altKey && !control && !e.shiftKey && TOOL_KEYS.includes(e.key.toLowerCase())) {
+            e.preventDefault();
+            target.invokeMethodAsync('Key', e.key.toLowerCase(), false, false);
+            return;
+        }
+
         if (e.altKey || !(control ? CONTROL_KEYS.includes(e.key.toLowerCase()) : KEYS.includes(e.key))) return;
 
         e.preventDefault();
@@ -295,6 +305,50 @@ export function attachView(element, target) {
     };
 }
 
+// Dragging the handle changes the height of the panel below it, the view above keeps the rest
+export function attachSplitter(handle, panel) {
+    let drag = null;
+
+    const onPointerDown = e => {
+        if (e.button !== 0) return;
+
+        e.preventDefault();
+        drag = { id: e.pointerId, y: e.clientY, height: panel.getBoundingClientRect().height };
+        handle.setPointerCapture(e.pointerId);
+        handle.classList.add('dragging');
+    };
+
+    const onPointerMove = e => {
+        if (!drag || (e.pointerId !== drag.id)) return;
+
+        const maximum = Math.max((panel.parentElement?.getBoundingClientRect().height ?? 600) - 160, 120);
+        const height = Math.min(Math.max(drag.height + (drag.y - e.clientY), 120), maximum);
+        panel.style.height = `${Math.round(height)}px`;
+    };
+
+    const onPointerUp = e => {
+        if (!drag || (e.pointerId !== drag.id)) return;
+
+        drag = null;
+        if (handle.hasPointerCapture(e.pointerId)) handle.releasePointerCapture(e.pointerId);
+        handle.classList.remove('dragging');
+    };
+
+    handle.addEventListener('pointerdown', onPointerDown);
+    handle.addEventListener('pointermove', onPointerMove);
+    handle.addEventListener('pointerup', onPointerUp);
+    handle.addEventListener('pointercancel', onPointerUp);
+
+    return {
+        dispose: () => {
+            handle.removeEventListener('pointerdown', onPointerDown);
+            handle.removeEventListener('pointermove', onPointerMove);
+            handle.removeEventListener('pointerup', onPointerUp);
+            handle.removeEventListener('pointercancel', onPointerUp);
+        }
+    };
+}
+
 // Copied with a click, false if the browser does not allow it
 export async function copyText(text) {
     try {
@@ -332,6 +386,23 @@ function loadMonaco(schema, schemaUri) {
         await loadScript(`${base}/loader.js`);
         await new Promise((resolve, reject) => window.require(['vs/editor/editor.main'], resolve, reject));
 
+        // The colors of the editor
+        monaco.editor.defineTheme('rgbnet', {
+            base: 'vs-dark',
+            inherit: true,
+            rules: [],
+            colors: {
+                'editor.background': '#12151A',
+                'editor.lineHighlightBackground': '#16263A80',
+                'editorLineNumber.foreground': '#6B7382',
+                'editorLineNumber.activeForeground': '#C9CED8',
+                'editor.selectionBackground': '#264F78',
+                'editorWidget.background': '#15181E',
+                'editorWidget.border': '#272C36',
+                'editorGutter.background': '#12151A'
+            }
+        });
+
         // The schema completes and describes, the problems come from the checks like in the view
         monaco.languages.json.jsonDefaults.setDiagnosticsOptions({
             validate: false,
@@ -358,7 +429,9 @@ export async function attachSource(element, target, text, schema, schemaUri) {
         scrollBeyondLastLine: false,
         fixedOverflowWidgets: true,
         tabSize: 2,
-        fontSize: 13
+        fontSize: 13,
+        fontFamily: "'JetBrains Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace",
+        theme: 'rgbnet'
     });
 
     let timer = 0;

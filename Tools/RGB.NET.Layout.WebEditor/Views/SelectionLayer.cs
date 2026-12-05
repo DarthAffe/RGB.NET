@@ -10,7 +10,8 @@ using RGB.NET.Layout.WebEditor.Editing;
 namespace RGB.NET.Layout.WebEditor.Views;
 
 /// <summary>
-/// Draws what is edited on top of a <see cref="LayoutLayer"/>: the handles of the selected LED, the moved or resized LEDs while they are dragged and the selection box.
+/// Draws what is edited on top of a <see cref="LayoutLayer"/>: the handles of the selected LED, the moved or resized LEDs while they are dragged, the selection box,
+/// the LEDs that would be added and the measured distance.
 /// </summary>
 /// <remarks>
 /// It is drawn again while zooming, panning and dragging, so it only draws a few elements. The handles carry their side in <c>data-handle</c>.
@@ -21,6 +22,9 @@ public sealed class SelectionLayer : ComponentBase
 
     // The size of a handle on the screen in px
     private const double HANDLE_SIZE = 9;
+
+    // The radius of the ends of a measurement on the screen in px
+    private const double MEASURE_END = 3.5;
 
     private static readonly (ResizeHandle Handle, string Name, float X, float Y)[] HANDLES =
     [
@@ -61,6 +65,18 @@ public sealed class SelectionLayer : ComponentBase
     /// </summary>
     [Parameter]
     public bool CanEdit { get; set; }
+
+    /// <summary>
+    /// Gets or sets the last measured distance, it is drawn while it is not dragged anymore.
+    /// </summary>
+    [Parameter]
+    public LayoutDrag? Measurement { get; set; }
+
+    /// <summary>
+    /// Gets or sets the LEDs that would be added.
+    /// </summary>
+    [Parameter]
+    public ImmutableArray<LedLayout> Preview { get; set; } = [];
 
     /// <summary>
     /// Gets or sets the px per mm, the handles have the same size at every zoom.
@@ -129,6 +145,20 @@ public sealed class SelectionLayer : ComponentBase
                 break;
         }
 
+        foreach (LedLayout led in Preview.IsDefault ? [] : Preview)
+        {
+            builder.OpenRegion(11);
+            LayoutLayer.AddShape(builder, "preview", led.Shape, led.ShapeData, LayoutScene.Format($"matrix({led.Width} 0 0 {led.Height} {led.X} {led.Y})"), led.X, led.Y, led.Width, led.Height);
+            builder.CloseRegion();
+        }
+
+        if ((Drag is { Kind: DragKind.Measure } ? Drag : Measurement) is { } measure)
+        {
+            builder.OpenRegion(12);
+            AddMeasure(builder, measure);
+            builder.CloseRegion();
+        }
+
         builder.CloseElement();
     }
 
@@ -144,6 +174,28 @@ public sealed class SelectionLayer : ComponentBase
 
         string transform = LayoutScene.Format($"matrix({width} 0 0 {height} {x} {y})");
         LayoutLayer.AddShape(builder, "ghost", shape, path, transform, x, y, width, height);
+    }
+
+    private void AddMeasure(RenderTreeBuilder builder, LayoutDrag measure)
+    {
+        builder.OpenElement(0, "line");
+        builder.AddAttribute(1, "class", "measure-line");
+        builder.AddAttribute(2, "x1", LayoutScene.Format(measure.StartX));
+        builder.AddAttribute(3, "y1", LayoutScene.Format(measure.StartY));
+        builder.AddAttribute(4, "x2", LayoutScene.Format(measure.EndX));
+        builder.AddAttribute(5, "y2", LayoutScene.Format(measure.EndY));
+        builder.CloseElement();
+
+        double radius = MEASURE_END / Scale;
+        foreach ((double x, double y) in (ReadOnlySpan<(double, double)>)[(measure.StartX, measure.StartY), (measure.EndX, measure.EndY)])
+        {
+            builder.OpenElement(6, "circle");
+            builder.AddAttribute(7, "class", "measure-end");
+            builder.AddAttribute(8, "cx", LayoutScene.Format(x));
+            builder.AddAttribute(9, "cy", LayoutScene.Format(y));
+            builder.AddAttribute(10, "r", LayoutScene.Format(radius));
+            builder.CloseElement();
+        }
     }
 
     private void AddHandles(RenderTreeBuilder builder, LedLayout led)

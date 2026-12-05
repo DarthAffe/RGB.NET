@@ -5,7 +5,7 @@ using RGB.NET.Layout.WebEditor.Editing;
 namespace RGB.NET.Layout.WebEditor.Views;
 
 /// <summary>
-/// Lists the problems of a layout, a click on one selects its LED.
+/// Lists the problems of a layout, a click on one selects its LED and a click on its line shows it in the source.
 /// </summary>
 public partial class ProblemPanel
 {
@@ -23,12 +23,18 @@ public partial class ProblemPanel
     [Parameter]
     public EventCallback<LayoutProblem> OnSelect { get; set; }
 
+    /// <summary>
+    /// Gets or sets what is called with a problem whose line is clicked.
+    /// </summary>
+    [Parameter]
+    public EventCallback<LayoutProblem> OnReveal { get; set; }
+
     #endregion
 
     #region Methods
 
     private static string? Title(LayoutProblem problem)
-        => problem.Led != null ? "Select the LED, the source shows the line" : problem.Line > 0 ? "The source shows the line" : null;
+        => problem.Led != null ? $"Select {problem.Led}" : problem.Line > 0 ? "Show the line in the source" : null;
 
     private static string Severity(LayoutProblem problem) => problem.Severity == LayoutProblemSeverity.Error ? "error" : "warning";
 

@@ -1,19 +1,58 @@
 ﻿<div class="welcome">
-    <h2>Layouts of RGB.NET devices</h2>
-    <p>A layout describes the size of a device and the position, size and shape of its LEDs.</p>
-    <ul>
-        <li><b>Open</b> or drop layouts in the JSON format, the old XML format or keyboards of keyboard-layout-editor.com, together with their images.
-            XML layouts of the same device like <code>K95-ANSI.xml</code> and <code>K95-ISO.xml</code> become one layout with variants.</li>
-        <li><b>New</b> starts from a preset for keyboards, mice, strips, fans and matrices.</li>
-        <li><b>Paste</b> or Ctrl+V opens a layout or KLE data from the clipboard.</li>
-        <li>LEDs are moved by dragging them or with the arrow keys, resized at their handles and changed in the panel. <b>Add</b> adds LEDs, rows, grids and rings.</li>
-        <li><b>Source</b> shows the text of the layout, with completion from the schema.</li>
-        <li><b>AI</b> copies a prompt for the AI chat you use and loads the layout from its answer.</li>
-        <li><b>Download</b> saves the layout in the JSON format.</li>
-    </ul>
-    <p>Everything stays in the browser, nothing is uploaded.</p>
-    <p>
-        The format is described in <a href="https://github.com/DarthAffe/RGB.NET/blob/master/Tools/RGB.NET.Layout.Authoring/Skill/rgbnet-layout/references/format.md" target="_blank" rel="noopener">format.md</a>,
-        the <a href="https://www.nuget.org/packages/RGB.NET.Layout.Tool" target="_blank" rel="noopener">rgbnet-layout</a> tool checks, converts and renders layouts from the command line.
-    </p>
+    <div class="welcome-main">
+        <h1>Lay out the LEDs of a device</h1>
+        <p class="lead">
+            A layout tells RGB.NET where the LEDs of a keyboard, mouse, strip or fan are, so effects are drawn where they light up.
+            Open one, start from a preset or let an AI draft it.
+        </p>
+
+        <label class="drop-zone" title="Open layouts in the JSON or XML format or KLE keyboards, together with their images">
+            <InputFile OnChange="OnOpen" multiple />
+            <Icon Name="upload" Size="28" />
+            <strong>Drop layouts and their images here</strong>
+            <span class="hint">JSON, the old XML format or keyboards of keyboard-layout-editor.com. A click opens the files.</span>
+        </label>
+        <div class="welcome-buttons">
+            <label class="btn primary">
+                <Icon Name="open" />Open files
+                <InputFile OnChange="OnOpen" multiple />
+            </label>
+            <button type="button" class="btn" @onclick="() => OnPaste.InvokeAsync()"><Icon Name="paste" />Paste <kbd>Ctrl+V</kbd></button>
+        </div>
+
+        <h2 class="welcome-title">Start from a preset</h2>
+        <NewLayoutForm OnCreate="OnCreate" />
+    </div>
+
+    <aside class="welcome-side">
+        <section class="side-card">
+            <div class="card-head">
+                <span class="title-icon"><Icon Name="ai" /></span>
+                <h3>Let an AI draft it</h3>
+            </div>
+            <p>Copy a prompt with the guide to the format into the AI chat you use, add a photo of the device and paste the answer back.</p>
+            <button type="button" class="btn accent" @onclick="() => OnAi.InvokeAsync()"><Icon Name="ai" />AI assist</button>
+        </section>
+
+        <section class="side-card">
+            <div class="card-head">
+                <span class="title-icon"><Icon Name="terminal" /></span>
+                <h3>Command line and agents</h3>
+            </div>
+            <p><code>rgbnet-layout</code> checks, converts, inspects and renders layouts, and installs the layout skill for AI agents.</p>
+            <pre class="code-line">dotnet tool install -g RGB.NET.Layout.Tool</pre>
+            <a href="https://www.nuget.org/packages/RGB.NET.Layout.Tool" target="_blank" rel="noopener">RGB.NET.Layout.Tool on NuGet</a>
+        </section>
+
+        <section class="side-card">
+            <div class="card-head">
+                <span class="title-icon"><Icon Name="book" /></span>
+                <h3>The format</h3>
+            </div>
+            <p>JSON with comments: rows of keys in units, generated strips, grids and rings, and variants for ISO keyboards.</p>
+            <a href="https://github.com/DarthAffe/RGB.NET/blob/master/Tools/RGB.NET.Layout.Authoring/Skill/rgbnet-layout/references/format.md" target="_blank" rel="noopener">format.md</a>
+        </section>
+
+        <p class="hint">Everything stays in this browser, nothing is uploaded.</p>
+    </aside>
 </div>

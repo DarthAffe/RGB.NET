@@ -1,0 +1,15 @@
+﻿<nav class="tool-rail" role="toolbar" aria-label="Tools" aria-orientation="vertical">
+    @foreach (ToolButton button in BUTTONS)
+    {
+        if (button.Tool == EditorTool.AddLed)
+        {
+            <span class="rail-divider"></span>
+        }
+
+        bool disabled = (button.Tool.GetNewLedsKind() != null) && !CanEdit;
+        <button type="button" class="tool @(button.Tool == Tool ? "active" : null)" aria-label="@button.Title" aria-pressed="@(button.Tool == Tool ? "true" : "false")"
+                title="@button.Title" disabled="@disabled" @onclick="() => OnTool.InvokeAsync(button.Tool)">
+            <Icon Name="@button.Icon" Size="18" />
+        </button>
+    }
+</nav>

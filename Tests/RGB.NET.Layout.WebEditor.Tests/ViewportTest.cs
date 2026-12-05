@@ -129,5 +129,24 @@ public class ViewportTest
         Assert.AreEqual(string.Create(CultureInfo.InvariantCulture, $"{-width / 2:0.####} {5 - (height / 2):0.####} {width:0.####} {height:0.####}"), viewport.ViewBox);
     }
 
+    [TestMethod]
+    public void ToViewTest()
+    {
+        Viewport viewport = new();
+        viewport.Resize(800, 400);
+        viewport.Fit(new Rectangle(-10, 0, 20, 10));
+        viewport.ZoomAt(1.5, 100, 50);
+
+        // The way back of ToLayout
+        (double x, double y) = viewport.ToView(3, 4);
+        (double layoutX, double layoutY) = viewport.ToLayout(x, y);
+        Assert.AreEqual(3, layoutX, TOLERANCE);
+        Assert.AreEqual(4, layoutY, TOLERANCE);
+
+        (x, y) = viewport.ToView(viewport.Left, viewport.Top);
+        Assert.AreEqual(0, x, TOLERANCE);
+        Assert.AreEqual(0, y, TOLERANCE);
+    }
+
     #endregion
 }

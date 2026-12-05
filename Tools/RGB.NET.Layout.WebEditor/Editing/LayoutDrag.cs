@@ -22,7 +22,12 @@ public enum DragKind
     /// <summary>
     /// Selects the LEDs inside a box.
     /// </summary>
-    Box
+    Box,
+
+    /// <summary>
+    /// Measures the distance between two points.
+    /// </summary>
+    Measure
 }
 
 /// <summary>
@@ -106,6 +111,31 @@ public sealed class LayoutDrag
     public Rectangle Bounds { get; private set; }
 
     /// <summary>
+    /// Gets the horizontal position the drag started at in mm.
+    /// </summary>
+    public double StartX => _startX;
+
+    /// <summary>
+    /// Gets the vertical position the drag started at in mm.
+    /// </summary>
+    public double StartY => _startY;
+
+    /// <summary>
+    /// Gets the horizontal position the drag is at in mm, without the grid.
+    /// </summary>
+    public double EndX { get; private set; }
+
+    /// <summary>
+    /// Gets the vertical position the drag is at in mm, without the grid.
+    /// </summary>
+    public double EndY { get; private set; }
+
+    /// <summary>
+    /// Gets the distance between the start and the end of the drag in mm.
+    /// </summary>
+    public double Distance => Math.Sqrt(((EndX - _startX) * (EndX - _startX)) + ((EndY - _startY) * (EndY - _startY)));
+
+    /// <summary>
     /// Gets a value indicating whether the drag changes something.
     /// </summary>
     public bool HasChange => Kind switch
@@ -130,6 +160,8 @@ public sealed class LayoutDrag
         _startY = y;
         _unit = unit;
         _mode = mode;
+        EndX = x;
+        EndY = y;
 
         Bounds = anchor == null ? new Rectangle((float)x, (float)y, 0, 0) : GetBounds(anchor);
     }
@@ -182,6 +214,14 @@ public sealed class LayoutDrag
     public static LayoutDrag Box(double x, double y, bool isAdding) => new(DragKind.Box, [], null, ResizeHandle.None, isAdding, x, y, default, SnapMode.Off);
 
     /// <summary>
+    /// Starts measuring, like the distance between two keys on a photo. Nothing is changed.
+    /// </summary>
+    /// <param name="x">The horizontal position the drag starts at in mm.</param>
+    /// <param name="y">The vertical position the drag starts at in mm.</param>
+    /// <returns>The drag.</returns>
+    public static LayoutDrag Measure(double x, double y) => new(DragKind.Measure, [], null, ResizeHandle.None, false, x, y, default, SnapMode.Off);
+
+    /// <summary>
     /// Updates where the drag is.
     /// </summary>
     /// <param name="x">The horizontal position in mm.</param>
@@ -192,6 +232,8 @@ public sealed class LayoutDrag
         double dx = x - _startX;
         double dy = y - _startY;
         SnapMode mode = isFree ? SnapMode.Off : _mode;
+        EndX = x;
+        EndY = y;
 
         switch (Kind)
         {

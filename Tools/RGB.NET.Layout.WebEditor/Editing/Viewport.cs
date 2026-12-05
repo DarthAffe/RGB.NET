@@ -185,6 +185,14 @@ public sealed class Viewport
     /// <returns>The position in the layout in mm.</returns>
     public (double X, double Y) ToLayout(double x, double y) => (Left + (x / Scale), Top + (y / Scale));
 
+    /// <summary>
+    /// Converts a position in the layout to the view.
+    /// </summary>
+    /// <param name="x">The horizontal position in the layout in mm.</param>
+    /// <param name="y">The vertical position in the layout in mm.</param>
+    /// <returns>The position in the view in px.</returns>
+    public (double X, double Y) ToView(double x, double y) => ((x - Left) * Scale, (y - Top) * Scale);
+
     private double GetFittingScale(Rectangle area)
     {
         double width = Math.Max(Width - (2 * MARGIN), 1);

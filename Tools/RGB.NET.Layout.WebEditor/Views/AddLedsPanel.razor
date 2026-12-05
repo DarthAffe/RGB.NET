@@ -1,0 +1,132 @@
+﻿<section class="inspector-section add-panel">
+    <header class="section-header">
+        <h2>@Title@(Document.Variant == KeyboardLayoutType.Unknown ? null : $" to {Document.Variant}")</h2>
+    </header>
+
+    <div class="segmented stretch" role="group" aria-label="Kind">
+        @foreach ((NewLedsKind kind, string icon, string label) in KINDS)
+        {
+            NewLedsKind option = kind;
+            <button type="button" class="@(Leds.Kind == option ? "active" : null)" title="@label" aria-label="@label" aria-pressed="@(Leds.Kind == option ? "true" : "false")"
+                    @onclick="() => OnKind.InvokeAsync(option)">
+                <Icon Name="@icon" Size="15" />
+            </button>
+        }
+    </div>
+
+    <p class="hint">Click in the view to place @(Leds.Kind == NewLedsKind.Led ? "it" : "them"), or type the position. The dashed outlines show where they go.</p>
+
+    <div class="prop">
+        <label for="add-ids">@(Leds.Kind == NewLedsKind.Led ? "Id" : "First id or ids")</label>
+        <input id="add-ids" type="text" @bind="Leds.Ids" @bind:event="oninput" @bind:after="ChangedAsync" list="add-led-ids" spellcheck="false" autocomplete="off"
+               placeholder="@(Leds.Kind == NewLedsKind.Led ? "Like Keyboard_Escape" : "Like LedStripe1, counted up, or ids separated by commas")" />
+        <datalist id="add-led-ids">
+            @foreach (string id in LedIdSuggestions.Find(TypedId))
+            {
+                <option value="@id"></option>
+            }
+        </datalist>
+    </div>
+
+    <div class="prop-grid">
+        @if (Leds.Kind is NewLedsKind.Row or NewLedsKind.Column or NewLedsKind.Ring)
+        {
+            <div class="prop inline">
+                <label for="add-count">n</label>
+                <input id="add-count" type="number" min="1" @bind="Leds.Count" @bind:after="ChangedAsync" title="The number of LEDs counted up from the first id, without a list of ids" />
+            </div>
+            <span></span>
+        }
+
+        <div class="prop inline">
+            <label for="add-x" title="@(Leds.Kind == NewLedsKind.Ring ? "The middle of the ring" : null)">@(Leds.Kind == NewLedsKind.Ring ? "cx" : "x")</label>
+            <input id="add-x" type="text" @bind="Leds.X" @bind:event="oninput" @bind:after="ChangedAsync" title="@LENGTH_TITLE" spellcheck="false" />
+        </div>
+        <div class="prop inline">
+            <label for="add-y" title="@(Leds.Kind == NewLedsKind.Ring ? "The middle of the ring" : null)">@(Leds.Kind == NewLedsKind.Ring ? "cy" : "y")</label>
+            <input id="add-y" type="text" @bind="Leds.Y" @bind:event="oninput" @bind:after="ChangedAsync" title="@LENGTH_TITLE" spellcheck="false" />
+        </div>
+        <div class="prop inline">
+            <label for="add-w">w</label>
+            <input id="add-w" type="text" @bind="Leds.Width" @bind:event="oninput" @bind:after="ChangedAsync" title="@LENGTH_TITLE" spellcheck="false" />
+        </div>
+        <div class="prop inline">
+            <label for="add-h">h</label>
+            <input id="add-h" type="text" @bind="Leds.Height" @bind:event="oninput" @bind:after="ChangedAsync" title="@LENGTH_TITLE" spellcheck="false" />
+        </div>
+
+        @switch (Leds.Kind)
+        {
+            case NewLedsKind.Row or NewLedsKind.Column:
+                <div class="prop inline">
+                    <label for="add-gap">gap</label>
+                    <input id="add-gap" type="text" @bind="Leds.Gap" @bind:event="oninput" @bind:after="ChangedAsync" title="The space between two LEDs. @LENGTH_TITLE" spellcheck="false" />
+                </div>
+                <span></span>
+                break;
+
+            case NewLedsKind.Grid:
+                <div class="prop inline">
+                    <label for="add-columns" title="Columns">cols</label>
+                    <input id="add-columns" type="number" min="1" @bind="Leds.Columns" @bind:after="ChangedAsync" />
+                </div>
+                <div class="prop inline">
+                    <label for="add-rows">rows</label>
+                    <input id="add-rows" type="number" min="1" @bind="Leds.Rows" @bind:after="ChangedAsync" />
+                </div>
+                <div class="prop inline">
+                    <label for="add-pitch">pitch</label>
+                    <input id="add-pitch" type="text" @bind="Leds.Pitch" @bind:event="oninput" @bind:after="ChangedAsync" placeholder="the LED size"
+                           title="The distance from one cell to the next. @LENGTH_TITLE" spellcheck="false" />
+                </div>
+                <div class="prop inline">
+                    <label for="add-order">order</label>
+                    <select id="add-order" @bind="Leds.Order" @bind:after="ChangedAsync">
+                        <option value="Rows">Rows</option>
+                        <option value="Columns">Columns</option>
+                        <option value="SnakeRows">Snake rows</option>
+                        <option value="SnakeColumns">Snake columns</option>
+                    </select>
+                </div>
+                break;
+
+            case NewLedsKind.Ring:
+                <div class="prop inline">
+                    <label for="add-radius" title="From the middle to the middle of the LEDs">r</label>
+                    <input id="add-radius" type="text" @bind="Leds.Radius" @bind:event="oninput" @bind:after="ChangedAsync" title="From the middle to the middle of the LEDs. @LENGTH_TITLE" spellcheck="false" />
+                </div>
+                <div class="prop inline">
+                    <label for="add-direction" title="Direction">dir</label>
+                    <select id="add-direction" @bind="Leds.IsCounterclockwise" @bind:after="ChangedAsync">
+                        <option value="false">Clockwise</option>
+                        <option value="true">Counterclockwise</option>
+                    </select>
+                </div>
+                <div class="prop inline">
+                    <label for="add-start">start</label>
+                    <input id="add-start" type="number" @bind="Leds.Start" @bind:after="ChangedAsync" title="The angle of the first LED in degrees, 0 is at the top" />
+                </div>
+                <div class="prop inline">
+                    <label for="add-span">span</label>
+                    <input id="add-span" type="number" @bind="Leds.Span" @bind:after="ChangedAsync" title="The angle the LEDs are spread over in degrees, 360 for a full ring" />
+                </div>
+                break;
+        }
+    </div>
+
+    <div class="prop-label">Shape</div>
+    <div class="segmented stretch" role="group" aria-label="Shape">
+        <button type="button" class="@(Leds.Shape == Shape.Rectangle ? "active" : null)" @onclick="() => SetShapeAsync(Shape.Rectangle)">Rectangle</button>
+        <button type="button" class="@(Leds.Shape == Shape.Circle ? "active" : null)" @onclick="() => SetShapeAsync(Shape.Circle)">Circle</button>
+    </div>
+
+    @if (_error != null)
+    {
+        <p class="form-error">@_error</p>
+    }
+
+    <div class="section-actions">
+        <button type="button" class="btn grow" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
+        <button type="button" class="btn primary grow" @onclick="AddAsync">Add</button>
+    </div>
+</section>

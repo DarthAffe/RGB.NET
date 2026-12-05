@@ -1,11 +1,14 @@
 ﻿<div class="dialog-backdrop" @onclick="() => OnCancel.InvokeAsync()">
-    <div class="dialog wide" @onclick:stopPropagation>
-        <h2>Paste a layout</h2>
-        <p class="hint">A layout in the JSON or the XML format or the data of a keyboard of keyboard-layout-editor.com, the downloaded JSON or the raw data.</p>
-        <textarea @bind="_text" @bind:event="oninput" spellcheck="false" rows="16"></textarea>
+    <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="paste-title" @onclick:stopPropagation>
+        <header class="dialog-header">
+            <h2 id="paste-title">Paste a layout</h2>
+            <button type="button" class="ghost icon" title="Close" aria-label="Close" @onclick="() => OnCancel.InvokeAsync()"><Icon Name="close" /></button>
+        </header>
+        <p class="hint">A layout in the JSON or the XML format or the data of a keyboard of keyboard-layout-editor.com, the downloaded JSON or the raw data. Ctrl+V outside of a field works as well.</p>
+        <textarea class="code" @bind="_text" @bind:event="oninput" spellcheck="false" rows="16" aria-label="The layout"></textarea>
         <div class="dialog-buttons">
-            <button type="button" class="primary" disabled="@string.IsNullOrWhiteSpace(_text)" @onclick="() => OnOpen.InvokeAsync(_text)">Open</button>
-            <button type="button" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
+            <button type="button" class="btn" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
+            <button type="button" class="btn primary" disabled="@string.IsNullOrWhiteSpace(_text)" @onclick="() => OnOpen.InvokeAsync(_text)">Open</button>
         </div>
     </div>
 </div>

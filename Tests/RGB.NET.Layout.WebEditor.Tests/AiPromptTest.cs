@@ -54,6 +54,19 @@ public class AiPromptTest
     }
 
     [TestMethod]
+    public void WithoutGuideTest()
+    {
+        LayoutDocument document = new("Mouse", LayoutOrigin.Json, MOUSE, null, null, [], new ImageLibrary());
+        string prompt = AiPrompt.Create(document, null, false);
+
+        // The chat knows the format from the skill
+        Assert.Contains("The rgbnet-layout skill describes the format", prompt);
+        Assert.Contains(MOUSE, prompt);
+        Assert.DoesNotContain("## The layout format\n", prompt);
+        Assert.DoesNotContain("### Measuring", prompt);
+    }
+
+    [TestMethod]
     public void ExtractTest()
     {
         // The last code block with a layout

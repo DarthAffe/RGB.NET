@@ -1,27 +1,12 @@
 ﻿<div class="dialog-backdrop" @onclick="() => OnCancel.InvokeAsync()">
-    <div class="dialog" @onclick:stopPropagation>
-        <h2>New layout</h2>
-        <label>
-            Preset
-            <select @bind="_preset">
-                @foreach (LayoutPreset preset in LayoutPresets.All)
-                {
-                    <option value="@preset.Name">@preset.Name</option>
-                }
-            </select>
-        </label>
-        <p class="hint">@Preset?.Description</p>
-        <label>
-            Vendor
-            <input type="text" @bind="_vendor" placeholder="Like the provider names it" />
-        </label>
-        <label>
-            Model
-            <input type="text" @bind="_model" placeholder="Like the provider names it, the file is named after it" />
-        </label>
-        <div class="dialog-buttons">
-            <button type="button" class="primary" disabled="@(Preset == null)" @onclick="CreateAsync">Create</button>
-            <button type="button" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
-        </div>
+    <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="new-title" @onclick:stopPropagation>
+        <header class="dialog-header">
+            <h2 id="new-title">New layout</h2>
+            <button type="button" class="ghost icon" title="Close" aria-label="Close" @onclick="() => OnCancel.InvokeAsync()"><Icon Name="close" /></button>
+        </header>
+        <p class="hint">Start from the preset closest to the device. The comments in it say what to change.</p>
+        <NewLayoutForm OnCreate="OnCreate">
+            <button type="button" class="btn" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
+        </NewLayoutForm>
     </div>
 </div>

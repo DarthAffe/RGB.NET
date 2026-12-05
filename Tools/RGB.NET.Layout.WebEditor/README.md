@@ -5,42 +5,46 @@ The layout editor creates, edits and checks RGB.NET device layouts in the browse
 It is a static page, nothing is uploaded. Layouts and images stay in the browser until they are downloaded.
 
 ## Opening Layouts
-- **Open…**, dropping files on the window or **Paste…** (Ctrl+V works as well) open layouts in the JSON format,
+- **Open**, dropping files on the window or **Paste** (Ctrl+V works as well) open layouts in the JSON format,
   layouts in the deprecated XML format and keyboards from [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com).
 - Images dropped or opened together with a layout are shown. They are found by their path and, as browsers only give file names, by their file name.
 - XML layouts of one device for different physical layouts, like `Model-ANSI.xml` and `Model-ISO.xml`, become one layout with variants.
-- **New…** creates a layout from the presets of the [rgbnet-layout](https://www.nuget.org/packages/RGB.NET.Layout.Tool) tool.
+- **New** and the start page create a layout from the presets of the [rgbnet-layout](https://www.nuget.org/packages/RGB.NET.Layout.Tool) tool.
 - **Download** saves the layout in the JSON format, named after its model.
 
 ## Editing
-The view draws the device, its image and the LEDs with their ids. LEDs with problems are red, the problems are the ones `rgbnet-layout check` finds.
-A click on a problem selects its LED and shows its line in the source.
+The view draws the device, its image and the LEDs with their ids. LEDs with problems are orange, the problems are the ones `rgbnet-layout check` finds.
+They are listed under **Problems** below the view: a click selects the LED, a click on the line shows it in the source.
+
+The tools on the left decide what the mouse does in the view:
 
 | | |
 |---|---|
-| Click, Shift or Ctrl + click | Select a LED, add it to the selection or remove it |
-| Drag on the background | Select the LEDs inside the box |
-| Drag a LED | Move the selected LEDs, on the grid chosen in the toolbar (0.25u, 1 mm or off). Alt ignores the grid |
-| Drag a handle | Resize the selected LED |
+| Select (V) | Click, Shift or Ctrl + click selects a LED, adds it to the selection or removes it. A box dragged on the background selects the LEDs inside it.<br>Dragging moves the selected LEDs on the grid chosen at the bottom of the view (0.25u, 1 mm or off), Alt ignores the grid. The handles resize the selected LED. |
+| Pan (H) | Dragging pans the view. The wheel zooms and the middle mouse or Space + drag pan with every tool. |
+| Measure (M) | Dragging measures a distance, like between two keys on a photo of the device. |
+| LED, row, column, grid, ring | Adds LEDs: the panel on the right asks for their ids, number and size, a click in the view places them. A preview shows where they go. |
+
+| | |
+|---|---|
 | Arrows, Shift + arrows | Move the selected LEDs by a step of the grid or by a larger one |
 | Delete | Delete the selected LEDs, in a variant remove them from it |
-| Ctrl+Z, Ctrl+Y, Ctrl+A, Esc | Undo, redo, select everything, select nothing |
-| Wheel, middle mouse or Space + drag | Zoom and pan |
+| Ctrl+Z, Ctrl+Y, Ctrl+A, Esc | Undo, redo, select everything, select nothing or go back to the select tool |
 
-The panels show and change the selected LEDs and the device. Lengths are typed in mm, like `12.5`, or in units, like `1.5u`.
-**Add…** adds a LED, a row, a column, a grid or a ring.
+The panel on the right shows and changes the selected LEDs and the device. Lengths are typed in mm, like `12.5`, or in units, like `1.5u`.
 
 In a variant like `ISO` a change is made where the LED is defined: a LED of the layout itself changes for every variant without an own one.
 **Own LED in ISO** gives the variant its own copy to change.
 
 ## Source
-**Source** shows the text of the layout, with completion and descriptions from the schema. Typed text is checked when typing pauses and shown in the view.
+**Source** below the view shows the text of the layout, with completion and descriptions from the schema. Typed text is checked when typing pauses and shown in the view.
 A change in the view writes the text anew: comments and the formatting are lost then, undo gets them back.
 
 ## AI
-**AI…** writes a prompt for the AI chat you use: the task, the guide to the format, the layout and its problems.
-Paste it into the chat together with a photo or the specs of the device and paste the answer back, the layout in it replaces the shown one and is checked.
-The editor talks to no AI itself, there are no keys or accounts.
+**AI assist** writes a prompt for the AI chat you use: the task, the guide to the format, the layout and its problems.
+The guide can be left out for a chat that has the rgbnet-layout skill.
+Paste it into the chat together with a photo or the specs of the device and paste the answer back. The layout in it is checked and compared with the shown one,
+then it replaces the shown one or is opened as a new layout. The editor talks to no AI itself, there are no keys or accounts.
 
 ## Development
 ```

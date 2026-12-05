@@ -74,5 +74,21 @@ public class LayoutDragTest
         Assert.IsFalse(drag.IsInBox(new LedLayout { Id = "Keyboard_B", X = 5, Y = 5, Width = 10, Height = 5 }));
     }
 
+    [TestMethod]
+    public void MeasureTest()
+    {
+        LayoutDrag drag = LayoutDrag.Measure(10, 10);
+        Assert.AreEqual(0, drag.Distance, TOLERANCE);
+
+        // Without the grid, alt changes nothing
+        drag.Update(13.3, 14, false);
+        Assert.AreEqual(10, drag.StartX, TOLERANCE);
+        Assert.AreEqual(10, drag.StartY, TOLERANCE);
+        Assert.AreEqual(13.3, drag.EndX, TOLERANCE);
+        Assert.AreEqual(14, drag.EndY, TOLERANCE);
+        Assert.AreEqual(5.18556, drag.Distance, TOLERANCE);
+        Assert.IsEmpty(drag.Leds);
+    }
+
     #endregion
 }

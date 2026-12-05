@@ -18,6 +18,8 @@ public partial class LedPanel
 
     private static readonly LedLength[] LENGTHS = [LedLength.X, LedLength.Y, LedLength.Width, LedLength.Height];
 
+    private static readonly (Shape Shape, string Label)[] SHAPES = [(Shape.Rectangle, "Rectangle"), (Shape.Circle, "Circle"), (Shape.Custom, "Path")];
+
     #endregion
 
     #region Properties & Fields
@@ -62,11 +64,7 @@ public partial class LedPanel
     private IEnumerable<string> MissingImages(LedLayout led)
         => Images.Count == 0 ? [] : led.Images.Values.Prepend(led.Image).OfType<string>().Where(x => Images.Resolve(x) == null).Distinct(StringComparer.OrdinalIgnoreCase);
 
-    private async Task SetShapeAsync(ChangeEventArgs e)
-    {
-        if (Enum.TryParse(e.Value as string, out Shape shape))
-            await OnChanged.InvokeAsync(PropertyEdits.SetShape(Document, shape));
-    }
+    private async Task SetShapeAsync(Shape shape) => await OnChanged.InvokeAsync(PropertyEdits.SetShape(Document, shape));
 
     private async Task ReplaceAsync() => await OnChanged.InvokeAsync(Document.ReplaceInVariant());
 

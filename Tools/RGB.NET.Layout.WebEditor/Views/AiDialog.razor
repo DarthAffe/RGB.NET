@@ -1,39 +1,88 @@
 ﻿<div class="dialog-backdrop" @onclick="() => OnClose.InvokeAsync()">
-    <div class="dialog wide" @onclick:stopPropagation>
-        <h2>Ask an AI</h2>
-        <p class="hint">
-            The editor talks to no AI itself. Copy the prompt into the AI chat you use, add a photo, a drawing or the specs of the device, and paste the answer back here.
-            The prompt contains the guide to the format@(Document == null ? null : ", the layout and its problems").
-        </p>
+    <div class="dialog wide ai-dialog" role="dialog" aria-modal="true" aria-labelledby="ai-title" @onclick:stopPropagation>
+        <header class="dialog-header">
+            <div class="dialog-title">
+                <span class="title-icon"><Icon Name="ai" Size="18" /></span>
+                <div>
+                    <h2 id="ai-title">AI assist</h2>
+                    <p class="hint">The editor talks to no AI itself. The prompt goes through the clipboard into the AI chat you use, the answer comes back the same way.</p>
+                </div>
+            </div>
+            <button type="button" class="ghost icon" title="Close" aria-label="Close" @onclick="() => OnClose.InvokeAsync()"><Icon Name="close" /></button>
+        </header>
 
-        <label>
-            Task
-            <textarea rows="3" @bind="_task" placeholder="@TaskPlaceholder"></textarea>
-        </label>
-        <div class="dialog-row">
-            <button type="button" class="primary" @onclick="CopyAsync">Copy prompt</button>
-            @if (_copied != null)
-            {
-                <span class="hint">@_copied</span>
-            }
-        </div>
-        @if (_prompt != null)
-        {
-            <textarea rows="6" readonly>@_prompt</textarea>
-        }
+        <ol class="steps">
+            <li class="step">
+                <div class="step-head"><span class="step-number">1</span><h3>Describe the task</h3></div>
+                <div class="chips">
+                    @foreach ((string label, string text) in Suggestions)
+                    {
+                        string suggestion = text;
+                        <button type="button" class="chip @(string.Equals(_task, suggestion, StringComparison.Ordinal) ? "active" : null)" @onclick="() => SetTask(suggestion)">@label</button>
+                    }
+                </div>
+                <textarea rows="3" @bind="_task" @bind:event="oninput" @bind:after="PromptChanged" placeholder="@TaskPlaceholder" aria-label="The task"></textarea>
+                <div class="checks">
+                    @if (Document != null)
+                    {
+                        <label class="check"><input type="checkbox" @bind="_includeLayout" @bind:after="PromptChanged" /> The open layout and its problems</label>
+                    }
+                    <label class="check">
+                        <input type="checkbox" @bind="_includeGuide" @bind:after="PromptChanged" /> The guide to the format
+                        <span class="hint">leave it out if the chat has the rgbnet-layout skill</span>
+                    </label>
+                </div>
+            </li>
 
-        <label>
-            Answer
-            <textarea rows="8" @bind="_answer" placeholder="Paste the whole answer, the layout is taken from its code block"></textarea>
-        </label>
-        @if (_error != null)
-        {
-            <p class="dialog-error">@_error</p>
-        }
+            <li class="step">
+                <div class="step-head"><span class="step-number">2</span><h3>Copy the prompt into the chat</h3></div>
+                <p class="hint">Add a photo of the device from above, a drawing or its specs in the chat.</p>
+                <div class="step-row">
+                    <button type="button" class="btn primary" @onclick="CopyAsync">
+                        <Icon Name="@(_isCopied ? "check" : "copy")" />@(_isCopied ? "Copied" : "Copy prompt")
+                    </button>
+                    @if (_copied != null)
+                    {
+                        <span class="hint">@_copied</span>
+                    }
+                </div>
+                @if (_prompt != null)
+                {
+                    <textarea class="code" rows="6" readonly aria-label="The prompt">@_prompt</textarea>
+                }
+            </li>
+
+            <li class="step">
+                <div class="step-head"><span class="step-number">3</span><h3>Paste the answer</h3></div>
+                <textarea class="code" rows="7" @bind="_answer" @bind:event="oninput" @bind:after="ReadAnswer" spellcheck="false" aria-label="The answer"
+                          placeholder="Paste the whole answer, the layout is taken from its code block"></textarea>
+                @if (_result is { } result)
+                {
+                    <div class="answer-summary @(result.Errors > 0 ? "error" : result.Warnings > 0 ? "warning" : "ok")">
+                        <Icon Name="@(result.Errors > 0 ? "error" : result.Warnings > 0 ? "warning" : "check")" />
+                        <span>@Summary(result)</span>
+                    </div>
+                }
+                else if (!string.IsNullOrWhiteSpace(_answer))
+                {
+                    <div class="answer-summary error">
+                        <Icon Name="error" />
+                        <span>No layout found. It has to be in a code block starting with ```jsonc, or be the layout itself.</span>
+                    </div>
+                }
+            </li>
+        </ol>
 
         <div class="dialog-buttons">
-            <button type="button" class="primary" disabled="@string.IsNullOrWhiteSpace(_answer)" @onclick="LoadAsync">@(Document == null ? "Open the answer" : "Load the answer")</button>
-            <button type="button" @onclick="() => OnClose.InvokeAsync()">Close</button>
+            <button type="button" class="btn" @onclick="() => OnClose.InvokeAsync()">Close</button>
+            <span class="spacer"></span>
+            <button type="button" class="btn @(Document == null ? "primary" : null)" disabled="@(_result == null)" @onclick="() => OnOpen.InvokeAsync(_result!.Text)">Open as a new layout</button>
+            @if (Document != null)
+            {
+                <button type="button" class="btn primary" disabled="@(_result == null)" title="Undo gets the layout back" @onclick="() => OnReplace.InvokeAsync(_result!.Text)">
+                    Replace the open layout
+                </button>
+            }
         </div>
     </div>
 </div>
