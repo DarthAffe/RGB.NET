@@ -120,8 +120,8 @@ public partial class LayoutView : IAsyncDisposable
 
             float left = selection.Min(led => led.X);
             float top = selection.Min(led => led.Y);
-            float width = selection.Max(led => led.X + led.Width) - left;
-            float height = selection.Max(led => led.Y + led.Height) - top;
+            double width = selection.Max(led => (double)led.X + led.Width) - left;
+            double height = selection.Max(led => (double)led.Y + led.Height) - top;
 
             Viewport viewport = Document.Viewport;
             (double x, double y) = viewport.ToView(left, top);
@@ -465,11 +465,12 @@ public partial class LayoutView : IAsyncDisposable
 
     private void ZoomBy(double factor) => Document.Viewport.ZoomBy(factor);
 
-    // In units if those are exact
-    private static string Length(float value, float unit)
+    // In units if those are exact, without the rounding of adding floats
+    private static string Length(double value, float unit)
     {
-        string text = LengthText.Format(value, unit);
-        return text.EndsWith('u') ? text : $"{DisplayFormat.Number(value)} mm";
+        float length = Snapping.Clean(value, unit);
+        string text = LengthText.Format(length, unit);
+        return text.EndsWith('u') ? text : $"{DisplayFormat.Number(length)} mm";
     }
 
     private void Fit() => Document.Viewport.Fit(Scene.Bounds);

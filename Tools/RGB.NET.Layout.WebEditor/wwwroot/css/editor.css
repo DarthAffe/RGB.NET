@@ -745,9 +745,10 @@ svg.layout {
     pointer-events: none;
 }
 
+/* Below the variants, they are at the top as well */
 .view-notice {
     position: absolute;
-    top: 14px;
+    top: 58px;
     left: 50%;
     z-index: 2;
     max-width: min(60%, 560px);
@@ -1085,6 +1086,7 @@ svg.layout {
 
 .section-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-top: 4px;
 }
