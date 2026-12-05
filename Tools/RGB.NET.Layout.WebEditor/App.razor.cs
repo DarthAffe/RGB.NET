@@ -32,7 +32,8 @@ public partial class App : IAsyncDisposable
         (EditorTool.AddRow, "row", "Row"),
         (EditorTool.AddColumn, "column", "Column"),
         (EditorTool.AddGrid, "grid", "Grid"),
-        (EditorTool.AddRing, "ring", "Ring")
+        (EditorTool.AddRing, "ring", "Ring"),
+        (EditorTool.Pen, "pen", "Shape")
     ];
 
     #endregion
@@ -52,6 +53,9 @@ public partial class App : IAsyncDisposable
 
     // What the tools that add LEDs add, it is kept for the next time
     private readonly NewLeds _newLeds = new();
+
+    // The shape drawn with the pen
+    private readonly PenDrawing _pen = new();
 
     private DotNetObjectReference<App>? _self;
     private IJSObjectReference? _paste;
@@ -155,6 +159,11 @@ public partial class App : IAsyncDisposable
     // The tools that add LEDs start in the middle of the view, a shape is edited if the selected LED has one
     private void SetTool(EditorTool tool)
     {
+        if ((tool == EditorTool.Pen) && (Active is not { CanEdit: true })) return;
+
+        // A shape that is not added is dropped with the pen
+        if (tool != EditorTool.Pen) _pen.Clear();
+
         if (tool == EditorTool.EditShape)
         {
             if (Active is not { CanEdit: true, Selection: [{ } led] }) return;
@@ -191,6 +200,23 @@ public partial class App : IAsyncDisposable
     {
         if (error != null)
             _messages = [$"error: {error}"];
+    }
+
+    // The drawn shape becomes a LED, it is selected
+    private void AddPenShape()
+    {
+        if (Active is not { } document) return;
+
+        string? error;
+        if (_pen.CreateLed(out error) is { } led)
+            error = document.Add([led]);
+
+        _pen.Error = error;
+        if (error != null) return;
+
+        _pen.Clear();
+        _pen.Id = "";
+        _tool = EditorTool.Select;
     }
 
     // The added LEDs are selected, the next ones get other ids
@@ -247,6 +273,7 @@ public partial class App : IAsyncDisposable
             EditorTool.Select => "Click a LED to see it",
             EditorTool.Pan => "Drag: pan · Wheel: zoom",
             EditorTool.Measure => "Drag: measure · Esc: back to selecting",
+            EditorTool.Pen => "Click: corner · Drag: smooth point · Click the first point or Enter: close · Backspace: undo a point · Alt: no grid · Esc: start over",
             _ => "Click in the view to place the new LEDs · Esc: back to selecting"
         };
 

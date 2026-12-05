@@ -24,6 +24,7 @@ The tools on the left decide what the mouse does in the view:
 | Pan (H) | Dragging pans the view. The wheel zooms and the middle mouse or Space + drag pan with every tool. |
 | Measure (M) | Dragging measures a distance, like between two keys on a photo of the device. |
 | LED, row, column, grid, ring | Adds LEDs: the panel on the right asks for their ids, number and size, a click in the view places them. A preview shows where they go. |
+| Pen (P) | Draws the shape of a new LED: a click adds a corner, a drag a smooth point. A click on the first point or Enter closes the shape, Backspace takes the last point back. The panel asks for the id. |
 
 | | |
 |---|---|
@@ -34,7 +35,7 @@ The tools on the left decide what the mouse does in the view:
 The panel on the right shows and changes the selected LEDs and the device. Lengths are typed in mm, like `12.5`, or in units, like `1.5u`.
 
 ### Shapes
-A double-click on a LED, or **Edit shape** in the panel, edits its shape in the view. A rectangle or circle becomes a path.
+A double-click on a LED, or **Edit shape** in the panel, edits its shape in the view. A rectangle or circle becomes a path. The pen draws new ones.
 
 | | |
 |---|---|

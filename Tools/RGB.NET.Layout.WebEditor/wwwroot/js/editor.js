@@ -44,9 +44,9 @@ export function attachPaste(target) {
 // The keys that edit the layout, with ctrl or cmd and without, and the ones that choose a tool
 const CONTROL_KEYS = ['a', 'y', 'z'];
 const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace', 'Escape'];
-const TOOL_KEYS = ['v', 'h', 'm'];
+const TOOL_KEYS = ['v', 'h', 'm', 'p'];
 
-// Keys of an edited shape (the class tool-editshape): corner or smooth and done
+// Keys of an edited shape (the class tool-editshape): corner or smooth and done, Enter closes a shape drawn with the pen (tool-pen)
 const SHAPE_KEYS = ['c', 'Enter'];
 
 // A press that moves less than this in px is a click
@@ -138,6 +138,7 @@ export function attachView(element, target) {
             led: e.target.closest('[data-id]')?.getAttribute('data-id') ?? null,
             handle: e.target.closest('[data-handle]')?.getAttribute('data-handle') ?? null,
             adding: e.shiftKey || e.ctrlKey || e.metaKey,
+            free: e.altKey,
             dragging: false,
             cancelled: false
         };
@@ -148,7 +149,7 @@ export function attachView(element, target) {
         if (press && (e.pointerId === press.id) && !press.cancelled) {
             if (!press.dragging && (Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) >= DRAG_DISTANCE)) {
                 press.dragging = true;
-                target.invokeMethodAsync('DragStart', press.x, press.y, press.led, press.handle, press.adding);
+                target.invokeMethodAsync('DragStart', press.x, press.y, press.led, press.handle, press.adding, press.free);
             }
 
             if (press.dragging) {
@@ -179,7 +180,7 @@ export function attachView(element, target) {
     const onPointerUp = e => {
         if (press && (e.pointerId === press.id)) {
             if (!press.dragging)
-                target.invokeMethodAsync('Click', press.x, press.y, press.led, press.handle, press.adding);
+                target.invokeMethodAsync('Click', press.x, press.y, press.led, press.handle, press.adding, e.altKey);
             else if (!press.cancelled) {
                 // The last position is sent with the end
                 const position = toView(e);
@@ -262,7 +263,8 @@ export function attachView(element, target) {
         }
 
         const control = e.ctrlKey || e.metaKey;
-        if (!e.altKey && !control && !e.shiftKey && SHAPE_KEYS.includes(e.key) && element.classList.contains('tool-editshape')) {
+        const shapeKeys = element.classList.contains('tool-editshape') ? SHAPE_KEYS : element.classList.contains('tool-pen') ? ['Enter'] : [];
+        if (!e.altKey && !control && !e.shiftKey && shapeKeys.includes(e.key)) {
             e.preventDefault();
             target.invokeMethodAsync('Key', e.key, false, false);
             return;

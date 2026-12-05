@@ -754,6 +754,36 @@ svg.layout {
             fill: var(--accent);
         }
 
+    svg.layout .pen-path {
+        fill: none;
+        stroke: var(--ok);
+        stroke-width: 1.5px;
+        vector-effect: non-scaling-stroke;
+        pointer-events: none;
+    }
+
+        svg.layout .pen-path.closed {
+            fill: rgba(79, 209, 139, 0.16);
+            fill-rule: evenodd;
+        }
+
+    svg.layout .pen-node {
+        fill: var(--bg);
+        stroke: var(--ok);
+        stroke-width: 1.5px;
+        vector-effect: non-scaling-stroke;
+        pointer-events: none;
+    }
+
+        svg.layout .pen-node.start {
+            fill: var(--ok);
+        }
+
+    svg.layout .pen-handle {
+        fill: var(--ok);
+        pointer-events: none;
+    }
+
     svg.layout .handle {
         fill: var(--bg);
         stroke: var(--accent);

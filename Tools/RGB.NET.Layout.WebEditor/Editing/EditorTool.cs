@@ -48,7 +48,12 @@ public enum EditorTool
     /// <summary>
     /// Edits the points and curves of the shape of the selected LED.
     /// </summary>
-    EditShape
+    EditShape,
+
+    /// <summary>
+    /// Draws the shape of a new LED.
+    /// </summary>
+    Pen
 }
 
 /// <summary>

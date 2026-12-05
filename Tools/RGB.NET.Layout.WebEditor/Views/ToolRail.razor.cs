@@ -19,7 +19,8 @@ public partial class ToolRail
         new(EditorTool.AddRow, "row", "Add a row of LEDs"),
         new(EditorTool.AddColumn, "column", "Add a column of LEDs"),
         new(EditorTool.AddGrid, "grid", "Add a grid of LEDs"),
-        new(EditorTool.AddRing, "ring", "Add a ring of LEDs")
+        new(EditorTool.AddRing, "ring", "Add a ring of LEDs"),
+        new(EditorTool.Pen, "pen", "Draw the shape of a new LED (P)")
     ];
 
     #endregion
@@ -33,7 +34,7 @@ public partial class ToolRail
     public EditorTool Tool { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the layout can be changed, the tools that add LEDs are disabled otherwise.
+    /// Gets or sets a value indicating whether the layout can be changed, the tools that add LEDs and the pen are disabled otherwise.
     /// </summary>
     [Parameter]
     public bool CanEdit { get; set; }

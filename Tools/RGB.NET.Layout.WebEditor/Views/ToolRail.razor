@@ -6,7 +6,7 @@
             <span class="rail-divider"></span>
         }
 
-        bool disabled = (button.Tool.GetNewLedsKind() != null) && !CanEdit;
+        bool disabled = ((button.Tool.GetNewLedsKind() != null) || (button.Tool == EditorTool.Pen)) && !CanEdit;
         // Editing a shape is a part of selecting
         bool active = (button.Tool == Tool) || ((button.Tool == EditorTool.Select) && (Tool == EditorTool.EditShape));
         <button type="button" class="tool @(active ? "active" : null)" aria-label="@button.Title" aria-pressed="@(active ? "true" : "false")"

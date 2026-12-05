@@ -15,12 +15,16 @@ namespace RGB.NET.Layout.WebEditor.Views;
 /// With the select tool LEDs are selected by clicking them or dragging a box around them, dragged to move them and resized at the handles of a selected LED.
 /// The measure tool measures what is dragged over, the tools that add LEDs place them where the view is clicked.
 /// While the shape of a LED is edited its points and handles are dragged, a double-click on a line adds a point.
+/// The pen draws a shape: a click adds a corner, a drag a smooth point and a click on the first point closes it.
 /// </summary>
 public partial class LayoutView : IAsyncDisposable
 {
     #region Constants
 
     private const double ZOOM_STEP = 1.25;
+
+    // How close to the first point of a drawn shape a click closes it, in px
+    private const double CLOSE_DISTANCE = 8;
 
     private static readonly (SnapMode Mode, string Label)[] SNAP_MODES = [(SnapMode.QuarterUnit, "0.25u"), (SnapMode.Millimeter, "1 mm"), (SnapMode.Off, "Off")];
 
@@ -85,6 +89,18 @@ public partial class LayoutView : IAsyncDisposable
     [Parameter]
     public EventCallback<string?> OnChanged { get; set; }
 
+    /// <summary>
+    /// Gets or sets the shape drawn with the pen.
+    /// </summary>
+    [Parameter]
+    public PenDrawing? Pen { get; set; }
+
+    /// <summary>
+    /// Gets or sets what is called after the shape drawn with the pen was closed, to add it.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnPenClosed { get; set; }
+
     private ElementReference _element;
     private PointerReadout? _readout;
     private DotNetObjectReference<LayoutView>? _self;
@@ -104,6 +120,11 @@ public partial class LayoutView : IAsyncDisposable
 
     // The shape of the selected LED while it is edited
     private PathEditor? _pathEditor;
+
+    // A point of the pen is pressed and its handle dragged
+    private bool _isPenDragging;
+
+    private PenDrawing? ActivePen => Tool == EditorTool.Pen ? Pen : null;
 
     private Size Unit => Document.View?.Unit ?? new Size(1, 1);
 
@@ -234,13 +255,27 @@ public partial class LayoutView : IAsyncDisposable
     {
         (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
         _readout?.Show(layoutX, layoutY);
+
+        // The line to where the next point of the pen goes
+        if ((ActivePen is { Nodes.Count: > 0, IsClosed: false } pen) && !_isPenDragging)
+        {
+            pen.Cursor = SnapPoint(layoutX, layoutY, false);
+            StateHasChanged();
+        }
     }
 
     /// <summary>
     /// Hides the position of the pointer, called by the browser.
     /// </summary>
     [JSInvokable]
-    public void Leave() => _readout?.Hide();
+    public void Leave()
+    {
+        _readout?.Hide();
+        if (ActivePen is not { Cursor: not null } pen) return;
+
+        pen.Cursor = null;
+        StateHasChanged();
+    }
 
     /// <summary>
     /// Selects a clicked LED or places new LEDs, called by the browser.
@@ -250,10 +285,17 @@ public partial class LayoutView : IAsyncDisposable
     /// <param name="id">The id of the LED, <c>null</c> if no LED was clicked.</param>
     /// <param name="handle">The name of the handle that was clicked, <c>null</c> if none.</param>
     /// <param name="isAdding"><c>true</c> if shift or ctrl was held, the LED is added to the selection or removed from it.</param>
+    /// <param name="isFree"><c>true</c> if alt was held, the grid is ignored.</param>
     /// <returns>A task that completes when the LED is selected.</returns>
     [JSInvokable]
-    public async Task Click(double x, double y, string? id, string? handle, bool isAdding)
+    public async Task Click(double x, double y, string? id, string? handle, bool isAdding, bool isFree)
     {
+        if (ActivePen is { } pen)
+        {
+            await PenPressAsync(pen, x, y, isFree);
+            return;
+        }
+
         if (_pathEditor is { } editor)
         {
             // A point is selected, a click next to the shape ends editing it
@@ -337,10 +379,18 @@ public partial class LayoutView : IAsyncDisposable
     /// <param name="id">The id of the LED the pointer was pressed on, <c>null</c> if none.</param>
     /// <param name="handle">The name of the handle the pointer was pressed on, <c>null</c> if none.</param>
     /// <param name="isAdding"><c>true</c> if shift or ctrl was held.</param>
+    /// <param name="isFree"><c>true</c> if alt was held, the grid is ignored.</param>
     /// <returns>A task that completes when the drag started.</returns>
     [JSInvokable]
-    public async Task DragStart(double x, double y, string? id, string? handle, bool isAdding)
+    public async Task DragStart(double x, double y, string? id, string? handle, bool isAdding, bool isFree)
     {
+        // A point of the pen with its handle where the drag goes
+        if (ActivePen is { } pen)
+        {
+            _isPenDragging = await PenPressAsync(pen, x, y, isFree);
+            return;
+        }
+
         (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
         if (Tool == EditorTool.Measure)
         {
@@ -404,6 +454,13 @@ public partial class LayoutView : IAsyncDisposable
     public void DragMove(double x, double y, bool isFree)
     {
         (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
+        if (_isPenDragging && (ActivePen is { } pen))
+        {
+            pen.SetHandle(new ShapePoint(layoutX, layoutY));
+            StateHasChanged();
+            return;
+        }
+
         if (_pathEditor is { Dragged: not null } editor)
         {
             editor.UpdateDrag(layoutX, layoutY, isFree);
@@ -428,6 +485,14 @@ public partial class LayoutView : IAsyncDisposable
     public async Task DragEnd(double x, double y, bool isFree)
     {
         (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
+        if (_isPenDragging)
+        {
+            _isPenDragging = false;
+            ActivePen?.SetHandle(new ShapePoint(layoutX, layoutY));
+            StateHasChanged();
+            return;
+        }
+
         if (_pathEditor is { Dragged: not null } editor)
         {
             if (editor.EndDrag(layoutX, layoutY, isFree) is { } outline)
@@ -484,6 +549,11 @@ public partial class LayoutView : IAsyncDisposable
     [JSInvokable]
     public void DragCancel()
     {
+        // The point stays, as a corner
+        if (_isPenDragging && (ActivePen is { Nodes.Count: > 0 } pen))
+            pen.SetHandle(pen.Nodes[^1].Point);
+
+        _isPenDragging = false;
         _pathEditor?.CancelDrag();
         _drag = null;
         StateHasChanged();
@@ -500,6 +570,7 @@ public partial class LayoutView : IAsyncDisposable
     public async Task Key(string key, bool isShift, bool isControl)
     {
         if ((_pathEditor != null) && !isControl && (await PathKeyAsync(key, isShift))) return;
+        if ((ActivePen is { } pen) && !isControl && (await PenKeyAsync(pen, key))) return;
 
         string? error = null;
         switch (isControl ? key.ToLowerInvariant() : key)
@@ -537,6 +608,9 @@ public partial class LayoutView : IAsyncDisposable
                 return;
             case "m" when !isControl:
                 await OnTool.InvokeAsync(EditorTool.Measure);
+                return;
+            case "p" when !isControl:
+                await OnTool.InvokeAsync(EditorTool.Pen);
                 return;
             case "a" when isControl:
                 Document.SelectAll();
@@ -595,6 +669,53 @@ public partial class LayoutView : IAsyncDisposable
 
         await OnChanged.InvokeAsync(error);
         return true;
+    }
+
+    // A press of the pen closes the shape on its first point or adds a point, true if a point was added
+    private async Task<bool> PenPressAsync(PenDrawing pen, double x, double y, bool isFree)
+    {
+        if (!Document.CanEdit || pen.IsClosed) return false;
+
+        (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
+        if (pen.IsOnStart(layoutX, layoutY, CLOSE_DISTANCE / Document.Viewport.Scale))
+        {
+            pen.Close();
+            await OnPenClosed.InvokeAsync();
+            return false;
+        }
+
+        pen.Add(SnapPoint(layoutX, layoutY, isFree));
+        StateHasChanged();
+        return true;
+    }
+
+    // Backspace takes the last point back, Enter closes the shape and Esc starts over or ends drawing
+    private async Task<bool> PenKeyAsync(PenDrawing pen, string key)
+    {
+        switch (key)
+        {
+            case "Backspace" or "Delete":
+                pen.RemoveLast();
+                break;
+            case "Enter":
+                if (pen.IsClosed || pen.Close())
+                    await OnPenClosed.InvokeAsync();
+                break;
+            case "Escape" when pen.Nodes.Count > 0:
+                pen.Clear();
+                break;
+            default:
+                return false;
+        }
+
+        StateHasChanged();
+        return true;
+    }
+
+    private ShapePoint SnapPoint(double x, double y, bool isFree)
+    {
+        SnapMode mode = isFree ? SnapMode.Off : Snap;
+        return new ShapePoint(Snapping.Snap(x, Unit.Width, mode), Snapping.Snap(y, Unit.Height, mode));
     }
 
     // The shape follows the selected LED, undo and changes elsewhere come back here

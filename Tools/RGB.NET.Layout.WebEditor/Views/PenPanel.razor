@@ -1,0 +1,33 @@
+﻿<section class="inspector-section add-panel">
+    <header class="section-header">
+        <h2>Draw a LED@(Document.Variant == KeyboardLayoutType.Unknown ? null : $" in {Document.Variant}")</h2>
+    </header>
+
+    <p class="hint">
+        Click in the view to add corners, drag to add smooth points. Click the first point or press Enter to close the shape.
+        Backspace takes the last point back. The box of the LED is fitted to the shape.
+    </p>
+
+    <div class="prop">
+        <label for="pen-id">Id</label>
+        <input id="pen-id" type="text" @bind="Pen.Id" @bind:event="oninput" list="pen-led-ids" spellcheck="false" autocomplete="off" placeholder="Like Mouse1" />
+        <datalist id="pen-led-ids">
+            @foreach (string id in LedIdSuggestions.Find(Pen.Id.Trim()))
+            {
+                <option value="@id"></option>
+            }
+        </datalist>
+    </div>
+
+    <p class="hint small">@Status</p>
+
+    @if (Pen.Error != null)
+    {
+        <p class="form-error">@Pen.Error</p>
+    }
+
+    <div class="section-actions">
+        <button type="button" class="btn grow" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
+        <button type="button" class="btn primary grow" disabled="@(!Pen.IsClosed)" title="@(Pen.IsClosed ? null : "Close the shape first")" @onclick="() => OnAdd.InvokeAsync()">Add</button>
+    </div>
+</section>

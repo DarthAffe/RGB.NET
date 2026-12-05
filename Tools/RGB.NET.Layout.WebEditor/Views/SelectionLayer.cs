@@ -12,7 +12,7 @@ namespace RGB.NET.Layout.WebEditor.Views;
 
 /// <summary>
 /// Draws what is edited on top of a <see cref="LayoutLayer"/>: the handles of the selected LED, the moved or resized LEDs while they are dragged, the selection box,
-/// the LEDs that would be added, the measured distance and the points, handles and lines of an edited shape.
+/// the LEDs that would be added, the measured distance, the points, handles and lines of an edited shape and the shape drawn with the pen.
 /// </summary>
 /// <remarks>
 /// It is drawn again while zooming, panning and dragging, so it only draws a few elements.
@@ -89,6 +89,12 @@ public sealed class SelectionLayer : ComponentBase
     /// </summary>
     [Parameter]
     public PathEditor? PathEditor { get; set; }
+
+    /// <summary>
+    /// Gets or sets the shape drawn with the pen, <c>null</c> if the pen is not used.
+    /// </summary>
+    [Parameter]
+    public PenDrawing? Pen { get; set; }
 
     /// <summary>
     /// Gets or sets the px per mm, the handles have the same size at every zoom.
@@ -176,6 +182,13 @@ public sealed class SelectionLayer : ComponentBase
         {
             builder.OpenRegion(13);
             AddPath(builder, editor);
+            builder.CloseRegion();
+        }
+
+        if (Pen is { Nodes.Count: > 0 } pen)
+        {
+            builder.OpenRegion(14);
+            AddPen(builder, pen);
             builder.CloseRegion();
         }
 
@@ -289,6 +302,52 @@ public sealed class SelectionLayer : ComponentBase
                 builder.AddAttribute(26, "rx", LayoutScene.Format(isSmooth ? size / 2 : 0));
                 builder.CloseElement();
             }
+        }
+    }
+
+    // The drawn shape, the handles of the last point and the points, the first one closes the shape
+    private void AddPen(RenderTreeBuilder builder, PenDrawing pen)
+    {
+        builder.OpenElement(0, "path");
+        builder.AddAttribute(1, "class", pen.IsClosed ? "pen-path closed" : "pen-path");
+        builder.AddAttribute(2, "d", pen.ToPreviewData());
+        builder.CloseElement();
+
+        PenNode last = pen.Nodes[^1];
+        if (!pen.IsClosed && (last.HandleIn is { } handleIn) && (last.HandleOut is { } handleOut))
+        {
+            builder.OpenElement(3, "line");
+            builder.AddAttribute(4, "class", "path-handle-line");
+            builder.AddAttribute(5, "x1", LayoutScene.Format(handleIn.X));
+            builder.AddAttribute(6, "y1", LayoutScene.Format(handleIn.Y));
+            builder.AddAttribute(7, "x2", LayoutScene.Format(handleOut.X));
+            builder.AddAttribute(8, "y2", LayoutScene.Format(handleOut.Y));
+            builder.CloseElement();
+
+            foreach (ShapePoint handle in (ReadOnlySpan<ShapePoint>)[handleIn, handleOut])
+            {
+                builder.OpenElement(9, "circle");
+                builder.AddAttribute(10, "class", "pen-handle");
+                builder.AddAttribute(11, "cx", LayoutScene.Format(handle.X));
+                builder.AddAttribute(12, "cy", LayoutScene.Format(handle.Y));
+                builder.AddAttribute(13, "r", LayoutScene.Format(CONTROL_RADIUS / Scale));
+                builder.CloseElement();
+            }
+        }
+
+        double size = NODE_SIZE / Scale;
+        for (int i = 0; i < pen.Nodes.Count; i++)
+        {
+            PenNode node = pen.Nodes[i];
+            bool isStart = (i == 0) && pen.CanClose && !pen.IsClosed;
+            builder.OpenElement(14, "rect");
+            builder.AddAttribute(15, "class", isStart ? "pen-node start" : "pen-node");
+            builder.AddAttribute(16, "x", LayoutScene.Format(node.Point.X - (size / 2)));
+            builder.AddAttribute(17, "y", LayoutScene.Format(node.Point.Y - (size / 2)));
+            builder.AddAttribute(18, "width", LayoutScene.Format(size));
+            builder.AddAttribute(19, "height", LayoutScene.Format(size));
+            builder.AddAttribute(20, "rx", LayoutScene.Format(node.HandleOut != null ? size / 2 : 0));
+            builder.CloseElement();
         }
     }
 

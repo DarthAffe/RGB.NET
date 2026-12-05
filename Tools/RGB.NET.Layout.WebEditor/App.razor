@@ -76,7 +76,8 @@
                 <div class="view-area">
                     @if (shown.LastScene is { } scene)
                     {
-                        <LayoutView Document="shown" Scene="scene" Tool="Tool" OnTool="SetTool" @bind-Snap="_snap" Preview="Preview" OnPlace="Place" OnChanged="Edited" />
+                        <LayoutView Document="shown" Scene="scene" Tool="Tool" OnTool="SetTool" @bind-Snap="_snap" Preview="Preview" OnPlace="Place" OnChanged="Edited"
+                                    Pen="_pen" OnPenClosed="AddPenShape" />
                     }
                     else
                     {
@@ -126,7 +127,11 @@
             </section>
 
             <aside class="inspector" aria-label="Inspector">
-                @if (_tool.GetNewLedsKind() != null)
+                @if (Tool == EditorTool.Pen)
+                {
+                    <PenPanel Document="shown" Pen="_pen" OnAdd="AddPenShape" OnCancel="() => SetTool(EditorTool.Select)" />
+                }
+                else if (_tool.GetNewLedsKind() != null)
                 {
                     <AddLedsPanel Document="shown" Leds="_newLeds" OnChanged="StateHasChanged" OnKind="kind => SetTool(kind.GetTool())" OnAdded="Added" OnCancel="() => SetTool(EditorTool.Select)" />
                 }
