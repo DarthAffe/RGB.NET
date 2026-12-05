@@ -16,6 +16,7 @@ namespace RGB.NET.Layout.WebEditor.Views;
 /// The measure tool measures what is dragged over, the tools that add LEDs place them where the view is clicked.
 /// While the shape of a LED is edited its points and handles are dragged, a double-click on a line adds a point.
 /// The pen draws a shape: a click adds a corner, a drag a smooth point and a click on the first point closes it.
+/// A shape is sliced by cuts dragged across it.
 /// </summary>
 public partial class LayoutView : IAsyncDisposable
 {
@@ -101,6 +102,18 @@ public partial class LayoutView : IAsyncDisposable
     [Parameter]
     public EventCallback OnPenClosed { get; set; }
 
+    /// <summary>
+    /// Gets or sets the shape that is sliced.
+    /// </summary>
+    [Parameter]
+    public SliceSession? Slice { get; set; }
+
+    /// <summary>
+    /// Gets or sets what is called to replace the sliced LED by its pieces, like with Enter.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnSliceApply { get; set; }
+
     private ElementReference _element;
     private PointerReadout? _readout;
     private DotNetObjectReference<LayoutView>? _self;
@@ -126,10 +139,14 @@ public partial class LayoutView : IAsyncDisposable
 
     private PenDrawing? ActivePen => Tool == EditorTool.Pen ? Pen : null;
 
+    private SliceSession? ActiveSlice => Tool == EditorTool.Slice ? Slice : null;
+
     private Size Unit => Document.View?.Unit ?? new Size(1, 1);
 
     // What a drag changes, in units if those are exact
-    private string? DragText => _pathEditor is { Dragged: { } dragged } editor ? PathDragText(editor, dragged) : (_drag ?? _measurement) switch
+    private string? DragText => _pathEditor is { Dragged: { } dragged } editor ? PathDragText(editor, dragged)
+                              : ActiveSlice is { IsDragging: true, SelectedCut: { } cut } slice ? $"cut {cut + 1} · {DisplayFormat.Number(Math.Round(slice.Cuts[cut].A.DistanceTo(slice.Cuts[cut].B), 2))} mm"
+                              : (_drag ?? _measurement) switch
     {
         { Kind: DragKind.Move } drag => $"Δx {LengthText.Format((float)drag.OffsetX, Unit.Width)} · Δy {LengthText.Format((float)drag.OffsetY, Unit.Height)}",
         { Kind: DragKind.Resize } drag => $"w {LengthText.Format(drag.Bounds.Size.Width, Unit.Width)} · h {LengthText.Format(drag.Bounds.Size.Height, Unit.Height)}",
@@ -296,6 +313,27 @@ public partial class LayoutView : IAsyncDisposable
             return;
         }
 
+        // A cut is selected, while numbering a piece gets the next number
+        if (ActiveSlice is { } slice)
+        {
+            switch (SliceTarget.Parse(handle))
+            {
+                case { IsPiece: true } piece:
+                    slice.ClickPiece(piece.Index);
+                    break;
+                case { } cut:
+                    slice.SelectedCut = cut.Index;
+                    break;
+                default:
+                    slice.SelectedCut = null;
+                    break;
+            }
+
+            // The panel shows the numbers
+            await OnChanged.InvokeAsync(null);
+            return;
+        }
+
         if (_pathEditor is { } editor)
         {
             // A point is selected, a click next to the shape ends editing it
@@ -392,6 +430,14 @@ public partial class LayoutView : IAsyncDisposable
         }
 
         (double layoutX, double layoutY) = Document.Viewport.ToLayout(x, y);
+
+        // An end of a cut, or a new cut
+        if (ActiveSlice is { } slice)
+        {
+            slice.StartDrag(SliceTarget.Parse(handle), layoutX, layoutY, Unit, Snap, isFree);
+            StateHasChanged();
+            return;
+        }
         if (Tool == EditorTool.Measure)
         {
             _drag = LayoutDrag.Measure(layoutX, layoutY);
@@ -461,6 +507,13 @@ public partial class LayoutView : IAsyncDisposable
             return;
         }
 
+        if (ActiveSlice is { IsDragging: true } slice)
+        {
+            slice.UpdateDrag(layoutX, layoutY, isFree);
+            StateHasChanged();
+            return;
+        }
+
         if (_pathEditor is { Dragged: not null } editor)
         {
             editor.UpdateDrag(layoutX, layoutY, isFree);
@@ -490,6 +543,14 @@ public partial class LayoutView : IAsyncDisposable
             _isPenDragging = false;
             ActivePen?.SetHandle(new ShapePoint(layoutX, layoutY));
             StateHasChanged();
+            return;
+        }
+
+        // The panel shows the pieces
+        if (ActiveSlice is { IsDragging: true } slice)
+        {
+            slice.EndDrag(layoutX, layoutY, isFree);
+            await OnChanged.InvokeAsync(null);
             return;
         }
 
@@ -555,6 +616,7 @@ public partial class LayoutView : IAsyncDisposable
 
         _isPenDragging = false;
         _pathEditor?.CancelDrag();
+        ActiveSlice?.CancelDrag();
         _drag = null;
         StateHasChanged();
     }
@@ -571,6 +633,7 @@ public partial class LayoutView : IAsyncDisposable
     {
         if ((_pathEditor != null) && !isControl && (await PathKeyAsync(key, isShift))) return;
         if ((ActivePen is { } pen) && !isControl && (await PenKeyAsync(pen, key))) return;
+        if ((ActiveSlice is { } slice) && !isControl && (await SliceKeyAsync(slice, key))) return;
 
         string? error = null;
         switch (isControl ? key.ToLowerInvariant() : key)
@@ -710,6 +773,25 @@ public partial class LayoutView : IAsyncDisposable
 
         StateHasChanged();
         return true;
+    }
+
+    // Delete removes the selected cut, Enter slices
+    private async Task<bool> SliceKeyAsync(SliceSession slice, string key)
+    {
+        switch (key)
+        {
+            case "Delete" or "Backspace":
+                slice.RemoveSelectedCut();
+                await OnChanged.InvokeAsync(null);
+                return true;
+            case "Enter":
+                await OnSliceApply.InvokeAsync();
+                return true;
+            case "ArrowLeft" or "ArrowRight" or "ArrowUp" or "ArrowDown":
+                return true;
+            default:
+                return false;
+        }
     }
 
     private ShapePoint SnapPoint(double x, double y, bool isFree)

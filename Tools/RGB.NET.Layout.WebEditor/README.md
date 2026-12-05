@@ -49,6 +49,11 @@ A double-click on a LED, or **Edit shape** in the panel, edits its shape in the 
 
 Every change fits the LED to its shape: RGB.NET takes the color of a LED from its box, so the box should not be larger than the shape.
 
+**Slice into LEDs** cuts the shape of a LED into LEDs, like a light bar that is one shape made of several LEDs: draw or edit the whole shape, then drag cuts across it.
+A cut has to start and end outside of the shape, it cuts every piece it crosses and curves stay curves. The ends of a cut can be dragged, Delete removes the selected cut.
+The pieces are numbered along the shape and get ids counted up from the first one, like `Mouse3`, `Mouse4`, … **Number by clicking** numbers them in the order they are clicked,
+for devices whose LEDs are not in order, and every id can be typed. **Slice into … LEDs** or Enter replaces the LED by its pieces, each one with its box fitted to it.
+
 In a variant like `ISO` a change is made where the LED is defined: a LED of the layout itself changes for every variant without an own one.
 **Own LED in ISO** gives the variant its own copy to change.
 

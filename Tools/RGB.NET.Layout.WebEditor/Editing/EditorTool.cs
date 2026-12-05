@@ -53,7 +53,12 @@ public enum EditorTool
     /// <summary>
     /// Draws the shape of a new LED.
     /// </summary>
-    Pen
+    Pen,
+
+    /// <summary>
+    /// Slices the shape of the selected LED into LEDs.
+    /// </summary>
+    Slice
 }
 
 /// <summary>

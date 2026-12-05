@@ -57,13 +57,21 @@ public partial class App : IAsyncDisposable
     // The shape drawn with the pen
     private readonly PenDrawing _pen = new();
 
+    // The shape that is sliced, while it is
+    private SliceSession? _slice;
+
     private DotNetObjectReference<App>? _self;
     private IJSObjectReference? _paste;
 
     private LayoutDocument? Active => _session.Active;
 
-    // Editing a shape ends with the selection of its LED
-    private EditorTool Tool => (_tool == EditorTool.EditShape) && (Active is not { CanEdit: true, Selection: [_] }) ? EditorTool.Select : _tool;
+    // Editing a shape ends with the selection of its LED, slicing with the layout
+    private EditorTool Tool => _tool switch
+    {
+        EditorTool.EditShape when Active is not { CanEdit: true, Selection: [_] } => EditorTool.Select,
+        EditorTool.Slice when (_slice == null) || (Active is not { CanEdit: true }) => EditorTool.Select,
+        _ => _tool
+    };
 
     // Drawn anew with every change, the LEDs are placed like the layout does
     private ImmutableArray<LedLayout> Preview => (_tool.GetNewLedsKind() != null) && (Active?.View is { } view) ? _newLeds.CreatePreview(view.Unit) : [];
@@ -161,10 +169,11 @@ public partial class App : IAsyncDisposable
     {
         if ((tool == EditorTool.Pen) && (Active is not { CanEdit: true })) return;
 
-        // A shape that is not added is dropped with the pen
+        // A shape that is not added is dropped with the pen, cuts with slicing
         if (tool != EditorTool.Pen) _pen.Clear();
+        if (tool != EditorTool.Slice) _slice = null;
 
-        if (tool == EditorTool.EditShape)
+        if (tool is EditorTool.EditShape or EditorTool.Slice)
         {
             if (Active is not { CanEdit: true, Selection: [{ } led] }) return;
 
@@ -173,6 +182,9 @@ public partial class App : IAsyncDisposable
                 _messages = [$"error: The path of '{led.Id}' has errors, it cannot be edited in the view before they are fixed."];
                 return;
             }
+
+            if (tool == EditorTool.Slice)
+                _slice = SliceSession.Create(led);
         }
 
         if (tool.GetNewLedsKind() is { } kind)
@@ -216,6 +228,21 @@ public partial class App : IAsyncDisposable
 
         _pen.Clear();
         _pen.Id = "";
+        _tool = EditorTool.Select;
+    }
+
+    // The pieces replace the sliced LED and are selected
+    private void ApplySlice()
+    {
+        if ((Active is not { } document) || (_slice is not { } slice)) return;
+
+        ImmutableArray<LedLayout> leds = slice.CreateLeds(out string? error);
+        error ??= document.Split(slice.LedId, leds);
+
+        slice.ApplyError = error;
+        if (error != null) return;
+
+        _slice = null;
         _tool = EditorTool.Select;
     }
 
@@ -273,6 +300,7 @@ public partial class App : IAsyncDisposable
             EditorTool.Select => "Click a LED to see it",
             EditorTool.Pan => "Drag: pan · Wheel: zoom",
             EditorTool.Measure => "Drag: measure · Esc: back to selecting",
+            EditorTool.Slice => "Drag across the shape: cut · Drag an end: move it · Click a cut and Del: remove it · Alt: no grid · Enter: slice · Esc: cancel",
             EditorTool.Pen => "Click: corner · Drag: smooth point · Click the first point or Enter: close · Backspace: undo a point · Alt: no grid · Esc: start over",
             _ => "Click in the view to place the new LEDs · Esc: back to selecting"
         };

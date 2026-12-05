@@ -420,6 +420,34 @@ public sealed class LayoutDocument
     }
 
     /// <summary>
+    /// Replaces a LED of the shown variant by others where it is defined, like the pieces of a sliced shape, and selects them.
+    /// </summary>
+    /// <param name="id">The id of the replaced LED.</param>
+    /// <param name="leds">The new LEDs, one of them can have the id of the replaced one.</param>
+    /// <returns>The reason the LED cannot be replaced, <c>null</c> if it was.</returns>
+    public string? Split(string id, IEnumerable<LedLayout> leds)
+    {
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(leds);
+
+        if (Layout is not { } layout) return CANNOT_EDIT;
+        if (GetSource(id) == null) return $"There is no LED '{id}'.";
+
+        ImmutableArray<LedLayout> added = [.. leds];
+        if (added.IsEmpty) return "There are no LEDs to replace it with.";
+
+        HashSet<string> ids = new(GetLeds(layout).Select(x => x.Id).Where(x => !string.Equals(x, id, StringComparison.OrdinalIgnoreCase)), StringComparer.OrdinalIgnoreCase);
+        string[] taken = [.. added.Select(x => x.Id).Where(x => !ids.Add(x)).Distinct(StringComparer.OrdinalIgnoreCase)];
+        if (taken.Length > 0) return $"There already {(taken.Length == 1 ? "is a LED" : "are LEDs")} {string.Join(", ", taken.Select(x => $"'{x}'"))}.";
+
+        string? error = Apply(x => LayoutChanges.Split(x, _variant, id, added));
+        if (error == null)
+            Select(added.Select(x => x.Id));
+
+        return error;
+    }
+
+    /// <summary>
     /// Removes the selected LEDs from the shown variant, or deletes them from the layout itself.
     /// </summary>
     /// <returns>The reason the LEDs cannot be removed, <c>null</c> if they were.</returns>

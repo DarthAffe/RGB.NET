@@ -784,6 +784,63 @@ svg.layout {
         pointer-events: none;
     }
 
+    svg.layout .slice-piece {
+        fill: rgba(79, 209, 139, 0.18);
+        fill-rule: evenodd;
+        stroke: var(--ok);
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
+    }
+
+        svg.layout .slice-piece.alt {
+            fill: rgba(79, 209, 139, 0.34);
+        }
+
+        svg.layout .slice-piece.error {
+            fill: rgba(242, 162, 58, 0.12);
+            stroke: var(--warning);
+        }
+
+    svg.layout .slice-label {
+        font-family: 'Roboto Condensed Labels', 'Roboto Condensed', 'Arial Narrow', sans-serif;
+        font-weight: 500;
+        text-anchor: middle;
+        dominant-baseline: central;
+        fill: var(--text);
+        stroke: rgba(11, 13, 16, 0.85);
+        stroke-width: 3px;
+        paint-order: stroke;
+        vector-effect: non-scaling-stroke;
+        pointer-events: none;
+    }
+
+    svg.layout .slice-cut {
+        stroke: #FFD166;
+        stroke-width: 1.5px;
+        vector-effect: non-scaling-stroke;
+        pointer-events: none;
+    }
+
+        svg.layout .slice-cut.selected {
+            stroke-width: 2.5px;
+            stroke-dasharray: 6 3;
+        }
+
+    svg.layout .slice-cut-hit {
+        stroke: transparent;
+        stroke-width: 10px;
+        vector-effect: non-scaling-stroke;
+        cursor: pointer;
+    }
+
+    svg.layout .slice-end {
+        fill: #FFD166;
+        stroke: var(--bg);
+        stroke-width: 1px;
+        vector-effect: non-scaling-stroke;
+        cursor: move;
+    }
+
     svg.layout .handle {
         fill: var(--bg);
         stroke: var(--accent);
@@ -1266,6 +1323,11 @@ svg.layout {
 .prop-error {
     color: var(--error-text);
     font-size: 11px;
+}
+
+.slice-pieces {
+    display: grid;
+    gap: 6px;
 }
 
 .prop-grid {

@@ -48,6 +48,12 @@ public partial class LedPanel
     [Parameter]
     public EventCallback OnEditShape { get; set; }
 
+    /// <summary>
+    /// Gets or sets what is called to slice the shape of the selected LED into LEDs.
+    /// </summary>
+    [Parameter]
+    public EventCallback OnSlice { get; set; }
+
     // A LED is only shown if there is a view
     private Size Unit => Document.View?.Unit ?? default;
 

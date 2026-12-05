@@ -77,7 +77,7 @@
                     @if (shown.LastScene is { } scene)
                     {
                         <LayoutView Document="shown" Scene="scene" Tool="Tool" OnTool="SetTool" @bind-Snap="_snap" Preview="Preview" OnPlace="Place" OnChanged="Edited"
-                                    Pen="_pen" OnPenClosed="AddPenShape" />
+                                    Pen="_pen" OnPenClosed="AddPenShape" Slice="_slice" OnSliceApply="ApplySlice" />
                     }
                     else
                     {
@@ -127,7 +127,11 @@
             </section>
 
             <aside class="inspector" aria-label="Inspector">
-                @if (Tool == EditorTool.Pen)
+                @if ((Tool == EditorTool.Slice) && (_slice != null))
+                {
+                    <SlicePanel Slice="_slice" OnApply="ApplySlice" OnCancel="() => SetTool(EditorTool.Select)" />
+                }
+                else if (Tool == EditorTool.Pen)
                 {
                     <PenPanel Document="shown" Pen="_pen" OnAdd="AddPenShape" OnCancel="() => SetTool(EditorTool.Select)" />
                 }
@@ -137,7 +141,7 @@
                 }
                 else
                 {
-                    <LedPanel Document="shown" Images="_session.Images" OnChanged="Edited" OnEditShape="() => SetTool(EditorTool.EditShape)" />
+                    <LedPanel Document="shown" Images="_session.Images" OnChanged="Edited" OnEditShape="() => SetTool(EditorTool.EditShape)" OnSlice="() => SetTool(EditorTool.Slice)" />
 
                     <section class="inspector-section">
                         <header class="section-header"><h2>Add</h2></header>

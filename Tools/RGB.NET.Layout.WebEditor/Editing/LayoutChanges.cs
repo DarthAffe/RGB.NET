@@ -211,6 +211,58 @@ public static class LayoutChanges
     }
 
     /// <summary>
+    /// Replaces a LED shown in a variant by others where it is defined, like the pieces of a sliced shape. They take its place in the list.
+    /// </summary>
+    /// <remarks>
+    /// A LED of the layout itself is replaced there, variants that remove it remove the new LEDs instead.
+    /// </remarks>
+    /// <param name="layout">The layout.</param>
+    /// <param name="variant">The shown variant, <see cref="KeyboardLayoutType.Unknown"/> for the layout itself.</param>
+    /// <param name="id">The id of the replaced LED.</param>
+    /// <param name="leds">The new LEDs.</param>
+    /// <returns>The changed layout.</returns>
+    public static DeviceLayout Split(DeviceLayout layout, KeyboardLayoutType variant, string id, IEnumerable<LedLayout> leds)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        ArgumentNullException.ThrowIfNull(id);
+        ArgumentNullException.ThrowIfNull(leds);
+
+        ImmutableArray<LedLayout> added = [.. leds];
+        ImmutableArray<LedLayout> ReplaceIn(ImmutableArray<LedLayout> list)
+        {
+            for (int i = 0; i < list.Length; i++)
+                if (Is(list[i], id))
+                    return list.RemoveAt(i).InsertRange(i, added);
+
+            return list;
+        }
+
+        switch (GetSource(layout, variant, id))
+        {
+            case LedSource.Replaced or LedSource.Added:
+                LayoutVariant shown = GetShownVariant(layout, variant)!;
+                return WithVariant(layout, variant, new LayoutVariant { Leds = ReplaceIn(shown.Leds), RemovedLeds = shown.RemovedLeds });
+
+            case LedSource.Base:
+                ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants = layout.Variants.ToImmutableDictionary(
+                    x => x.Key, x => new LayoutVariant
+                    {
+                        Leds = x.Value.Leds,
+                        RemovedLeds = [.. x.Value.RemovedLeds.SelectMany(removed => string.Equals(removed, id, StringComparison.OrdinalIgnoreCase) ? added.Select(led => led.Id) : [removed])]
+                    });
+
+                return Change(layout, x =>
+                {
+                    x.Leds = ReplaceIn(layout.Leds);
+                    x.Variants = variants;
+                });
+
+            default:
+                return layout;
+        }
+    }
+
+    /// <summary>
     /// Changes the id of a LED in the layout and in every variant.
     /// </summary>
     /// <param name="layout">The layout.</param>

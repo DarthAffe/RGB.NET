@@ -71,6 +71,9 @@
                 <button type="button" class="btn grow" disabled="@(!canEdit)" title="Drag the points and curves of the shape in the view, or double-click the LED" @onclick="() => OnEditShape.InvokeAsync()">
                     Edit shape
                 </button>
+                <button type="button" class="btn grow" disabled="@(!canEdit)" title="Cut the shape into pieces that become LEDs, like a light bar into its LEDs" @onclick="() => OnSlice.InvokeAsync()">
+                    Slice into LEDs
+                </button>
             </div>
         }
 

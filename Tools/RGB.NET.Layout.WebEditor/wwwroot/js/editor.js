@@ -46,7 +46,7 @@ const CONTROL_KEYS = ['a', 'y', 'z'];
 const KEYS = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Delete', 'Backspace', 'Escape'];
 const TOOL_KEYS = ['v', 'h', 'm', 'p'];
 
-// Keys of an edited shape (the class tool-editshape): corner or smooth and done, Enter closes a shape drawn with the pen (tool-pen)
+// Keys of an edited shape (the class tool-editshape): corner or smooth and done, Enter closes a shape drawn with the pen (tool-pen) and slices (tool-slice)
 const SHAPE_KEYS = ['c', 'Enter'];
 
 // A press that moves less than this in px is a click
@@ -263,7 +263,8 @@ export function attachView(element, target) {
         }
 
         const control = e.ctrlKey || e.metaKey;
-        const shapeKeys = element.classList.contains('tool-editshape') ? SHAPE_KEYS : element.classList.contains('tool-pen') ? ['Enter'] : [];
+        const shapeKeys = element.classList.contains('tool-editshape') ? SHAPE_KEYS
+            : element.classList.contains('tool-pen') || element.classList.contains('tool-slice') ? ['Enter'] : [];
         if (!e.altKey && !control && !e.shiftKey && shapeKeys.includes(e.key)) {
             e.preventDefault();
             target.invokeMethodAsync('Key', e.key, false, false);

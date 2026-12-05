@@ -1,0 +1,69 @@
+﻿<section class="inspector-section add-panel">
+    <header class="section-header">
+        <h2>Slice @Slice.LedId</h2>
+    </header>
+
+    <p class="hint">
+        Drag across the shape to cut it, a cut has to start and end outside of it. Drag the ends of a cut to move them, click a cut and press Delete to remove it.
+        Each piece becomes a LED with its box fitted to it.
+    </p>
+
+    @if (Slice.Error != null)
+    {
+        <p class="form-error">@Slice.Error</p>
+    }
+    else if (Slice.Pieces.Length > 1)
+    {
+        <div class="prop">
+            <label for="slice-first">First id</label>
+            <input id="slice-first" type="text" value="@Slice.FirstId" @oninput="e => Slice.FirstId = e.Value?.ToString() ?? string.Empty" list="slice-led-ids"
+                   spellcheck="false" autocomplete="off" title="The pieces get ids counted up from it in the order of their numbers, like Mouse3, Mouse4, …" />
+            <datalist id="slice-led-ids">
+                @foreach (string id in LedIdSuggestions.Find(Slice.FirstId.Trim()))
+                {
+                    <option value="@id"></option>
+                }
+            </datalist>
+        </div>
+
+        <div class="slice-pieces">
+            @foreach (int index in Enumerable.Range(0, Slice.Pieces.Length).OrderBy(x => Slice.Numbers[x]))
+            {
+                int piece = index;
+                <div class="prop inline">
+                    <label for="slice-id-@piece">@(Slice.Numbers[piece] + 1)</label>
+                    <input id="slice-id-@piece" type="text" value="@Slice.Ids[piece]" @onchange="e => Slice.SetId(piece, e.Value?.ToString() ?? string.Empty)" spellcheck="false"
+                           autocomplete="off" />
+                </div>
+            }
+        </div>
+
+        <div class="section-actions">
+            <button type="button" class="btn grow @(Slice.IsNumbering ? "accent" : null)" title="Click the pieces in the order of their ids, for devices whose LEDs are not in order"
+                    @onclick="Slice.StartNumbering">
+                @(Slice.IsNumbering ? "Click the pieces in order…" : "Number by clicking")
+            </button>
+        </div>
+    }
+    else
+    {
+        <p class="hint small">No cuts yet.</p>
+    }
+
+    @if (Slice.HasImagesOrData)
+    {
+        <p class="hint warning"><Icon Name="warning" Size="14" /> The pieces do not get the images and data of the LED.</p>
+    }
+
+    @if (Slice.ApplyError != null)
+    {
+        <p class="form-error">@Slice.ApplyError</p>
+    }
+
+    <div class="section-actions">
+        <button type="button" class="btn grow" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
+        <button type="button" class="btn primary grow" disabled="@((Slice.Error != null) || (Slice.Pieces.Length < 2))" @onclick="() => OnApply.InvokeAsync()">
+            Slice into @(Slice.Pieces.Length > 1 ? $"{Slice.Pieces.Length} LEDs" : "LEDs")
+        </button>
+    </div>
+</section>

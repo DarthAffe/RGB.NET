@@ -1,8 +1,8 @@
-﻿<div class="view tool-@Tool.ToString().ToLowerInvariant() @(Tool.GetNewLedsKind() != null || Tool == EditorTool.Pen ? "tool-add" : null) @(Document.CanEdit ? "editable" : null) @(_drag?.Kind is DragKind.Move or DragKind.Resize ? "dragging" : null)" @ref="_element">
+﻿<div class="view tool-@Tool.ToString().ToLowerInvariant() @(Tool.GetNewLedsKind() != null || Tool is EditorTool.Pen or EditorTool.Slice ? "tool-add" : null) @(Document.CanEdit ? "editable" : null) @(_drag?.Kind is DragKind.Move or DragKind.Resize ? "dragging" : null)" @ref="_element">
     <svg class="layout" viewBox="@Document.Viewport.ViewBox" preserveAspectRatio="xMinYMin meet">
         <LayoutLayer Scene="Scene" Selected="Document.SelectedLeds" />
         <SelectionLayer Scene="Scene" Selection="Document.Selection" Drag="_drag" Measurement="_measurement" Preview="Preview" CanEdit="Document.CanEdit && (Tool == EditorTool.Select)"
-                        PathEditor="_pathEditor" Pen="ActivePen" Scale="Document.Viewport.Scale" />
+                        PathEditor="_pathEditor" Pen="ActivePen" Slice="ActiveSlice" Scale="Document.Viewport.Scale" />
     </svg>
 
     @if (SelectionTag is { } tag)

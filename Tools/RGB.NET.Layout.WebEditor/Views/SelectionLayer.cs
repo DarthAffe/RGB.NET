@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Linq;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
@@ -12,7 +13,7 @@ namespace RGB.NET.Layout.WebEditor.Views;
 
 /// <summary>
 /// Draws what is edited on top of a <see cref="LayoutLayer"/>: the handles of the selected LED, the moved or resized LEDs while they are dragged, the selection box,
-/// the LEDs that would be added, the measured distance, the points, handles and lines of an edited shape and the shape drawn with the pen.
+/// the LEDs that would be added, the measured distance, the points, handles and lines of an edited shape, the shape drawn with the pen and the pieces and cuts of a sliced shape.
 /// </summary>
 /// <remarks>
 /// It is drawn again while zooming, panning and dragging, so it only draws a few elements.
@@ -31,6 +32,9 @@ public sealed class SelectionLayer : ComponentBase
     // The size of a point of an edited shape and the radius of a handle on the screen in px
     private const double NODE_SIZE = 8;
     private const double CONTROL_RADIUS = 4;
+
+    // The size of the numbers of the pieces of a sliced shape on the screen in px
+    private const double LABEL_SIZE = 13;
 
     private static readonly (ResizeHandle Handle, string Name, float X, float Y)[] HANDLES =
     [
@@ -95,6 +99,12 @@ public sealed class SelectionLayer : ComponentBase
     /// </summary>
     [Parameter]
     public PenDrawing? Pen { get; set; }
+
+    /// <summary>
+    /// Gets or sets the shape that is sliced, <c>null</c> if none is.
+    /// </summary>
+    [Parameter]
+    public SliceSession? Slice { get; set; }
 
     /// <summary>
     /// Gets or sets the px per mm, the handles have the same size at every zoom.
@@ -189,6 +199,13 @@ public sealed class SelectionLayer : ComponentBase
         {
             builder.OpenRegion(14);
             AddPen(builder, pen);
+            builder.CloseRegion();
+        }
+
+        if (Slice is { } slice)
+        {
+            builder.OpenRegion(15);
+            AddSlice(builder, slice);
             builder.CloseRegion();
         }
 
@@ -348,6 +365,62 @@ public sealed class SelectionLayer : ComponentBase
             builder.AddAttribute(19, "height", LayoutScene.Format(size));
             builder.AddAttribute(20, "rx", LayoutScene.Format(node.HandleOut != null ? size / 2 : 0));
             builder.CloseElement();
+        }
+    }
+
+    // The pieces with their numbers, every other one darker, and the cuts with their ends
+    private void AddSlice(RenderTreeBuilder builder, SliceSession slice)
+    {
+        bool isSliced = slice.Pieces.Length > 1;
+        for (int i = 0; i < slice.Pieces.Length; i++)
+        {
+            builder.OpenElement(0, "path");
+            builder.AddAttribute(1, "class", slice.Error != null ? "slice-piece error" : (slice.Numbers[i] % 2) == 1 ? "slice-piece alt" : "slice-piece");
+            builder.AddAttribute(2, "data-handle", new SliceTarget(true, i).Name);
+            builder.AddAttribute(3, "d", slice.Pieces[i].ToString());
+            builder.CloseElement();
+        }
+
+        if (isSliced)
+            for (int i = 0; i < slice.Pieces.Length; i++)
+            {
+                ShapeBounds bounds = slice.Pieces[i].Bounds;
+                builder.OpenElement(4, "text");
+                builder.AddAttribute(5, "class", "slice-label");
+                builder.AddAttribute(6, "x", LayoutScene.Format(bounds.X + (bounds.Width / 2)));
+                builder.AddAttribute(7, "y", LayoutScene.Format(bounds.Y + (bounds.Height / 2)));
+                builder.AddAttribute(8, "font-size", LayoutScene.Format(LABEL_SIZE / Scale));
+                builder.AddContent(9, (slice.Numbers[i] + 1).ToString(CultureInfo.InvariantCulture));
+                builder.CloseElement();
+            }
+
+        double radius = CONTROL_RADIUS / Scale;
+        for (int i = 0; i < slice.Cuts.Count; i++)
+        {
+            (ShapePoint a, ShapePoint b) = slice.Cuts[i];
+            bool isSelected = slice.SelectedCut == i;
+            foreach (string cssClass in (ReadOnlySpan<string>)["slice-cut-hit", isSelected ? "slice-cut selected" : "slice-cut"])
+            {
+                builder.OpenElement(10, "line");
+                builder.AddAttribute(11, "class", cssClass);
+                builder.AddAttribute(12, "data-handle", new SliceTarget(false, i).Name);
+                builder.AddAttribute(13, "x1", LayoutScene.Format(a.X));
+                builder.AddAttribute(14, "y1", LayoutScene.Format(a.Y));
+                builder.AddAttribute(15, "x2", LayoutScene.Format(b.X));
+                builder.AddAttribute(16, "y2", LayoutScene.Format(b.Y));
+                builder.CloseElement();
+            }
+
+            foreach ((char end, ShapePoint point) in (ReadOnlySpan<(char, ShapePoint)>)[('a', a), ('b', b)])
+            {
+                builder.OpenElement(17, "circle");
+                builder.AddAttribute(18, "class", "slice-end");
+                builder.AddAttribute(19, "data-handle", new SliceTarget(false, i, end).Name);
+                builder.AddAttribute(20, "cx", LayoutScene.Format(point.X));
+                builder.AddAttribute(21, "cy", LayoutScene.Format(point.Y));
+                builder.AddAttribute(22, "r", LayoutScene.Format(radius));
+                builder.CloseElement();
+            }
         }
     }
 
