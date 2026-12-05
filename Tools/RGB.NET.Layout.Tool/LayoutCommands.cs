@@ -25,7 +25,7 @@ internal static class LayoutCommands
     private const string FROM_XML = "xml";
     private const string FROM_KLE = "kle";
 
-    private static readonly string KEYBOARD_LAYOUTS = string.Join(", ", Enum.GetNames<KeyboardLayoutType>().Where(x => x != nameof(KeyboardLayoutType.Unknown)));
+    internal static readonly string KEYBOARD_LAYOUTS = string.Join(", ", Enum.GetNames<KeyboardLayoutType>().Where(x => x != nameof(KeyboardLayoutType.Unknown)));
 
     #endregion
 
@@ -47,6 +47,7 @@ internal static class LayoutCommands
         root.Subcommands.Add(CreateConvert());
         root.Subcommands.Add(CreateGuide());
         root.Subcommands.Add(CreateSkill());
+        root.Subcommands.Add(CreateMcp());
         return root;
     }
 
@@ -386,6 +387,22 @@ internal static class LayoutCommands
 
     #endregion
 
+    #region Mcp
+
+    private static Command CreateMcp()
+    {
+        Command command = new("mcp", "Runs as an MCP server on stdin and stdout, so AI agents can use check, inspect, render, ids, new, convert and the guide as tools. "
+                                   + "It is started by the agent, like with 'claude mcp add rgbnet-layout -- rgbnet-layout mcp' for Claude Code.");
+        command.SetAction(async (_, token) =>
+        {
+            await LayoutMcpServer.RunAsync(token).ConfigureAwait(false);
+            return 0;
+        });
+        return command;
+    }
+
+    #endregion
+
     #region Convert
 
     private static Command CreateConvert()
@@ -613,13 +630,13 @@ internal static class LayoutCommands
 
     private static LayoutProblem ToProblem(LayoutError error) => new(LayoutProblemSeverity.Error, error.Message, error.Source, error.Line, error.Position);
 
-    private static bool TryParseLayoutType(string text, out KeyboardLayoutType type)
+    internal static bool TryParseLayoutType(string text, out KeyboardLayoutType type)
     {
         type = Enum.GetValues<KeyboardLayoutType>().FirstOrDefault(x => (x != KeyboardLayoutType.Unknown) && string.Equals(x.ToString(), text, StringComparison.OrdinalIgnoreCase));
         return type != KeyboardLayoutType.Unknown;
     }
 
-    private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
+    internal static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 
     #endregion
 }

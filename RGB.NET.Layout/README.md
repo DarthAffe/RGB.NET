@@ -91,7 +91,8 @@ rgbnet-layout render "My Keyboard.json"
 ```
 It starts from presets for keyboards, mice, strips, fans and matrices, imports keyboards from [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com) and converts XML layouts.
 
-AI agents can write layouts as well: `rgbnet-layout skill .claude/skills` installs the guide as an agent skill, `rgbnet-layout guide` prints it.
+AI agents can write layouts as well: `rgbnet-layout skill .claude/skills` installs the guide as an agent skill, `rgbnet-layout guide` prints it
+and `rgbnet-layout mcp` runs the tool as an MCP server for agents that use it through tools.
 The agent then follows the same steps: start from a preset, edit, check and look at the rendered image.
 
 ## XML Layouts

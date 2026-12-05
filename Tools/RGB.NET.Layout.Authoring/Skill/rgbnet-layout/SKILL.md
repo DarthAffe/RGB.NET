@@ -12,6 +12,9 @@ RGB.NET applies it to devices of the same model, so effects are drawn where the 
 The tool `rgbnet-layout` does everything that needs exact numbers. Don't add up positions in your head:
 `inspect` lists the resolved numbers and `render` draws the layout as an image to look at.
 
+If the `rgbnet-layout` MCP server is connected (`rgbnet-layout mcp`), use its tools instead of the commands: `check`, `inspect`, `render`, `ids`, `new`, `convert` and `guide`
+do the same and take the layout as a file or as text. `render` returns the image itself, there is no file to open.
+
 ## Workflow
 1. **Gather the facts of the device.** Ask the user for what is missing, don't guess silently:
    - The vendor and model, exactly as RGB.NET reports them. The layout is found by the model.

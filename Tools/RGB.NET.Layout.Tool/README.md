@@ -26,6 +26,7 @@ dotnet tool install -g RGB.NET.Layout.Tool
   Keys like the ISO enter get a shape, rotated keys are placed unrotated.
 - `rgbnet-layout guide [topic]` writes the guide for creating layouts: the workflow, `format`, `keyboards` and `devices`.
 - `rgbnet-layout skill <directory> [--force]` writes the guide as an [agent skill](https://agentskills.io) to `<directory>/rgbnet-layout`.
+- `rgbnet-layout mcp` runs the tool as an [MCP](https://modelcontextprotocol.io) server on stdin and stdout, see below.
 
 ## AI agents
 The tool is made to be used by AI agents as well: the output names the file, line and position of problems, `inspect` lists exact numbers and `render` gives them an image to look at.
@@ -34,6 +35,19 @@ To teach an agent the format and the workflow, install the skill, for Claude Cod
 rgbnet-layout skill .claude/skills
 ```
 or print the guide into the conversation with `rgbnet-layout guide`. Output that is redirected, like to an agent, is UTF-8.
+
+### MCP server
+Agents that cannot run commands, or should not, can use the tool as an MCP server. It is started by the agent, for Claude Code with
+```
+claude mcp add rgbnet-layout -- rgbnet-layout mcp
+```
+and for clients configured by JSON, like Claude Desktop, with
+```json
+{ "mcpServers": { "rgbnet-layout": { "command": "rgbnet-layout", "args": [ "mcp" ] } } }
+```
+The tools `check`, `inspect`, `render`, `ids`, `new`, `convert` and `guide` do the same as the commands. They take a layout as a file or as text,
+so they work for agents without access to files as well. `render` returns the PNG image, `new` and `convert` return the layout or write it if an output is given.
+Relative paths are relative to the directory the server was started in. The topics of the guide and the schema are resources as well (`rgbnet-layout://guide/format`, `rgbnet-layout://schema`).
 
 ## Third-party
 The labels of `render` use [Roboto Condensed](https://github.com/googlefonts/RobotoCondensed), licensed under the [SIL Open Font License 1.1](Fonts/OFL.txt).

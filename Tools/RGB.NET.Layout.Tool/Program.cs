@@ -9,6 +9,7 @@ InvocationConfiguration configuration = new();
 if (Console.IsOutputRedirected) configuration.Output = CreateWriter(Console.OpenStandardOutput());
 if (Console.IsErrorRedirected) configuration.Error = CreateWriter(Console.OpenStandardError());
 
-return LayoutCommands.Create().Parse(args).Invoke(configuration);
+// Async for the MCP server, it runs until the client closes stdin
+return await LayoutCommands.Create().Parse(args).InvokeAsync(configuration).ConfigureAwait(false);
 
 static StreamWriter CreateWriter(Stream stream) => new(stream, new UTF8Encoding(false)) { AutoFlush = true };

@@ -19,6 +19,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Only the protocol, the server needs no hosting -->
+    <PackageReference Include="ModelContextProtocol.Core" />
     <PackageReference Include="SkiaSharp" />
     <!-- SkiaSharp brings no natives for Linux, these need no fontconfig, the labels use the embedded font -->
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
