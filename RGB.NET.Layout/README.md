@@ -77,6 +77,10 @@ The format is described in [format.md](https://github.com/DarthAffe/RGB.NET/blob
 and by the schema [DeviceLayout.schema.json](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.schema.json), editors use it for completion.
 
 ## Creating Layouts
+The [layout editor](https://darthaffe.github.io/RGB.NET/) creates and edits layouts in the browser: it opens JSON and XML layouts and KLE keyboards,
+shows them with their images and problems, and has a source view and a prompt for AI chats.
+See its [README](https://github.com/DarthAffe/RGB.NET/blob/master/Tools/RGB.NET.Layout.WebEditor/README.md).
+
 The [rgbnet-layout](https://www.nuget.org/packages/RGB.NET.Layout.Tool) tool creates, checks and draws layouts:
 ```
 dotnet tool install -g RGB.NET.Layout.Tool

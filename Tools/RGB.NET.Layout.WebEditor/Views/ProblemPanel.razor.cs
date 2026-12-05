@@ -27,6 +27,9 @@ public partial class ProblemPanel
 
     #region Methods
 
+    private static string? Title(LayoutProblem problem)
+        => problem.Led != null ? "Select the LED, the source shows the line" : problem.Line > 0 ? "The source shows the line" : null;
+
     private static string Severity(LayoutProblem problem) => problem.Severity == LayoutProblemSeverity.Error ? "error" : "warning";
 
     // Line and position in the JSON, imported files have their own

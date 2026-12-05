@@ -1,0 +1,39 @@
+﻿<div class="dialog-backdrop" @onclick="() => OnClose.InvokeAsync()">
+    <div class="dialog wide" @onclick:stopPropagation>
+        <h2>Ask an AI</h2>
+        <p class="hint">
+            The editor talks to no AI itself. Copy the prompt into the AI chat you use, add a photo, a drawing or the specs of the device, and paste the answer back here.
+            The prompt contains the guide to the format@(Document == null ? null : ", the layout and its problems").
+        </p>
+
+        <label>
+            Task
+            <textarea rows="3" @bind="_task" placeholder="@TaskPlaceholder"></textarea>
+        </label>
+        <div class="dialog-row">
+            <button type="button" class="primary" @onclick="CopyAsync">Copy prompt</button>
+            @if (_copied != null)
+            {
+                <span class="hint">@_copied</span>
+            }
+        </div>
+        @if (_prompt != null)
+        {
+            <textarea rows="6" readonly>@_prompt</textarea>
+        }
+
+        <label>
+            Answer
+            <textarea rows="8" @bind="_answer" placeholder="Paste the whole answer, the layout is taken from its code block"></textarea>
+        </label>
+        @if (_error != null)
+        {
+            <p class="dialog-error">@_error</p>
+        }
+
+        <div class="dialog-buttons">
+            <button type="button" class="primary" disabled="@string.IsNullOrWhiteSpace(_answer)" @onclick="LoadAsync">@(Document == null ? "Open the answer" : "Load the answer")</button>
+            <button type="button" @onclick="() => OnClose.InvokeAsync()">Close</button>
+        </div>
+    </div>
+</div>

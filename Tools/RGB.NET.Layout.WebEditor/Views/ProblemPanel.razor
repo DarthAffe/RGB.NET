@@ -9,7 +9,7 @@
         <ul>
             @foreach (LayoutProblem problem in Document.Problems)
             {
-                <li class="problem @Severity(problem) @(problem.Led != null ? "selectable" : null)" title="@(problem.Led != null ? "Select the LED" : null)" @onclick="() => OnSelect.InvokeAsync(problem)">
+                <li class="problem @Severity(problem) @(((problem.Led != null) || (problem.Line > 0)) ? "selectable" : null)" title="@Title(problem)" @onclick="() => OnSelect.InvokeAsync(problem)">
                     <span class="location">@Location(problem)</span>
                     <span class="message">@problem.Message</span>
                     @if (problem.Variant != KeyboardLayoutType.Unknown)

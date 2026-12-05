@@ -1,0 +1,66 @@
+name: Pages
+
+# Publishes the layout editor (Tools/RGB.NET.Layout.WebEditor) to GitHub Pages.
+# Pages has to use "GitHub Actions" as its source (Settings > Pages).
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time, a running one is finished
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v7
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v6
+      with:
+        dotnet-version: |
+          10.0.x
+          11.0.x
+    - name: Setup Pages
+      id: pages
+      uses: actions/configure-pages@v6
+    - name: Publish
+      run: dotnet publish Tools/RGB.NET.Layout.WebEditor/RGB.NET.Layout.WebEditor.csproj --configuration Release --output publish -p:TreatWarningsAsErrors=true
+    - name: Prepare for Pages
+      working-directory: publish/wwwroot
+      run: |
+        # The site is served below the repository name, like /RGB.NET/
+        sed -i 's|<base href="/" />|<base href="${{ steps.pages.outputs.base_path }}/" />|' index.html
+        grep -q '<base href="${{ steps.pages.outputs.base_path }}/" />' index.html
+
+        # Pages compresses itself, the compressed copies would still have the old base
+        rm -f index.html.br index.html.gz
+
+        # Unknown paths show the editor, files starting with _ are served
+        cp index.html 404.html
+        touch .nojekyll
+    - name: Upload
+      uses: actions/upload-pages-artifact@v5
+      with:
+        path: publish/wwwroot
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+    - name: Deploy
+      id: deployment
+      uses: actions/deploy-pages@v5

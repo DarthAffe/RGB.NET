@@ -1,6 +1,7 @@
 ﻿using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
+using RGB.NET.Layout.Authoring;
 using RGB.NET.Layout.WebEditor.Editing;
 
 namespace RGB.NET.Layout.WebEditor.Tests;
@@ -225,6 +226,67 @@ public class LayoutDocumentTest
         Assert.IsNotNull(broken.ChangeDevice(x => x.Name = "Test"));
         Assert.IsNotNull(broken.Add([new LedLayout { Id = "Keyboard_B" }]));
         Assert.IsNull(broken.Delete());
+    }
+
+    [TestMethod]
+    public void SetTextTest()
+    {
+        LayoutDocument document = Open();
+        LayoutScene scene = document.Scene!;
+
+        // Typing is undone as one, the view keeps the layout before the errors
+        document.SetText(JSON.Replace("\"w\": 100", "\"w\": 1"), true);
+        document.SetText(JSON.Replace("\"w\": 100", "\"w\": "), true);
+        Assert.IsNull(document.Layout);
+        Assert.IsNull(document.Scene);
+        Assert.AreSame(scene, document.LastScene);
+        Assert.IsTrue(document.Problems.Any(x => x.Severity == LayoutProblemSeverity.Error));
+
+        document.SetText(JSON.Replace("\"w\": 100", "\"w\": 120"), true);
+        Assert.AreEqual(120, document.Layout!.Width);
+        Assert.AreNotSame(scene, document.LastScene);
+        Assert.IsFalse(document.IsRewritten);
+
+        document.Undo();
+        Assert.AreEqual(JSON, document.Text);
+        Assert.IsFalse(document.CanUndo);
+
+        // A text that is not typed is a change of its own
+        document.SetText(JSON.Replace("\"w\": 100", "\"w\": 110"));
+        document.SetText(JSON.Replace("\"w\": 100", "\"w\": 120"));
+        document.Undo();
+        Assert.AreEqual(110, document.Layout!.Width);
+    }
+
+    [TestMethod]
+    public void RewrittenTest()
+    {
+        // A text like the editor writes it
+        LayoutDocument written = Open();
+        written.Select(["Keyboard_A"]);
+        written.Move(1, 0);
+        LayoutDocument document = Open(written.Text);
+        document.Select(["Keyboard_A"]);
+
+        document.Move(1, 0);
+        document.SetText("// Typed\n" + document.Text, true);
+        Assert.IsFalse(document.IsRewritten);
+
+        // The typed comment is lost by the next move, undo gets it back
+        document.Move(1, 0);
+        Assert.IsTrue(document.IsRewritten);
+        Assert.DoesNotContain("// Typed", document.Text);
+
+        document.Undo();
+        Assert.IsFalse(document.IsRewritten);
+        Assert.Contains("// Typed", document.Text);
+
+        document.Redo();
+        Assert.IsTrue(document.IsRewritten);
+
+        // It stays lost while typing
+        document.SetText(document.Text + " ", true);
+        Assert.IsTrue(document.IsRewritten);
     }
 
     #endregion

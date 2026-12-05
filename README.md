@@ -33,6 +33,7 @@ surface.StartUpdating(updatesPerSecond: 60);
 ```
 
 6. *This step is optional but recommended.* For rendering the location of each LED on the surface can be important. Since not all SDKs provide useful layout-information you might want to add layouts to your devices with the [RGB.NET.Layout](https://www.nuget.org/packages/RGB.NET.Layout)-package.
+Layouts are created with the [layout editor](https://darthaffe.github.io/RGB.NET/) in the browser or the [rgbnet-layout](https://www.nuget.org/packages/RGB.NET.Layout.Tool) tool.
 Same goes for the location of the device on the surface. If you don't care about the exact location of the devices you can use:
 ```csharp
 surface.AlignDevices();

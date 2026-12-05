@@ -47,6 +47,9 @@ public sealed class LayoutDocument
 
     private const string CANNOT_EDIT = "The layout has errors, it cannot be changed before they are fixed.";
 
+    // Typing is undone in steps of everything typed between two other changes
+    private const string TYPED = "typed";
+
     #endregion
 
     #region Properties & Fields
@@ -54,15 +57,15 @@ public sealed class LayoutDocument
     private readonly ImageLibrary _images;
     private readonly string? _fileName;
     private readonly string _openedText;
-    private readonly List<string> _undo = [];
-    private readonly List<string> _redo = [];
+    private readonly List<Snapshot> _undo = [];
+    private readonly List<Snapshot> _redo = [];
     private string? _lastMerge;
-    private bool? _isOpenedTextWritten;
 
     private KeyboardLayoutType _variant;
     private string? _imageSet;
     private DeviceLayout? _view;
     private LayoutScene? _scene;
+    private LayoutScene? _lastScene;
 
     /// <summary>
     /// Gets the name shown for the document.
@@ -90,9 +93,10 @@ public sealed class LayoutDocument
     public bool IsModified => !string.Equals(Text, _openedText, StringComparison.Ordinal);
 
     /// <summary>
-    /// Gets a value indicating whether changes lost something of the opened text, like comments, the formatting or rings.
+    /// Gets a value indicating whether a change in the view wrote the text anew and lost something of it, like comments, the formatting or rings.
+    /// Undoing the change gets it back.
     /// </summary>
-    public bool IsRewritten => IsModified && (_isOpenedTextWritten == false);
+    public bool IsRewritten { get; private set; }
 
     /// <summary>
     /// Gets a value indicating whether the layout can be changed, it cannot if it has errors.
@@ -209,9 +213,21 @@ public sealed class LayoutDocument
     /// <summary>
     /// Gets what is drawn of the shown variant, <c>null</c> if the layout has errors.
     /// </summary>
-    public LayoutScene? Scene => _scene ??= (Layout != null) && (View is { } view)
-                                                ? LayoutScene.Create(view, LayoutDrawing.GetMarkedLeds(Layout, _variant, Problems), _images, _imageSet)
-                                                : null;
+    public LayoutScene? Scene
+    {
+        get
+        {
+            if ((_scene == null) && (Layout != null) && (View is { } view))
+                _lastScene = _scene = LayoutScene.Create(view, LayoutDrawing.GetMarkedLeds(Layout, _variant, Problems), _images, _imageSet);
+
+            return _scene;
+        }
+    }
+
+    /// <summary>
+    /// Gets what was drawn the last time the layout had no errors, shown while a typed text has some. <c>null</c> if it never had none.
+    /// </summary>
+    public LayoutScene? LastScene => Scene ?? _lastScene;
 
     /// <summary>
     /// Gets where the view is and how far it is zoomed.
@@ -445,18 +461,47 @@ public sealed class LayoutDocument
     public void Undo() => Step(_undo, _redo);
 
     /// <summary>
+    /// Replaces the text, like when it is edited. It is checked again, the layout is <c>null</c> while the text has errors.
+    /// </summary>
+    /// <param name="text">The new text.</param>
+    /// <param name="isTyped"><c>true</c> if the text is typed, changes one after the other are undone as one.</param>
+    public void SetText(string text, bool isTyped = false)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+
+        Replace(text, IsRewritten, isTyped ? TYPED : null);
+    }
+
+    /// <summary>
     /// Redoes the last undone change.
     /// </summary>
     public void Redo() => Step(_redo, _undo);
 
-    private void Step(List<string> from, List<string> to)
+    private void Step(List<Snapshot> from, List<Snapshot> to)
     {
         if (from.Count == 0) return;
 
-        to.Add(Text);
-        Text = from[^1];
+        to.Add(new Snapshot(Text, IsRewritten));
+        (Text, IsRewritten) = from[^1];
         from.RemoveAt(from.Count - 1);
         _lastMerge = null;
+        Check();
+    }
+
+    private void Replace(string text, bool isRewritten, string? merge)
+    {
+        if (string.Equals(text, Text, StringComparison.Ordinal)) return;
+
+        if ((merge == null) || !string.Equals(merge, _lastMerge, StringComparison.Ordinal))
+        {
+            _undo.Add(new Snapshot(Text, IsRewritten));
+            if (_undo.Count > MAX_UNDO) _undo.RemoveAt(0);
+        }
+
+        _redo.Clear();
+        _lastMerge = merge;
+        Text = text;
+        IsRewritten = isRewritten;
         Check();
     }
 
@@ -471,30 +516,22 @@ public sealed class LayoutDocument
         if (Layout is not { } layout) return CANNOT_EDIT;
 
         string text;
+        bool isRewritten;
         try
         {
             text = Write(change(layout));
 
-            // Written once, so it is known if the opened text keeps its comments and the like
-            _isOpenedTextWritten ??= string.Equals(Write(layout), _openedText, StringComparison.Ordinal);
+            // Something of a text the editor did not write is lost, like comments
+            isRewritten = IsRewritten || !string.Equals(Write(layout), Text, StringComparison.Ordinal);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {
             return ex.Message;
         }
 
-        if (string.Equals(text, Text, StringComparison.Ordinal)) return null;
+        if (!string.Equals(text, Text, StringComparison.Ordinal))
+            Replace(text, isRewritten, merge);
 
-        if ((merge == null) || !string.Equals(merge, _lastMerge, StringComparison.Ordinal))
-        {
-            _undo.Add(Text);
-            if (_undo.Count > MAX_UNDO) _undo.RemoveAt(0);
-        }
-
-        _redo.Clear();
-        _lastMerge = merge;
-        Text = text;
-        Check();
         return null;
     }
 
@@ -532,4 +569,7 @@ public sealed class LayoutDocument
     private static IEnumerable<LedLayout> GetLeds(DeviceLayout layout) => layout.Leds.Concat(layout.Variants.Values.SelectMany(x => x.Leds));
 
     #endregion
+
+    // A text to go back to and whether it lost something of the text before it
+    private readonly record struct Snapshot(string Text, bool IsRewritten);
 }

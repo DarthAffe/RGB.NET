@@ -9,6 +9,7 @@
         <button type="button" @onclick="() => _dialog = Dialog.New">New…</button>
         <button type="button" title="Opens a layout or KLE data from the clipboard, Ctrl+V works as well" @onclick="() => _dialog = Dialog.Paste">Paste…</button>
         <button type="button" disabled="@(Active == null)" title="@(Active == null ? null : $"Downloads the layout as {Active.FileName}")" @onclick="DownloadAsync">Download</button>
+        <button type="button" title="Copies a prompt for an AI chat and loads the layout from its answer" @onclick="() => _dialog = Dialog.Ai">AI…</button>
 
         @if (Active is { } active)
         {
@@ -16,6 +17,7 @@
                 <button type="button" disabled="@(!active.CanUndo)" title="Undo the last change (Ctrl+Z)" @onclick="active.Undo">Undo</button>
                 <button type="button" disabled="@(!active.CanRedo)" title="Redo the undone change (Ctrl+Y)" @onclick="active.Redo">Redo</button>
                 <button type="button" disabled="@(!active.CanEdit)" title="Add a LED, a row, a column, a grid or a ring" @onclick="() => _dialog = Dialog.Add">Add…</button>
+                <button type="button" class="@(_showSource ? "active" : null)" title="Shows the text of the layout" @onclick="() => _showSource = !_showSource">Source</button>
             </span>
 
             <label class="field" title="The grid LEDs are moved and resized on, Alt ignores it while dragging">
@@ -90,13 +92,20 @@
         @if (Active is { } shown)
         {
             <section class="view-pane">
-                @if (shown.Scene is { } scene)
+                <div class="view-area">
+                    @if (shown.LastScene is { } scene)
+                    {
+                        <LayoutView Document="shown" Scene="scene" Snap="_snap" OnChanged="Edited" />
+                    }
+                    else
+                    {
+                        <div class="view-error">The layout cannot be loaded, the problems tell why.@(_showSource ? null : " The source shows the text.")</div>
+                    }
+                </div>
+
+                @if (_showSource)
                 {
-                    <LayoutView Document="shown" Scene="scene" Snap="_snap" OnChanged="Edited" />
-                }
-                else
-                {
-                    <div class="view-error">The layout cannot be loaded, the problems tell why.</div>
+                    <SourcePane @ref="_source" Document="shown" OnChanged="Edited" OnClose="() => _showSource = false" />
                 }
             </section>
             <aside class="side">
@@ -126,6 +135,10 @@
     else if (_dialog == Dialog.Paste)
     {
         <PasteDialog OnOpen="Paste" OnCancel="() => _dialog = Dialog.None" />
+    }
+    else if (_dialog == Dialog.Ai)
+    {
+        <AiDialog Document="Active" OnLoad="LoadAnswer" OnClose="() => _dialog = Dialog.None" />
     }
     else if ((_dialog == Dialog.Add) && (Active is { CanEdit: true } target))
     {

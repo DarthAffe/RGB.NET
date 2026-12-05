@@ -21,6 +21,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Only for the files of Monaco, the editor has its own interop in js/editor.js -->
+    <PackageReference Include="BlazorMonaco" ExcludeAssets="compile;runtime" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.DevServer" PrivateAssets="all" />
   </ItemGroup>

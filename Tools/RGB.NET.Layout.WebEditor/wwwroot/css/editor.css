@@ -67,6 +67,11 @@ button, .button {
         cursor: default;
     }
 
+    button.active {
+        border-color: var(--accent);
+        background: var(--accent-light);
+    }
+
     button.primary {
         border-color: var(--accent);
         background: var(--accent);
@@ -210,9 +215,64 @@ main {
 }
 
 .view-pane {
-    position: relative;
+    display: flex;
+    flex-direction: column;
     flex: 1;
     min-width: 0;
+}
+
+.view-area {
+    position: relative;
+    flex: 1 1 55%;
+    min-height: 120px;
+}
+
+/* The source */
+
+.source-pane {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 45%;
+    min-height: 0;
+    border-top: 1px solid var(--border);
+}
+
+.source-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 4px 4px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+}
+
+    .source-header h2 {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: var(--muted);
+    }
+
+    .source-header .hint {
+        flex: 1;
+        margin: 0;
+        font-size: 12px;
+    }
+
+.source-editor {
+    flex: 1;
+    min-height: 0;
+}
+
+.source-loading, .source-error {
+    margin: 0;
+    padding: 8px 12px;
+}
+
+.source-error {
+    color: var(--error);
 }
 
 .view-error {
@@ -647,11 +707,21 @@ svg.layout {
             color: var(--text);
         }
 
-    .dialog textarea {
+    .dialog textarea, .dialog label textarea {
         width: 100%;
         font-family: ui-monospace, Consolas, monospace;
         font-size: 12px;
         resize: vertical;
+    }
+
+.dialog-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+    .dialog-row .hint {
+        margin: 0;
     }
 
 .dialog-grid {

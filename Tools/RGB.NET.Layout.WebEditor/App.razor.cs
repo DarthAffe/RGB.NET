@@ -38,6 +38,8 @@ public partial class App : IAsyncDisposable
     private bool _dragging;
     private Dialog _dialog;
     private SnapMode _snap;
+    private bool _showSource;
+    private SourcePane? _source;
 
     private DotNetObjectReference<App>? _self;
     private IJSObjectReference? _paste;
@@ -147,7 +149,27 @@ public partial class App : IAsyncDisposable
         return (LengthText.Format(Snapping.Snap(x, unit.Width, mode), unit.Width), LengthText.Format(Snapping.Snap(y, unit.Height, mode), unit.Height));
     }
 
-    private void SelectProblem(LayoutProblem problem) => Active?.Select(problem);
+    private async Task SelectProblem(LayoutProblem problem)
+    {
+        Active?.Select(problem);
+
+        // The problems are in the text the source shows
+        if ((_source != null) && (problem.Line > 0))
+            await _source.RevealAsync(problem.Line, problem.Position);
+    }
+
+    // The answer of an AI replaces the shown layout, undo gets it back. Without one it is opened.
+    private void LoadAnswer(string layout)
+    {
+        _dialog = Dialog.None;
+        if (Active is { } document)
+        {
+            document.SetText(layout);
+            _messages = [];
+        }
+        else
+            _messages = _session.Paste(layout);
+    }
 
     private async Task DownloadAsync()
     {
@@ -175,6 +197,7 @@ public partial class App : IAsyncDisposable
         None,
         New,
         Paste,
-        Add
+        Add,
+        Ai
     }
 }

@@ -19,9 +19,10 @@ export function download(fileName, text) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+// Inputs and the source editor keep their keys, Monaco does not always focus an input
 function isTyping() {
     const element = document.activeElement;
-    return !!element && (element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName));
+    return !!element && (element.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName) || !!element.closest('.monaco-editor'));
 }
 
 // Text pasted anywhere but into an input is opened
@@ -290,6 +291,148 @@ export function attachView(element, target) {
             window.removeEventListener('keydown', onKeyDown);
             window.removeEventListener('keyup', onKeyUp);
             window.removeEventListener('blur', onBlur);
+        }
+    };
+}
+
+// Copied with a click, false if the browser does not allow it
+export async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+// Monaco comes with BlazorMonaco, it is only loaded when the source is shown the first time
+const MONACO = '_content/BlazorMonaco/lib/monaco-editor/min/vs';
+
+// Text changes are sent once typing pauses this long in ms
+const TYPING_PAUSE = 400;
+
+let monacoLoading = null;
+
+function loadScript(source) {
+    return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = source;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error(`${source} could not be loaded.`));
+        document.head.appendChild(script);
+    });
+}
+
+function loadMonaco(schema, schemaUri) {
+    monacoLoading ??= (async () => {
+        const base = new URL(MONACO, document.baseURI).href;
+
+        // The loader takes its configuration from a global require
+        window.require = { paths: { vs: base } };
+        await loadScript(`${base}/loader.js`);
+        await new Promise((resolve, reject) => window.require(['vs/editor/editor.main'], resolve, reject));
+
+        // The schema completes and describes, the problems come from the checks like in the view
+        monaco.languages.json.jsonDefaults.setDiagnosticsOptions({
+            validate: false,
+            allowComments: true,
+            enableSchemaRequest: false,
+            schemas: [{ uri: schemaUri, fileMatch: ['*'], schema: JSON.parse(schema) }]
+        });
+    })();
+
+    // A failed load can be tried again
+    monacoLoading.catch(() => monacoLoading = null);
+    return monacoLoading;
+}
+
+// The text of the shown layout. Typing is reported to SourceChanged of the target once it pauses, or when the editor loses the focus.
+export async function attachSource(element, target, text, schema, schemaUri) {
+    await loadMonaco(schema, schemaUri);
+
+    const model = monaco.editor.createModel(text, 'json');
+    const editor = monaco.editor.create(element, {
+        model,
+        automaticLayout: true,
+        minimap: { enabled: false },
+        scrollBeyondLastLine: false,
+        fixedOverflowWidgets: true,
+        tabSize: 2,
+        fontSize: 13
+    });
+
+    let timer = 0;
+    let applying = false;
+
+    const send = () => {
+        timer = 0;
+        target.invokeMethodAsync('SourceChanged', model.getValue());
+    };
+
+    const cancel = () => {
+        if (timer) clearTimeout(timer);
+        timer = 0;
+    };
+
+    model.onDidChangeContent(() => {
+        if (applying) return;
+
+        cancel();
+        timer = setTimeout(send, TYPING_PAUSE);
+    });
+
+    editor.onDidBlurEditorText(() => {
+        if (!timer) return;
+
+        cancel();
+        send();
+    });
+
+    return {
+        // A new layout starts its own history, a change of the shown one can be undone in the editor
+        setText: (value, isNewLayout) => {
+            cancel();
+            if (model.getValue() === value) return;
+
+            applying = true;
+            try {
+                if (isNewLayout) {
+                    model.setValue(value);
+                } else {
+                    editor.pushUndoStop();
+                    editor.executeEdits('rgbnet', [{ range: model.getFullModelRange(), text: value }]);
+                    editor.pushUndoStop();
+                }
+            } finally {
+                applying = false;
+            }
+        },
+
+        setProblems: (lines, positions, messages, errors) => {
+            const count = model.getLineCount();
+            monaco.editor.setModelMarkers(model, 'rgbnet', messages.map((message, i) => {
+                const line = Math.min(Math.max(lines[i], 1), count);
+                return {
+                    severity: errors[i] ? monaco.MarkerSeverity.Error : monaco.MarkerSeverity.Warning,
+                    message,
+                    startLineNumber: line,
+                    startColumn: Math.max(positions[i], 1),
+                    endLineNumber: line,
+                    endColumn: model.getLineMaxColumn(line)
+                };
+            }));
+        },
+
+        reveal: (line, position) => {
+            editor.revealLineInCenterIfOutsideViewport(line);
+            editor.setPosition({ lineNumber: line, column: Math.max(position, 1) });
+            editor.focus();
+        },
+
+        dispose: () => {
+            cancel();
+            editor.dispose();
+            model.dispose();
         }
     };
 }

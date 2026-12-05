@@ -66,6 +66,28 @@ public sealed class EditorInterop(IJSRuntime js) : IObjectUrls, IAsyncDisposable
         where T : class
         => await (await Module).InvokeAsync<IJSObjectReference>("attachView", element, target);
 
+    /// <summary>
+    /// Copies a text to the clipboard.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns><c>true</c> if it was copied, <c>false</c> if the browser did not allow it.</returns>
+    public async ValueTask<bool> CopyTextAsync(string text) => await (await Module).InvokeAsync<bool>("copyText", text);
+
+    /// <summary>
+    /// Shows a text in the source editor, Monaco is loaded the first time.
+    /// Typing is reported to <c>SourceChanged</c> of the target.
+    /// </summary>
+    /// <typeparam name="T">The type of the target.</typeparam>
+    /// <param name="element">The element the editor is shown in.</param>
+    /// <param name="target">The target.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="schema">The JSON schema used for completion.</param>
+    /// <param name="schemaUri">The URI of the schema.</param>
+    /// <returns>The editor, with <c>setText</c>, <c>setProblems</c>, <c>reveal</c> and <c>dispose</c>.</returns>
+    public async ValueTask<IJSObjectReference> AttachSourceAsync<T>(ElementReference element, DotNetObjectReference<T> target, string text, string schema, string schemaUri)
+        where T : class
+        => await (await Module).InvokeAsync<IJSObjectReference>("attachSource", element, target, text, schema, schemaUri);
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {

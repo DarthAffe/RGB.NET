@@ -11,9 +11,13 @@
         <span class="zoom" title="100% is the real size on a screen of 96 dpi">@DisplayFormat.Number(Math.Round(Document.Viewport.Zoom * 100))%</span>
     </div>
 
-    @if (Document.IsRewritten)
+    @if (Document.Layout == null)
     {
-        <div class="view-notice">The changed layout is written anew, comments and the formatting of the opened file are gone. Undo every change to get them back.</div>
+        <div class="view-notice">The text has errors, this is the layout before them.</div>
+    }
+    else if (Document.IsRewritten)
+    {
+        <div class="view-notice">A change in the view wrote the text anew, its comments and formatting are gone. Undo gets them back.</div>
     }
 
     @if (DragText is { } dragText)
