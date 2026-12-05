@@ -39,5 +39,17 @@ public static class LayoutFiles
     public static DeviceLayout Load(ReadOnlyMemory<byte> content, string? source, out bool isXml)
         => DeviceLayoutSerializer.Load(content, source, null, out isXml);
 
+    /// <summary>
+    /// Gets the name of the layout file of a model, like the <see cref="FileSystemLayoutResolver"/> looks for it.
+    /// </summary>
+    /// <param name="model">The model of the device.</param>
+    /// <returns>The file name: the model with characters that are not allowed in file names replaced with '-', and ".json".</returns>
+    public static string GetFileName(string model)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+
+        return FileSystemLayoutResolver.ToFileName(model) + ".json";
+    }
+
     #endregion
 }

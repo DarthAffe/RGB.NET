@@ -83,8 +83,8 @@ public class LayoutCommandsTest
         Assert.AreEqual(0, Run("new", "fan", "-o", path, "--force").Code);
         Assert.AreEqual(RGBDeviceType.Fan, DeviceLayoutSerializer.Load(path).Type);
 
-        // The model is the name of the file in a directory
-        string target = Path.Combine(_root, "K1 _ Pro.json");
+        // The model is the name of the file in a directory, like the file-system resolver looks for it
+        string target = Path.Combine(_root, "K1 - Pro.json");
         Assert.AreEqual(0, Run("new", "Keyboard-60", "-o", _root, "--vendor", "RGB.NET", "--model", "K1 / Pro").Code);
         DeviceLayout layout = DeviceLayoutSerializer.Load(target);
         Assert.AreEqual(("RGB.NET K1 / Pro", "RGB.NET", "K1 / Pro"), (layout.Name, layout.Vendor, layout.Model));
@@ -95,6 +95,32 @@ public class LayoutCommandsTest
     public void NewErrorsTest()
         => Assert.AreEqual((1, "", "'keyboard-40' is not a preset. The presets are: keyboard, keyboard-tkl, keyboard-60, mouse, strip, fan, matrix, generic.\n"),
                            Run("new", "keyboard-40", "-o", _root));
+
+    [TestMethod]
+    public void GuideTest()
+    {
+        Assert.IsTrue(LayoutGuide.TryGetTopic("skill", out string skill));
+        Assert.AreEqual((0, skill, ""), Run("guide"));
+
+        Assert.IsTrue(LayoutGuide.TryGetTopic("keyboards", out string keyboards));
+        Assert.AreEqual((0, keyboards, ""), Run("guide", "Keyboards"));
+
+        Assert.AreEqual((1, "", "'mice' is not a topic. The topics are: skill, format, keyboards, devices.\n"), Run("guide", "mice"));
+    }
+
+    [TestMethod]
+    public void SkillTest()
+    {
+        string skill = Path.Combine(_root, "skills", "rgbnet-layout");
+        Assert.AreEqual((0, $"Wrote the skill to {skill}: SKILL.md, references/format.md, references/keyboards.md, references/devices.md.\n", ""),
+                        Run("skill", Path.Combine(_root, "skills")));
+
+        foreach (LayoutGuideFile file in LayoutGuide.Files)
+            Assert.AreEqual(file.Text, File.ReadAllText(Path.Combine(skill, file.Path)));
+
+        Assert.AreEqual((1, "", $"{Path.Combine(skill, "SKILL.md")}: error: The skill exists already. Use --force to overwrite it.\n"), Run("skill", Path.Combine(_root, "skills")));
+        Assert.AreEqual(0, Run("skill", Path.Combine(_root, "skills"), "--force").Code);
+    }
 
     [TestMethod]
     public void CheckTest()
@@ -231,7 +257,7 @@ public class LayoutCommandsTest
 
         // The model is the name of the file
         string map = Write("Map.json", """{ "?!": "Keyboard_Function" } // Fn on this one""");
-        string target = Path.Combine(_root, "K1 _ Pro.json");
+        string target = Path.Combine(_root, "K1 - Pro.json");
         Assert.AreEqual((0, $"{kle} -> {target}\n", ""), Run("convert", "--from", "kle", kle, "--model", "K1 / Pro", "--vendor", "RGB.NET", "--map", map));
 
         DeviceLayout layout = DeviceLayoutSerializer.Load(target);

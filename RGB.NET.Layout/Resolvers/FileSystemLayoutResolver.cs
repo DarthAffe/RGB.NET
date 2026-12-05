@@ -173,7 +173,8 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
         return true;
     }
 
-    private static string ToFileName(string value)
+    // Used by the tools as well, so the files they write are found
+    internal static string ToFileName(string value)
     {
         // Only dots would point to a parent directory
         if (value.AsSpan().TrimStart('.').IsEmpty)

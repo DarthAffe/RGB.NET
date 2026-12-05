@@ -23,6 +23,16 @@ dotnet tool install -g RGB.NET.Layout.Tool
   [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com), the downloaded JSON or the raw data. The legends become LED ids, like `Esc` is `Keyboard_Escape`,
   a legend can be a LED id as well. Unknown legends become `Keyboard_Custom` LEDs with a warning, `--map` maps them: `{ "Fn": "Keyboard_Function" }`.
   Keys like the ISO enter get a shape, rotated keys are placed unrotated.
+- `rgbnet-layout guide [topic]` writes the guide for creating layouts: the workflow, `format`, `keyboards` and `devices`.
+- `rgbnet-layout skill <directory> [--force]` writes the guide as an [agent skill](https://agentskills.io) to `<directory>/rgbnet-layout`.
+
+## AI agents
+The tool is made to be used by AI agents as well: the output names the file, line and position of problems, `inspect` lists exact numbers and `render` gives them an image to look at.
+To teach an agent the format and the workflow, install the skill, for Claude Code in a project with
+```
+rgbnet-layout skill .claude/skills
+```
+or print the guide into the conversation with `rgbnet-layout guide`. Output that is redirected, like to an agent, is UTF-8.
 
 ## Third-party
 The labels of `render` use [Roboto Condensed](https://github.com/googlefonts/RobotoCondensed), licensed under the [SIL Open Font License 1.1](Fonts/OFL.txt).

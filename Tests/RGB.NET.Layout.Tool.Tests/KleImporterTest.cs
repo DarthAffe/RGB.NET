@@ -241,13 +241,16 @@ public class KleImporterTest
     public void LegendsTest()
     {
         // Every id of the table exists, the table is built without duplicates
-        foreach ((string legend, IReadOnlyList<string> ids) in KleLegends.Entries.Select(x => (x.Legend, (IReadOnlyList<string>)x.Ids)))
-            foreach (string id in ids)
-                Assert.IsTrue(Enum.GetNames<LedId>().Contains(id), $"{legend}: {id}");
+        foreach (string id in KleLegends.Documented.SelectMany(x => x.Ids))
+            Assert.IsTrue(Enum.GetNames<LedId>().Contains(id), id);
 
         // Additional legends, a letter wins over a numpad layer
         CollectionAssert.AreEqual(new[] { "Keyboard_U", "Keyboard_PrintScreen", "Keyboard_Q", "Keyboard_CapsLock" },
                                   Ids("""[["U\n7", "PrintScr\nSysReq", "Q\n\n@", "Caps Lock\n⇪"]]"""));
+
+        // JIS and KS keys
+        CollectionAssert.AreEqual(new[] { "Keyboard_International3", "Keyboard_International5", "Keyboard_International4", "Keyboard_International2", "Keyboard_Lang1" },
+                                  Ids("""[["|\n¥", "無変換", "Henkan", "カタカナ\nひらがな", "한/영"]]"""));
 
         Assert.AreEqual("caps lock", KleLegends.Normalize("<b>Caps</b>\n\nLOCK"));
         Assert.AreEqual("& 7", KleLegends.Normalize("&amp;\n7"));

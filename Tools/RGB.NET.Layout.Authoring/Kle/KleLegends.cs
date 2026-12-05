@@ -47,6 +47,11 @@ internal static partial class KleLegends
         (["space", "spacebar", "space bar", "␣"], ["Keyboard_Space"]),
         (["menu", "app", "apps", "application", "▤", "☰"], ["Keyboard_Application"]),
         (["fn", "func", "function"], ["Keyboard_Function"]),
+        // JIS and KS, named after the USB keyboard usages
+        (["¥", "yen", "| ¥"], ["Keyboard_International3"]), (["ろ", "ro", "\\ _", "\\ _ ろ"], ["Keyboard_International1"]),
+        (["かな", "kana", "katakana hiragana", "カタカナ ひらがな"], ["Keyboard_International2"]),
+        (["変換", "henkan"], ["Keyboard_International4"]), (["無変換", "muhenkan"], ["Keyboard_International5"]),
+        (["한/영", "han/yeong", "hangul"], ["Keyboard_Lang1"]), (["한자", "hanja"], ["Keyboard_Lang2"]),
         (["prtsc", "prt sc", "prtscn", "prt scn", "prtscr", "print", "print screen", "print scrn", "psc", "sysrq", "prtsc sysrq", "prt sc sysrq", "print screen sysrq", "print screen sys rq",
           "printscr", "print scr", "printscr sysreq", "sysreq"],
          ["Keyboard_PrintScreen"]),
@@ -74,9 +79,11 @@ internal static partial class KleLegends
     #region Properties & Fields
 
     /// <summary>
-    /// Gets every legend of the table with its LED ids, for the documentation.
+    /// Gets the legends of the table by their LED ids in the order of the table, for the guide. Letters, digits and function keys are not listed.
     /// </summary>
-    internal static IEnumerable<(string Legend, ImmutableArray<string> Ids)> Entries => TABLE.Select(x => (x.Key, x.Value));
+    internal static IEnumerable<(ImmutableArray<string> Ids, ImmutableArray<string> Legends)> Documented
+        => ENTRIES.GroupBy(x => string.Join(' ', x.Ids), StringComparer.Ordinal)
+                  .Select(x => (ImmutableArray.Create(x.First().Ids), x.SelectMany(y => y.Legends).ToImmutableArray()));
 
     #endregion
 

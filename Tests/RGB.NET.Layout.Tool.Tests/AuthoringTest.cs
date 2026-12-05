@@ -23,6 +23,15 @@ public class AuthoringTest
     }
 
     [TestMethod]
+    public void FileNameTest()
+    {
+        // Like the file-system resolver looks for it
+        Assert.AreEqual("K1-RGB - Pro.json", LayoutFiles.GetFileName("K1/RGB : Pro"));
+        Assert.AreEqual("--.json", LayoutFiles.GetFileName(".."));
+        Assert.ThrowsExactly<ArgumentException>(() => LayoutFiles.GetFileName(" "));
+    }
+
+    [TestMethod]
     public void IdRangesCoverAllIdsTest()
     {
         List<string> expanded = [];

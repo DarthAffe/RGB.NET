@@ -25,6 +25,7 @@ options.UseLayouts(new CompositeLayoutResolver(perDevice, new FileSystemLayoutRe
 ```
 
 By default LEDs the device doesn't have are skipped. `LayoutApplyOptions.CreateMissingLeds` and `LayoutApplyOptions.RemoveExcessLeds` make the device match the layout exactly.  
+Keyboards get the variant of their physical layout (ANSI, ISO, …) if the layout has one.  
 A layout can also be applied by hand with `layout.ApplyTo(device)`.
 
 ## Loading and Saving
@@ -38,39 +39,58 @@ if (!DeviceLayoutSerializer.TryLoad("keyboard.json", out DeviceLayout? loaded, o
 
 Invalid files throw a `LayoutException` that contains the file, line and position of the problem.
 
-`Load` reads JSON layouts and the deprecated XML layouts, the format is detected from the content. `Save` always writes JSON, so an XML layout is converted by loading and saving it. JSON layouts are described by the schema [DeviceLayout.schema.json](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.schema.json).
+`Load` reads JSON layouts and the deprecated XML layouts, the format is detected from the content. `Save` always writes JSON, so an XML layout is converted by loading and saving it.
 
 ## File Format
-```xml
-<Device>
-  <Name>My Keyboard</Name>
-  <Type>Keyboard</Type>
-  <Vendor>My Vendor</Vendor>
-  <Model>My Keyboard</Model>
-  <Width>440</Width>
-  <Height>150</Height>
-  <LedUnitWidth>19</LedUnitWidth>
-  <LedUnitHeight>19</LedUnitHeight>
-  <Leds>
-    <Led Id="Keyboard_Escape">
-      <X>5</X>
-      <Y>5</Y>
-    </Led>
-    <Led Id="Keyboard_F1">
-      <X>+19</X>
-    </Led>
-    <Led Id="Keyboard_F2" />
-  </Leds>
-</Device>
+Layouts are JSON files, comments and trailing commas are allowed:
+```jsonc
+{
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "format": 2,
+  "name": "My Keyboard",
+  "type": "Keyboard",
+  "vendor": "My Vendor",
+  "model": "My Keyboard",
+  "w": 440,
+  "h": 150,
+  "leds": [
+    { "id": "Keyboard_Escape", "x": 5, "y": 5 },
+    // Keys of a row follow each other, gaps and widths in units of a standard key (19.05 mm)
+    { "row": { "x": "1.25u", "y": 5 }, "leds": [ { "id": "Keyboard_F1", "gap": "1u" }, "Keyboard_F2", "Keyboard_F3", "Keyboard_F4" ] },
+    { "ring": { "x": 420, "y": 20, "radius": 10 }, "first": "Keyboard_Custom1", "count": 8, "w": 3, "h": 3, "shape": "Circle" }
+  ],
+  "variants": {
+    // ISO keyboards have this key in addition
+    "ISO": { "leds": [ { "id": "Keyboard_NonUsBackslash", "x": 5, "y": 100 } ] }
+  }
+}
 ```
 
-Sizes and positions of the device and its LEDs are in mm.
-- LED sizes are given in mm (`12mm`) or in units of `LedUnitWidth`/`LedUnitHeight` (`1.5`). Without a size an LED is one unit big.
-- LED positions are absolute or relative to the previous LED: `+n` places the LED after it, `-n` before it, `~n` aligns both ends and `=` keeps its position. The optional n is a gap in mm.
-  Without `X` the LED is placed right after the previous one, without `Y` it stays in the same row.
-- The `Shape` of an LED is `Rectangle`, `Circle` or custom vector data.
-- Custom data of devices and LEDs can be stored in `CustomData`-elements. It is available as an `XElement` in `layout.CustomData`.
+- A number is mm, a string like `"1.5u"` is in units of `unit` (19.05 mm by default).
+- LEDs are single LEDs at a position or groups: rows, columns, grids and rings, listed by id or numbered with `first` and `count`.
+- The shape of the device and its LEDs is `Rectangle`, `Circle` or an SVG path.
+- `image` and `images` of the device and its LEDs are for apps, `data` holds any JSON for apps. It is available as a `JsonElement` in `layout.CustomData`.
+- `variants` change the LEDs for keyboards with a specific physical layout, one file covers ANSI and ISO.
+- Loading is strict: typos are errors with a suggestion. LED ids this version doesn't know are skipped, so newer layouts keep loading.
 
-The format is described by the schema [DeviceLayout.xsd](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.xsd).
+The format is described in [format.md](https://github.com/DarthAffe/RGB.NET/blob/master/Tools/RGB.NET.Layout.Authoring/Skill/rgbnet-layout/references/format.md)
+and by the schema [DeviceLayout.schema.json](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.schema.json), editors use it for completion.
 
-The layout editor in the [samples](https://github.com/DarthAffe/RGB.NET/tree/master/Samples) creates and edits layouts visually.
+## Creating Layouts
+The [rgbnet-layout](https://www.nuget.org/packages/RGB.NET.Layout.Tool) tool creates, checks and draws layouts:
+```
+dotnet tool install -g RGB.NET.Layout.Tool
+
+rgbnet-layout new keyboard --vendor "My Vendor" --model "My Keyboard"
+rgbnet-layout check "My Keyboard.json"
+rgbnet-layout render "My Keyboard.json"
+```
+It starts from presets for keyboards, mice, strips, fans and matrices, imports keyboards from [keyboard-layout-editor.com](http://www.keyboard-layout-editor.com) and converts XML layouts.
+
+AI agents can write layouts as well: `rgbnet-layout skill .claude/skills` installs the guide as an agent skill, `rgbnet-layout guide` prints it.
+The agent then follows the same steps: start from a preset, edit, check and look at the rendered image.
+
+## XML Layouts
+Layouts used to be XML files. They are deprecated, but still loaded: positions that refer to the previous LED, units, and custom data as an `XElement` in `layout.CustomData`.
+`rgbnet-layout convert` turns them into JSON layouts, images in the custom data become `image` and `images` and files of different physical layouts like `Model-ANSI.xml` and `Model-ISO.xml` become one layout with variants.
+The old format is described by [DeviceLayout.xsd](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.xsd).

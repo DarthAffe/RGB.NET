@@ -36,7 +36,7 @@ internal static class LayoutCommands
     /// <returns>The root command.</returns>
     public static RootCommand Create()
     {
-        RootCommand root = new("Creates, checks, converts, inspects and renders RGB.NET device layouts.");
+        RootCommand root = new("Creates, checks, converts, inspects and renders RGB.NET device layouts. 'guide' explains how, 'skill' writes it as a skill for AI agents.");
         root.Subcommands.Add(CreateNew());
         root.Subcommands.Add(CreateCheck());
         root.Subcommands.Add(CreateInspect());
@@ -44,6 +44,8 @@ internal static class LayoutCommands
         root.Subcommands.Add(CreateIds());
         root.Subcommands.Add(CreateSchema());
         root.Subcommands.Add(CreateConvert());
+        root.Subcommands.Add(CreateGuide());
+        root.Subcommands.Add(CreateSkill());
         return root;
     }
 
@@ -87,7 +89,7 @@ internal static class LayoutCommands
             return 1;
         }
 
-        string fileName = ToFileName(model ?? preset.Name) + ".json";
+        string fileName = LayoutFiles.GetFileName(string.IsNullOrWhiteSpace(model) ? preset.Name : model);
         string path = outputPath == null ? fileName : Directory.Exists(outputPath) ? Path.Combine(outputPath, fileName) : outputPath;
         if (!Write(path, force, x => File.WriteAllText(x, preset.Create(vendor, model)), error)) return 1;
 
@@ -332,6 +334,69 @@ internal static class LayoutCommands
 
     #endregion
 
+    #region Guide
+
+    private static Command CreateGuide()
+    {
+        Argument<string?> topic = new("topic")
+        {
+            Description = $"The topic: {string.Join(", ", LayoutGuide.Topics)}. The workflow ({LayoutGuide.Topics[0]}) if not set.",
+            Arity = ArgumentArity.ZeroOrOne
+        };
+
+        Command command = new("guide", "Writes the guide for creating layouts: the workflow, the format, keyboards and other devices. The same text as the skill.") { topic };
+        command.SetAction(result =>
+        {
+            string name = result.GetValue(topic) ?? LayoutGuide.Topics[0];
+            if (!LayoutGuide.TryGetTopic(name, out string? text))
+            {
+                result.InvocationConfiguration.Error.WriteLine($"'{name}' is not a topic. The topics are: {string.Join(", ", LayoutGuide.Topics)}.");
+                return 1;
+            }
+
+            result.InvocationConfiguration.Output.Write(text);
+            return 0;
+        });
+        return command;
+    }
+
+    #endregion
+
+    #region Skill
+
+    private static Command CreateSkill()
+    {
+        Argument<string> directory = new("directory")
+        {
+            Description = $"The directory to write the skill to, it is written to a folder '{LayoutGuide.SKILL_NAME}' in it. For Claude Code that is .claude/skills of a project or of the user."
+        };
+        Option<bool> force = new("--force") { Description = "Overwrites an existing skill." };
+
+        Command command = new("skill", "Writes the guide as an agent skill for AI agents, so they can create layouts with this tool.") { directory, force };
+        command.SetAction(result => Skill(result.GetValue(directory)!, result.GetValue(force), result.InvocationConfiguration.Output, result.InvocationConfiguration.Error));
+        return command;
+    }
+
+    private static int Skill(string directory, bool force, TextWriter output, TextWriter error)
+    {
+        string root = Path.Combine(directory, LayoutGuide.SKILL_NAME);
+        string skill = Path.Combine(root, LayoutGuide.Files[0].Path);
+        if (!force && File.Exists(skill))
+        {
+            error.WriteLine($"{skill}: error: The skill exists already. Use --force to overwrite it.");
+            return 1;
+        }
+
+        foreach (LayoutGuideFile file in LayoutGuide.Files)
+            if (!Write(Path.Combine(root, file.Path), true, x => File.WriteAllText(x, file.Text), error))
+                return 1;
+
+        output.WriteLine($"Wrote the skill to {root}: {string.Join(", ", LayoutGuide.Files.Select(x => x.Path))}.");
+        return 0;
+    }
+
+    #endregion
+
     #region Convert
 
     private static Command CreateConvert()
@@ -435,7 +500,8 @@ internal static class LayoutCommands
         foreach (string file in files)
         {
             // The downloaded JSON of KLE is a .json as well
-            string path = Path.Combine(outputDirectory ?? Path.GetDirectoryName(Path.GetFullPath(file)) ?? string.Empty, ToFileName(model ?? Path.GetFileNameWithoutExtension(file)) + ".json");
+            string fileName = LayoutFiles.GetFileName(string.IsNullOrWhiteSpace(model) ? Path.GetFileNameWithoutExtension(file) : model);
+            string path = Path.Combine(outputDirectory ?? Path.GetDirectoryName(Path.GetFullPath(file)) ?? string.Empty, fileName);
             if (string.Equals(Path.GetFullPath(path), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
             {
                 error.WriteLine($"{path}: error: The layout would overwrite the KLE file. Use --output or --model.");
@@ -527,9 +593,6 @@ internal static class LayoutCommands
             return false;
         }
     }
-
-    // Characters that cannot be in a file name, like the slash in "K70/K95", become '_'
-    private static string ToFileName(string name) => string.Concat(name.Select(x => Path.GetInvalidFileNameChars().Contains(x) ? '_' : x));
 
     // Directories are searched for the patterns, not recursively
     private static List<string> GetFiles(string[] paths, string[] patterns, List<LayoutProblem> problems)
