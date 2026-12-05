@@ -910,6 +910,25 @@ svg.layout {
     transform: translateX(-50%);
 }
 
+/* The only part of the notice that can be clicked */
+.view-notice-close {
+    pointer-events: auto;
+    margin-left: 6px;
+    padding: 0 4px;
+    border: none;
+    border-radius: 4px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+    .view-notice-close:hover {
+        background: var(--warning-border);
+    }
+
 .readout, .drag-readout {
     position: absolute;
     left: 16px;

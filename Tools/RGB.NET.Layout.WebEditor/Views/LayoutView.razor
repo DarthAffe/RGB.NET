@@ -14,9 +14,12 @@
     {
         <div class="view-notice">The text has errors, this is the layout before them.</div>
     }
-    else if (Document.IsRewritten)
+    else if (IsRewriteShown)
     {
-        <div class="view-notice">A change in the view wrote the text anew, its comments and formatting are gone. Undo gets them back.</div>
+        <div class="view-notice">
+            A change in the view wrote the text anew, its comments and formatting are gone. Undo gets them back.
+            <button type="button" class="view-notice-close" title="Close" aria-label="Close" @onclick="CloseRewriteNotice">×</button>
+        </div>
     }
 
     @if (DragText is { } dragText)

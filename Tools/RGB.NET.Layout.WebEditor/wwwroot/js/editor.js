@@ -114,7 +114,7 @@ export function attachView(element, target) {
 
     const onPointerDown = e => {
         // The buttons on the view are clicked with every tool
-        if (e.target.closest('.view-tools')) return;
+        if (e.target.closest('.view-tools, .view-notice-close')) return;
 
         if ((e.button === 1) || ((e.button === 0) && (space || element.classList.contains('tool-pan')))) {
             e.preventDefault();

@@ -99,6 +99,11 @@ public sealed class LayoutDocument
     public bool IsRewritten { get; private set; }
 
     /// <summary>
+    /// Gets how often a change in the view lost something of the text, a notice about it closed before is shown again after each one.
+    /// </summary>
+    public int RewriteCount { get; private set; }
+
+    /// <summary>
     /// Gets a value indicating whether the layout can be changed, it cannot if it has errors.
     /// </summary>
     public bool CanEdit => Layout != null;
@@ -544,13 +549,13 @@ public sealed class LayoutDocument
         if (Layout is not { } layout) return CANNOT_EDIT;
 
         string text;
-        bool isRewritten;
+        bool isLost;
         try
         {
             text = Write(change(layout));
 
             // Something of a text the editor did not write is lost, like comments
-            isRewritten = IsRewritten || !string.Equals(Write(layout), Text, StringComparison.Ordinal);
+            isLost = !string.Equals(Write(layout), Text, StringComparison.Ordinal);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {
@@ -558,7 +563,10 @@ public sealed class LayoutDocument
         }
 
         if (!string.Equals(text, Text, StringComparison.Ordinal))
-            Replace(text, isRewritten, merge);
+        {
+            Replace(text, IsRewritten || isLost, merge);
+            if (isLost) RewriteCount++;
+        }
 
         return null;
     }

@@ -137,6 +137,12 @@ public partial class LayoutView : IAsyncDisposable
     // A point of the pen is pressed and its handle dragged
     private bool _isPenDragging;
 
+    // The notice about the rewritten text is closed until the next change loses something
+    private LayoutDocument? _closedRewriteDocument;
+    private int _closedRewriteCount;
+
+    private bool IsRewriteShown => Document.IsRewritten && ((_closedRewriteDocument != Document) || (_closedRewriteCount != Document.RewriteCount));
+
     private PenDrawing? ActivePen => Tool == EditorTool.Pen ? Pen : null;
 
     private SliceSession? ActiveSlice => Tool == EditorTool.Slice ? Slice : null;
@@ -839,6 +845,12 @@ public partial class LayoutView : IAsyncDisposable
     }
 
     private void ZoomBy(double factor) => Document.Viewport.ZoomBy(factor);
+
+    private void CloseRewriteNotice()
+    {
+        _closedRewriteDocument = Document;
+        _closedRewriteCount = Document.RewriteCount;
+    }
 
     // In units if those are exact, without the rounding of adding floats
     private static string Length(double value, float unit)

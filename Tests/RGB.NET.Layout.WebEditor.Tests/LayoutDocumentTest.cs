@@ -271,10 +271,12 @@ public class LayoutDocumentTest
         document.Move(1, 0);
         document.SetText("// Typed\n" + document.Text, true);
         Assert.IsFalse(document.IsRewritten);
+        Assert.AreEqual(0, document.RewriteCount);
 
         // The typed comment is lost by the next move, undo gets it back
         document.Move(1, 0);
         Assert.IsTrue(document.IsRewritten);
+        Assert.AreEqual(1, document.RewriteCount);
         Assert.DoesNotContain("// Typed", document.Text);
 
         document.Undo();
@@ -283,10 +285,17 @@ public class LayoutDocumentTest
 
         document.Redo();
         Assert.IsTrue(document.IsRewritten);
+        Assert.AreEqual(1, document.RewriteCount);
 
         // It stays lost while typing
         document.SetText(document.Text + " ", true);
         Assert.IsTrue(document.IsRewritten);
+
+        // Only a change that loses something counts, the notice comes back for it
+        document.Move(1, 0);
+        Assert.AreEqual(2, document.RewriteCount);
+        document.Move(1, 0);
+        Assert.AreEqual(2, document.RewriteCount);
     }
 
     #endregion
