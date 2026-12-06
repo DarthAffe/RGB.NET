@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Ids;
@@ -26,6 +28,11 @@ public class DeviceIdTest
         Assert.ThrowsExactly<ArgumentException>(() => new DeviceId("", "key"));
         Assert.ThrowsExactly<ArgumentException>(() => new DeviceId("RGB.NET", ""));
         Assert.ThrowsExactly<ArgumentException>(() => new DeviceId("RGB:NET", "key"));
+        Assert.ThrowsExactly<ArgumentException>(() => new DeviceId("  ", "key"));
+        Assert.ThrowsExactly<ArgumentException>(() => new DeviceId("RGB.NET", " \t"));
+        Assert.ThrowsExactly<ArgumentException>(() => new DeviceId("RGB\0NET", "key"));
+        Assert.ThrowsExactly<ArgumentException>(() => new DeviceId("RGB.NET", "key\n"));
+        Assert.ThrowsExactly<ArgumentException>(() => new DeviceId("RGB.NET", "key\u0085"));
     }
 
     #endregion
@@ -72,6 +79,27 @@ public class DeviceIdTest
 
     [TestMethod]
     public void InterpolationTest() => Assert.AreEqual("Id RGB.NET:serial:1A2B3C", $"Id {new DeviceId("RGB.NET", "serial:1A2B3C")}");
+
+    [TestMethod]
+    public void ToStringFormatTest()
+    {
+        DeviceId id = new("RGB.NET", "serial:1");
+
+        Assert.AreEqual("RGB.NET:serial:1", id.ToString(null));
+        Assert.AreEqual("RGB.NET:serial:1", id.ToString("G"));
+        Assert.ThrowsExactly<FormatException>(() => id.ToString("X"));
+    }
+
+    [TestMethod]
+    public void TryFormatTest()
+    {
+        DeviceId id = new("RGB.NET", "serial:1");
+        Span<char> buffer = stackalloc char[32];
+
+        Assert.IsTrue(id.TryFormat(buffer, out int charsWritten));
+        Assert.AreEqual("RGB.NET:serial:1", buffer[..charsWritten].ToString());
+        Assert.IsFalse(id.TryFormat(buffer[..8], out _));
+    }
 
     #endregion
 
@@ -124,7 +152,7 @@ public class DeviceIdTest
     [TestMethod]
     public void TryParseInvalidTest()
     {
-        string[] invalid = [null, "", ":", "RGB.NET", "RGB.NET:", ":serial:1"];
+        string[] invalid = [null, "", ":", "RGB.NET", "RGB.NET:", ":serial:1", " :serial:1", "RGB.NET: ", "RGB\tNET:serial:1", "RGB.NET:serial:1\r\n"];
 
         foreach (string value in invalid)
         {
@@ -138,7 +166,78 @@ public class DeviceIdTest
     {
         Assert.ThrowsExactly<FormatException>(() => DeviceId.Parse("RGB.NET"));
         Assert.ThrowsExactly<FormatException>(() => DeviceId.Parse("RGB.NET:"));
-        Assert.ThrowsExactly<ArgumentNullException>(() => DeviceId.Parse(null));
+        Assert.ThrowsExactly<FormatException>(() => DeviceId.Parse("RGB.NET:\0".AsSpan()));
+        Assert.ThrowsExactly<ArgumentNullException>(() => DeviceId.Parse((string)null));
+    }
+
+    [TestMethod]
+    public void ParseSpanTest() => Assert.AreEqual(new DeviceId("RGB.NET", "serial:1"), DeviceId.Parse("xRGB.NET:serial:1x".AsSpan()[1..^1]));
+
+    [TestMethod]
+    public void ParseGenericTest() => Assert.AreEqual(new DeviceId("RGB.NET", "serial:1"), ParseGeneric<DeviceId>("RGB.NET:serial:1"));
+
+    private static T ParseGeneric<T>(string s)
+        where T : ISpanParsable<T>
+        => T.Parse(s.AsSpan(), CultureInfo.InvariantCulture);
+
+    #endregion
+
+    #region Json
+
+    [TestMethod]
+    public void JsonWritesStringTest() => Assert.AreEqual("\"RGB.NET:serial:1\"", JsonSerializer.Serialize(new DeviceId("RGB.NET", "serial:1")));
+
+    [TestMethod]
+    public void JsonRoundTripTest()
+    {
+        DeviceId[] ids =
+        [
+            new("RGB.NET", "serial:1A2B3C"),
+            new("Test", @"hid:\\?\hid#vid_1234&pid_5678#7&1b2c3d4e&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}"),
+            new("Debug", " spaced key "),
+            new("Test", ":")
+        ];
+
+        foreach (DeviceId id in ids)
+            Assert.AreEqual(id, JsonSerializer.Deserialize<DeviceId>(JsonSerializer.Serialize(id)), $"{id} does not round-trip");
+    }
+
+    [TestMethod]
+    public void JsonDictionaryKeyTest()
+    {
+        Dictionary<DeviceId, int> settings = new() { [new DeviceId("RGB.NET", "serial:1")] = 1, [new DeviceId("Test", "address:192.168.0.5:6742")] = 2 };
+
+        string json = JsonSerializer.Serialize(settings);
+        Dictionary<DeviceId, int> read = JsonSerializer.Deserialize<Dictionary<DeviceId, int>>(json);
+
+        Assert.AreEqual("{\"RGB.NET:serial:1\":1,\"Test:address:192.168.0.5:6742\":2}", json);
+        Assert.HasCount(2, read);
+        Assert.AreEqual(1, read[new DeviceId("RGB.NET", "serial:1")]);
+        Assert.AreEqual(2, read[new DeviceId("Test", "address:192.168.0.5:6742")]);
+    }
+
+    [TestMethod]
+    public void JsonDefaultTest()
+    {
+        Assert.AreEqual("null", JsonSerializer.Serialize(default(DeviceId)));
+        Assert.AreEqual(default, JsonSerializer.Deserialize<DeviceId>("null"));
+        Assert.IsNull(JsonSerializer.Deserialize<DeviceId?>("null"));
+        Assert.AreEqual(new DeviceId("RGB.NET", "serial:1"), JsonSerializer.Deserialize<DeviceId?>("\"RGB.NET:serial:1\""));
+    }
+
+    [TestMethod]
+    public void JsonDefaultAsKeyThrowsTest()
+        => Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Serialize(new Dictionary<DeviceId, int> { [default] = 1 }));
+
+    [TestMethod]
+    public void JsonInvalidTest()
+    {
+        string[] invalid = ["\"RGB.NET\"", "\"RGB.NET:\"", "\"RGB.NET:\\u0000\"", "42", "{}", "[]"];
+
+        foreach (string json in invalid)
+            Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Deserialize<DeviceId>(json), json);
+
+        Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Deserialize<Dictionary<DeviceId, int>>("{\"RGB.NET\":1}"));
     }
 
     #endregion

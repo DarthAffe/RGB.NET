@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Positioning;
@@ -89,4 +90,27 @@ public class RectangleTest
     [TestMethod]
     public void ToStringTest()
         => Assert.AreEqual("[Location: [X: 1, Y: 2], Size: [Width: 3, Height: 4]]", new Rectangle(1, 2, 3, 4).ToString());
+
+    [TestMethod]
+    public void ToStringIsInvariantTest()
+    {
+        using TestCulture culture = new("de-DE");
+
+        Assert.AreEqual("[Location: [X: 1.5, Y: 2], Size: [Width: 3.25, Height: 4]]", new Rectangle(1.5f, 2, 3.25f, 4).ToString());
+        Assert.AreEqual("[X: 0.5, Y: 1]", new Point(0.5f, 1).ToString());
+        Assert.AreEqual("[Width: 0.5, Height: 1]", new Size(0.5f, 1).ToString());
+        Assert.AreEqual("[Horizontal: 0.5, Vertical: 1]", new Scale(0.5f, 1).ToString());
+    }
+
+    [TestMethod]
+    public void JsonSkipsComputedMembersTest()
+        => Assert.AreEqual("{\"Location\":{\"X\":1,\"Y\":2},\"Size\":{\"Width\":3,\"Height\":4}}", JsonSerializer.Serialize(new Rectangle(1, 2, 3, 4)));
+
+    [TestMethod]
+    public void JsonRoundTripTest()
+    {
+        Rectangle rectangle = new(1.5f, -2, 3, 4.25f);
+
+        Assert.AreEqual(rectangle, JsonSerializer.Deserialize<Rectangle>(JsonSerializer.Serialize(rectangle)));
+    }
 }

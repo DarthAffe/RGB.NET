@@ -3,6 +3,7 @@
 
 using System;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace RGB.NET.Core;
 
@@ -29,7 +30,7 @@ public readonly record struct Point(float X, float Y)
     /// Converts the <see cref="X"/>- and <see cref="Y"/>-position of this <see cref="Point"/> to a human-readable string.
     /// </summary>
     /// <returns>A string that contains the <see cref="X"/> and <see cref="Y"/>  of this <see cref="Point"/>. For example "[X: 100, Y: 20]".</returns>
-    public override string ToString() => $"[X: {X}, Y: {Y}]";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"[X: {X}, Y: {Y}]");
 
     #endregion
 

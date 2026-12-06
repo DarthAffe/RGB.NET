@@ -9,6 +9,9 @@ namespace RGB.NET.Devices.Debug;
 /// <summary>
 /// Represents the description of a simulated device.
 /// </summary>
+/// <remarks>
+/// The hardware key is the one passed to <see cref="DebugDeviceProvider.SimulateArrive"/>.
+/// </remarks>
 public sealed record DebugDeviceDescriptor : DeviceDescriptor
 {
     #region Properties & Fields

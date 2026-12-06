@@ -10,6 +10,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
+using System.Text.Json.Serialization;
 using System.Text.Unicode;
 using HPPH;
 
@@ -20,9 +21,11 @@ namespace RGB.NET.Core;
 /// </summary>
 /// <remarks>
 /// All components are stored as percentages in the range [0..1].
+/// In JSON it is written as "#AARRGGBB" if that is exact, see <see cref="ColorJsonConverter"/>.
 /// </remarks>
 [DebuggerDisplay("[A: {A}, R: {R}, G: {G}, B: {B}]")]
 [StructLayout(LayoutKind.Sequential)]
+[JsonConverter(typeof(ColorJsonConverter))]
 public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFormattable, ISpanParsable<Color>
 {
     #region Constants

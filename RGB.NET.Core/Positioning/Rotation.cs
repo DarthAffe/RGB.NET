@@ -3,6 +3,8 @@
 
 using System;
 using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json.Serialization;
 
 namespace RGB.NET.Core;
 
@@ -11,8 +13,10 @@ namespace RGB.NET.Core;
 /// </summary>
 /// <remarks>
 /// The angle is normalized to [0..360[. -90° and 270° are the same rotation.
+/// In JSON it is written as number in degrees.
 /// </remarks>
 [DebuggerDisplay("[{" + nameof(Degrees) + "}°]")]
+[JsonConverter(typeof(RotationJsonConverter))]
 public readonly record struct Rotation
 {
     #region Constants
@@ -96,7 +100,7 @@ public readonly record struct Rotation
     /// Converts the <see cref="Degrees"/> of this <see cref="Rotation"/> to a human-readable string.
     /// </summary>
     /// <returns>A string that contains the <see cref="Degrees"/> of this <see cref="Rotation"/>. For example "[90°]".</returns>
-    public override string ToString() => $"[{Degrees}°]";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"[{Degrees}°]");
 
     #endregion
 

@@ -4,6 +4,8 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
+using System.Text.Json.Serialization;
 
 namespace RGB.NET.Core;
 
@@ -20,12 +22,14 @@ public readonly record struct Rectangle(Point Location, Size Size)
     /// <summary>
     /// Gets a new <see cref="Point"/> representing the center-point of the <see cref="Rectangle"/>.
     /// </summary>
+    [JsonIgnore]
     public Point Center => new(Location.X + (Size.Width / 2.0f), Location.Y + (Size.Height / 2.0f));
 
     /// <summary>
     /// Gets a bool indicating whether both, the width and the height of the rectangle is greater than zero.
     /// <c>True</c> if the rectangle has a width or a height of zero; otherwise, <c>false</c>.
     /// </summary>
+    [JsonIgnore]
     public bool IsEmpty => (Size.Width <= FloatExtensions.TOLERANCE) || (Size.Height <= FloatExtensions.TOLERANCE);
 
     #endregion
@@ -169,7 +173,7 @@ public readonly record struct Rectangle(Point Location, Size Size)
     /// Converts the <see cref="Location"/>- and <see cref="Size"/>-position of this <see cref="Rectangle"/> to a human-readable string.
     /// </summary>
     /// <returns>A string that contains the <see cref="Location"/> and <see cref="Size"/>  of this <see cref="Rectangle"/>. For example "[Location: [X: 100, Y: 10], Size: [Width: 20, Height: [40]]".</returns>
-    public override string ToString() => $"[Location: {Location}, Size: {Size}]";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"[Location: {Location}, Size: {Size}]");
 
     #endregion
 

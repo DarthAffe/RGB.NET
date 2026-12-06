@@ -3,6 +3,7 @@
 
 using System;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace RGB.NET.Core;
 
@@ -41,7 +42,7 @@ public readonly record struct Size(float Width, float Height)
     /// Converts the <see cref="Width"/> and <see cref="Height"/> of this <see cref="Size"/> to a human-readable string.
     /// </summary>
     /// <returns>A string that contains the <see cref="Width"/> and <see cref="Height"/>  of this <see cref="Size"/>. For example "[Width: 100, Height: 20]".</returns>
-    public override string ToString() => $"[Width: {Width}, Height: {Height}]";
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"[Width: {Width}, Height: {Height}]");
 
     #endregion
 

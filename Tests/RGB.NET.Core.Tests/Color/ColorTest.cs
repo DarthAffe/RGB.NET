@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Runtime.Intrinsics;
 using System.Text;
+using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Color;
@@ -574,6 +575,69 @@ public class ColorTest
     private static T ParseGeneric<T>(string s)
         where T : ISpanParsable<T>
         => T.Parse(s.AsSpan(), CultureInfo.InvariantCulture);
+
+    #endregion
+
+    #region Json
+
+    [TestMethod]
+    public void JsonWritesHexIfExactTest()
+    {
+        Assert.AreEqual("\"#0A780DAB\"", JsonSerializer.Serialize(Core.Color.FromArgb(10, 120, 13, 171)));
+        Assert.AreEqual("\"#FFFF0000\"", JsonSerializer.Serialize(new Core.Color(1f, 1f, 0f, 0f)));
+        Assert.AreEqual("\"#00000000\"", JsonSerializer.Serialize(default(Core.Color)));
+    }
+
+    [TestMethod]
+    public void JsonWritesObjectIfNotExactTest()
+        => Assert.AreEqual("{\"a\":1,\"r\":0.3,\"g\":0,\"b\":0.25}", JsonSerializer.Serialize(new Core.Color(1f, 0.3f, 0f, 0.25f)));
+
+    [TestMethod]
+    public void JsonRoundTripTest()
+    {
+        List<Core.Color> colors = [new Core.Color(1f, 0.3f, 0f, 0.25f), new Core.Color(0.123456f, 0.987654f, 1E-7f, 0.5f)];
+        for (int i = 0; i <= byte.MaxValue; i++)
+            colors.Add(Core.Color.FromArgb((byte)i, (byte)(255 - i), (byte)(i / 2), (byte)((i * 7) % 256)));
+
+        foreach (Core.Color color in colors)
+            Assert.AreEqual(color, JsonSerializer.Deserialize<Core.Color>(JsonSerializer.Serialize(color)), $"{color:F} does not round-trip");
+    }
+
+    [TestMethod]
+    public void JsonReadTest()
+    {
+        Assert.AreEqual(Core.Color.FromRgb(120, 13, 171), JsonSerializer.Deserialize<Core.Color>("\"#780DAB\""));
+        Assert.AreEqual(new Core.Color(1f, 0.5f, 0f, 0.25f), JsonSerializer.Deserialize<Core.Color>("{\"B\":0.25,\"G\":0,\"R\":0.5,\"A\":1}"));
+        Assert.AreEqual(new Core.Color(1f, 1f, 0f, 0f), JsonSerializer.Deserialize<Core.Color>("{\"a\":2,\"r\":1.5,\"g\":-1,\"b\":0}"));
+    }
+
+    [TestMethod]
+    public void JsonReadInArrayTest()
+    {
+        Core.Color[] colors = JsonSerializer.Deserialize<Core.Color[]>("[{\"a\":1,\"r\":0.5,\"g\":0,\"b\":0},\"#FF00FF00\"]");
+
+        CollectionAssert.AreEqual(new[] { new Core.Color(1f, 0.5f, 0f, 0f), Core.Color.FromRgb(0, 255, 0) }, colors);
+    }
+
+    [TestMethod]
+    public void JsonInvalidTest()
+    {
+        string[] invalid =
+        [
+            "\"#GG0000\"",
+            "\"red\"",
+            "42",
+            "null",
+            "[]",
+            "{\"a\":1,\"r\":0,\"g\":0}",
+            "{\"a\":1,\"r\":0,\"g\":0,\"b\":0,\"x\":0}",
+            "{\"a\":1,\"r\":0,\"g\":0,\"b\":0,\"a\":1}",
+            "{\"a\":1,\"r\":\"0\",\"g\":0,\"b\":0}"
+        ];
+
+        foreach (string json in invalid)
+            Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Deserialize<Core.Color>(json), json);
+    }
 
     #endregion
 }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Text.Json;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Core.Tests.Positioning;
@@ -64,4 +65,24 @@ public class RotationTest
 
     [TestMethod]
     public void ToStringTest() => Assert.AreEqual("[270°]", new Rotation(-90).ToString());
+
+    [TestMethod]
+    public void ToStringIsInvariantTest()
+    {
+        using TestCulture culture = new("de-DE");
+
+        Assert.AreEqual("[22.5°]", new Rotation(22.5f).ToString());
+    }
+
+    [TestMethod]
+    public void JsonWritesDegreesTest() => Assert.AreEqual("270", JsonSerializer.Serialize(new Rotation(-90)));
+
+    [TestMethod]
+    public void JsonReadTest()
+    {
+        Assert.AreEqual(new Rotation(90), JsonSerializer.Deserialize<Rotation>("450"));
+        Assert.AreEqual(new Rotation(22.5f), JsonSerializer.Deserialize<Rotation>(JsonSerializer.Serialize(new Rotation(22.5f))));
+        Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Deserialize<Rotation>("\"90\""));
+        Assert.ThrowsExactly<JsonException>(() => JsonSerializer.Deserialize<Rotation>("{\"Degrees\":90}"));
+    }
 }
