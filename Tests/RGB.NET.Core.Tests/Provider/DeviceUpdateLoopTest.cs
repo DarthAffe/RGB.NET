@@ -808,6 +808,29 @@ public class DeviceUpdateLoopTest
     }
 
     [TestMethod]
+    public void AFailedThreadIsLoggedAndTheNextSignalStartsANewOne()
+    {
+        TestLogger logger = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider(), logger));
+        int fail = 1;
+        loop.Waiting += _ =>
+        {
+            if (Interlocked.Exchange(ref fail, 0) == 1) throw new InvalidOperationException("Broken handler.");
+        };
+        LoopQueue queue = new(loop);
+
+        // Outside of the catch around the pass, without the last resort it would end the process
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        Assert.IsTrue(SpinWait.SpinUntil(() => !loop.IsRunning, TEST_TIMEOUT));
+        Assert.AreEqual(1, logger.Count(3004));
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        Assert.IsTrue(loop.IsRunning);
+    }
+
+    [TestMethod]
     public void RegisteringOnADisposedLoopThrows()
     {
         DeviceUpdateLoop loop = new("Test", new FakeTimeProvider());

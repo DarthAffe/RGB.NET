@@ -61,7 +61,9 @@ public sealed class ManualUpdateTrigger : IUpdateTrigger
     {
         this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<ManualUpdateTrigger>();
 
-        _worker = new WorkerThread(this, "RGB.NET manual update trigger", TimeProvider.System, Loop, timeout => _logger.UpdateTriggerStopTimedOut(nameof(ManualUpdateTrigger), timeout));
+        _worker = new WorkerThread(this, "RGB.NET manual update trigger", TimeProvider.System, Loop,
+                                   timeout => _logger.UpdateTriggerStopTimedOut(nameof(ManualUpdateTrigger), timeout),
+                                   ex => _logger.UpdateTriggerThreadFailed(ex, nameof(ManualUpdateTrigger)));
     }
 
     #endregion

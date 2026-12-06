@@ -110,10 +110,12 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// Stops this provider and removes all its devices.
     /// </summary>
     /// <remarks>
+    /// The devices are removed right away. The SDK is only released once it returned, a hanging SDK keeps the provider <see cref="ProviderState.Stopping"/>.
     /// From a handler of an event of the provider or of its devices await it, do not wait for it, the stop waits for the thread raising the event.
     /// </remarks>
-    /// <param name="cancellationToken">The token to cancel the stop.</param>
+    /// <param name="cancellationToken">The token to stop waiting. The stop itself goes on until it is done.</param>
     /// <returns>A task that completes when the provider is stopped.</returns>
+    /// <exception cref="OperationCanceledException">The caller stopped waiting, the provider is still stopping.</exception>
     Task StopAsync(CancellationToken cancellationToken = default);
 
     /// <summary>

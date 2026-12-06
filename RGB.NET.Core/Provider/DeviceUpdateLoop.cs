@@ -156,7 +156,9 @@ public sealed class DeviceUpdateLoop
         this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<DeviceUpdateLoop>();
         this._timestampTicksPerTimeSpanTick = (double)TimeProvider.TimestampFrequency / TimeSpan.TicksPerSecond;
 
-        _worker = new WorkerThread(this, $"RGB.NET update loop ({name})", TimeProvider, Run, timeout => _logger.UpdateLoopStopTimedOut(Name, timeout));
+        _worker = new WorkerThread(this, $"RGB.NET update loop ({name})", TimeProvider, Run,
+                                   timeout => _logger.UpdateLoopStopTimedOut(Name, timeout),
+                                   ex => _logger.UpdateLoopThreadFailed(ex, Name));
     }
 
     #endregion

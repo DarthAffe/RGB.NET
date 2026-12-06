@@ -138,7 +138,7 @@ public class WriteTeardownTest
     }
 
     [TestMethod]
-    public async Task AStopWaitsForAPassHangingPastTheStopTimeout()
+    public async Task TheSdkWaitsForAHangingPassButTheCallerCanLeave()
     {
         using ManualResetEventSlim entered = new();
         using ManualResetEventSlim gate = new();
@@ -157,21 +157,66 @@ public class WriteTeardownTest
 
         Write(device);
         Assert.IsTrue(entered.Wait(TestTime.TIMEOUT));
-        Task stop = Task.Run(() => provider.StopAsync());
-        await Task.Delay(GRACE);
+        using (CancellationTokenSource cts = new(GRACE))
+            await Assert.ThrowsAsync<OperationCanceledException>(() => provider.StopAsync(cts.Token));
+
+        // The devices are gone at once, the SDK is not released yet
+        await TestTime.WaitUntilAsync(() => provider.Devices.IsEmpty);
+        Assert.AreEqual(DeviceConnectionState.Removed, device.ConnectionState);
+        Assert.AreEqual(ProviderState.Stopping, provider.State);
         Assert.DoesNotContain("disconnect", provider.Calls);
 
-        // The write is done, the completion of its pass still uses the SDK
+        // Another stop waits for the running one, the completion of the pass still uses the SDK after the write
+        Task stop = provider.StopAsync();
         gate.Set();
         Assert.IsTrue(completing.Wait(TestTime.TIMEOUT));
         await Task.Delay(GRACE);
         Assert.DoesNotContain("disconnect", provider.Calls);
+        Assert.IsFalse(stop.IsCompleted);
 
         completionGate.Set();
         await stop.WaitAsync(TestTime.TIMEOUT);
         AssertOrder(provider, "write a", "pass", "disconnect");
+        Assert.AreEqual(ProviderState.Stopped, provider.State);
 
         await provider.DisposeAsync();
+    }
+
+    [TestMethod]
+    public async Task ADisposeWithAHangingWriteReturnsInTimeAndRemovesTheDevices()
+    {
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim gate = new();
+        TestLogger logger = new();
+        TestDeviceProvider provider = new(new RGBDeviceProviderOptions { TimeProvider = new FakeTimeProvider() }, logger)
+                                      {
+                                          Present = [new("a"), new("b")],
+                                          DisposeTimeout = TimeSpan.FromMilliseconds(200)
+                                      };
+        await provider.StartAsync();
+        TestDevice a = (TestDevice)provider.Devices[0];
+        TestDevice b = (TestDevice)provider.Devices[1];
+        provider.Loop().StopTimeout = TimeSpan.FromMilliseconds(10);
+        ConcurrentQueue<DevicesChangedEventArgs> changes = new();
+        provider.DevicesChanged += (_, args) => changes.Enqueue(args);
+        BlockWrites(provider, a, entered, gate);
+
+        Write(a);
+        Assert.IsTrue(entered.Wait(TestTime.TIMEOUT));
+        await provider.DisposeAsync().AsTask().WaitAsync(TestTime.TIMEOUT);
+
+        Assert.AreEqual(1, logger.Count(2003));
+        Assert.AreEqual(ProviderState.Stopping, provider.State);
+        Assert.IsEmpty(provider.Devices);
+        Assert.AreEqual(DeviceConnectionState.Removed, b.ConnectionState);
+        Assert.HasCount(2, changes.Single().Removed);
+        Assert.DoesNotContain("disconnect", provider.Calls);
+
+        // The teardown goes on in the background
+        gate.Set();
+        await TestTime.WaitUntilAsync(() => provider.State == ProviderState.Stopped);
+        AssertOrder(provider, "write a", "disconnect");
+        await Assert.ThrowsExactlyAsync<ObjectDisposedException>(() => provider.StartAsync());
     }
 
     [TestMethod]

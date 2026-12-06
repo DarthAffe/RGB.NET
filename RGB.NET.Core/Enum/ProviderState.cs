@@ -40,7 +40,8 @@ public enum ProviderState
     /// The provider is stopping.
     /// </summary>
     /// <remarks>
-    /// It is <see cref="Stopped"/> once the session is disconnected.
+    /// Its devices are removed first. It is <see cref="Stopped"/> once the session is disconnected, which waits for an SDK that hangs.
+    /// A disposed provider whose dispose timed out stays in this state until then.
     /// </remarks>
     Stopping
 }

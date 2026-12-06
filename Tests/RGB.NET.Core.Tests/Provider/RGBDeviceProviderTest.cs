@@ -492,8 +492,10 @@ public class RGBDeviceProviderTest
         await provider.StartAsync();
         TestDevice device = (TestDevice)provider.Devices.Single();
         DeviceUpdateLoop loop = provider.Loop();
+        ConcurrentQueue<ProviderState> states = new();
         device.ConnectionChanged += (_, args) => provider.Calls.Enqueue($"state {args.NewState}");
         provider.DevicesChanged += (_, args) => provider.Calls.Enqueue($"removed {args.Removed.Length}, loop running {loop.IsRunning}");
+        provider.StateChanged += (_, args) => states.Enqueue(args.NewState);
 
         device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
@@ -501,8 +503,13 @@ public class RGBDeviceProviderTest
 
         await provider.StopAsync();
 
-        CollectionAssert.AreEqual(new[] { "connect", "watch", "create a", "watcher disposed", "state Removed", "removed 1, loop running False", "dispose a", "disconnect" },
-                                  provider.Calls.ToArray());
+        // The devices are gone before anything that might wait for the SDK, the watcher stops next to it
+        CollectionAssert.AreEqual(new[] { "connect", "watch", "create a", "state Removed", "removed 1, loop running True", "dispose a", "disconnect" },
+                                  provider.Calls.Where(x => x != "watcher disposed").ToArray());
+        Assert.Contains("watcher disposed", provider.Calls);
+        Assert.IsLessThan(Array.IndexOf(provider.Calls.ToArray(), "disconnect"), Array.IndexOf(provider.Calls.ToArray(), "watcher disposed"));
+        Assert.IsFalse(loop.IsRunning);
+        CollectionAssert.AreEqual(new[] { ProviderState.Stopping, ProviderState.Stopped }, states.ToArray());
         Assert.AreEqual(ProviderState.Stopped, provider.State);
         Assert.IsEmpty(provider.Devices);
         Assert.AreEqual(DeviceConnectionState.Removed, device.ConnectionState);
@@ -527,7 +534,8 @@ public class RGBDeviceProviderTest
 
         await provider.StopAsync();
 
-        CollectionAssert.AreEqual(new[] { "connect", "watch", "create a", "stop token canceled", "watcher disposed" }, provider.Calls.Take(5).ToArray());
+        CollectionAssert.AreEqual(new[] { "connect", "watch", "create a", "stop token canceled" }, provider.Calls.Take(4).ToArray());
+        Assert.Contains("watcher disposed", provider.Calls);
     }
 
     [TestMethod]
@@ -737,6 +745,79 @@ public class RGBDeviceProviderTest
         Assert.AreEqual(ProviderState.Stopped, provider.State);
         Assert.Contains("disconnect", provider.Calls);
         Assert.ThrowsExactly<ObjectDisposedException>(() => provider.Loop());
+    }
+
+    [TestMethod]
+    public async Task ADeviceArrivingDuringTheDisposeIsNoError()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        using ManualResetEventSlim creating = new();
+        using ManualResetEventSlim gate = new();
+        // Without a debounce the reconciler is not run by advancing the time on the test thread
+        TestDeviceProvider provider = new(Options(time, options => options.Watch.Debounce = TimeSpan.Zero), logger) { Present = [new("a")] };
+        provider.Device = descriptor =>
+        {
+            if (descriptor.Key == "b")
+            {
+                creating.Set();
+                gate.Wait(TestTime.TIMEOUT);
+            }
+
+            return TestDevice.CreateForProvider(descriptor.Id, provider.NameOf(descriptor), provider.Loop());
+        };
+        await provider.StartAsync();
+
+        provider.ChannelWatcher.Arrive(new TestDescriptor("b"));
+        Assert.IsTrue(creating.Wait(TestTime.TIMEOUT));
+
+        // The dispose waits for the reconciler, which gets its loop after the dispose began
+        Task dispose = provider.DisposeAsync().AsTask();
+        gate.Set();
+        await dispose.WaitAsync(TestTime.TIMEOUT);
+
+        Assert.Contains("create b", provider.Calls);
+        Assert.AreEqual(0, logger.Count(2031));
+        Assert.AreEqual(ProviderState.Stopped, provider.State);
+        Assert.IsEmpty(provider.Devices);
+    }
+
+    [TestMethod]
+    public async Task AHangingConnectDoesNotKeepTheCallerAndBlocksTheExclusiveSessionUntilItReturns()
+    {
+        FakeTimeProvider time = new();
+        TaskCompletionSource connectGate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TestDeviceProvider first = new(Options(time))
+                                   {
+                                       Present = [new("a")],
+                                       IsExclusive = true,
+                                       DisposeTimeout = TimeSpan.FromMilliseconds(200),
+                                       Connect = _ => new ValueTask(connectGate.Task)
+                                   };
+        await using TestDeviceProvider second = new(Options(time)) { Present = [new("b")], IsExclusive = true };
+
+        // The connect ignores the token
+        Task<ProviderStartResult> start = first.StartAsync();
+        await TestTime.WaitUntilAsync(() => first.ConnectCount == 1);
+
+        using (CancellationTokenSource cts = new(TimeSpan.FromMilliseconds(50)))
+            await Assert.ThrowsAsync<OperationCanceledException>(() => first.StopAsync(cts.Token));
+        Assert.AreEqual(ProviderState.Stopping, first.State);
+
+        await first.DisposeAsync().AsTask().WaitAsync(TestTime.TIMEOUT);
+        Assert.AreEqual(ProviderState.Stopping, first.State);
+
+        ProviderStartResult result = await second.StartAsync();
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.Contains("restart the process", result.Problems.Single().Message);
+
+        // Once the SDK returns, the teardown completes and frees the session
+        connectGate.SetResult();
+        await TestTime.WaitUntilAsync(() => first.State == ProviderState.Stopped);
+        Assert.Contains("disconnect", first.Calls);
+        await start.WaitAsync(TestTime.TIMEOUT);
+
+        await TestTime.AdvanceUntilAsync(time, STEP, () => second.State == ProviderState.Ready);
     }
 
     [TestMethod]

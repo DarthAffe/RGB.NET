@@ -21,8 +21,13 @@ internal static class ExclusiveSessions
     /// Takes the session of the type of the specified provider.
     /// </summary>
     /// <param name="provider">The provider.</param>
+    /// <param name="owner">The provider having the session.</param>
     /// <returns><c>true</c> if the provider has the session; <c>false</c> if another provider of its type has it.</returns>
-    internal static bool TryAcquire(object provider) => ReferenceEquals(_owners.GetOrAdd(provider.GetType(), provider), provider);
+    internal static bool TryAcquire(object provider, out object owner)
+    {
+        owner = _owners.GetOrAdd(provider.GetType(), provider);
+        return ReferenceEquals(owner, provider);
+    }
 
     /// <summary>
     /// Releases the session of the type of the specified provider, if the provider has it.

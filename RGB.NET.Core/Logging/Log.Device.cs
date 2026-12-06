@@ -17,6 +17,9 @@ internal static partial class Log
     [LoggerMessage(EventId = 3003, Level = LogLevel.Error, Message = "Update loop '{Loop}' failed unexpectedly and continues.")]
     public static partial void UpdateLoopFailed(this ILogger logger, Exception exception, string loop);
 
+    [LoggerMessage(EventId = 3004, Level = LogLevel.Critical, Message = "The thread of update loop '{Loop}' failed unexpectedly and exited. The next write starts a new one.")]
+    public static partial void UpdateLoopThreadFailed(this ILogger logger, Exception exception, string loop);
+
     [LoggerMessage(EventId = 3010, Level = LogLevel.Warning, Message = "Failed to write '{Queue}' on update loop '{Loop}' ({Result}). Further failures are counted until it recovers.")]
     public static partial void QueueUpdateFailed(this ILogger logger, string loop, string queue, Provider.UpdateResult result);
 

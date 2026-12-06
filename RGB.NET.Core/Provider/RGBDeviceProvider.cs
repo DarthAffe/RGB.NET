@@ -29,15 +29,11 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     where TOptions : RGBDeviceProviderOptions
     where TDescriptor : DeviceDescriptor
 {
-    #region Constants
-
-    private static readonly TimeSpan DISPOSE_TIMEOUT = TimeSpan.FromSeconds(5);
-
-    #endregion
-
     #region Properties & Fields
 
     private bool _isDisposed;
+    private bool _areLoopsClosed;
+    private readonly TaskCompletionSource _disposed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private readonly Lock _lock = new();
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
@@ -72,7 +68,15 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private bool _isControlReleased;
 
+    // Whether the SDK of the current session handed over the control, changed under the lifecycle lock
+    private bool _isSessionReleased;
+
     bool IRGBDeviceProvider.IsCoreImplementation => true;
+
+    /// <summary>
+    /// Gets or sets the time <see cref="DisposeAsync"/> waits for a running start or stop and for the stop itself.
+    /// </summary>
+    internal TimeSpan DisposeTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <inheritdoc />
     public string Name { get; }
@@ -255,7 +259,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         lock (_lock)
         {
-            ObjectDisposedException.ThrowIf(_isDisposed, this);
+            // Not before the teardown is done, a device might still arrive while the dispose waits for it
+            ObjectDisposedException.ThrowIf(_areLoopsClosed, this);
 
             if (!_updateLoops.TryGetValue(group, out DeviceUpdateLoop? loop))
             {
@@ -491,11 +496,12 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         try
         {
             // Before the SDK is loaded, another provider might be using it
-            if (IsExclusivePerProcess && !ExclusiveSessions.TryAcquire(this))
-                throw new RGBDeviceException($"Another {GetType().Name} is connected. Its SDK supports only one session per process.") { Kind = ProviderProblemKind.ServiceUnavailable };
+            if (IsExclusivePerProcess && !ExclusiveSessions.TryAcquire(this, out object owner))
+                throw new RGBDeviceException(GetExclusiveSessionMessage(owner)) { Kind = ProviderProblemKind.ServiceUnavailable };
 
             OnConnecting();
             await ConnectSessionAsync(stopToken).ConfigureAwait(false);
+            _isSessionReleased = false;
             _isSessionConnected = true;
             Logger.SessionConnected(Name);
             return null;
@@ -519,6 +525,19 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             if (!_isSessionConnected)
                 ExclusiveSessions.Release(this);
         }
+    }
+
+    private string GetExclusiveSessionMessage(object owner)
+    {
+        // Same type, so it is this class
+        bool isOwnerDisposed;
+        RGBDeviceProvider<TOptions, TDescriptor> provider = (RGBDeviceProvider<TOptions, TDescriptor>)owner;
+        lock (provider._lock)
+            isOwnerDisposed = provider._isDisposed;
+
+        return isOwnerDisposed
+                   ? $"A disposed {GetType().Name} still waits for its SDK to return. The SDK supports only one session per process, restart the process if it does not return."
+                   : $"Another {GetType().Name} is connected. Its SDK supports only one session per process.";
     }
 
     private void SetUnavailable(ProviderProblem problem)
@@ -1013,33 +1032,59 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     /// <inheritdoc />
     /// <remarks>
-    /// The watcher stops first, then the update-loops. After that the devices are removed and disposed and the session is disconnected
-    /// once no write uses the SDK anymore. The token only cancels waiting for a running start or stop, a stop that began always completes.
+    /// The provider is <see cref="ProviderState.Stopping"/> first. The watcher stops and the devices are removed right away.
+    /// After that the session task and the update-loops end, and the session is disconnected once no write uses the SDK anymore.
+    /// The token lets the caller stop waiting, the stop goes on in the background until the SDK returned. A start or stop waits for it until then.
     /// From a handler of an event of the provider or of its devices await it, do not wait for it, the stop waits for the thread raising the event.
     /// </remarks>
     public async Task StopAsync(CancellationToken cancellationToken = default)
     {
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+
+        // On the thread pool, so even an SDK blocking the stop synchronously cannot keep the caller
+        Task stop = Task.Run(async () =>
         {
-            await StopCoreAsync().ConfigureAwait(false);
-        }
-        finally
-        {
-            _lifecycleLock.Release();
-        }
+            try
+            {
+                await StopCoreAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                _lifecycleLock.Release();
+            }
+        }, CancellationToken.None);
+
+        await stop.WaitAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private async Task StopCoreAsync()
     {
         if (_sessionTask == null) return;
 
+        SetState(ProviderState.Stopping);
         await _stopCts!.CancelAsync().ConfigureAwait(false);
-        await _sessionTask.ConfigureAwait(false);
 
+        // Nothing changes the devices after this
         _reconcileChannel?.Writer.TryComplete();
         _reconcileChannel = null;
         await _reconcileTask!.ConfigureAwait(false);
+
+        // Before anything that might wait for a hanging SDK, the devices are not written anymore anyway
+        Changes changes = new();
+        lock (_reconcileLock)
+        {
+            foreach (DeviceEntry entry in _entries.Values.ToArray())
+                RemoveEntry(entry, changes);
+
+            PublishDevices(changes);
+            _createFailures.Clear();
+            _isControlReleased = false;
+        }
+
+        Raise(changes);
+
+        // A connect that ignores the token keeps the stop here
+        await _sessionTask.ConfigureAwait(false);
 
         DeviceUpdateLoop[] loops;
         lock (_lock)
@@ -1053,19 +1098,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             loop.WriteFailed -= OnWriteFailed;
             await loop.DisposeAsync().ConfigureAwait(false);
         }
-
-        Changes changes = new();
-        lock (_reconcileLock)
-        {
-            foreach (DeviceEntry entry in _entries.Values.ToArray())
-                RemoveEntry(entry, changes);
-
-            PublishDevices(changes);
-            _createFailures.Clear();
-            _isControlReleased = false;
-        }
-
-        Raise(changes);
 
         // A loop whose thread did not stop in time might still be inside the SDK
         await WaitForWritesAsync(loops).ConfigureAwait(false);
@@ -1123,11 +1155,12 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
             try
             {
-                if (_isSessionConnected)
+                if (_isSessionConnected && !_isSessionReleased)
                 {
                     // The suspended devices are not written anymore once the running passes ended
                     await WaitForWritesAsync(GetUpdateLoops()).WaitAsync(cancellationToken).ConfigureAwait(false);
                     await ReleaseControlCoreAsync(cancellationToken).ConfigureAwait(false);
+                    _isSessionReleased = true;
                 }
             }
             catch
@@ -1160,8 +1193,12 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 if (!_isControlReleased)
                     return;
 
-            if (_isSessionConnected)
+            // A session that connected after the release might not have handed over the control yet
+            if (_isSessionConnected && _isSessionReleased)
+            {
                 await ResumeControlCoreAsync(cancellationToken).ConfigureAwait(false);
+                _isSessionReleased = false;
+            }
 
             SetControlReleased(false);
             Logger.ControlResumed(Name);
@@ -1214,9 +1251,18 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             if (!_isControlReleased)
                 return;
 
+        // Checked again under the lifecycle lock, so a resume cannot come in between
+        await _lifecycleLock.WaitAsync(stopToken).ConfigureAwait(false);
         try
         {
+            bool isReleased;
+            lock (_reconcileLock)
+                isReleased = _isControlReleased;
+
+            if (!isReleased || _isSessionReleased) return;
+
             await ReleaseControlCoreAsync(stopToken).ConfigureAwait(false);
+            _isSessionReleased = true;
         }
         catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
         {
@@ -1225,6 +1271,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         catch (Exception ex)
         {
             Logger.ControlReleaseFailed(ex, Name);
+        }
+        finally
+        {
+            _lifecycleLock.Release();
         }
     }
 
@@ -1255,6 +1305,9 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         ProviderState oldState;
         lock (_lock)
         {
+            // The session might still report something while the stop waits for it
+            if ((_state == ProviderState.Stopping) && (state != ProviderState.Stopped)) return;
+
             if (problem != null)
                 _problem = problem;
             else if (state is ProviderState.Ready or ProviderState.Stopped)
@@ -1318,40 +1371,71 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// Stops the provider and waits up to five seconds for it.
     /// </summary>
     /// <remarks>
+    /// The five seconds include the wait for a running start or stop. If they pass, the stop goes on in the background and the provider stays
+    /// <see cref="ProviderState.Stopping"/> until the SDK returned. Its devices are removed before that.
     /// This is the one to use from a handler of <see cref="DevicesChanged"/>, <see cref="StateChanged"/>, <see cref="DeviceConnectionChanged"/> or <see cref="IRGBDevice.ConnectionChanged"/>.
     /// Await it there, do not wait for it, the stop waits for the thread raising the event.
     /// </remarks>
-    /// <returns>A task that completes when the provider is disposed.</returns>
+    /// <returns>A task that completes when the provider is disposed or the five seconds passed.</returns>
     public async ValueTask DisposeAsync()
     {
-        await _lifecycleLock.WaitAsync().ConfigureAwait(false);
+        bool isFirst;
+        lock (_lock)
+        {
+            isFirst = !_isDisposed;
+            _isDisposed = true;
+        }
+
+        // On the thread pool, so even an SDK blocking the stop synchronously cannot keep the caller
+        if (isFirst)
+            _ = Task.Run(TearDownAsync, CancellationToken.None);
+
         try
         {
-            if (_isDisposed) return;
-
-            lock (_lock)
-                _isDisposed = true;
-
-            try
-            {
-                await StopCoreAsync().WaitAsync(DISPOSE_TIMEOUT).ConfigureAwait(false);
-            }
-            catch (TimeoutException)
-            {
-                Logger.ProviderDisposeTimedOut(Name, DISPOSE_TIMEOUT);
-            }
+            await _disposed.Task.WaitAsync(DisposeTimeout).ConfigureAwait(false);
         }
-        finally
+        catch (TimeoutException)
         {
-            _lifecycleLock.Release();
+            if (isFirst)
+                Logger.ProviderDisposeTimedOut(Name, DisposeTimeout);
         }
 
         GC.SuppressFinalize(this);
     }
 
+    private async Task TearDownAsync()
+    {
+        try
+        {
+            await _lifecycleLock.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                await StopCoreAsync().ConfigureAwait(false);
+            }
+            finally
+            {
+                _lifecycleLock.Release();
+            }
+
+            lock (_lock)
+                _areLoopsClosed = true;
+        }
+        catch (Exception ex)
+        {
+            Logger.ProviderFailed(ex, Name);
+        }
+        finally
+        {
+            _disposed.TrySetResult();
+        }
+    }
+
     /// <summary>
     /// Stops the provider and waits up to five seconds for it.
     /// </summary>
+    /// <remarks>
+    /// See <see cref="DisposeAsync"/>.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">It is called from a handler of an event of a provider or of the connection of a device, await <see cref="DisposeAsync"/> there.</exception>
     public void Dispose()
     {

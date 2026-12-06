@@ -102,7 +102,9 @@ public sealed class TimerUpdateTrigger : IUpdateTrigger
         this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<TimerUpdateTrigger>();
         this._timestampTicksPerTimeSpanTick = (double)_timeProvider.TimestampFrequency / TimeSpan.TicksPerSecond;
 
-        _worker = new WorkerThread(this, "RGB.NET timer update trigger", _timeProvider, Loop, timeout => _logger.UpdateTriggerStopTimedOut(nameof(TimerUpdateTrigger), timeout));
+        _worker = new WorkerThread(this, "RGB.NET timer update trigger", _timeProvider, Loop,
+                                   timeout => _logger.UpdateTriggerStopTimedOut(nameof(TimerUpdateTrigger), timeout),
+                                   ex => _logger.UpdateTriggerThreadFailed(ex, nameof(TimerUpdateTrigger)));
     }
 
     #endregion

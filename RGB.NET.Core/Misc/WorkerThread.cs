@@ -20,6 +20,7 @@ internal sealed class WorkerThread
     private readonly string _name;
     private readonly Action<Run> _run;
     private readonly Action<TimeSpan> _onStopTimedOut;
+    private readonly Action<Exception> _onFailed;
 
     private readonly Lock _lock = new();
     private volatile Run? _current;
@@ -54,12 +55,14 @@ internal sealed class WorkerThread
     /// <param name="timeProvider">The time provider the waiter is based on.</param>
     /// <param name="run">One run of the thread.</param>
     /// <param name="onStopTimedOut">Called if dispose gave up waiting for the thread.</param>
-    public WorkerThread(object owner, string name, TimeProvider timeProvider, Action<Run> run, Action<TimeSpan> onStopTimedOut)
+    /// <param name="onFailed">Called on the thread if a run threw, the thread exits after it.</param>
+    public WorkerThread(object owner, string name, TimeProvider timeProvider, Action<Run> run, Action<TimeSpan> onStopTimedOut, Action<Exception> onFailed)
     {
         this._owner = owner;
         this._name = name;
         this._run = run;
         this._onStopTimedOut = onStopTimedOut;
+        this._onFailed = onFailed;
 
         Waiter = new DeadlineWaiter(timeProvider);
     }
@@ -96,6 +99,22 @@ internal sealed class WorkerThread
         try
         {
             _run(run);
+        }
+        catch (Exception ex)
+        {
+            // Last resort, an exception leaving the thread ends the process. The next start gets a new thread.
+            lock (_lock)
+                if (_current == run)
+                    _current = null;
+
+            try
+            {
+                _onFailed(ex);
+            }
+            catch
+            {
+                // Nothing left to report it to
+            }
         }
         finally
         {
