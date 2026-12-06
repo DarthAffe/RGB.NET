@@ -38,7 +38,7 @@ internal sealed class OpenRGBFixture : ProviderFixture
     {
         _provider = new OpenRGBDeviceProvider(new OpenRGBDeviceProviderOptions
                                               {
-                                                  Port = _server.Port,
+                                                  Servers = [new OpenRGBServerDefinition("127.0.0.1", _server.Port)],
                                                   SessionRetry = { InitialDelay = TimeSpan.FromMilliseconds(50), MaxDelay = TimeSpan.FromMilliseconds(50) },
                                                   Watch = { Debounce = TimeSpan.Zero }
                                               });

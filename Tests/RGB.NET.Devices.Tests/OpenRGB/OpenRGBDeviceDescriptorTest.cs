@@ -22,7 +22,7 @@ public class OpenRGBDeviceDescriptorTest
     private static OpenRGBDeviceDescriptor[] Describe(TestController controller)
     {
         OpenRGBControllerData data = Data(controller);
-        return [.. OpenRGBDeviceDescriptor.Describe("OpenRGB", OpenRGBDeviceDescriptor.GetControllerKey(data), data, PER_ZONE)];
+        return [.. OpenRGBDeviceDescriptor.Describe("OpenRGB", "pc", OpenRGBDeviceDescriptor.GetControllerKey(data), data, PER_ZONE)];
     }
 
     #endregion
@@ -34,7 +34,10 @@ public class OpenRGBDeviceDescriptorTest
     {
         TestController controller = TestController.Create(6, "Vendor Mouse", "HID: /dev/hidraw2", "M1", true, new TestZone("Body", 2));
 
-        Assert.AreEqual(new DeviceId("OpenRGB", "location:HID: /dev/hidraw2/serial:M1"), Describe(controller).Single().Id);
+        OpenRGBDeviceDescriptor descriptor = Describe(controller).Single();
+        Assert.AreEqual(new DeviceId("OpenRGB", "server:pc/location:HID: /dev/hidraw2/serial:M1"), descriptor.Id);
+        Assert.AreEqual("pc", descriptor.ServerKey);
+        Assert.AreEqual("location:HID: /dev/hidraw2/serial:M1", descriptor.ControllerKey);
         Assert.AreEqual("location:HID: /dev/hidraw2", OpenRGBDeviceDescriptor.GetControllerKey(Data(controller with { Serial = "" })));
         Assert.AreEqual("serial:M1", OpenRGBDeviceDescriptor.GetControllerKey(Data(controller with { Location = " " })));
         Assert.AreEqual("name:Vendor Mouse", OpenRGBDeviceDescriptor.GetControllerKey(Data(controller with { Location = "", Serial = "" })));
@@ -100,7 +103,7 @@ public class OpenRGBDeviceDescriptorTest
 
         OpenRGBDeviceDescriptor[] descriptors = Describe(controller);
 
-        CollectionAssert.AreEqual(new[] { "location:I2C: 0x71/zone:0", "location:I2C: 0x71/zone:2" }, descriptors.Select(x => x.Id.HardwareKey).ToArray());
+        CollectionAssert.AreEqual(new[] { "server:pc/location:I2C: 0x71/zone:0", "server:pc/location:I2C: 0x71/zone:2" }, descriptors.Select(x => x.Id.HardwareKey).ToArray());
         CollectionAssert.AreEqual(new[] { "Board Header 1", "Board Header 2" }, descriptors.Select(x => x.Model).ToArray());
         CollectionAssert.AreEqual(new[] { 0, 3 }, descriptors.Select(x => x.LedOffset).ToArray());
         CollectionAssert.AreEqual(new[] { LedId.Mainboard1, LedId.Mainboard2 }, descriptors[1].Leds.Select(x => x.Id).ToArray());
@@ -117,7 +120,7 @@ public class OpenRGBDeviceDescriptorTest
 
         OpenRGBDeviceDescriptor[] descriptors = Describe(controller);
 
-        CollectionAssert.AreEqual(new[] { "location:HID: /dev/hidraw1/zone:0", "location:HID: /dev/hidraw1/zone:1/segment:0", "location:HID: /dev/hidraw1/zone:1/segment:2" },
+        CollectionAssert.AreEqual(new[] { "server:pc/location:HID: /dev/hidraw1/zone:0", "server:pc/location:HID: /dev/hidraw1/zone:1/segment:0", "server:pc/location:HID: /dev/hidraw1/zone:1/segment:2" },
                                   descriptors.Select(x => x.Id.HardwareKey).ToArray());
         CollectionAssert.AreEqual(new[] { 0, 3, 5 }, descriptors.Select(x => x.LedOffset).ToArray());
         CollectionAssert.AreEqual(new[] { "Keyboard Keys", "Keyboard Left", "Keyboard Right" }, descriptors.Select(x => x.Model).ToArray());

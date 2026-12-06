@@ -36,9 +36,12 @@ public sealed class RetryOptions
     /// <summary>
     /// Gets the delay before the specified retry.
     /// </summary>
+    /// <remarks>
+    /// Providers retrying parts of their session on their own, like single connections, use it to wait the same way.
+    /// </remarks>
     /// <param name="attempt">The number of retries before this one.</param>
     /// <returns>The delay before the retry.</returns>
-    internal TimeSpan GetDelay(int attempt)
+    public TimeSpan GetDelay(int attempt)
     {
         double ticks = InitialDelay.Ticks * Math.Pow(Multiplier, attempt);
         return ticks >= MaxDelay.Ticks ? MaxDelay : TimeSpan.FromTicks((long)ticks);

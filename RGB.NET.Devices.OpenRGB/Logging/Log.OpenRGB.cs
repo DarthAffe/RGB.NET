@@ -5,12 +5,24 @@ namespace RGB.NET.Devices.OpenRGB;
 
 internal static partial class Log
 {
-    [LoggerMessage(EventId = 7000, Level = LogLevel.Information, Message = "Provider '{Provider}' connected to the OpenRGB server at {Host}:{Port} with protocol version {ProtocolVersion}.")]
-    public static partial void ServerConnected(this ILogger logger, string provider, string host, int port, uint protocolVersion);
+    [LoggerMessage(EventId = 7000, Level = LogLevel.Information, Message = "Provider '{Provider}' connected to the OpenRGB server '{Server}' at {Host}:{Port} with protocol version {ProtocolVersion}.")]
+    public static partial void ServerConnected(this ILogger logger, string provider, string server, string host, int port, uint protocolVersion);
 
-    [LoggerMessage(EventId = 7001, Level = LogLevel.Warning, Message = "Provider '{Provider}' failed to read the OpenRGB controller {Index}. It is skipped until it is read successfully.")]
-    public static partial void ControllerReadFailed(this ILogger logger, Exception exception, string provider, int index);
+    [LoggerMessage(EventId = 7001, Level = LogLevel.Warning, Message = "Provider '{Provider}' failed to read the controller {Index} of the OpenRGB server '{Server}'. It is skipped until it is read successfully.")]
+    public static partial void ControllerReadFailed(this ILogger logger, Exception exception, string provider, string server, int index);
 
     [LoggerMessage(EventId = 7002, Level = LogLevel.Warning, Message = "Provider '{Provider}' failed to update the indices of its controllers after the device list of the server changed.")]
     public static partial void ControllerRefreshFailed(this ILogger logger, Exception exception, string provider);
+
+    [LoggerMessage(EventId = 7003, Level = LogLevel.Warning, Message = "Provider '{Provider}' failed to connect to the OpenRGB server '{Server}'.")]
+    public static partial void ServerConnectFailed(this ILogger logger, Exception exception, string provider, string server);
+
+    [LoggerMessage(EventId = 7004, Level = LogLevel.Warning, Message = "Provider '{Provider}' lost the connection to the OpenRGB server '{Server}'.")]
+    public static partial void ServerLost(this ILogger logger, Exception? exception, string provider, string server);
+
+    [LoggerMessage(EventId = 7005, Level = LogLevel.Debug, Message = "Provider '{Provider}' connects to the OpenRGB server '{Server}' again in {Delay}.")]
+    public static partial void ServerRetryScheduled(this ILogger logger, string provider, string server, TimeSpan delay);
+
+    [LoggerMessage(EventId = 7006, Level = LogLevel.Debug, Message = "Provider '{Provider}' failed to connect to the OpenRGB server '{Server}' again.")]
+    public static partial void ServerRetryFailed(this ILogger logger, Exception exception, string provider, string server);
 }

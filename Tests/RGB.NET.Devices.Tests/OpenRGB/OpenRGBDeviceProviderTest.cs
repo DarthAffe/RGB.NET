@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -25,10 +26,12 @@ public class OpenRGBDeviceProviderTest
 
     private static TestController Fan() => TestController.Create(3, "Vendor Fan", "HID: /dev/hidraw5", "", false, new TestZone("Ring", 4));
 
-    private static OpenRGBDeviceProviderOptions Options(TestOpenRGBServer server)
+    private static TestController Mouse() => TestController.Create(6, "Vendor Mouse", "HID: /dev/hidraw2", "", true, new TestZone("Body", 2));
+
+    private static OpenRGBDeviceProviderOptions Options(params TestOpenRGBServer[] servers)
         => new()
            {
-               Port = server.Port,
+               Servers = [.. servers.Select(x => new OpenRGBServerDefinition("127.0.0.1", x.Port))],
                SessionRetry = { InitialDelay = TimeSpan.FromMilliseconds(50), MaxDelay = TimeSpan.FromMilliseconds(50) },
                Watch = { Debounce = TimeSpan.Zero }
            };
@@ -58,12 +61,52 @@ public class OpenRGBDeviceProviderTest
     [TestMethod]
     public void TheOptionsAreValidated()
     {
-        Assert.ThrowsExactly<ArgumentException>(() => new OpenRGBDeviceProvider(new OpenRGBDeviceProviderOptions { Host = " " }));
-        Assert.ThrowsExactly<ArgumentException>(() => new OpenRGBDeviceProvider(new OpenRGBDeviceProviderOptions { Port = 0 }));
-        Assert.ThrowsExactly<ArgumentException>(() => new OpenRGBDeviceProvider(new OpenRGBDeviceProviderOptions { Port = 65536 }));
+        static void AssertSkipped(string property, params OpenRGBServerDefinition[] servers)
+        {
+            OpenRGBDeviceProviderOptions options = new() { Servers = [.. servers] };
+
+            OptionsProblem problem = options.GetProblems().Single();
+            Assert.AreSame(servers[^1], problem.Definition, problem.Message);
+            Assert.AreEqual(property, problem.Property, problem.Message);
+
+            using OpenRGBDeviceProvider provider = new(options);
+        }
+
         Assert.ThrowsExactly<ArgumentException>(() => new OpenRGBDeviceProvider(new OpenRGBDeviceProviderOptions { ConnectTimeout = TimeSpan.Zero }));
         Assert.ThrowsExactly<ArgumentException>(() => new OpenRGBDeviceProvider(new OpenRGBDeviceProviderOptions { RequestTimeout = TimeSpan.FromSeconds(-1) }));
+        Assert.ThrowsExactly<ArgumentException>(() => new OpenRGBDeviceProvider(new OpenRGBDeviceProviderOptions { HeartbeatInterval = TimeSpan.Zero }));
         Assert.ThrowsExactly<ArgumentException>(() => new OpenRGBDeviceProvider(new OpenRGBDeviceProviderOptions { Name = "Open:RGB" }));
+        Assert.ThrowsExactly<ArgumentException>(() => new OpenRGBDeviceProvider(new OpenRGBDeviceProviderOptions { Servers = null! }));
+        Assert.ThrowsExactly<ArgumentException>(() => new OpenRGBDeviceProvider(new OpenRGBDeviceProviderOptions { Servers = [null!] }));
+
+        AssertSkipped(nameof(OpenRGBServerDefinition.Host), new OpenRGBServerDefinition(" "));
+        AssertSkipped(nameof(OpenRGBServerDefinition.Port), new OpenRGBServerDefinition("192.168.0.42", 0));
+        AssertSkipped(nameof(OpenRGBServerDefinition.Port), new OpenRGBServerDefinition("192.168.0.42", 65536));
+        AssertSkipped(nameof(OpenRGBServerDefinition.Key), new OpenRGBServerDefinition("192.168.0.42", key: " "));
+        AssertSkipped(nameof(OpenRGBServerDefinition.Key), new OpenRGBServerDefinition("192.168.0.42", key: "desk\n"));
+        AssertSkipped(nameof(OpenRGBServerDefinition.Key), new OpenRGBServerDefinition("192.168.0.42"), new OpenRGBServerDefinition("192.168.0.43", key: "192.168.0.42:6742"));
+    }
+
+    [TestMethod]
+    public void WithoutServersTheLocalServerIsUsed()
+    {
+        OpenRGBServerDefinition server = new OpenRGBDeviceProviderOptions().GetServers().Single();
+
+        Assert.AreEqual("127.0.0.1", server.Host);
+        Assert.AreEqual(OpenRGBDeviceProviderOptions.DEFAULT_PORT, server.Port);
+        Assert.AreEqual("127.0.0.1:6742", server.Key);
+    }
+
+    [TestMethod]
+    public async Task IfAllServersAreSkippedTheLocalServerIsNotUsed()
+    {
+        await using OpenRGBDeviceProvider provider = new(new OpenRGBDeviceProviderOptions { Servers = [new OpenRGBServerDefinition("127.0.0.1", 0)] });
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.IsEmpty(result.Devices);
+        Assert.AreEqual(ProviderProblemKind.InvalidConfiguration, result.Problems.Single().Kind);
     }
 
     [TestMethod]
@@ -85,12 +128,14 @@ public class OpenRGBDeviceProviderTest
         ProviderStartResult result = await provider.StartAsync();
 
         Assert.AreEqual(ProviderState.Ready, result.State);
-        CollectionAssert.AreEquivalent(new[] { "location:HID: /dev/hidraw1/serial:KB1", "location:I2C: 0x71/zone:0", "location:I2C: 0x71/zone:1" },
+        string serverKey = $"127.0.0.1:{server.Port}";
+        CollectionAssert.AreEquivalent(new[] { $"server:{serverKey}/location:HID: /dev/hidraw1/serial:KB1", $"server:{serverKey}/location:I2C: 0x71/zone:0", $"server:{serverKey}/location:I2C: 0x71/zone:1" },
                                        result.Devices.Select(x => x.Id.HardwareKey).ToArray());
 
         IRGBDevice keyboard = result.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Keyboard);
         Assert.AreEqual("Vendor Keyboard", keyboard.DeviceInfo.DeviceName);
         Assert.AreEqual("HID: /dev/hidraw1", ((OpenRGBDeviceInfo)keyboard.DeviceInfo).Location);
+        Assert.AreEqual(serverKey, ((OpenRGBDeviceInfo)keyboard.DeviceInfo).ServerKey);
         Assert.HasCount(3, keyboard.Leds);
 
         Assert.AreEqual("RGB.NET\0", System.Text.Encoding.UTF8.GetString(server.Packets.Single(x => x.Command == TestOpenRGBServer.SET_CLIENT_NAME).Data));
@@ -238,6 +283,151 @@ public class OpenRGBDeviceProviderTest
         Assert.AreEqual(ProviderState.Ready, result.State);
         Assert.AreEqual(serverVersion >= 1 ? "Vendor" : "OpenRGB", result.Devices.Single().DeviceInfo.Manufacturer);
         Assert.AreEqual(4u, BitConverter.ToUInt32(server.Packets.First(x => x.Command == TestOpenRGBServer.REQUEST_PROTOCOL_VERSION).Data));
+        Assert.IsEmpty(server.Violations);
+    }
+
+    [TestMethod]
+    public async Task TheKeyOfTheServerIsPartOfTheIds()
+    {
+        await using TestOpenRGBServer server = new() { Controllers = [Keyboard()] };
+        OpenRGBDeviceProviderOptions options = Options();
+        options.Servers = [new OpenRGBServerDefinition("127.0.0.1", server.Port, "desk")];
+        await using OpenRGBDeviceProvider provider = new(options);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(new DeviceId("OpenRGB", "server:desk/location:HID: /dev/hidraw1/serial:KB1"), result.Devices.Single().Id);
+    }
+
+    [TestMethod]
+    public async Task TheDevicesOfSeveralServersAreLoaded()
+    {
+        await using TestOpenRGBServer first = new() { Controllers = [Keyboard()] };
+        await using TestOpenRGBServer second = new() { Controllers = [Keyboard(), Mouse()] };
+        await using OpenRGBDeviceProvider provider = new(Options(first, second));
+        await using RGBSurface surface = TestSurface.Create();
+
+        ProviderStartResult result = await surface.AddProviderAsync(provider);
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.HasCount(3, result.Devices);
+        Assert.HasCount(2, result.Devices.Where(x => x.DeviceInfo.DeviceType == RGBDeviceType.Keyboard).Select(x => x.Id).Distinct());
+
+        // Each server only gets the colors of its own devices
+        IRGBDevice mouse = result.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Mouse);
+        SetColor(surface, mouse, Rgb(1, 0, 0));
+        await second.WaitForPacketAsync(x => (x.Command == TestOpenRGBServer.UPDATE_LEDS) && (x.DeviceIndex == 1) && (x.Data[6] == 255));
+
+        Assert.IsFalse(first.Packets.Any(x => (x.Command == TestOpenRGBServer.UPDATE_LEDS) && (x.Data[6] == 255)));
+        Assert.IsEmpty(first.Violations);
+        Assert.IsEmpty(second.Violations);
+    }
+
+    [TestMethod]
+    public async Task ALostServerOnlyDisconnectsItsOwnDevices()
+    {
+        await using TestOpenRGBServer first = new() { Controllers = [Keyboard()] };
+        await using TestOpenRGBServer second = new() { Controllers = [Mouse()] };
+        await using OpenRGBDeviceProvider provider = new(Options(first, second));
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        ConcurrentQueue<ProviderState> states = new();
+        provider.StateChanged += (_, args) => states.Enqueue(args.NewState);
+
+        IRGBDevice keyboard = provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Keyboard);
+        IRGBDevice mouse = provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Mouse);
+        Assert.AreEqual(1, second.Packets.Count(x => x.Command == TestOpenRGBServer.UPDATE_MODE));
+
+        second.IsDown = true;
+        second.DropConnections();
+        await WaitUntilAsync(() => mouse.ConnectionState == DeviceConnectionState.Disconnected);
+
+        Assert.AreEqual(DeviceConnectionState.Connected, keyboard.ConnectionState);
+        SetColor(surface, keyboard, Rgb(0, 0, 1));
+        await first.WaitForPacketAsync(x => (x.Command == TestOpenRGBServer.UPDATE_LEDS) && (x.Data[8] == 255));
+
+        // It is connected again on its own and switched to the direct mode again
+        second.IsDown = false;
+        await WaitUntilAsync(() => mouse.ConnectionState == DeviceConnectionState.Connected);
+
+        Assert.AreSame(mouse, provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Mouse));
+        Assert.AreEqual(2, second.Packets.Count(x => x.Command == TestOpenRGBServer.UPDATE_MODE));
+        Assert.AreEqual(1, first.ConnectionCount);
+        Assert.IsEmpty(states);
+
+        SetColor(surface, mouse, Rgb(0, 1, 0));
+        await second.WaitForPacketAsync(x => (x.Command == TestOpenRGBServer.UPDATE_LEDS) && (x.Data[7] == 255));
+    }
+
+    [TestMethod]
+    public async Task AServerThatIsDownAtTheStartIsConnectedLater()
+    {
+        await using TestOpenRGBServer first = new() { Controllers = [Keyboard()] };
+        await using TestOpenRGBServer second = new() { Controllers = [Mouse()], IsDown = true };
+        await using OpenRGBDeviceProvider provider = new(Options(first, second));
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.AreEqual(RGBDeviceType.Keyboard, result.Devices.Single().DeviceInfo.DeviceType);
+
+        second.IsDown = false;
+        await WaitUntilAsync(() => provider.Devices.Any(x => x.DeviceInfo.DeviceType == RGBDeviceType.Mouse));
+    }
+
+    [TestMethod]
+    public async Task TheSessionIsLostWithTheLastServer()
+    {
+        await using TestOpenRGBServer first = new() { Controllers = [Keyboard()] };
+        await using TestOpenRGBServer second = new() { Controllers = [Mouse()] };
+        await using OpenRGBDeviceProvider provider = new(Options(first, second));
+        await provider.StartAsync();
+
+        ConcurrentQueue<ProviderState> states = new();
+        provider.StateChanged += (_, args) => states.Enqueue(args.NewState);
+
+        first.IsDown = true;
+        second.IsDown = true;
+        first.DropConnections();
+        second.DropConnections();
+        await WaitUntilAsync(() => states.Contains(ProviderState.Lost));
+
+        first.IsDown = false;
+        second.IsDown = false;
+        await WaitUntilAsync(() => (provider.State == ProviderState.Ready) && provider.Devices.All(x => x.ConnectionState == DeviceConnectionState.Connected));
+
+        Assert.HasCount(2, provider.Devices);
+    }
+
+    [TestMethod]
+    public async Task TheColorsAreSentAgainWithTheHeartbeat()
+    {
+        await using TestOpenRGBServer server = new() { Controllers = [Keyboard()] };
+        OpenRGBDeviceProviderOptions options = Options(server);
+        options.HeartbeatInterval = TimeSpan.FromMilliseconds(50);
+        await using OpenRGBDeviceProvider provider = new(options);
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        SetColor(surface, provider.Devices.Single(), Rgb(1, 0, 0));
+
+        await WaitUntilAsync(() => server.Packets.Count(x => (x.Command == TestOpenRGBServer.UPDATE_LEDS) && (x.Data[6] == 255)) >= 3);
+    }
+
+    [TestMethod]
+    public async Task ResumingActivatesTheDirectModeAgain()
+    {
+        await using TestOpenRGBServer server = new() { Controllers = [Keyboard()] };
+        await using OpenRGBDeviceProvider provider = new(Options(server));
+        await provider.StartAsync();
+
+        Assert.AreEqual(1, server.Packets.Count(x => x.Command == TestOpenRGBServer.UPDATE_MODE));
+
+        // The server still reports the direct mode, the device might have lost it while asleep
+        await provider.ResumeControlAsync();
+        await WaitUntilAsync(() => server.Packets.Count(x => x.Command == TestOpenRGBServer.UPDATE_MODE) == 2);
+
         Assert.IsEmpty(server.Violations);
     }
 

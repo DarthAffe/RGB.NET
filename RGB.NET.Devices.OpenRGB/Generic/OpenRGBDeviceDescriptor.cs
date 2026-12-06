@@ -11,8 +11,8 @@ namespace RGB.NET.Devices.OpenRGB;
 /// Represents the description of an OpenRGB-device.
 /// </summary>
 /// <remarks>
-/// The hardware key of a controller is made of its location and serial, see <see cref="GetControllerKey"/>.
-/// Controllers split by zones or segments get a device per zone "{controller key}/zone:{index}" or segment "{controller key}/zone:{index}/segment:{index}".
+/// The hardware key of a controller is "server:{server key}/{controller key}", see <see cref="OpenRGBServerDefinition.Key"/> and <see cref="GetControllerKey"/>.
+/// Controllers split by zones or segments get a device per zone "{hardware key}/zone:{index}" or segment "{hardware key}/zone:{index}/segment:{index}".
 /// </remarks>
 public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
 {
@@ -26,6 +26,11 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
     #endregion
 
     #region Properties & Fields
+
+    /// <summary>
+    /// Gets the key of the server the device belongs to.
+    /// </summary>
+    public string ServerKey { get; }
 
     /// <summary>
     /// Gets the key of the controller the device belongs to on the server.
@@ -87,10 +92,11 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
 
     #region Constructors
 
-    private OpenRGBDeviceDescriptor(string provider, string hardwareKey, string controllerKey, OpenRGBControllerData data, RGBDeviceType deviceType, string model,
+    private OpenRGBDeviceDescriptor(string provider, string hardwareKey, string serverKey, string controllerKey, OpenRGBControllerData data, RGBDeviceType deviceType, string model,
                                     string? zone, string? segment, int ledOffset, ImmutableArray<OpenRGBLed> leds)
         : base(new DeviceId(provider, hardwareKey), deviceType, GetManufacturer(data), model)
     {
+        this.ServerKey = serverKey;
         this.ControllerKey = controllerKey;
         this.Description = data.Description;
         this.Version = data.Version;
@@ -121,12 +127,13 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
     /// All others are one device with every zone in its own row.
     /// </remarks>
     /// <param name="provider">The name of the provider.</param>
+    /// <param name="serverKey">The key of the server, see <see cref="OpenRGBServerDefinition.Key"/>.</param>
     /// <param name="controllerKey">The key of the controller, see <see cref="GetControllerKey"/>.</param>
     /// <param name="data">The data of the controller.</param>
     /// <param name="perZoneDeviceTypes">The device types split into a device per zone.</param>
     /// <returns>The descriptions. Zones and segments without LEDs are left out.</returns>
     /// <exception cref="InvalidDataException">The zones have more LEDs than the controller.</exception>
-    internal static IEnumerable<OpenRGBDeviceDescriptor> Describe(string provider, string controllerKey, OpenRGBControllerData data, RGBDeviceType perZoneDeviceTypes)
+    internal static IEnumerable<OpenRGBDeviceDescriptor> Describe(string provider, string serverKey, string controllerKey, OpenRGBControllerData data, RGBDeviceType perZoneDeviceTypes)
     {
         int zoneLedCount = 0;
         bool hasSegments = false;
@@ -138,13 +145,14 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
 
         if (zoneLedCount > data.LedNames.Length) throw new InvalidDataException($"The zones of the controller '{data.Name}' have {zoneLedCount} LEDs, but the controller only {data.LedNames.Length}.");
 
-        return zoneLedCount == 0 ? [] : DescribeLeds(provider, controllerKey, data, hasSegments || ((perZoneDeviceTypes & GetDeviceType(data.Type)) != 0));
+        return zoneLedCount == 0 ? [] : DescribeLeds(provider, serverKey, controllerKey, data, hasSegments || ((perZoneDeviceTypes & GetDeviceType(data.Type)) != 0));
     }
 
-    private static IEnumerable<OpenRGBDeviceDescriptor> DescribeLeds(string provider, string controllerKey, OpenRGBControllerData data, bool splitByZones)
+    private static IEnumerable<OpenRGBDeviceDescriptor> DescribeLeds(string provider, string serverKey, string controllerKey, OpenRGBControllerData data, bool splitByZones)
     {
         RGBDeviceType deviceType = GetDeviceType(data.Type);
         string model = GetModel(data);
+        string hardwareKey = $"server:{serverKey}/{controllerKey}";
 
         if (!splitByZones)
         {
@@ -157,7 +165,7 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
                 zoneOffset += zone.LedCount;
             }
 
-            yield return new OpenRGBDeviceDescriptor(provider, controllerKey, controllerKey, data, deviceType, model, null, null, 0, layout.Build());
+            yield return new OpenRGBDeviceDescriptor(provider, hardwareKey, serverKey, controllerKey, data, deviceType, model, null, null, 0, layout.Build());
             yield break;
         }
 
@@ -170,13 +178,13 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
 
             if (zone.LedCount <= 0) continue;
 
-            string zoneKey = $"{controllerKey}/zone:{zoneIndex}";
+            string zoneKey = $"{hardwareKey}/zone:{zoneIndex}";
             if (zone.Segments.IsEmpty)
             {
                 LayoutBuilder layout = new(GetInitialLedId(deviceType));
                 layout.AddZone(data, zone, zoneOffset, 0, 0);
 
-                yield return new OpenRGBDeviceDescriptor(provider, zoneKey, controllerKey, data, deviceType, Join(model, zone.Name), zone.Name, null, zoneOffset, layout.Build());
+                yield return new OpenRGBDeviceDescriptor(provider, zoneKey, serverKey, controllerKey, data, deviceType, Join(model, zone.Name), zone.Name, null, zoneOffset, layout.Build());
                 continue;
             }
 
@@ -189,7 +197,7 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
                 for (int i = 0; i < segment.LedCount; i++)
                     layout.Add(null, i, LED_SPACING * i, 0);
 
-                yield return new OpenRGBDeviceDescriptor(provider, $"{zoneKey}/segment:{segmentIndex}", controllerKey, data, deviceType, Join(model, segment.Name),
+                yield return new OpenRGBDeviceDescriptor(provider, $"{zoneKey}/segment:{segmentIndex}", serverKey, controllerKey, data, deviceType, Join(model, segment.Name),
                                                          zone.Name, segment.Name, zoneOffset + segment.Start, layout.Build());
             }
         }

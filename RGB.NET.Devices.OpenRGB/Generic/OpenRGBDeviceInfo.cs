@@ -23,6 +23,14 @@ public sealed class OpenRGBDeviceInfo : IRGBDeviceInfo
     public string Model { get; }
 
     /// <summary>
+    /// Gets the key of the server the device belongs to.
+    /// </summary>
+    /// <remarks>
+    /// See <see cref="OpenRGBServerDefinition.Key"/>.
+    /// </remarks>
+    public string ServerKey { get; }
+
+    /// <summary>
     /// Gets the description of the controller as reported by OpenRGB.
     /// </summary>
     public string Description { get; }
@@ -73,6 +81,7 @@ public sealed class OpenRGBDeviceInfo : IRGBDeviceInfo
         this.DeviceName = deviceName;
         this.Manufacturer = descriptor.Manufacturer;
         this.Model = descriptor.Model;
+        this.ServerKey = descriptor.ServerKey;
         this.Description = descriptor.Description;
         this.Version = descriptor.Version;
         this.Serial = descriptor.Serial;

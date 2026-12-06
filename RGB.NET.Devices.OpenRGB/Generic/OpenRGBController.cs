@@ -123,6 +123,11 @@ internal sealed class OpenRGBController
     }
 
     /// <summary>
+    /// Sends all colors with the next <see cref="Flush"/>, even if none changed.
+    /// </summary>
+    public void MarkDirty() => _isDirty = true;
+
+    /// <summary>
     /// Sends the colors if any changed.
     /// </summary>
     /// <remarks>
@@ -140,13 +145,17 @@ internal sealed class OpenRGBController
     }
 
     /// <summary>
-    /// Activates the direct mode once to make the server show the colors that are sent.
+    /// Activates the direct mode to make the server show the colors that are sent.
     /// </summary>
+    /// <remarks>
+    /// Without <paramref name="force"/> it is only sent if the controller is not known to be in it.
+    /// </remarks>
     /// <param name="client">The client connected to the server.</param>
-    public void ActivateDirectMode(OpenRGBClient client)
+    /// <param name="force">A bool indicating whether it is sent even if the server reported the direct mode as active, like after a device lost power.</param>
+    public void ActivateDirectMode(OpenRGBClient client, bool force = false)
     {
         int index = Index;
-        if (_isDirectModeActive || !HasDirectMode || (index < 0)) return;
+        if ((_isDirectModeActive && !force) || !HasDirectMode || (index < 0)) return;
 
         client.Send((uint)index, OpenRGBCommand.UpdateMode, OpenRGBProtocol.CreateUpdateModeData(_directModeIndex, _directModeData.AsSpan()));
         _isDirectModeActive = true;

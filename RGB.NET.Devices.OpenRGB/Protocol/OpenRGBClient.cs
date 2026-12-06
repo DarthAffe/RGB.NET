@@ -39,6 +39,11 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     /// </summary>
     public uint ProtocolVersion { get; private set; }
 
+    /// <summary>
+    /// Gets a bool indicating whether the connection is closed.
+    /// </summary>
+    public bool IsClosed => Volatile.Read(ref _isClosed) != 0;
+
     #endregion
 
     #region Constructors
@@ -323,6 +328,12 @@ internal sealed class OpenRGBClient : IAsyncDisposable
             catch { /* reporting it is all that is left */ }
         }
     }
+
+    /// <summary>
+    /// Closes the connection, which is reported through the closed callback.
+    /// </summary>
+    /// <param name="reason">The reason the connection is closed.</param>
+    public void Abort(Exception reason) => Close(reason);
 
     private static IOException CreateClosedException(Exception? reason = null) => new("The connection to the OpenRGB server is closed.", reason);
 

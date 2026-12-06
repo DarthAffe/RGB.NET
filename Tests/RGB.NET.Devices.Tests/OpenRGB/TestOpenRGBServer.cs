@@ -55,6 +55,15 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     /// </summary>
     public bool IgnoresControllerData { get; set; }
 
+    /// <summary>
+    /// A server that is down closes every connection right after accepting it.
+    /// </summary>
+    public bool IsDown
+    {
+        get => Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
+    }
+
     public List<TestController> Controllers { get; set; } = [];
 
     private readonly ConcurrentQueue<Packet> _packets = new();
@@ -100,6 +109,12 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
             while (true)
             {
                 Socket socket = await _listener.AcceptSocketAsync(_cts.Token);
+                if (IsDown)
+                {
+                    socket.Dispose();
+                    continue;
+                }
+
                 Connection connection = new(new NetworkStream(socket, true));
                 lock (_connections)
                 {

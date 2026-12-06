@@ -41,6 +41,10 @@ internal sealed class OpenRGBUpdateQueue : UpdateQueue<int>
         foreach (LedUpdate<int> update in batch.Changed)
             target.Controller.SetColor(target.LedOffset + update.Key, update.Color);
 
+        // The controller still holds every color, it only has to send them again
+        if (batch.IsHeartbeat)
+            target.Controller.MarkDirty();
+
         return UpdateResult.Ok;
     }
 
