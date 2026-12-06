@@ -11,16 +11,21 @@ namespace RGB.NET.Devices.SteelSeries;
 /// Contains the HID-definitions for SteelSeries-devices.
 /// </summary>
 /// <remarks>
-/// <para>The definitions are JSON files. Besides the ids, type and model every device names its led mapping and the device type of the GameSense API:</para>
+/// <para>The definitions are JSON files. Besides the ids, type and model every device has its led mapping and the device type of the GameSense API:</para>
 /// <code>
 /// {
+///   "format": 1,
 ///   "vendorId": "0x1038",
 ///   "devices": [
-///     { "productId": "0x1234", "type": "Mouse", "model": "New Mouse", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" }
+///     { "productId": "0x1234", "type": "Mouse", "model": "New Mouse", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+///     { "productId": "0x1235", "type": "Mouse", "model": "Other Mouse", "ledMapping": { "Mouse1": "ZoneOne", "Mouse2": "ZoneTwo" }, "deviceType": "TwoZone" }
 ///   ]
 /// }
 /// </code>
-/// <para>The led mappings are the ones of <see cref="LedMappings"/> by their name, the device type is a <see cref="SteelSeriesDeviceType"/>.</para>
+/// <para>
+/// The led mapping is one of <see cref="LedMappings"/> by its name or maps the LED ids to <see cref="SteelSeriesLedId"/>s by their name.
+/// The device type is a <see cref="SteelSeriesDeviceType"/>.
+/// </para>
 /// </remarks>
 public static class SteelSeriesDeviceDefinitions
 {
@@ -104,7 +109,8 @@ public static class SteelSeriesDeviceDefinitions
     }
 
     private static SteelSeriesDeviceData ReadData(HidDefinitionProperties properties)
-        => new(properties.GetValue(LED_MAPPING, LED_MAPPINGS), properties.GetEnum<SteelSeriesDeviceType>(DEVICE_TYPE));
+        => new(properties.GetMapping(LED_MAPPING, LED_MAPPINGS, static (HidDefinitionValue value, out SteelSeriesLedId key) => value.TryGetEnum(out key)),
+               properties.GetEnum<SteelSeriesDeviceType>(DEVICE_TYPE));
 
     #endregion
 }

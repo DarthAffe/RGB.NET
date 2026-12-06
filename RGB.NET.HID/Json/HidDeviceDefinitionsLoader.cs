@@ -10,6 +10,7 @@ namespace RGB.NET.HID;
 /// <para>The file contains the devices and optionally a vendor id used for all of them:</para>
 /// <code>
 /// {
+///   "format": 1,
 ///   "vendorId": "0x1234",
 ///   "devices": [
 ///     { "productId": "0x0001", "type": "Keyboard", "model": "My Keyboard", "ledMapping": "Keyboard" }
@@ -19,6 +20,9 @@ namespace RGB.NET.HID;
 /// <para>
 /// Ids are integers or hex strings, the type is a single <see cref="RGB.NET.Core.RGBDeviceType"/>. Every other property of a device belongs to the provider
 /// and is read by it through <see cref="HidDefinitionProperties"/>. Comments and trailing commas are allowed.
+/// </para>
+/// <para>
+/// The format is optional, a newer one than this version of RGB.NET reads is an error. <c>$schema</c> is allowed for editors.
 /// </para>
 /// </remarks>
 public static class HidDeviceDefinitionsLoader

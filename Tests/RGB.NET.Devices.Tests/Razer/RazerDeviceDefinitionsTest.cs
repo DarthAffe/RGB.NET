@@ -58,6 +58,28 @@ public class RazerDeviceDefinitionsTest
     }
 
     [TestMethod]
+    public void AMappingCanBeInline()
+    {
+        HidDeviceDefinitions<RazerDeviceData> definitions = Load("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "ledMapping": { "Mouse1": 0, "mouse2": "0x07" }, "endpoint": "Mouse" } ] }""");
+
+        LedMapping<int> mapping = definitions.Single().ProviderData.LedMapping;
+        CollectionAssert.AreEqual(new[] { (LedId.Mouse1, 0), (LedId.Mouse2, 7) }, mapping.ToArray());
+    }
+
+    [TestMethod]
+    [DataRow("-1")]
+    [DataRow("\"Left\"")]
+    public void InlineKeysAreIndices(string key)
+    {
+        string json = $$"""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "ledMapping": { "Mouse1": {{key}} }, "endpoint": "Mouse" } ] }""";
+
+        HidDefinitionError error = Assert.ThrowsExactly<HidDefinitionException>(() => Load(json)).Error;
+
+        Assert.AreEqual($"'{key.Trim('"')}' is not a valid key for 'Mouse1'.", error.Message);
+        Assert.AreEqual((1, json.IndexOf(key, StringComparison.Ordinal) + 1), (error.Line, error.Position));
+    }
+
+    [TestMethod]
     [DataRow("None")]
     [DataRow("All")]
     public void TheEndpointHasToBeASingleOne(string endpoint)

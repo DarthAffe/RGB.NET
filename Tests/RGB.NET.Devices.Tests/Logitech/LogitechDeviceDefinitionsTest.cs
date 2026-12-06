@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using RGB.NET.Core;
 using RGB.NET.Devices.Logitech;
 using RGB.NET.HID;
 
@@ -57,6 +58,25 @@ public class LogitechDeviceDefinitionsTest
     }
 
     [TestMethod]
+    public void PerKeyDevicesCanHaveAMappingOfTheirOwn()
+    {
+        HidDeviceDefinitions<LogitechDeviceData> definitions = Load("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Keypad", "model": "Test", "kind": "PerKey", "ledMapping": { "Keypad1": "G_1", "KEYPAD2": "G_2" } } ] }""");
+
+        LogitechPerKeyData data = Assert.IsInstanceOfType<LogitechPerKeyData>(definitions.Single().ProviderData);
+        CollectionAssert.AreEqual(new[] { (LedId.Keypad1, LogitechLedId.G_1), (LedId.Keypad2, LogitechLedId.G_2) }, data.LedMapping.ToArray());
+    }
+
+    [TestMethod]
+    public void PerKeyDevicesCanNameTheirMapping()
+    {
+        HidDeviceDefinitions<LogitechDeviceData> definitions = Load("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Keyboard", "model": "Test", "kind": "PerKey", "ledMapping": "PerKey" } ] }""");
+
+        Assert.AreSame(LedMappings.PerKey, Assert.IsInstanceOfType<LogitechPerKeyData>(definitions.Single().ProviderData).LedMapping);
+    }
+
+    [TestMethod]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "PerKey", "ledMapping": { "Mouse1": "g_1" } } ] }""", "\"g_1\"", "'g_1' is not a valid key for 'Mouse1'.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "PerDevice", "ledMapping": { "Mouse1": "G_1" } } ] }""", "\"ledMapping\"", "Unknown property 'ledMapping'.")]
     [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zone" } ] }""", "\"Zone\"", "'Zone' is not a valid value of 'kind'. Valid values are: PerKey, Zones, PerDevice.")]
     [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "PerKey", "zones": 2 } ] }""", "\"zones\"", "Unknown property 'zones'.")]
     [DataRow("""{ "vendorId": 1, "devices": [ {""" + DEVICE + """ "kind": "Zones", "zones": 2 } ] }""", "{ \"productId\"", "The device has no 'zoneType'.")]

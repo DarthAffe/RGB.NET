@@ -20,21 +20,26 @@ Definitions can also be loaded from JSON files, for example to add devices witho
 Ids are integers or hex strings, comments and trailing commas are allowed. The vendor id can be given for all devices or per device.
 ```json
 {
+  "format": 1,
   "vendorId": "0x1234",
   "devices": [
     // the provider-specific data follows the model
     { "productId": "0x0001", "type": "Keyboard", "model": "Keyboard", "ledMapping": "Keyboard", "reportLength": 64 },
-    { "productId": "0x0002", "type": "Mouse", "model": "Mouse", "ledMapping": "Mouse", "reportLength": 32 }
+    { "productId": "0x0002", "type": "Mouse", "model": "Mouse", "ledMapping": { "Mouse1": 0, "Mouse2": 1 }, "reportLength": 32 }
   ]
 }
 ```
 
-Everything besides the ids, type and model belongs to the provider, which reads it into its data. Led mappings stay in code and are referenced by their name.
+`format` is optional, files of a newer format than this version of RGB.NET reads are an error. `$schema` is allowed for editors.
+
+Everything besides the ids, type and model belongs to the provider, which reads it into its data.
+A led mapping is either the name of one in code or maps the LED ids to the keys of the device. The LED ids ignore the case, the provider parses the keys.
 ```csharp
 private static readonly Dictionary<string, LedMapping<int>> LED_MAPPINGS = new() { ["Keyboard"] = MyLedMappings.Keyboard, ["Mouse"] = MyLedMappings.Mouse };
 
 private static MyDeviceData ReadData(HidDefinitionProperties properties)
-    => new(properties.GetValue("ledMapping", LED_MAPPINGS), properties.GetInt32("reportLength"));
+    => new(properties.GetMapping("ledMapping", LED_MAPPINGS, static (HidDefinitionValue value, out int key) => value.TryGetInt32(out key)),
+           properties.GetInt32("reportLength"));
 
 HidDeviceDefinitions<MyDeviceData> definitions = HidDeviceDefinitionsLoader.Load("devices.json", ReadData);
 ```

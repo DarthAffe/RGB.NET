@@ -15,11 +15,13 @@ The definitions are JSON files, the known devices are embedded into the provider
 
 ```json
 {
+  "format": 1,
   "vendorId": "0x046D",
   "devices": [
     { "productId": "0x1234", "type": "Keyboard", "model": "New Keyboard", "kind": "PerKey" },
     { "productId": "0x1235", "type": "Mouse", "model": "New Mouse", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
-    { "productId": "0x1236", "type": "Headset", "model": "New Headset", "kind": "PerDevice" }
+    { "productId": "0x1236", "type": "Headset", "model": "New Headset", "kind": "PerDevice" },
+    { "productId": "0x1237", "type": "Keypad", "model": "New Keypad", "kind": "PerKey", "ledMapping": { "Keypad1": "G_1", "Keypad2": "G_2" } }
   ]
 }
 ```
@@ -31,6 +33,7 @@ await surface.AddProviderAsync(new LogitechDeviceProvider(options));
 ```
 
 `kind` is how the SDK drives the device: `PerKey`, `Zones` or `PerDevice`. Zone devices name the `LogitechDeviceType` of their zones and the number of zones, `zoneOffset` optionally skips the first ones.  
+PerKey devices use the keys of a full keyboard, `ledMapping` maps the LED ids to other `LogitechLedId`s.  
 Invalid files throw a `HidDefinitionException` with the line and position of the problem. Definitions can also be added in code:
 
 ```csharp

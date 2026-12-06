@@ -14,9 +14,11 @@ The definitions are JSON files, the known devices are embedded into the provider
 
 ```json
 {
+  "format": 1,
   "vendorId": "0x1532",
   "devices": [
-    { "productId": "0x1234", "type": "Mouse", "model": "New Mouse", "ledMapping": "Mouse", "endpoint": "Mouse" }
+    { "productId": "0x1234", "type": "Mouse", "model": "New Mouse", "ledMapping": "Mouse", "endpoint": "Mouse" },
+    { "productId": "0x1235", "type": "Mouse", "model": "Other Mouse", "ledMapping": { "Mouse1": 0, "Mouse2": 7 }, "endpoint": "Mouse" }
   ]
 }
 ```
@@ -27,7 +29,8 @@ RazerDeviceProviderOptions options = new() { DeviceDefinitions = RazerDeviceDefi
 await surface.AddProviderAsync(new RazerDeviceProvider(options));
 ```
 
-`ledMapping` is the name of one of the `LedMappings` (`Keyboard`, `Blade`, `Mouse`, `Mousepad`, `Headset`, `Keypad` or `ChromaLink`), `endpoint` is a single `RazerEndpointType`.  
+`ledMapping` is the name of one of the `LedMappings` (`Keyboard`, `Blade`, `Mouse`, `Mousepad`, `Headset`, `Keypad` or `ChromaLink`)
+or maps the LED ids to the index of the LED in the grid of the endpoint (row * columns + column). `endpoint` is a single `RazerEndpointType`.  
 Invalid files throw a `HidDefinitionException` with the line and position of the problem. Definitions can also be added in code:
 
 ```csharp

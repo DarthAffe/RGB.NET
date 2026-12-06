@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Collections.Frozen;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
 using RGB.NET.Core;
@@ -13,18 +15,20 @@ namespace RGB.NET.Devices.Logitech;
 /// <para>The definitions are JSON files. Besides the ids, type and model every device names the kind of data the SDK drives it with:</para>
 /// <code>
 /// {
+///   "format": 1,
 ///   "vendorId": "0x046D",
 ///   "devices": [
 ///     { "productId": "0x1234", "type": "Keyboard", "model": "New Keyboard", "kind": "PerKey" },
 ///     { "productId": "0x1235", "type": "Mouse", "model": "New Mouse", "kind": "Zones", "zoneType": "Mouse", "zones": 2 },
-///     { "productId": "0x1236", "type": "Headset", "model": "New Headset", "kind": "PerDevice" }
+///     { "productId": "0x1236", "type": "Headset", "model": "New Headset", "kind": "PerDevice" },
+///     { "productId": "0x1237", "type": "Keypad", "model": "New Keypad", "kind": "PerKey", "ledMapping": { "Keypad1": "G_1", "Keypad2": "G_2" } }
 ///   ]
 /// }
 /// </code>
 /// <para>
 /// The kind is <c>PerKey</c> (<see cref="LogitechPerKeyData"/>), <c>Zones</c> (<see cref="LogitechZoneData"/>) or <c>PerDevice</c> (<see cref="LogitechPerDeviceData"/>).
 /// Zone devices have a <see cref="LogitechDeviceType"/> as zone type, the number of zones and optionally the first zone as <c>zoneOffset</c>.
-/// The led mapping follows from the kind and the zone type.
+/// The led mapping follows from the kind and the zone type. PerKey devices can have a led mapping of their own, it maps the LED ids to <see cref="LogitechLedId"/>s by their name.
 /// </para>
 /// </remarks>
 public static class LogitechDeviceDefinitions
@@ -43,6 +47,7 @@ public static class LogitechDeviceDefinitions
     private const string ZONE_TYPE = "zoneType";
     private const string ZONES = "zones";
     private const string ZONE_OFFSET = "zoneOffset";
+    private const string LED_MAPPING = "ledMapping";
 
     private const string KIND_PER_KEY = "PerKey";
     private const string KIND_ZONES = "Zones";
@@ -50,6 +55,9 @@ public static class LogitechDeviceDefinitions
 
     private static readonly LogitechPerKeyData PER_KEY = new(LedMappings.PerKey);
     private static readonly LogitechPerDeviceData PER_DEVICE = new(LedMappings.Device);
+
+    private static readonly FrozenDictionary<string, LedMapping<LogitechLedId>> PER_KEY_MAPPINGS
+        = new Dictionary<string, LedMapping<LogitechLedId>> { [nameof(LedMappings.PerKey)] = LedMappings.PerKey }.ToFrozenDictionary(StringComparer.Ordinal);
 
     #endregion
 
@@ -117,7 +125,9 @@ public static class LogitechDeviceDefinitions
     private static LogitechDeviceData ReadData(HidDefinitionProperties properties)
         => properties.GetString(KIND) switch
         {
-            KIND_PER_KEY => PER_KEY,
+            KIND_PER_KEY => properties.Contains(LED_MAPPING)
+                                ? new LogitechPerKeyData(properties.GetMapping(LED_MAPPING, PER_KEY_MAPPINGS, static (HidDefinitionValue value, out LogitechLedId key) => value.TryGetEnum(out key)))
+                                : PER_KEY,
             KIND_ZONES => ReadZones(properties),
             KIND_PER_DEVICE => PER_DEVICE,
             string kind => throw properties.CreateError(KIND, $"'{kind}' is not a valid value of '{KIND}'. Valid values are: {KIND_PER_KEY}, {KIND_ZONES}, {KIND_PER_DEVICE}.")

@@ -20,6 +20,13 @@ internal sealed class HidDeviceDefinitionsReader
 
     private const int MAX_ID = 0xFFFF;
 
+    /// <summary>
+    /// The version of the format this reader reads.
+    /// </summary>
+    internal const int FORMAT = 1;
+
+    private const string SCHEMA = "$schema";
+    private const string FORMAT_NAME = "format";
     private const string VENDOR_ID = "vendorId";
     private const string PRODUCT_ID = "productId";
     private const string TYPE = "type";
@@ -103,6 +110,15 @@ internal sealed class HidDeviceDefinitionsReader
 
                 switch (name)
                 {
+                    // Only for editors
+                    case SCHEMA:
+                        ReadString(ref reader, name);
+                        break;
+
+                    case FORMAT_NAME:
+                        ReadFormat(ref reader);
+                        break;
+
                     case VENDOR_ID:
                         vendorId = ReadId(ref reader, name);
                         break;
@@ -127,6 +143,15 @@ internal sealed class HidDeviceDefinitionsReader
         {
             throw CreateError(ex);
         }
+    }
+
+    private void ReadFormat(ref Utf8JsonReader reader)
+    {
+        if ((reader.TokenType != JsonTokenType.Number) || !reader.TryGetInt32(out int format) || (format < FORMAT))
+            throw CreateError($"'{FORMAT_NAME}' has to be {FORMAT}.", reader.TokenStartIndex);
+
+        if (format > FORMAT)
+            throw CreateError($"The definitions have the format {format}, but this version of RGB.NET only reads format {FORMAT}. Update RGB.NET to load them.", reader.TokenStartIndex);
     }
 
     private List<Device> ReadDevices(ref Utf8JsonReader reader)
@@ -177,11 +202,12 @@ internal sealed class HidDeviceDefinitionsReader
                     break;
 
                 default:
-                    if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.Number))
-                        throw CreateError($"'{name}' has to be a string or a number.", reader.TokenStartIndex);
-
-                    string text = reader.TokenType == JsonTokenType.String ? reader.GetString()! : Encoding.UTF8.GetString(reader.ValueSpan);
-                    properties[name] = new HidDefinitionProperties.Property(name, nameOffset, reader.TokenType, text, reader.TokenStartIndex);
+                    if (reader.TokenType == JsonTokenType.StartObject)
+                        properties[name] = new HidDefinitionProperties.Property(name, nameOffset, JsonTokenType.StartObject, string.Empty, reader.TokenStartIndex, ReadEntries(ref reader));
+                    else if (reader.TokenType is JsonTokenType.String or JsonTokenType.Number or JsonTokenType.True or JsonTokenType.False)
+                        properties[name] = new HidDefinitionProperties.Property(name, nameOffset, reader.TokenType, GetText(ref reader), reader.TokenStartIndex);
+                    else
+                        throw CreateError($"'{name}' has to be a string, a number, a bool or an object.", reader.TokenStartIndex);
                     break;
             }
         }
@@ -192,6 +218,28 @@ internal sealed class HidDeviceDefinitionsReader
 
         return new Device(offset, vendorId, productId.Value, type.Value, model, properties);
     }
+
+    // The values of an object property, like an inline led mapping
+    private List<HidDefinitionValue> ReadEntries(ref Utf8JsonReader reader)
+    {
+        List<HidDefinitionValue> entries = [];
+        HashSet<string> names = [];
+        while (Next(ref reader) == JsonTokenType.PropertyName)
+        {
+            (string name, long nameOffset) = ReadName(ref reader, names);
+            Next(ref reader);
+
+            if (reader.TokenType is not (JsonTokenType.String or JsonTokenType.Number))
+                throw CreateError($"'{name}' has to be a string or a number.", reader.TokenStartIndex);
+
+            entries.Add(new HidDefinitionValue(name, nameOffset, reader.TokenType, GetText(ref reader), reader.TokenStartIndex));
+        }
+
+        return entries;
+    }
+
+    // Numbers and bools keep their text as written
+    private static string GetText(ref Utf8JsonReader reader) => reader.TokenType == JsonTokenType.String ? reader.GetString()! : Encoding.UTF8.GetString(reader.ValueSpan);
 
     private (string name, long offset) ReadName(ref Utf8JsonReader reader, HashSet<string> names)
     {

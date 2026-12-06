@@ -56,6 +56,28 @@ public class SteelSeriesDeviceDefinitionsTest
     }
 
     [TestMethod]
+    public void AMappingCanBeInline()
+    {
+        HidDeviceDefinitions<SteelSeriesDeviceData> definitions = Load("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "ledMapping": { "Mouse1": "ZoneOne", "Mouse2": "Logo" }, "deviceType": "TwoZone" } ] }""");
+
+        LedMapping<SteelSeriesLedId> mapping = definitions.Single().ProviderData.LedMapping;
+        CollectionAssert.AreEqual(new[] { (LedId.Mouse1, SteelSeriesLedId.ZoneOne), (LedId.Mouse2, SteelSeriesLedId.Logo) }, mapping.ToArray());
+    }
+
+    [TestMethod]
+    [DataRow("\"zoneOne\"")]
+    [DataRow("0")]
+    public void InlineKeysAreTheNamesOfTheZones(string key)
+    {
+        string json = $$"""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "ledMapping": { "Mouse1": {{key}} }, "deviceType": "OneZone" } ] }""";
+
+        HidDefinitionError error = Assert.ThrowsExactly<HidDefinitionException>(() => Load(json)).Error;
+
+        Assert.AreEqual($"'{key.Trim('"')}' is not a valid key for 'Mouse1'.", error.Message);
+        Assert.AreEqual((1, json.IndexOf(key, StringComparison.Ordinal) + 1), (error.Line, error.Position));
+    }
+
+    [TestMethod]
     public void AnUnknownDeviceTypeIsAnError()
     {
         const string JSON = """{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "ledMapping": "MouseOneZone", "deviceType": "rgb-1-zone" } ] }""";

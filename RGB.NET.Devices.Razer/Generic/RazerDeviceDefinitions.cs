@@ -11,16 +11,21 @@ namespace RGB.NET.Devices.Razer;
 /// Contains the HID-definitions for Razer-devices.
 /// </summary>
 /// <remarks>
-/// <para>The definitions are JSON files. Besides the ids, type and model every device names its led mapping and endpoint:</para>
+/// <para>The definitions are JSON files. Besides the ids, type and model every device has its led mapping and endpoint:</para>
 /// <code>
 /// {
+///   "format": 1,
 ///   "vendorId": "0x1532",
 ///   "devices": [
-///     { "productId": "0x1234", "type": "Mouse", "model": "New Mouse", "ledMapping": "Mouse", "endpoint": "Mouse" }
+///     { "productId": "0x1234", "type": "Mouse", "model": "New Mouse", "ledMapping": "Mouse", "endpoint": "Mouse" },
+///     { "productId": "0x1235", "type": "Mouse", "model": "Other Mouse", "ledMapping": { "Mouse1": 0, "Mouse2": 7 }, "endpoint": "Mouse" }
 ///   ]
 /// }
 /// </code>
-/// <para>The led mappings are the ones of <see cref="LedMappings"/> by their name, the endpoint is a single <see cref="RazerEndpointType"/>.</para>
+/// <para>
+/// The led mapping is one of <see cref="LedMappings"/> by its name or maps the LED ids to the index of the LED in the grid of the endpoint (row * columns + column).
+/// The endpoint is a single <see cref="RazerEndpointType"/>.
+/// </para>
 /// </remarks>
 public static class RazerDeviceDefinitions
 {
@@ -98,7 +103,7 @@ public static class RazerDeviceDefinitions
 
     private static RazerDeviceData ReadData(HidDefinitionProperties properties)
     {
-        LedMapping<int> ledMapping = properties.GetValue(LED_MAPPING, LED_MAPPINGS);
+        LedMapping<int> ledMapping = properties.GetMapping(LED_MAPPING, LED_MAPPINGS, static (HidDefinitionValue value, out int key) => value.TryGetInt32(out key) && (key >= 0));
 
         RazerEndpointType endpoint = properties.GetEnum<RazerEndpointType>(ENDPOINT);
         if (!RazerDeviceProviderOptions.IsSingleEndpoint(endpoint)) throw properties.CreateError(ENDPOINT, $"A device needs exactly one endpoint, '{endpoint}' is not one.");

@@ -78,6 +78,10 @@ public class HidDeviceDefinitionsLoaderTest
     }
 
     [TestMethod]
+    public void TheSchemaAndTheFormatAreAllowed()
+        => Assert.AreEqual(1, Load($$"""{ "$schema": "https://example.com/hid.schema.json", "format": 1, "vendorId": 1, "devices": [ { "productId": 1, {{DEVICE}} } ] }""").Count);
+
+    [TestMethod]
     public void AFileWithoutDevicesIsEmpty()
         => Assert.AreEqual(0, Load("""{ "vendorId": 1, "devices": [] }""").Count);
 
@@ -173,7 +177,14 @@ public class HidDeviceDefinitionsLoaderTest
     // The properties of the provider
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "endpoint": "Wired" } ] }""", "{ \"productId\"", "The device has no 'mapping'.")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1,""" + DEVICE + """, "colour": "red" } ] }""", "\"colour\"", "Unknown property 'colour'.")]
-    [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1,""" + DEVICE + """, "extra": {} } ] }""", "{} }", "'extra' has to be a string or a number.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1,""" + DEVICE + """, "extra": [] } ] }""", "[] }", "'extra' has to be a string, a number, a bool or an object.")]
+    [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1,""" + DEVICE + """, "extra": {} } ] }""", "\"extra\"", "Unknown property 'extra'.")]
+    // The format
+    [DataRow("""{ "format": 2, "vendorId": 1, "devices": [] }""", "2,", "The definitions have the format 2, but this version of RGB.NET only reads format 1. Update RGB.NET to load them.")]
+    [DataRow("""{ "format": 0, "vendorId": 1, "devices": [] }""", "0,", "'format' has to be 1.")]
+    [DataRow("""{ "format": "1", "vendorId": 1, "devices": [] }""", "\"1\"", "'format' has to be 1.")]
+    [DataRow("""{ "format": 1.5, "vendorId": 1, "devices": [] }""", "1.5", "'format' has to be 1.")]
+    [DataRow("""{ "$schema": 1, "vendorId": 1, "devices": [] }""", "1, \"vendorId\"", "'$schema' has to be a string.")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "mapping": "Keybord", "endpoint": "Wired" } ] }""", "\"Keybord\"", "'Keybord' is not a known value of 'mapping'. Known values are: Keyboard, Mouse.")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "mapping": 1, "endpoint": "Wired" } ] }""", "1, \"endpoint\"", "'mapping' has to be a string.")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "mapping": "Mouse", "endpoint": "Wireless" } ] }""", "\"Wireless\"", "'Wireless' is not a valid value of 'endpoint'. Valid values are: Wired, Dongle.")]

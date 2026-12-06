@@ -13,9 +13,11 @@ The definitions are JSON files, the known devices are embedded into the provider
 
 ```json
 {
+  "format": 1,
   "vendorId": "0x1038",
   "devices": [
-    { "productId": "0x1234", "type": "Mouse", "model": "New Mouse", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" }
+    { "productId": "0x1234", "type": "Mouse", "model": "New Mouse", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x1235", "type": "Mouse", "model": "Other Mouse", "ledMapping": { "Mouse1": "ZoneOne", "Mouse2": "ZoneTwo" }, "deviceType": "TwoZone" }
   ]
 }
 ```
@@ -26,7 +28,7 @@ SteelSeriesDeviceProviderOptions options = new() { DeviceDefinitions = SteelSeri
 await surface.AddProviderAsync(new SteelSeriesDeviceProvider(options));
 ```
 
-`ledMapping` is the name of one of the `LedMappings`, `deviceType` is the `SteelSeriesDeviceType` the GameSense API addresses the device with.  
+`ledMapping` is the name of one of the `LedMappings` or maps the LED ids to `SteelSeriesLedId`s, `deviceType` is the `SteelSeriesDeviceType` the GameSense API addresses the device with.  
 Invalid files throw a `HidDefinitionException` with the line and position of the problem. Definitions can also be added in code:
 
 ```csharp
