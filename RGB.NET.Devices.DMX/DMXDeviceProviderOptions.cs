@@ -49,21 +49,35 @@ public sealed class DMXDeviceProviderOptions : RGBDeviceProviderOptions
     }
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (DeviceDefinitions == null) throw Invalid($"{nameof(DeviceDefinitions)} cannot be null.");
-        if (SourceName == null) throw Invalid($"{nameof(SourceName)} cannot be null.");
-        if (Encoding.UTF8.GetByteCount(SourceName) > E131Packet.MAX_SOURCE_NAME_BYTES) throw Invalid($"{nameof(SourceName)} cannot be longer than {E131Packet.MAX_SOURCE_NAME_BYTES} UTF-8 bytes.");
+        if (SourceName == null) problems.Add(new OptionsProblem(null, nameof(SourceName), $"{nameof(SourceName)} cannot be null."));
+        else if (Encoding.UTF8.GetByteCount(SourceName) > E131Packet.MAX_SOURCE_NAME_BYTES)
+            problems.Add(new OptionsProblem(null, nameof(SourceName), $"{nameof(SourceName)} cannot be longer than {E131Packet.MAX_SOURCE_NAME_BYTES} UTF-8 bytes."));
+
+        if (DeviceDefinitions == null)
+        {
+            problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot be null."));
+            return;
+        }
 
         // The devices of a universe are sent in one packet, a channel used twice would show only one of them
         Dictionary<(string Hostname, int Port, int Universe), HashSet<int>> usedChannels = [];
         foreach (E131DMXDeviceDefinition definition in DeviceDefinitions)
         {
-            if (definition == null) throw Invalid($"{nameof(DeviceDefinitions)} cannot contain null.");
+            if (definition == null)
+            {
+                problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot contain null."));
+                continue;
+            }
 
-            definition.Validate();
+            if (definition.GetProblem() is { } problem)
+            {
+                problems.Add(problem);
+                continue;
+            }
 
             (string, int, int) universe = (definition.Hostname.ToLowerInvariant(), definition.Port, definition.Universe);
             if (!usedChannels.TryGetValue(universe, out HashSet<int>? used))
@@ -74,12 +88,15 @@ public sealed class DMXDeviceProviderOptions : RGBDeviceProviderOptions
                 foreach (E131Channel channel in led.Channels)
                     channels.Add(channel.Channel);
 
-            if (used.Overlaps(channels)) throw Invalid($"The device '{definition.Model}' uses channels of universe {definition.Universe} at '{definition.Hostname}' that another device uses already.");
-            used.UnionWith(channels);
+            if (used.Overlaps(channels))
+                problems.Add(new OptionsProblem(definition, nameof(E131DMXDeviceDefinition.Leds), $"The device '{definition.Model}' uses channels of universe {definition.Universe} at '{definition.Hostname}' that another device uses already."));
+            else
+                used.UnionWith(channels);
         }
     }
 
-    private static ArgumentException Invalid(string message) => new($"Invalid provider options: {message}");
+    /// <inheritdoc />
+    protected override void RemoveDefinitions(IReadOnlySet<object> definitions) => DeviceDefinitions.RemoveAll(definitions.Contains);
 
     #endregion
 }

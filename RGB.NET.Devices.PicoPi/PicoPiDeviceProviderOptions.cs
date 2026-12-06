@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using RGB.NET.Core;
 using RGB.NET.HID;
 
@@ -38,12 +39,12 @@ public sealed class PicoPiDeviceProviderOptions : RGBDeviceProviderOptions
     #region Methods
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot be null.");
-        if (!Enum.IsDefined(UpdateMode)) throw new ArgumentException($"Invalid provider options: the update mode '{UpdateMode}' is unknown.");
+        if (DeviceDefinitions == null) problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot be null."));
+        if (!Enum.IsDefined(UpdateMode)) problems.Add(new OptionsProblem(null, nameof(UpdateMode), $"The update mode '{UpdateMode}' is unknown."));
     }
 
     #endregion

@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
@@ -35,11 +34,11 @@ public class NativeSdkProviderOptions : RGBDeviceProviderOptions
     }
 
     /// <inheritdoc />
-    protected internal override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (LibrarySearchPaths == null) throw new ArgumentException($"Invalid provider options: {nameof(LibrarySearchPaths)} cannot be null.");
+        if (LibrarySearchPaths == null) problems.Add(new OptionsProblem(null, nameof(LibrarySearchPaths), $"{nameof(LibrarySearchPaths)} cannot be null."));
     }
 
     #endregion

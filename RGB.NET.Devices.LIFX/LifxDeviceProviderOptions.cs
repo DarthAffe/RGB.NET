@@ -54,26 +54,40 @@ public sealed class LifxDeviceProviderOptions : RGBDeviceProviderOptions
     }
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (DeviceDefinitions == null) throw Invalid($"{nameof(DeviceDefinitions)} cannot be null.");
-        if (Discovery == null) throw Invalid($"{nameof(Discovery)} cannot be null.");
-        if (RequestTimeout <= TimeSpan.Zero) throw Invalid($"{nameof(RequestTimeout)} needs to be positive.");
+        if (RequestTimeout <= TimeSpan.Zero) problems.Add(Invalid(nameof(RequestTimeout), $"{nameof(RequestTimeout)} needs to be positive."));
 
-        if (!IPAddress.TryParse(Discovery.Address, out IPAddress? address) || (address.AddressFamily != AddressFamily.InterNetwork))
-            throw Invalid($"{nameof(Discovery)}.{nameof(LifxDiscoveryOptions.Address)} '{Discovery.Address}' is not an IPv4 address.");
-        if ((Discovery.Port <= 0) || (Discovery.Port > ushort.MaxValue)) throw Invalid($"{nameof(Discovery)}.{nameof(LifxDiscoveryOptions.Port)} {Discovery.Port} is invalid.");
+        if (Discovery == null) problems.Add(Invalid(nameof(Discovery), $"{nameof(Discovery)} cannot be null."));
+        else
+        {
+            if (!IPAddress.TryParse(Discovery.Address, out IPAddress? address) || (address.AddressFamily != AddressFamily.InterNetwork))
+                problems.Add(Invalid($"{nameof(Discovery)}.{nameof(LifxDiscoveryOptions.Address)}", $"{nameof(Discovery)}.{nameof(LifxDiscoveryOptions.Address)} '{Discovery.Address}' is not an IPv4 address."));
+            if ((Discovery.Port <= 0) || (Discovery.Port > ushort.MaxValue))
+                problems.Add(Invalid($"{nameof(Discovery)}.{nameof(LifxDiscoveryOptions.Port)}", $"{nameof(Discovery)}.{nameof(LifxDiscoveryOptions.Port)} {Discovery.Port} is invalid."));
+        }
+
+        if (DeviceDefinitions == null)
+        {
+            problems.Add(Invalid(nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot be null."));
+            return;
+        }
 
         foreach (LifxDeviceDefinition definition in DeviceDefinitions)
         {
-            if (definition == null) throw Invalid($"{nameof(DeviceDefinitions)} cannot contain null.");
-            if (!LifxAddress.TryParse(definition.Address, out _, out _)) throw Invalid($"'{definition.Address}' is not a host name or IPv4 address with an optional port.");
+            if (definition == null)
+                problems.Add(Invalid(nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot contain null."));
+            else if (!LifxAddress.TryParse(definition.Address, out _, out _))
+                problems.Add(new OptionsProblem(definition, nameof(LifxDeviceDefinition.Address), $"'{definition.Address}' is not a host name or IPv4 address with an optional port."));
         }
     }
 
-    private static ArgumentException Invalid(string message) => new($"Invalid provider options: {message}");
+    private static OptionsProblem Invalid(string property, string message) => new(null, property, message);
+
+    /// <inheritdoc />
+    protected override void RemoveDefinitions(IReadOnlySet<object> definitions) => DeviceDefinitions.RemoveAll(definitions.Contains);
 
     #endregion
 }

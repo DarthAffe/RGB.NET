@@ -98,23 +98,32 @@ public class PhilipsHueDeviceProviderTest
     [TestMethod]
     public void TheOptionsAreValidated()
     {
-        static void AssertInvalid(PhilipsHueBridgeDefinition definition)
-            => Assert.ThrowsExactly<ArgumentException>(() => new PhilipsHueDeviceProvider(new PhilipsHueDeviceProviderOptions { BridgeDefinitions = [definition] }), definition?.Address ?? "null");
+        // Invalid bridges are skipped instead of failing the provider
+        static void AssertSkipped(PhilipsHueBridgeDefinition definition, string property)
+        {
+            PhilipsHueDeviceProviderOptions options = new() { BridgeDefinitions = [new("hue.local", "key", CLIENT_KEY), definition] };
+
+            OptionsProblem problem = options.GetProblems().Single();
+            Assert.AreSame(definition, problem.Definition, problem.Message);
+            Assert.AreEqual(property, problem.Property, problem.Message);
+
+            using PhilipsHueDeviceProvider provider = new(options);
+        }
 
         Assert.ThrowsExactly<ArgumentException>(() => new PhilipsHueDeviceProvider(new PhilipsHueDeviceProviderOptions { BridgeDefinitions = null! }));
+        Assert.ThrowsExactly<ArgumentException>(() => new PhilipsHueDeviceProvider(new PhilipsHueDeviceProviderOptions { BridgeDefinitions = [null!] }));
         Assert.ThrowsExactly<ArgumentException>(() => new PhilipsHueDeviceProvider(new PhilipsHueDeviceProviderOptions { RequestTimeout = TimeSpan.Zero }));
-        AssertInvalid(null!);
 
         foreach (string address in new[] { "", " ", "https://hue", "hue/x", "hue?x", "user@hue", "hue:port", "hue:0", "[fe80::1]", "[fe80::1]:443" })
-            AssertInvalid(new PhilipsHueBridgeDefinition(address, "key", CLIENT_KEY));
+            AssertSkipped(new PhilipsHueBridgeDefinition(address, "key", CLIENT_KEY), nameof(PhilipsHueBridgeDefinition.Address));
 
         foreach (string key in new[] { null, "", " " })
-            AssertInvalid(new PhilipsHueBridgeDefinition("hue.local", key, CLIENT_KEY));
+            AssertSkipped(new PhilipsHueBridgeDefinition("hue.local", key, CLIENT_KEY), nameof(PhilipsHueBridgeDefinition.ApplicationKey));
 
         foreach (string clientKey in new[] { null, "", " ", "0", "0123456789ABCDEF0123456789ABCDEG" })
-            AssertInvalid(new PhilipsHueBridgeDefinition("hue.local", "key", clientKey));
+            AssertSkipped(new PhilipsHueBridgeDefinition("hue.local", "key", clientKey), nameof(PhilipsHueBridgeDefinition.ClientKey));
 
-        AssertInvalid(new PhilipsHueBridgeDefinition("hue.local", "key", CLIENT_KEY, " "));
+        AssertSkipped(new PhilipsHueBridgeDefinition("hue.local", "key", CLIENT_KEY, " "), nameof(PhilipsHueBridgeDefinition.EntertainmentConfiguration));
 
         using PhilipsHueDeviceProvider provider = new(new PhilipsHueDeviceProviderOptions { BridgeDefinitions = [new("hue.local", "key", CLIENT_KEY), new("192.168.0.42:8443", "key", CLIENT_KEY.ToLowerInvariant(), "TV area")] });
         Assert.AreEqual("PhilipsHue", provider.Name);

@@ -20,6 +20,9 @@ internal static partial class Log
     [LoggerMessage(EventId = 2004, Level = LogLevel.Error, Message = "Provider '{Provider}' failed unexpectedly and stopped working.")]
     public static partial void ProviderFailed(this ILogger logger, Exception exception, string provider);
 
+    [LoggerMessage(EventId = 2005, Level = LogLevel.Warning, Message = "Provider '{Provider}' skipped a definition with an invalid '{Property}': {Problem}")]
+    public static partial void ProviderDefinitionSkipped(this ILogger logger, string provider, string property, string problem);
+
     [LoggerMessage(EventId = 2010, Level = LogLevel.Information, Message = "Provider '{Provider}' connected its session.")]
     public static partial void SessionConnected(this ILogger logger, string provider);
 

@@ -52,23 +52,42 @@ public sealed class PhilipsHueDeviceProviderOptions : RGBDeviceProviderOptions
     }
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (BridgeDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(BridgeDefinitions)} cannot be null.");
-        if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
+        if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) problems.Add(new OptionsProblem(null, nameof(RequestTimeout), $"{nameof(RequestTimeout)} needs to be positive or infinite."));
+
+        if (BridgeDefinitions == null)
+        {
+            problems.Add(new OptionsProblem(null, nameof(BridgeDefinitions), $"{nameof(BridgeDefinitions)} cannot be null."));
+            return;
+        }
 
         foreach (PhilipsHueBridgeDefinition definition in BridgeDefinitions)
         {
-            if (definition == null) throw new ArgumentException($"Invalid provider options: {nameof(BridgeDefinitions)} cannot contain null.");
-            if (!PhilipsHueAPI.TryGetBaseAddress(definition.Address, out _)) throw new ArgumentException($"Invalid provider options: '{definition.Address}' is not a host name or IPv4 address with an optional port.");
-            if (string.IsNullOrWhiteSpace(definition.ApplicationKey)) throw new ArgumentException($"Invalid provider options: The bridge '{definition.Address}' needs an application key.");
-            if (!TryDecodeClientKey(definition.ClientKey, out _)) throw new ArgumentException($"Invalid provider options: The client key of the bridge '{definition.Address}' needs to be hex digits.");
-            if ((definition.EntertainmentConfiguration != null) && string.IsNullOrWhiteSpace(definition.EntertainmentConfiguration))
-                throw new ArgumentException($"Invalid provider options: The entertainment configuration of the bridge '{definition.Address}' cannot be empty, use null for the only one.");
+            if (definition == null)
+                problems.Add(new OptionsProblem(null, nameof(BridgeDefinitions), $"{nameof(BridgeDefinitions)} cannot contain null."));
+            else if (GetProblem(definition) is { } problem)
+                problems.Add(problem);
         }
     }
+
+    private static OptionsProblem? GetProblem(PhilipsHueBridgeDefinition definition)
+    {
+        if (!PhilipsHueAPI.TryGetBaseAddress(definition.Address, out _))
+            return new OptionsProblem(definition, nameof(PhilipsHueBridgeDefinition.Address), $"'{definition.Address}' is not a host name or IPv4 address with an optional port.");
+        if (string.IsNullOrWhiteSpace(definition.ApplicationKey))
+            return new OptionsProblem(definition, nameof(PhilipsHueBridgeDefinition.ApplicationKey), $"The bridge '{definition.Address}' needs an application key.");
+        if (!TryDecodeClientKey(definition.ClientKey, out _))
+            return new OptionsProblem(definition, nameof(PhilipsHueBridgeDefinition.ClientKey), $"The client key of the bridge '{definition.Address}' needs to be hex digits.");
+        if ((definition.EntertainmentConfiguration != null) && string.IsNullOrWhiteSpace(definition.EntertainmentConfiguration))
+            return new OptionsProblem(definition, nameof(PhilipsHueBridgeDefinition.EntertainmentConfiguration), $"The entertainment configuration of the bridge '{definition.Address}' cannot be empty, use null for the only one.");
+        return null;
+    }
+
+    /// <inheritdoc />
+    protected override void RemoveDefinitions(IReadOnlySet<object> definitions) => BridgeDefinitions.RemoveAll(definitions.Contains);
 
     /// <summary>
     /// Decodes the specified client key.

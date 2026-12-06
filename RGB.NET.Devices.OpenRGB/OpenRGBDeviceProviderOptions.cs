@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using RGB.NET.Core;
 
@@ -87,15 +88,15 @@ public sealed class OpenRGBDeviceProviderOptions : RGBDeviceProviderOptions
     #region Methods
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (string.IsNullOrWhiteSpace(Host)) throw new ArgumentException($"Invalid provider options: {nameof(Host)} cannot be empty.");
-        if ((Port <= 0) || (Port > ushort.MaxValue)) throw new ArgumentException($"Invalid provider options: {nameof(Port)} needs to be between 1 and {ushort.MaxValue}.");
-        if (ClientName == null) throw new ArgumentException($"Invalid provider options: {nameof(ClientName)} cannot be null.");
-        if ((ConnectTimeout <= TimeSpan.Zero) && (ConnectTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(ConnectTimeout)} needs to be positive or infinite.");
-        if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
+        if (string.IsNullOrWhiteSpace(Host)) problems.Add(new OptionsProblem(null, nameof(Host), $"{nameof(Host)} cannot be empty."));
+        if ((Port <= 0) || (Port > ushort.MaxValue)) problems.Add(new OptionsProblem(null, nameof(Port), $"{nameof(Port)} needs to be between 1 and {ushort.MaxValue}."));
+        if (ClientName == null) problems.Add(new OptionsProblem(null, nameof(ClientName), $"{nameof(ClientName)} cannot be null."));
+        if ((ConnectTimeout <= TimeSpan.Zero) && (ConnectTimeout != Timeout.InfiniteTimeSpan)) problems.Add(new OptionsProblem(null, nameof(ConnectTimeout), $"{nameof(ConnectTimeout)} needs to be positive or infinite."));
+        if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) problems.Add(new OptionsProblem(null, nameof(RequestTimeout), $"{nameof(RequestTimeout)} needs to be positive or infinite."));
     }
 
     #endregion

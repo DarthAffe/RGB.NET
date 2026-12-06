@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using RGB.NET.Core;
@@ -46,16 +47,21 @@ public sealed class SteelSeriesDeviceProviderOptions : RGBDeviceProviderOptions
     #region Methods
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot be null.");
-        if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
+        if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) problems.Add(new OptionsProblem(null, nameof(RequestTimeout), $"{nameof(RequestTimeout)} needs to be positive or infinite."));
+
+        if (DeviceDefinitions == null)
+        {
+            problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot be null."));
+            return;
+        }
 
         foreach (HidDeviceDefinition<SteelSeriesDeviceData> definition in DeviceDefinitions)
             if (GetError(definition.ProviderData) is { } error)
-                throw new ArgumentException($"Invalid provider options: the device {definition.VendorId:X4}:{definition.ProductId:X4} {error}.");
+                problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"The device {definition.VendorId:X4}:{definition.ProductId:X4} {error}."));
     }
 
     /// <summary>

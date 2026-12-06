@@ -74,20 +74,21 @@ public sealed class DdpDeviceDefinition(string hostname, int ledCount)
     /// <summary>
     /// Checks the configuration.
     /// </summary>
-    /// <exception cref="ArgumentException">The configuration is invalid.</exception>
-    internal void Validate()
+    /// <returns>The first problem of the configuration or <c>null</c> if it is valid.</returns>
+    internal OptionsProblem? GetProblem()
     {
-        if (string.IsNullOrWhiteSpace(Hostname) || (Uri.CheckHostName(Hostname) == UriHostNameType.Unknown)) throw Invalid($"'{Hostname}' is not a host name or IP address.");
-        if ((Port <= 0) || (Port > ushort.MaxValue)) throw Invalid($"The port {Port} of '{Hostname}' is invalid.");
-        if ((LedCount < 1) || (LedCount > MAX_LEDS)) throw Invalid($"The device '{Model}' at '{Hostname}' needs between 1 and {MAX_LEDS} LEDs.");
+        if (string.IsNullOrWhiteSpace(Hostname) || (Uri.CheckHostName(Hostname) == UriHostNameType.Unknown)) return Invalid(nameof(Hostname), $"'{Hostname}' is not a host name or IP address.");
+        if ((Port <= 0) || (Port > ushort.MaxValue)) return Invalid(nameof(Port), $"The port {Port} of '{Hostname}' is invalid.");
+        if ((LedCount < 1) || (LedCount > MAX_LEDS)) return Invalid(nameof(LedCount), $"The device '{Model}' at '{Hostname}' needs between 1 and {MAX_LEDS} LEDs.");
 
         // The offset of a packet counts bytes and has 4 bytes
-        if ((Offset < 0) || (((Offset + (long)LedCount) * 3) > uint.MaxValue)) throw Invalid($"The offset {Offset} of the device '{Model}' at '{Hostname}' is invalid.");
-        if (Manufacturer == null) throw Invalid($"{nameof(Manufacturer)} cannot be null.");
-        if (Model == null) throw Invalid($"{nameof(Model)} cannot be null.");
+        if ((Offset < 0) || (((Offset + (long)LedCount) * 3) > uint.MaxValue)) return Invalid(nameof(Offset), $"The offset {Offset} of the device '{Model}' at '{Hostname}' is invalid.");
+        if (Manufacturer == null) return Invalid(nameof(Manufacturer), $"The {nameof(Manufacturer)} of the device at '{Hostname}' cannot be null.");
+        if (Model == null) return Invalid(nameof(Model), $"The {nameof(Model)} of the device at '{Hostname}' cannot be null.");
+        return null;
     }
 
-    private static ArgumentException Invalid(string message) => new($"Invalid provider options: {message}");
+    private OptionsProblem Invalid(string property, string message) => new(this, property, message);
 
     #endregion
 }

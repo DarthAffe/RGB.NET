@@ -1,7 +1,7 @@
 ﻿// ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
 
-using System;
+using RGB.NET.Core;
 
 namespace RGB.NET.Devices.WS281X.Arduino;
 
@@ -56,10 +56,11 @@ public sealed class ArduinoWS281XDeviceDefinition(string port, int baudRate = Ar
     #region Methods
 
     /// <inheritdoc />
-    internal override void Validate()
+    internal override OptionsProblem? GetProblem()
     {
-        if (string.IsNullOrWhiteSpace(Port)) throw new ArgumentException("Invalid provider options: the port of an Arduino definition cannot be empty.");
-        if (BaudRate <= 0) throw new ArgumentException($"Invalid provider options: the baud rate of the Arduino at '{Port}' needs to be positive.");
+        if (string.IsNullOrWhiteSpace(Port)) return new OptionsProblem(this, nameof(Port), "The port of an Arduino definition cannot be empty.");
+        if (BaudRate <= 0) return new OptionsProblem(this, nameof(BaudRate), $"The baud rate of the Arduino at '{Port}' needs to be positive.");
+        return null;
     }
 
     /// <inheritdoc />

@@ -86,21 +86,34 @@ public class WS281XDeviceProviderTest
     public void TheOptionsAreValidated()
     {
         static void AssertInvalid(WS281XDeviceProviderOptions options) => Assert.ThrowsExactly<ArgumentException>(() => new WS281XDeviceProvider(options));
-        static void AssertInvalidDefinitions(params WS281XDeviceDefinition[] definitions) => AssertInvalid(new WS281XDeviceProviderOptions { DeviceDefinitions = [.. definitions] });
+
+        // The last definition is the invalid one, it is skipped instead of failing the provider
+        static void AssertSkipped(string property, params WS281XDeviceDefinition[] definitions)
+        {
+            WS281XDeviceProviderOptions options = new() { DeviceDefinitions = [.. definitions] };
+
+            OptionsProblem problem = options.GetProblems().Single();
+            Assert.AreSame(definitions[^1], problem.Definition, problem.Message);
+            Assert.AreEqual(property, problem.Property, problem.Message);
+
+            using WS281XDeviceProvider provider = new(options);
+        }
 
         AssertInvalid(new WS281XDeviceProviderOptions { DeviceDefinitions = null! });
-        AssertInvalidDefinitions((WS281XDeviceDefinition)null);
+        AssertInvalid(new WS281XDeviceProviderOptions { DeviceDefinitions = [null!] });
         AssertInvalid(new WS281XDeviceProviderOptions { ConnectTimeout = TimeSpan.Zero });
         AssertInvalid(new WS281XDeviceProviderOptions { RequestTimeout = TimeSpan.Zero });
         AssertInvalid(new WS281XDeviceProviderOptions { RequestTimeout = Timeout.InfiniteTimeSpan });
 
-        AssertInvalidDefinitions(new ArduinoWS281XDeviceDefinition(" "));
-        AssertInvalidDefinitions(new ArduinoWS281XDeviceDefinition(PORT, 0));
-        AssertInvalidDefinitions(new ArduinoWS281XDeviceDefinition(PORT), new ArduinoWS281XDeviceDefinition(PORT, 9600));
+        AssertSkipped(nameof(ArduinoWS281XDeviceDefinition.Port), new ArduinoWS281XDeviceDefinition(" "));
+        AssertSkipped(nameof(ArduinoWS281XDeviceDefinition.BaudRate), new ArduinoWS281XDeviceDefinition(PORT, 0));
+        AssertSkipped(nameof(ArduinoWS281XDeviceDefinition.Port), new ArduinoWS281XDeviceDefinition(PORT), new ArduinoWS281XDeviceDefinition(PORT, 9600));
 
         // Ports are only case-insensitive on Windows
         if (OperatingSystem.IsWindows())
-            AssertInvalidDefinitions(new ArduinoWS281XDeviceDefinition("COM3"), new ArduinoWS281XDeviceDefinition("com3"));
+            AssertSkipped(nameof(ArduinoWS281XDeviceDefinition.Port), new ArduinoWS281XDeviceDefinition("COM3"), new ArduinoWS281XDeviceDefinition("com3"));
+        else
+            Assert.IsEmpty(new WS281XDeviceProviderOptions { DeviceDefinitions = [new ArduinoWS281XDeviceDefinition("/dev/ttyUSB0"), new ArduinoWS281XDeviceDefinition("/dev/ttyusb0")] }.GetProblems());
 
         // The rate of the sketch
         Assert.AreEqual(500000, new ArduinoWS281XDeviceDefinition(PORT).BaudRate);

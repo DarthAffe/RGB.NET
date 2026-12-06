@@ -1,4 +1,4 @@
-﻿using System;
+﻿using System.Collections.Generic;
 using RGB.NET.Core;
 using RGB.NET.HID;
 
@@ -50,17 +50,23 @@ public sealed class RazerDeviceProviderOptions : NativeSdkProviderOptions
     #region Methods
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot be null.");
+        if (DeviceDefinitions == null)
+        {
+            problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot be null."));
+            return;
+        }
 
         foreach (HidDeviceDefinition<RazerDeviceData> definition in DeviceDefinitions)
         {
             RazerDeviceData? data = definition.ProviderData;
-            if ((data == null) || (data.LedMapping == null)) throw new ArgumentException($"Invalid provider options: the device {definition.VendorId:X4}:{definition.ProductId:X4} has no {nameof(RazerDeviceData)} or led mapping.");
-            if (!IsSingleEndpoint(data.Endpoint)) throw new ArgumentException($"Invalid provider options: the device {definition.VendorId:X4}:{definition.ProductId:X4} needs exactly one endpoint, but has '{data.Endpoint}'.");
+            if ((data == null) || (data.LedMapping == null))
+                problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"The device {definition.VendorId:X4}:{definition.ProductId:X4} has no {nameof(RazerDeviceData)} or led mapping."));
+            else if (!IsSingleEndpoint(data.Endpoint))
+                problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"The device {definition.VendorId:X4}:{definition.ProductId:X4} needs exactly one endpoint, but has '{data.Endpoint}'."));
         }
     }
 

@@ -1,4 +1,4 @@
-﻿using System;
+﻿using System.Collections.Generic;
 using RGB.NET.Core;
 using RGB.NET.HID;
 
@@ -30,11 +30,11 @@ public sealed class PlayStationDeviceProviderOptions : RGBDeviceProviderOptions
     #region Methods
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot be null.");
+        if (DeviceDefinitions == null) problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot be null."));
     }
 
     #endregion

@@ -77,30 +77,66 @@ public class DMXDeviceProviderTest
     {
         using TestE131Receiver receiver = new();
 
+        // The last definition is the invalid one, it is skipped instead of failing the provider
+        static void AssertSkipped(string property, params E131DMXDeviceDefinition[] definitions)
+        {
+            DMXDeviceProviderOptions options = new() { DeviceDefinitions = [.. definitions] };
+
+            OptionsProblem problem = options.GetProblems().Single();
+            Assert.AreSame(definitions[^1], problem.Definition, problem.Message);
+            Assert.AreEqual(property, problem.Property, problem.Message);
+
+            using DMXDeviceProvider provider = new(options);
+        }
+
         Assert.ThrowsExactly<ArgumentException>(() => new DMXDeviceProvider(new DMXDeviceProviderOptions { DeviceDefinitions = null! }));
         Assert.ThrowsExactly<ArgumentException>(() => new DMXDeviceProvider(new DMXDeviceProviderOptions { DeviceDefinitions = [null!] }));
         Assert.ThrowsExactly<ArgumentException>(() => new DMXDeviceProvider(new DMXDeviceProviderOptions { SourceName = null! }));
         Assert.ThrowsExactly<ArgumentException>(() => new DMXDeviceProvider(new DMXDeviceProviderOptions { SourceName = new string('ä', 32) }));
-        Assert.ThrowsExactly<ArgumentException>(() => new DMXDeviceProvider(new DMXDeviceProviderOptions { DeviceDefinitions = [new E131DMXDeviceDefinition(ADDRESS)] }));
+        AssertSkipped(nameof(E131DMXDeviceDefinition.Leds), new E131DMXDeviceDefinition(ADDRESS));
 
         foreach (string hostname in new[] { "", " ", "http://dmx", "dmx/node", "dmx node" })
-            Assert.ThrowsExactly<ArgumentException>(() => new DMXDeviceProvider(new DMXDeviceProviderOptions { DeviceDefinitions = [Definition(receiver, 0, hostname: hostname)] }), hostname);
+            AssertSkipped(nameof(E131DMXDeviceDefinition.Hostname), Definition(receiver, 0, hostname: hostname));
 
         foreach (int port in new[] { 0, -1, 65536 })
         {
             E131DMXDeviceDefinition definition = new(ADDRESS) { Port = port };
             definition.AddLed(LedId.Custom1, 0, 1, 2);
-            Assert.ThrowsExactly<ArgumentException>(() => new DMXDeviceProvider(new DMXDeviceProviderOptions { DeviceDefinitions = [definition] }), port.ToString());
+            AssertSkipped(nameof(E131DMXDeviceDefinition.Port), definition);
         }
 
         foreach (int universe in new[] { 0, 64000 })
-            Assert.ThrowsExactly<ArgumentException>(() => new DMXDeviceProvider(new DMXDeviceProviderOptions { DeviceDefinitions = [Definition(receiver, 0, universe)] }), universe.ToString());
+            AssertSkipped(nameof(E131DMXDeviceDefinition.Universe), Definition(receiver, 0, universe));
 
         // Devices of one universe cannot share channels, devices of different universes can
-        Assert.ThrowsExactly<ArgumentException>(() => new DMXDeviceProvider(new DMXDeviceProviderOptions { DeviceDefinitions = [Definition(receiver, 0), Definition(receiver, 2)] }));
-        using DMXDeviceProvider provider = new(new DMXDeviceProviderOptions { DeviceDefinitions = [Definition(receiver, 0), Definition(receiver, 3), Definition(receiver, 0, 2), Definition(receiver, 0, hostname: "dmx-node.local")] });
+        AssertSkipped(nameof(E131DMXDeviceDefinition.Leds), Definition(receiver, 0), Definition(receiver, 2));
+        DMXDeviceProviderOptions valid = new() { DeviceDefinitions = [Definition(receiver, 0), Definition(receiver, 3), Definition(receiver, 0, 2), Definition(receiver, 0, hostname: "dmx-node.local")] };
+        Assert.IsEmpty(valid.GetProblems());
+
+        using DMXDeviceProvider provider = new(valid);
         Assert.AreEqual("DMX", provider.Name);
         Assert.IsTrue(provider.SupportsControlHandoff);
+    }
+
+    [TestMethod]
+    public async Task InvalidDefinitionsAreSkipped()
+    {
+        using TestE131Receiver receiver = new();
+        E131DMXDeviceDefinition overlapping = Definition(receiver, 2);
+        DMXDeviceProviderOptions options = Options(new FakeTimeProvider(), Definition(receiver, 0), overlapping, Definition(receiver, 0, 2));
+        await using DMXDeviceProvider provider = new(options);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.HasCount(2, result.Devices);
+        ProviderProblem problem = result.Problems.Single();
+        Assert.AreEqual(ProviderProblemKind.InvalidConfiguration, problem.Kind);
+        StringAssert.Contains(problem.Message, "'Spot 2' uses channels of universe 1");
+
+        // The options of the caller are not changed
+        Assert.HasCount(3, options.DeviceDefinitions);
+        Assert.AreSame(overlapping, options.GetProblems().Single().Definition);
     }
 
     [TestMethod]

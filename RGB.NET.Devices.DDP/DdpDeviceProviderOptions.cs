@@ -1,5 +1,4 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using RGB.NET.Core;
 
 namespace RGB.NET.Devices.DDP;
@@ -34,19 +33,31 @@ public sealed class DdpDeviceProviderOptions : RGBDeviceProviderOptions
     }
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot be null.");
+        if (DeviceDefinitions == null)
+        {
+            problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot be null."));
+            return;
+        }
 
         // LEDs of a receiver written by two devices would show only one of them
         Dictionary<(string Hostname, int Port), List<(int Start, int End)>> usedLeds = [];
         foreach (DdpDeviceDefinition definition in DeviceDefinitions)
         {
-            if (definition == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot contain null.");
+            if (definition == null)
+            {
+                problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot contain null."));
+                continue;
+            }
 
-            definition.Validate();
+            if (definition.GetProblem() is { } problem)
+            {
+                problems.Add(problem);
+                continue;
+            }
 
             (string, int) receiver = (definition.Hostname.ToLowerInvariant(), definition.Port);
             if (!usedLeds.TryGetValue(receiver, out List<(int Start, int End)>? used))
@@ -55,11 +66,14 @@ public sealed class DdpDeviceProviderOptions : RGBDeviceProviderOptions
             int start = definition.Offset;
             int end = definition.Offset + definition.LedCount;
             if (used.Exists(x => (start < x.End) && (x.Start < end)))
-                throw new ArgumentException($"Invalid provider options: The device '{definition.Model}' uses LEDs of the receiver '{definition.Hostname}:{definition.Port}' that another device uses already.");
-
-            used.Add((start, end));
+                problems.Add(new OptionsProblem(definition, nameof(DdpDeviceDefinition.Offset), $"The device '{definition.Model}' uses LEDs of the receiver '{definition.Hostname}:{definition.Port}' that another device uses already."));
+            else
+                used.Add((start, end));
         }
     }
+
+    /// <inheritdoc />
+    protected override void RemoveDefinitions(IReadOnlySet<object> definitions) => DeviceDefinitions.RemoveAll(definitions.Contains);
 
     #endregion
 }

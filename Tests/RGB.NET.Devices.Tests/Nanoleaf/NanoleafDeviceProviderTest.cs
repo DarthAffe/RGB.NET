@@ -106,11 +106,23 @@ public class NanoleafDeviceProviderTest
         Assert.ThrowsExactly<ArgumentException>(() => new NanoleafDeviceProvider(new NanoleafDeviceProviderOptions { DeviceDefinitions = [null!] }));
         Assert.ThrowsExactly<ArgumentException>(() => new NanoleafDeviceProvider(new NanoleafDeviceProviderOptions { RequestTimeout = TimeSpan.Zero }));
 
+        // Invalid definitions are skipped instead of failing the provider
+        static void AssertSkipped(NanoleafDeviceDefinition definition, string property)
+        {
+            NanoleafDeviceProviderOptions options = new() { DeviceDefinitions = [new("nanoleaf.local", "token"), definition] };
+
+            OptionsProblem problem = options.GetProblems().Single();
+            Assert.AreSame(definition, problem.Definition, problem.Message);
+            Assert.AreEqual(property, problem.Property, problem.Message);
+
+            using NanoleafDeviceProvider provider = new(options);
+        }
+
         foreach (string address in new[] { "", " ", "http://nanoleaf", "nanoleaf/x", "nanoleaf?x", "user@nanoleaf", "nanoleaf:port", "nanoleaf:0", "[fe80::1]", "[fe80::1]:16021" })
-            Assert.ThrowsExactly<ArgumentException>(() => new NanoleafDeviceProvider(new NanoleafDeviceProviderOptions { DeviceDefinitions = [new NanoleafDeviceDefinition(address, TestNanoleaf.AUTH_TOKEN)] }), address);
+            AssertSkipped(new NanoleafDeviceDefinition(address, TestNanoleaf.AUTH_TOKEN), nameof(NanoleafDeviceDefinition.Address));
 
         foreach (string token in new[] { null, "", " " })
-            Assert.ThrowsExactly<ArgumentException>(() => new NanoleafDeviceProvider(new NanoleafDeviceProviderOptions { DeviceDefinitions = [new NanoleafDeviceDefinition("nanoleaf.local", token)] }));
+            AssertSkipped(new NanoleafDeviceDefinition("nanoleaf.local", token), nameof(NanoleafDeviceDefinition.AuthToken));
 
         using NanoleafDeviceProvider provider = new(new NanoleafDeviceProviderOptions { DeviceDefinitions = [new("nanoleaf.local", "token"), new("192.168.0.42:16022", "token")] });
         Assert.AreEqual("Nanoleaf", provider.Name);

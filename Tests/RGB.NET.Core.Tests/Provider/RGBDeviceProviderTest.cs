@@ -679,6 +679,57 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
+    public void TheProblemsOfTheOptionsAreListed()
+    {
+        Assert.IsEmpty(new RGBDeviceProviderOptions().GetProblems());
+
+        RGBDeviceProviderOptions options = new() { Watch = null, SessionRetry = { Multiplier = 0.5 }, StartTimeout = TimeSpan.Zero };
+        IReadOnlyList<OptionsProblem> problems = options.GetProblems();
+
+        CollectionAssert.AreEqual(new[] { "Watch", "StartTimeout", "SessionRetry.Multiplier" }, problems.Select(x => x.Property).ToArray());
+        Assert.IsTrue(problems.All(x => x.Definition == null));
+
+        // All of them are in the exception
+        ArgumentException exception = Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(options));
+        Assert.AreEqual("Invalid provider options: Watch cannot be null. StartTimeout needs to be positive or infinite. SessionRetry.Multiplier needs to be at least 1.", exception.Message);
+    }
+
+    [TestMethod]
+    public async Task InvalidDefinitionsAreSkippedAndReported()
+    {
+        TestLogger logger = new();
+        TestDefinition first = new("a");
+        TestDefinitionOptions options = new() { TimeProvider = new FakeTimeProvider(), Definitions = [first, new(""), new("b"), new("a")] };
+
+        IReadOnlyList<OptionsProblem> problems = options.GetProblems();
+        CollectionAssert.AreEqual(new object[] { options.Definitions[1], options.Definitions[3] }, problems.Select(x => x.Definition).ToArray());
+        Assert.IsTrue(problems.All(x => x.Property == nameof(TestDefinition.Key)));
+
+        await using TestDeviceProvider provider = new(options, logger);
+        TestDefinitionOptions copy = (TestDefinitionOptions)provider.CurrentOptions;
+        provider.Present = [.. copy.Definitions.Select(x => new TestDescriptor(x.Key))];
+
+        // Equal definitions are removed by reference
+        CollectionAssert.AreEqual(new[] { first, options.Definitions[2] }, copy.Definitions);
+        Assert.AreSame(first, copy.Definitions[0]);
+        Assert.HasCount(4, options.Definitions);
+        Assert.AreEqual(2, logger.Count(2005));
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        CollectionAssert.AreEqual(new[] { "Test:a", "Test:b" }, result.Devices.Select(x => x.Id.ToString()).ToArray());
+        CollectionAssert.AreEqual(new[] { "The provider 'Test' skipped a definition: The key cannot be empty.", "The provider 'Test' skipped a definition: The key 'a' is used twice." },
+                                  result.Problems.Select(x => x.Message).ToArray());
+        Assert.IsTrue(result.Problems.All(x => (x.Kind == ProviderProblemKind.InvalidConfiguration) && (x.Device == null)));
+
+        // Every start reports them again
+        await provider.StopAsync();
+        Assert.HasCount(2, (await provider.StartAsync()).Problems);
+        Assert.AreEqual(2, logger.Count(2005));
+    }
+
+    [TestMethod]
     public void UpdateLoopsArePerGroup()
     {
         using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { DefaultInterval = TimeSpan.FromMilliseconds(50) };
@@ -846,6 +897,36 @@ public class RGBDeviceProviderTest
     }
 
     #endregion
+
+    private sealed record TestDefinition(string Key);
+
+    private sealed class TestDefinitionOptions : RGBDeviceProviderOptions
+    {
+        public List<TestDefinition> Definitions { get; set; } = [];
+
+        protected internal override RGBDeviceProviderOptions Clone()
+        {
+            TestDefinitionOptions clone = (TestDefinitionOptions)base.Clone();
+            clone.Definitions = [.. Definitions];
+            return clone;
+        }
+
+        protected override void AddProblems(ICollection<OptionsProblem> problems)
+        {
+            base.AddProblems(problems);
+
+            HashSet<string> keys = [];
+            foreach (TestDefinition definition in Definitions)
+            {
+                if (string.IsNullOrEmpty(definition.Key))
+                    problems.Add(new OptionsProblem(definition, nameof(TestDefinition.Key), "The key cannot be empty."));
+                else if (!keys.Add(definition.Key))
+                    problems.Add(new OptionsProblem(definition, nameof(TestDefinition.Key), $"The key '{definition.Key}' is used twice."));
+            }
+        }
+
+        protected internal override void RemoveDefinitions(IReadOnlySet<object> definitions) => Definitions.RemoveAll(definitions.Contains);
+    }
 
     private sealed class NamedProvider(string name) : RGBDeviceProvider<RGBDeviceProviderOptions, TestDescriptor>(name, new RGBDeviceProviderOptions())
     {

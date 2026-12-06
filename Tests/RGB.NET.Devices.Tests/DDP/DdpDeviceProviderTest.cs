@@ -67,24 +67,37 @@ public class DdpDeviceProviderTest
     [TestMethod]
     public void TheOptionsAreValidated()
     {
-        static void AssertInvalid(params DdpDeviceDefinition[] definitions)
-            => Assert.ThrowsExactly<ArgumentException>(() => new DdpDeviceProvider(new DdpDeviceProviderOptions { DeviceDefinitions = [.. definitions] }));
+        // The last definition is the invalid one, it is skipped instead of failing the provider
+        static void AssertSkipped(string property, params DdpDeviceDefinition[] definitions)
+        {
+            DdpDeviceProviderOptions options = new() { DeviceDefinitions = [.. definitions] };
+
+            OptionsProblem problem = options.GetProblems().Single();
+            Assert.AreSame(definitions[^1], problem.Definition, problem.Message);
+            Assert.AreEqual(property, problem.Property, problem.Message);
+
+            using DdpDeviceProvider provider = new(options);
+        }
 
         Assert.ThrowsExactly<ArgumentException>(() => new DdpDeviceProvider(new DdpDeviceProviderOptions { DeviceDefinitions = null! }));
-        AssertInvalid((DdpDeviceDefinition)null!);
-        AssertInvalid(new DdpDeviceDefinition("", 3));
-        AssertInvalid(new DdpDeviceDefinition("ddp/node", 3));
-        AssertInvalid(new DdpDeviceDefinition("ddp-node", 3) { Port = 0 });
-        AssertInvalid(new DdpDeviceDefinition("ddp-node", 3) { Port = 65536 });
-        AssertInvalid(new DdpDeviceDefinition("ddp-node", 0));
-        AssertInvalid(new DdpDeviceDefinition("ddp-node", 2049));
-        AssertInvalid(new DdpDeviceDefinition("ddp-node", 3) { Offset = -1 });
-        AssertInvalid(new DdpDeviceDefinition("ddp-node", 3) { Offset = int.MaxValue });
-        AssertInvalid(new DdpDeviceDefinition("ddp-node", 3) { Model = null! });
+        Assert.ThrowsExactly<ArgumentException>(() => new DdpDeviceProvider(new DdpDeviceProviderOptions { DeviceDefinitions = [null!] }));
+        AssertSkipped(nameof(DdpDeviceDefinition.Hostname), new DdpDeviceDefinition("", 3));
+        AssertSkipped(nameof(DdpDeviceDefinition.Hostname), new DdpDeviceDefinition("ddp/node", 3));
+        AssertSkipped(nameof(DdpDeviceDefinition.Port), new DdpDeviceDefinition("ddp-node", 3) { Port = 0 });
+        AssertSkipped(nameof(DdpDeviceDefinition.Port), new DdpDeviceDefinition("ddp-node", 3) { Port = 65536 });
+        AssertSkipped(nameof(DdpDeviceDefinition.LedCount), new DdpDeviceDefinition("ddp-node", 0));
+        AssertSkipped(nameof(DdpDeviceDefinition.LedCount), new DdpDeviceDefinition("ddp-node", 2049));
+        AssertSkipped(nameof(DdpDeviceDefinition.Offset), new DdpDeviceDefinition("ddp-node", 3) { Offset = -1 });
+        AssertSkipped(nameof(DdpDeviceDefinition.Offset), new DdpDeviceDefinition("ddp-node", 3) { Offset = int.MaxValue });
+        AssertSkipped(nameof(DdpDeviceDefinition.Model), new DdpDeviceDefinition("ddp-node", 3) { Model = null! });
 
         // The LEDs of two devices on one receiver overlap
-        AssertInvalid(new DdpDeviceDefinition("ddp-node", 10), new DdpDeviceDefinition("DDP-Node", 5) { Offset = 9 });
-        AssertInvalid(new DdpDeviceDefinition("ddp-node", 10) { Offset = 5 }, new DdpDeviceDefinition("ddp-node", 10));
+        AssertSkipped(nameof(DdpDeviceDefinition.Offset), new DdpDeviceDefinition("ddp-node", 10), new DdpDeviceDefinition("DDP-Node", 5) { Offset = 9 });
+        AssertSkipped(nameof(DdpDeviceDefinition.Offset), new DdpDeviceDefinition("ddp-node", 10) { Offset = 5 }, new DdpDeviceDefinition("ddp-node", 10));
+
+        // An invalid definition does not block the LEDs it would use
+        DdpDeviceDefinition invalid = new("ddp-node", 10) { Model = null! };
+        Assert.AreSame(invalid, new DdpDeviceProviderOptions { DeviceDefinitions = [invalid, new("ddp-node", 10)] }.GetProblems().Single().Definition);
 
         // Next to each other or on other receivers
         using DdpDeviceProvider provider = new(new DdpDeviceProviderOptions

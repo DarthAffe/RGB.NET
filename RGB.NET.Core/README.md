@@ -21,6 +21,8 @@ surface.StartUpdating(updatesPerSecond: 60);
 `ProviderStartResult` contains the state of the provider, the devices it found and the problems it ran into, like a missing SDK or a service that isn't running.
 A provider that can't connect yet keeps retrying as set by `RGBDeviceProviderOptions.SessionRetry`.
 
+Invalid options throw when the provider is created. An invalid definition of a device or connection, like a DMX-device with a bad host name, only skips that definition. It's logged and every start reports it as `ProviderProblemKind.InvalidConfiguration`, the valid ones are loaded. `RGBDeviceProviderOptions.GetProblems()` checks options up front, for example to show the problems in a settings dialog.
+
 The surface only stops and disposes providers it owns (`ProviderAttachOptions.OwnsProvider`). Which devices are attached can be filtered with `ProviderAttachOptions.Filter`.
 
 Instead of the timer the surface can be updated manually with `surface.Update()`, or by any `IUpdateTrigger` added with `surface.AddUpdateTrigger`.

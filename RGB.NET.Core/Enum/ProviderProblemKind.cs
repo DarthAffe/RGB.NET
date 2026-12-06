@@ -31,6 +31,11 @@ public enum ProviderProblemKind
     Timeout,
 
     /// <summary>
+    /// A definition in the options is invalid and was skipped, see <see cref="RGBDeviceProviderOptions.GetProblems"/>.
+    /// </summary>
+    InvalidConfiguration,
+
+    /// <summary>
     /// Any other problem.
     /// </summary>
     Other

@@ -1,4 +1,5 @@
 ﻿using System;
+using RGB.NET.Core;
 
 namespace RGB.NET.Devices.WS281X;
 
@@ -59,8 +60,8 @@ public abstract class WS281XDeviceDefinition
     /// <summary>
     /// Checks the configuration.
     /// </summary>
-    /// <exception cref="ArgumentException">The configuration is invalid.</exception>
-    internal abstract void Validate();
+    /// <returns>The first problem of the configuration or <c>null</c> if it is valid.</returns>
+    internal abstract OptionsProblem? GetProblem();
 
     /// <summary>
     /// Creates the controller a provider uses to talk to the configured hardware.

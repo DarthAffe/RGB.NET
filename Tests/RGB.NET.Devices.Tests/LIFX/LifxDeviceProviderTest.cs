@@ -101,8 +101,18 @@ public class LifxDeviceProviderTest
         Assert.ThrowsExactly<ArgumentException>(() => new LifxDeviceProvider(new LifxDeviceProviderOptions { Discovery = { Address = "ff02::1" } }));
         Assert.ThrowsExactly<ArgumentException>(() => new LifxDeviceProvider(new LifxDeviceProviderOptions { Discovery = { Port = 0 } }));
 
+        // Invalid definitions are skipped instead of failing the provider
         foreach (string address in new[] { "", " ", "udp://lifx", "lifx/x", "lifx?x", "user@lifx", "lifx:port", "lifx:0", "[fe80::1]", "[fe80::1]:56700" })
-            Assert.ThrowsExactly<ArgumentException>(() => new LifxDeviceProvider(new LifxDeviceProviderOptions { DeviceDefinitions = [new LifxDeviceDefinition(address)] }), address);
+        {
+            LifxDeviceDefinition definition = new(address);
+            LifxDeviceProviderOptions options = new() { DeviceDefinitions = [new("lifx-desk.local"), definition] };
+
+            OptionsProblem problem = options.GetProblems().Single();
+            Assert.AreSame(definition, problem.Definition, address);
+            Assert.AreEqual(nameof(LifxDeviceDefinition.Address), problem.Property);
+
+            using LifxDeviceProvider skipping = new(options);
+        }
 
         using LifxDeviceProvider provider = new(new LifxDeviceProviderOptions { DeviceDefinitions = [new("lifx-desk.local"), new("192.168.0.42:56701")] });
         Assert.AreEqual("LIFX", provider.Name);

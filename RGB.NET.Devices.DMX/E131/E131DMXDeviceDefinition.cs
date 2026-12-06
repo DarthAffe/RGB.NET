@@ -124,18 +124,19 @@ public sealed class E131DMXDeviceDefinition(string hostname)
     /// <summary>
     /// Checks the configuration.
     /// </summary>
-    /// <exception cref="ArgumentException">The configuration is invalid.</exception>
-    internal void Validate()
+    /// <returns>The first problem of the configuration or <c>null</c> if it is valid.</returns>
+    internal OptionsProblem? GetProblem()
     {
-        if (string.IsNullOrWhiteSpace(Hostname) || (Uri.CheckHostName(Hostname) == UriHostNameType.Unknown)) throw Invalid($"'{Hostname}' is not a host name or IP address.");
-        if ((Port <= 0) || (Port > ushort.MaxValue)) throw Invalid($"The port {Port} of '{Hostname}' is invalid.");
-        if ((Universe < 1) || (Universe > MAX_UNIVERSE)) throw Invalid($"The universe {Universe} of '{Hostname}' needs to be between 1 and {MAX_UNIVERSE}.");
-        if (Manufacturer == null) throw Invalid($"{nameof(Manufacturer)} cannot be null.");
-        if (Model == null) throw Invalid($"{nameof(Model)} cannot be null.");
-        if (_leds.Count == 0) throw Invalid($"The device '{Model}' at '{Hostname}' has no LEDs.");
+        if (string.IsNullOrWhiteSpace(Hostname) || (Uri.CheckHostName(Hostname) == UriHostNameType.Unknown)) return Invalid(nameof(Hostname), $"'{Hostname}' is not a host name or IP address.");
+        if ((Port <= 0) || (Port > ushort.MaxValue)) return Invalid(nameof(Port), $"The port {Port} of '{Hostname}' is invalid.");
+        if ((Universe < 1) || (Universe > MAX_UNIVERSE)) return Invalid(nameof(Universe), $"The universe {Universe} of '{Hostname}' needs to be between 1 and {MAX_UNIVERSE}.");
+        if (Manufacturer == null) return Invalid(nameof(Manufacturer), $"The {nameof(Manufacturer)} of the device at '{Hostname}' cannot be null.");
+        if (Model == null) return Invalid(nameof(Model), $"The {nameof(Model)} of the device at '{Hostname}' cannot be null.");
+        if (_leds.Count == 0) return Invalid(nameof(Leds), $"The device '{Model}' at '{Hostname}' has no LEDs.");
+        return null;
     }
 
-    private static ArgumentException Invalid(string message) => new($"Invalid provider options: {message}");
+    private OptionsProblem Invalid(string property, string message) => new(this, property, message);
 
     #endregion
 }

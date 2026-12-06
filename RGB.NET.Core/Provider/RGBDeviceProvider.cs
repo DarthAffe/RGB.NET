@@ -60,6 +60,9 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private TaskCompletionSource? _startSignal;
     private readonly List<ProviderProblem> _startProblems = [];
 
+    // The skipped definitions, reported by every start
+    private readonly ImmutableArray<ProviderProblem> _optionsProblems;
+
     private CancellationTokenSource? _stopCts;
     private Task? _sessionTask;
     private Task? _reconcileTask;
@@ -152,7 +155,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// <param name="name">The name of the provider. It is also the <see cref="DeviceId.Provider"/> of its devices and cannot contain ':'.</param>
     /// <param name="options">The options of the provider. They are copied, so later changes have no effect.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
-    /// <exception cref="ArgumentException">The name or an option is invalid.</exception>
+    /// <remarks>
+    /// Definitions with problems are removed from the copy of the options. They are logged and reported by every start, see <see cref="RGBDeviceProviderOptions.GetProblems"/>.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The name or an option outside of the definitions is invalid.</exception>
     protected RGBDeviceProvider(string name, TOptions options, ILoggerFactory? loggerFactory = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -160,12 +166,22 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         if (name.Contains(':')) throw new ArgumentException("The provider name cannot contain ':'.", nameof(name));
 
         TOptions copy = (TOptions)options.Clone();
-        copy.Validate();
+        IReadOnlyList<OptionsProblem> problems = copy.GetProblems();
+
+        string[] invalid = [.. problems.Where(x => x.Definition == null).Select(x => x.Message)];
+        if (invalid.Length > 0) throw new ArgumentException($"Invalid provider options: {string.Join(" ", invalid)}");
+
+        if (problems.Count > 0)
+            copy.RemoveDefinitions(problems.Select(x => x.Definition!).ToHashSet(ReferenceEqualityComparer.Instance));
 
         this.Name = name;
         this.Options = copy;
         this._loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         this.Logger = _loggerFactory.CreateLogger(GetType());
+
+        _optionsProblems = [.. problems.Select(x => new ProviderProblem(null, ProviderProblemKind.InvalidConfiguration, $"The provider '{name}' skipped a definition: {x.Message}"))];
+        foreach (OptionsProblem problem in problems)
+            Logger.ProviderDefinitionSkipped(name, problem.Property, problem.Message);
     }
 
     #endregion
@@ -395,6 +411,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             {
                 _startSignal = startSignal;
                 _startProblems.Clear();
+                _startProblems.AddRange(_optionsProblems);
             }
 
             Logger.ProviderStarting(Name);

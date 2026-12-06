@@ -52,29 +52,40 @@ public sealed class WS281XDeviceProviderOptions : RGBDeviceProviderOptions
     }
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot be null.");
-        ValidateTimeout(ConnectTimeout, nameof(ConnectTimeout));
-        ValidateTimeout(RequestTimeout, nameof(RequestTimeout));
+        AddTimeoutProblem(problems, ConnectTimeout, nameof(ConnectTimeout));
+        AddTimeoutProblem(problems, RequestTimeout, nameof(RequestTimeout));
 
+        if (DeviceDefinitions == null)
+        {
+            problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot be null."));
+            return;
+        }
+
+        // The keys of serial ports ignore the case on Windows
         HashSet<string> connections = new(StringComparer.Ordinal);
         foreach (WS281XDeviceDefinition definition in DeviceDefinitions)
         {
-            if (definition == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot contain null.");
-
-            definition.Validate();
-            if (!connections.Add(definition.ConnectionKey)) throw new ArgumentException($"Invalid provider options: '{definition.Address}' is used by more than one definition.");
+            if (definition == null)
+                problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot contain null."));
+            else if (definition.GetProblem() is { } problem)
+                problems.Add(problem);
+            else if (!connections.Add(definition.ConnectionKey))
+                problems.Add(new OptionsProblem(definition, nameof(Arduino.ArduinoWS281XDeviceDefinition.Port), $"'{definition.Address}' is used by more than one definition."));
         }
     }
 
     // The serial port takes its timeouts in milliseconds and a controller that never answers would block its update loop
-    private static void ValidateTimeout(TimeSpan timeout, string name)
+    private static void AddTimeoutProblem(ICollection<OptionsProblem> problems, TimeSpan timeout, string name)
     {
-        if ((timeout <= TimeSpan.Zero) || (timeout.TotalMilliseconds > int.MaxValue)) throw new ArgumentException($"Invalid provider options: {name} needs to be positive and finite.");
+        if ((timeout <= TimeSpan.Zero) || (timeout.TotalMilliseconds > int.MaxValue)) problems.Add(new OptionsProblem(null, name, $"{name} needs to be positive and finite."));
     }
+
+    /// <inheritdoc />
+    protected override void RemoveDefinitions(IReadOnlySet<object> definitions) => DeviceDefinitions.RemoveAll(definitions.Contains);
 
     #endregion
 }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using RGB.NET.Core;
 
@@ -30,12 +31,12 @@ public sealed class CorsairDeviceProviderOptions : NativeSdkProviderOptions
     #region Methods
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
         if ((ConnectionTimeout <= TimeSpan.Zero) && (ConnectionTimeout != Timeout.InfiniteTimeSpan))
-            throw new ArgumentException($"Invalid provider options: {nameof(ConnectionTimeout)} needs to be positive or infinite.");
+            problems.Add(new OptionsProblem(null, nameof(ConnectionTimeout), $"{nameof(ConnectionTimeout)} needs to be positive or infinite."));
     }
 
     #endregion

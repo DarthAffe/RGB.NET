@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using RGB.NET.Core.Provider;
 
@@ -85,39 +86,75 @@ public class RGBDeviceProviderOptions
     }
 
     /// <summary>
-    /// Checks whether these options are valid.
+    /// Gets the problems of these options.
     /// </summary>
     /// <remarks>
-    /// Called by the provider when it is created.
+    /// The provider checks its copy of the options when it is created.
+    /// A definition with a problem is skipped and every start reports it as <see cref="ProviderProblemKind.InvalidConfiguration"/>, the valid definitions are loaded.
+    /// Any other problem keeps the provider from being created.
     /// </remarks>
-    /// <exception cref="ArgumentException">An option has an invalid value.</exception>
-    protected internal virtual void Validate()
+    /// <returns>The problems, empty if the options are valid.</returns>
+    public IReadOnlyList<OptionsProblem> GetProblems()
     {
-        if (Watch == null) throw Invalid($"{nameof(Watch)} cannot be null.");
-        if (SessionRetry == null) throw Invalid($"{nameof(SessionRetry)} cannot be null.");
-        if (TimeProvider == null) throw Invalid($"{nameof(TimeProvider)} cannot be null.");
-        if ((StartTimeout <= TimeSpan.Zero) && (StartTimeout != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(StartTimeout)} needs to be positive or infinite.");
-        if (MinUpdateInterval < TimeSpan.Zero) throw Invalid($"{nameof(MinUpdateInterval)} cannot be negative.");
-
-        if (Watch.PollInterval <= TimeSpan.Zero) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.PollInterval)} needs to be positive.");
-        if ((Watch.FallbackPollInterval <= TimeSpan.Zero) && (Watch.FallbackPollInterval != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.FallbackPollInterval)} needs to be positive or infinite.");
-        if (Watch.Debounce < TimeSpan.Zero) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.Debounce)} cannot be negative.");
-        if ((Watch.RemoveAfter < TimeSpan.Zero) && (Watch.RemoveAfter != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.RemoveAfter)} cannot be negative unless it is infinite.");
-        if (Watch.FailuresUntilDisconnected < 1) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.FailuresUntilDisconnected)} needs to be at least 1.");
-        if (Watch.ReconnectRetry == null) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.ReconnectRetry)} cannot be null.");
-
-        ValidateRetry(SessionRetry, nameof(SessionRetry));
-        ValidateRetry(Watch.ReconnectRetry, $"{nameof(Watch)}.{nameof(DeviceWatchOptions.ReconnectRetry)}");
+        List<OptionsProblem> problems = [];
+        AddProblems(problems);
+        return problems;
     }
 
-    private static void ValidateRetry(RetryOptions retry, string name)
+    /// <summary>
+    /// Adds the problems of these options to the specified collection.
+    /// </summary>
+    /// <remarks>
+    /// Derived options call the base and add their own. A definition with a problem is skipped, so it is not checked against the other definitions.
+    /// This must not throw, not even for options that are <c>null</c>.
+    /// </remarks>
+    /// <param name="problems">The collection the problems are added to.</param>
+    protected virtual void AddProblems(ICollection<OptionsProblem> problems)
     {
-        if (retry.InitialDelay <= TimeSpan.Zero) throw Invalid($"{name}.{nameof(RetryOptions.InitialDelay)} needs to be positive.");
-        if (!(retry.Multiplier >= 1)) throw Invalid($"{name}.{nameof(RetryOptions.Multiplier)} needs to be at least 1.");
-        if (retry.MaxDelay < retry.InitialDelay) throw Invalid($"{name}.{nameof(RetryOptions.MaxDelay)} cannot be shorter than {nameof(RetryOptions.InitialDelay)}.");
+        if (Watch == null) problems.Add(Invalid(nameof(Watch), $"{nameof(Watch)} cannot be null."));
+        if (SessionRetry == null) problems.Add(Invalid(nameof(SessionRetry), $"{nameof(SessionRetry)} cannot be null."));
+        if (TimeProvider == null) problems.Add(Invalid(nameof(TimeProvider), $"{nameof(TimeProvider)} cannot be null."));
+        if ((StartTimeout <= TimeSpan.Zero) && (StartTimeout != Timeout.InfiniteTimeSpan)) problems.Add(Invalid(nameof(StartTimeout), $"{nameof(StartTimeout)} needs to be positive or infinite."));
+        if (MinUpdateInterval < TimeSpan.Zero) problems.Add(Invalid(nameof(MinUpdateInterval), $"{nameof(MinUpdateInterval)} cannot be negative."));
+
+        if (Watch != null)
+        {
+            if (Watch.PollInterval <= TimeSpan.Zero) AddWatchProblem(nameof(DeviceWatchOptions.PollInterval), "needs to be positive.");
+            if ((Watch.FallbackPollInterval <= TimeSpan.Zero) && (Watch.FallbackPollInterval != Timeout.InfiniteTimeSpan)) AddWatchProblem(nameof(DeviceWatchOptions.FallbackPollInterval), "needs to be positive or infinite.");
+            if (Watch.Debounce < TimeSpan.Zero) AddWatchProblem(nameof(DeviceWatchOptions.Debounce), "cannot be negative.");
+            if ((Watch.RemoveAfter < TimeSpan.Zero) && (Watch.RemoveAfter != Timeout.InfiniteTimeSpan)) AddWatchProblem(nameof(DeviceWatchOptions.RemoveAfter), "cannot be negative unless it is infinite.");
+            if (Watch.FailuresUntilDisconnected < 1) AddWatchProblem(nameof(DeviceWatchOptions.FailuresUntilDisconnected), "needs to be at least 1.");
+            if (Watch.ReconnectRetry == null) AddWatchProblem(nameof(DeviceWatchOptions.ReconnectRetry), "cannot be null.");
+        }
+
+        if (SessionRetry != null) AddRetryProblems(problems, SessionRetry, nameof(SessionRetry));
+        if (Watch?.ReconnectRetry != null) AddRetryProblems(problems, Watch.ReconnectRetry, $"{nameof(Watch)}.{nameof(DeviceWatchOptions.ReconnectRetry)}");
+
+        void AddWatchProblem(string property, string message)
+        {
+            string name = $"{nameof(Watch)}.{property}";
+            problems.Add(Invalid(name, $"{name} {message}"));
+        }
     }
 
-    private static ArgumentException Invalid(string message) => new($"Invalid provider options: {message}");
+    private static void AddRetryProblems(ICollection<OptionsProblem> problems, RetryOptions retry, string name)
+    {
+        if (retry.InitialDelay <= TimeSpan.Zero) problems.Add(Invalid($"{name}.{nameof(RetryOptions.InitialDelay)}", $"{name}.{nameof(RetryOptions.InitialDelay)} needs to be positive."));
+        if (!(retry.Multiplier >= 1)) problems.Add(Invalid($"{name}.{nameof(RetryOptions.Multiplier)}", $"{name}.{nameof(RetryOptions.Multiplier)} needs to be at least 1."));
+        if (retry.MaxDelay < retry.InitialDelay) problems.Add(Invalid($"{name}.{nameof(RetryOptions.MaxDelay)}", $"{name}.{nameof(RetryOptions.MaxDelay)} cannot be shorter than {nameof(RetryOptions.InitialDelay)}."));
+    }
+
+    private static OptionsProblem Invalid(string property, string message) => new(null, property, message);
+
+    /// <summary>
+    /// Removes the specified definitions from these options.
+    /// </summary>
+    /// <remarks>
+    /// Called on the copy the provider works with, for the definitions <see cref="GetProblems"/> found problems in.
+    /// Options with definitions override this, otherwise the invalid definitions are still loaded.
+    /// </remarks>
+    /// <param name="definitions">The definitions to remove, compared by reference.</param>
+    protected internal virtual void RemoveDefinitions(IReadOnlySet<object> definitions) { }
 
     #endregion
 }

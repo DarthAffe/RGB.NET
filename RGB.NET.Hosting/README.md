@@ -23,7 +23,7 @@ public sealed class RainbowService(RGBSurface surface) : BackgroundService { ...
 A provider is created with `ActivatorUtilities`: its options are passed to the constructor, everything else (like the `ILoggerFactory`) is taken from the container. A provider type can be added more than once, each call adds its own instance with its own name (like `OpenRGBDeviceProviderOptions.Name`), since the surface doesn't take two providers with the same name. They can be resolved as `IEnumerable<IRGBDeviceProvider>`, the provider type itself resolves to the last one added.
 
 ## Start and Stop
-When the host starts, all providers are created first, so invalid options fail the start before a device is touched. Then they are started and attached to the surface concurrently. Each start waits at most for the `StartTimeout` of its provider, a provider that isn't ready by then stays attached and keeps trying in the background. After that the timer of the surface is started.
+When the host starts, all providers are created first, so invalid options fail the start before a device is touched. Invalid definitions, like a WLED-device with a bad address, don't fail it, they are skipped and logged. Then they are started and attached to the surface concurrently. Each start waits at most for the `StartTimeout` of its provider, a provider that isn't ready by then stays attached and keeps trying in the background. After that the timer of the surface is started.
 
 When the host stops, the timer is stopped first, then the providers are detached and stopped one after another in reverse order.
 

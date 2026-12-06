@@ -1,5 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using System.Linq;
 using System.Text.RegularExpressions;
 using RGB.NET.Core;
 
@@ -39,15 +39,14 @@ public sealed class AsusDeviceProviderOptions : RGBDeviceProviderOptions
     }
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (KeyboardExtraLedMappings == null) throw new ArgumentException($"Invalid provider options: {nameof(KeyboardExtraLedMappings)} cannot be null.");
-
-        foreach (AsusKeyboardExtraMapping mapping in KeyboardExtraLedMappings)
-            if ((mapping?.Regex == null) || (mapping.LedMapping == null))
-                throw new ArgumentException($"Invalid provider options: {nameof(KeyboardExtraLedMappings)} cannot contain null.");
+        if (KeyboardExtraLedMappings == null)
+            problems.Add(new OptionsProblem(null, nameof(KeyboardExtraLedMappings), $"{nameof(KeyboardExtraLedMappings)} cannot be null."));
+        else if (KeyboardExtraLedMappings.Any(x => (x?.Regex == null) || (x.LedMapping == null)))
+            problems.Add(new OptionsProblem(null, nameof(KeyboardExtraLedMappings), $"{nameof(KeyboardExtraLedMappings)} cannot contain null."));
     }
 
     #endregion

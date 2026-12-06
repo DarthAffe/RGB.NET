@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Threading;
@@ -84,15 +85,20 @@ public sealed class DynamicLightingDeviceProviderOptions : RGBDeviceProviderOpti
     }
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (string.IsNullOrWhiteSpace(PipeName) || PipeName.Contains('\\')) throw new ArgumentException($"Invalid provider options: {nameof(PipeName)} cannot be empty or contain '\\'.");
-        if (string.IsNullOrWhiteSpace(ClientName)) throw new ArgumentException($"Invalid provider options: {nameof(ClientName)} cannot be empty.");
-        if ((ConnectTimeout <= TimeSpan.Zero) && (ConnectTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(ConnectTimeout)} needs to be positive or infinite.");
-        if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
-        if ((ClaimTimeout <= TimeSpan.Zero) && (ClaimTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(ClaimTimeout)} needs to be positive or infinite.");
+        if (string.IsNullOrWhiteSpace(PipeName) || PipeName.Contains('\\')) problems.Add(new OptionsProblem(null, nameof(PipeName), $"{nameof(PipeName)} cannot be empty or contain '\\'."));
+        if (string.IsNullOrWhiteSpace(ClientName)) problems.Add(new OptionsProblem(null, nameof(ClientName), $"{nameof(ClientName)} cannot be empty."));
+        AddTimeoutProblem(problems, ConnectTimeout, nameof(ConnectTimeout));
+        AddTimeoutProblem(problems, RequestTimeout, nameof(RequestTimeout));
+        AddTimeoutProblem(problems, ClaimTimeout, nameof(ClaimTimeout));
+    }
+
+    private static void AddTimeoutProblem(ICollection<OptionsProblem> problems, TimeSpan timeout, string name)
+    {
+        if ((timeout <= TimeSpan.Zero) && (timeout != Timeout.InfiniteTimeSpan)) problems.Add(new OptionsProblem(null, name, $"{name} needs to be positive or infinite."));
     }
 
     #endregion

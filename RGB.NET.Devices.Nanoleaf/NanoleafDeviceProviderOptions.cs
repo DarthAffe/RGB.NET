@@ -43,20 +43,31 @@ public sealed class NanoleafDeviceProviderOptions : RGBDeviceProviderOptions
     }
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        if (DeviceDefinitions == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot be null.");
-        if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
+        if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan)) problems.Add(new OptionsProblem(null, nameof(RequestTimeout), $"{nameof(RequestTimeout)} needs to be positive or infinite."));
+
+        if (DeviceDefinitions == null)
+        {
+            problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot be null."));
+            return;
+        }
 
         foreach (NanoleafDeviceDefinition definition in DeviceDefinitions)
         {
-            if (definition == null) throw new ArgumentException($"Invalid provider options: {nameof(DeviceDefinitions)} cannot contain null.");
-            if (!NanoleafAPI.TryGetBaseAddress(definition.Address, out _)) throw new ArgumentException($"Invalid provider options: '{definition.Address}' is not a host name or IPv4 address with an optional port.");
-            if (string.IsNullOrWhiteSpace(definition.AuthToken)) throw new ArgumentException($"Invalid provider options: The device '{definition.Address}' needs an auth token.");
+            if (definition == null)
+                problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot contain null."));
+            else if (!NanoleafAPI.TryGetBaseAddress(definition.Address, out _))
+                problems.Add(new OptionsProblem(definition, nameof(NanoleafDeviceDefinition.Address), $"'{definition.Address}' is not a host name or IPv4 address with an optional port."));
+            else if (string.IsNullOrWhiteSpace(definition.AuthToken))
+                problems.Add(new OptionsProblem(definition, nameof(NanoleafDeviceDefinition.AuthToken), $"The device '{definition.Address}' needs an auth token."));
         }
     }
+
+    /// <inheritdoc />
+    protected override void RemoveDefinitions(IReadOnlySet<object> definitions) => DeviceDefinitions.RemoveAll(definitions.Contains);
 
     #endregion
 }

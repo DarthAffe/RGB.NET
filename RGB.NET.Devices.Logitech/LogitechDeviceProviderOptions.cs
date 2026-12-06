@@ -1,4 +1,4 @@
-﻿using System;
+﻿using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using RGB.NET.Core;
@@ -49,22 +49,26 @@ public sealed class LogitechDeviceProviderOptions : NativeSdkProviderOptions
     #region Methods
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
-        Validate(DeviceDefinitions, nameof(DeviceDefinitions));
-        Validate(WirelessDeviceDefinitions, nameof(WirelessDeviceDefinitions));
-        if (ReceiverProductIds.IsDefault) throw new ArgumentException($"Invalid provider options: {nameof(ReceiverProductIds)} cannot be default.");
+        AddProblems(problems, DeviceDefinitions, nameof(DeviceDefinitions));
+        AddProblems(problems, WirelessDeviceDefinitions, nameof(WirelessDeviceDefinitions));
+        if (ReceiverProductIds.IsDefault) problems.Add(new OptionsProblem(null, nameof(ReceiverProductIds), $"{nameof(ReceiverProductIds)} cannot be default."));
     }
 
-    private static void Validate(HidDeviceDefinitions<LogitechDeviceData> definitions, string name)
+    private static void AddProblems(ICollection<OptionsProblem> problems, HidDeviceDefinitions<LogitechDeviceData> definitions, string name)
     {
-        if (definitions == null) throw new ArgumentException($"Invalid provider options: {name} cannot be null.");
+        if (definitions == null)
+        {
+            problems.Add(new OptionsProblem(null, name, $"{name} cannot be null."));
+            return;
+        }
 
         foreach (HidDeviceDefinition<LogitechDeviceData> definition in definitions)
             if (GetError(definition.ProviderData) is { } error)
-                throw new ArgumentException($"Invalid provider options: the device {definition.VendorId:X4}:{definition.ProductId:X4} in {name} {error}.");
+                problems.Add(new OptionsProblem(null, name, $"The device {definition.VendorId:X4}:{definition.ProductId:X4} in {name} {error}."));
     }
 
     /// <summary>

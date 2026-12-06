@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Threading;
 using RGB.NET.Core;
 
@@ -30,14 +31,14 @@ public sealed class WootingGrpcDeviceProviderOptions : RGBDeviceProviderOptions
     #region Methods
 
     /// <inheritdoc />
-    protected override void Validate()
+    protected override void AddProblems(ICollection<OptionsProblem> problems)
     {
-        base.Validate();
+        base.AddProblems(problems);
 
         if ((Address == null) || !Address.IsAbsoluteUri || ((Address.Scheme != Uri.UriSchemeHttp) && (Address.Scheme != Uri.UriSchemeHttps)))
-            throw new ArgumentException($"Invalid provider options: {nameof(Address)} needs to be an absolute http or https address.");
+            problems.Add(new OptionsProblem(null, nameof(Address), $"{nameof(Address)} needs to be an absolute http or https address."));
         if ((RequestTimeout <= TimeSpan.Zero) && (RequestTimeout != Timeout.InfiniteTimeSpan))
-            throw new ArgumentException($"Invalid provider options: {nameof(RequestTimeout)} needs to be positive or infinite.");
+            problems.Add(new OptionsProblem(null, nameof(RequestTimeout), $"{nameof(RequestTimeout)} needs to be positive or infinite."));
     }
 
     #endregion

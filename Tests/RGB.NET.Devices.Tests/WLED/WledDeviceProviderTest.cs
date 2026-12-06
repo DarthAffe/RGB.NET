@@ -80,8 +80,18 @@ public class WledDeviceProviderTest
         Assert.ThrowsExactly<ArgumentException>(() => new WledDeviceProvider(new WledDeviceProviderOptions { DeviceDefinitions = [null!] }));
         Assert.ThrowsExactly<ArgumentException>(() => new WledDeviceProvider(new WledDeviceProviderOptions { RequestTimeout = TimeSpan.Zero }));
 
+        // Invalid definitions are skipped instead of failing the provider
         foreach (string address in new[] { "", " ", "http://wled", "wled/json", "wled?x", "user@wled", "wled:port" })
-            Assert.ThrowsExactly<ArgumentException>(() => new WledDeviceProvider(new WledDeviceProviderOptions { DeviceDefinitions = [new WledDeviceDefinition(address)] }), address);
+        {
+            WledDeviceDefinition definition = new(address);
+            WledDeviceProviderOptions options = new() { DeviceDefinitions = [new("wled-desk.local"), definition] };
+
+            OptionsProblem problem = options.GetProblems().Single();
+            Assert.AreSame(definition, problem.Definition, address);
+            Assert.AreEqual(nameof(WledDeviceDefinition.Address), problem.Property);
+
+            using WledDeviceProvider skipping = new(options);
+        }
 
         using WledDeviceProvider provider = new(new WledDeviceProviderOptions { DeviceDefinitions = [new("wled-desk.local"), new("192.168.0.42:8080"), new("[fe80::1]")] });
         Assert.AreEqual("WLED", provider.Name);
