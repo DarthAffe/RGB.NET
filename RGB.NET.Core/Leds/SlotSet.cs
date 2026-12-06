@@ -36,7 +36,7 @@ internal sealed class SlotSet
     /// Gets the last colors handed to the update-queue.
     /// </summary>
     /// <remarks>
-    /// They have the color corrections applied, are composited over black and rounded to the resolution of the queue.
+    /// They have the color corrections applied, are composited and rounded to the resolution of the queue.
     /// Only the update-queue writes it, under its lock. It reads the colors to send from it.
     /// New slots start as opaque black. A flush before the first driven color sends black.
     /// </remarks>

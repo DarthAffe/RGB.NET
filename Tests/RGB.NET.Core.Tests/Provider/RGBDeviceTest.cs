@@ -15,7 +15,14 @@ public class RGBDeviceTest
 
     private sealed class HalfBrightness : IColorCorrection
     {
-        public void Apply(Span<Core.Color> colors) => colors.Multiply(0.5f);
+        public void Apply(in ColorCorrectionContext context, Span<Core.Color> colors) => colors.Multiply(0.5f);
+    }
+
+    private sealed class RecordingCorrection : IColorCorrection
+    {
+        public List<Core.Color[]> Calls { get; } = [];
+
+        public void Apply(in ColorCorrectionContext context, Span<Core.Color> colors) => Calls.Add(colors.ToArray());
     }
 
     #endregion
@@ -339,6 +346,37 @@ public class RGBDeviceTest
         Assert.AreEqual(new Core.Color(1f, 1, 1, 1), device.Leds[0].Color);
         Assert.IsFalse(batch.IsFlush);
         CollectionAssert.AreEqual(new[] { (0, (int)LedId.Keyboard_Escape, expected) }, batch.Changed);
+    }
+
+    [TestMethod]
+    public void CorrectionsGetOpaqueColors()
+    {
+        TestDevice device = TestDevice.CreateRow(3);
+        RecordingCorrection correction = new();
+        device.ColorCorrections.Add(correction);
+        Core.Color nan = Core.Color.FromVector128Unclamped(System.Runtime.Intrinsics.Vector128.Create(float.NaN, 1, 1, 1));
+        device.Submit([new Core.Color(0.5f, 1, 0.5f, 0), Core.Color.Transparent, nan]);
+
+        device.Commit(false);
+        device.Commit(false, false);
+
+        CollectionAssert.AreEqual(new[] { new Core.Color(1, 0.5f, 0.25f, 0), BLACK, BLACK }, correction.Calls[0]);
+        CollectionAssert.AreEqual(new[] { new Core.Color(1, 1, 0.5f, 0), Core.Color.Transparent, Core.Color.Transparent }, correction.Calls[1]);
+    }
+
+    [TestMethod]
+    public void OverTransparentCorrectedLedsThatAreNotDrivenAreNotSent()
+    {
+        TestDevice device = TestDevice.CreateRow(2);
+        device.ColorCorrections.Add(new HalfBrightness());
+        device.Leds[0].Color = new Core.Color(0.5f, 1, 1, 1);
+
+        device.Commit(false, false);
+        TestBatch batch = device.TestQueue.Write();
+
+        Core.Color expected = Snap(new Core.Color(1, 0.5f, 0.5f, 0.5f));
+        CollectionAssert.AreEqual(new[] { (0, (int)LedId.Keyboard_Escape, expected) }, batch.Changed);
+        CollectionAssert.AreEqual(new[] { expected, BLACK }, device.Leds.Select(x => x.Output).ToArray());
     }
 
     [TestMethod]

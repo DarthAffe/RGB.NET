@@ -2,6 +2,8 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 using System.Threading;
 
 namespace RGB.NET.Core.Provider;
@@ -348,12 +350,13 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// Applies the color corrections to the requested colors and hands the slots whose output changed to the update-queue.
     /// </summary>
     /// <remarks>
-    /// The colors are composited over black and rounded to the resolution of the queue first, so changes the device cannot show are not sent.
-    /// A transparent color turns the LED off.
+    /// The colors are composited and rounded to the resolution of the queue first, so changes the device cannot show are not sent.
+    /// Over black a transparent color turns the LED off, over transparent it does not drive the LED.
     /// </remarks>
     /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
+    /// <param name="overBlack">A value indicating whether translucent colors are composited over black or over transparent.</param>
     /// <param name="onHandlerFailed">Called for every handler of <see cref="FrameCommitted"/> that throws. If <c>null</c> the exception is not caught.</param>
-    internal void Commit(bool flush, Action<Exception>? onHandlerFailed = null)
+    internal void Commit(bool flush, bool overBlack = true, Action<Exception>? onHandlerFailed = null)
     {
         // Flag first, ConfigureLeds sets it after the slots, so a racing frame cannot use up the flush of the new ones
         if (Interlocked.Exchange(ref _isFlushRequested, 0) != 0)
@@ -363,12 +366,12 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         Color[] colors = slots.Requested;
         if (ColorCorrections.Count > 0)
         {
-            colors.AsSpan().CopyTo(slots.Corrected);
-            ColorCorrections.Apply(slots.Corrected);
+            Composite(colors, slots.Corrected, overBlack);
+            ColorCorrections.Apply(new ColorCorrectionContext(this, slots.Leds.AsSpan()), slots.Corrected);
             colors = slots.Corrected;
         }
 
-        int changedCount = UpdateQueue.Commit(colors, slots.Output, flush);
+        int changedCount = UpdateQueue.Commit(colors, slots.Output, flush, overBlack);
         if (flush || (changedCount > 0))
             UpdateQueue.Signal();
 
@@ -392,6 +395,26 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
             {
                 onHandlerFailed(ex);
             }
+        }
+    }
+
+    // Corrections work on opaque colors, the compositing of the queue does nothing afterwards
+    private static void Composite(ReadOnlySpan<Color> requested, Span<Color> composited, bool overBlack)
+    {
+        ReadOnlySpan<Vector128<float>> source = MemoryMarshal.Cast<Color, Vector128<float>>(requested);
+        Span<Vector128<float>> target = MemoryMarshal.Cast<Color, Vector128<float>>(composited);
+        for (int i = 0; i < source.Length; i++)
+        {
+            Vector128<float> color = source[i];
+            float alpha = color.ToScalar();
+            if (overBlack)
+            {
+                // Same as the queue, negative or NaN alpha counts as 0
+                color = (color * (alpha > 0 ? alpha : 0)).WithElement(0, 1.0f);
+                target[i] = color & Vector128.Equals(color, color);
+            }
+            else
+                target[i] = alpha > 0 ? color.WithElement(0, 1.0f) : Vector128<float>.Zero; // Transparent stays transparent, the LED is not driven
         }
     }
 

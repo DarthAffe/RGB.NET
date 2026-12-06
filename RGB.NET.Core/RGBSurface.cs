@@ -36,6 +36,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     private readonly TimeProvider _timeProvider;
     private readonly SynchronizationContext? _eventContext;
     private readonly bool _clearAfterCommit;
+    private readonly bool _compositeOverBlack;
     private readonly Action<Exception> _onFrameCommittedFailed;
 
     private readonly Lock _collectionLock = new();
@@ -157,6 +158,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         ArgumentNullException.ThrowIfNull(options.TimeProvider);
 
         this._clearAfterCommit = options.ClearAfterCommit;
+        this._compositeOverBlack = options.CompositeOverBlack;
         this._eventContext = options.EventContext;
         this._timeProvider = options.TimeProvider;
         this._loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
@@ -275,7 +277,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             RGBDevice implementation = device.Implementation;
             try
             {
-                implementation.Commit(flush, _onFrameCommittedFailed);
+                implementation.Commit(flush, _compositeOverBlack, _onFrameCommittedFailed);
             }
             catch (Exception ex)
             {

@@ -58,6 +58,12 @@ public sealed class LedCollection : IReadOnlyList<Led>
     #region Methods
 
     /// <summary>
+    /// Gets the LEDs in slot order as a span.
+    /// </summary>
+    /// <returns>The LEDs.</returns>
+    public ReadOnlySpan<Led> AsSpan() => _leds.AsSpan();
+
+    /// <summary>
     /// Gets the <see cref="Led"/> with the specified <see cref="LedId"/>.
     /// </summary>
     /// <param name="id">The id of the LED.</param>

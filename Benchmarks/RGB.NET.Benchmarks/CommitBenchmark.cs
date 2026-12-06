@@ -18,6 +18,9 @@ public class CommitBenchmark
     [Params(100, 1000)]
     public int LedCount { get; set; }
 
+    [Params(true, false)]
+    public bool CompositeOverBlack { get; set; }
+
     #endregion
 
     #region Methods
@@ -35,7 +38,7 @@ public class CommitBenchmark
         }
 
         _device.Submit(_colorsA);
-        _device.Commit(false);
+        _device.Commit(false, CompositeOverBlack);
     }
 
     [GlobalSetup(Target = nameof(AllChangeWithCorrection))]
@@ -49,26 +52,26 @@ public class CommitBenchmark
     public void Cleanup() => _device.Dispose();
 
     [Benchmark]
-    public void Static() => _device.Commit(false);
+    public void Static() => _device.Commit(false, CompositeOverBlack);
 
     [Benchmark]
     public void AllChange()
     {
         _toggle = !_toggle;
         _device.Submit(_toggle ? _colorsB : _colorsA);
-        _device.Commit(false);
+        _device.Commit(false, CompositeOverBlack);
     }
 
     [Benchmark]
     public void AllChangeWithCorrection() => AllChange();
 
     [Benchmark]
-    public void Flush() => _device.Commit(true);
+    public void Flush() => _device.Commit(true, CompositeOverBlack);
 
     #endregion
 
     private sealed class HalfBrightness : IColorCorrection
     {
-        public void Apply(Span<Color> colors) => colors.Multiply(0.5f);
+        public void Apply(in ColorCorrectionContext context, Span<Color> colors) => colors.Multiply(0.5f);
     }
 }

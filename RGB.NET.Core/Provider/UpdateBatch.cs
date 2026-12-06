@@ -9,8 +9,9 @@ namespace RGB.NET.Core.Provider;
 /// Devices that support partial updates iterate <see cref="Changed"/>.
 /// Devices that always write a whole frame send <see cref="Keys"/> and <see cref="Colors"/> whenever <see cref="Changed"/> is not empty.
 /// The spans are only valid during the call they are passed to.
-/// The colors are always opaque: translucent colors are composited over black when they are committed, so devices ignore the alpha.
-/// LEDs that were not driven yet are opaque black.
+/// The colors are always opaque: translucent colors are composited when they are committed, so devices ignore the alpha.
+/// LEDs that were not driven yet are opaque black. Over transparent (<see cref="SurfaceOptions.CompositeOverBlack"/>) they are never part of <see cref="Changed"/>,
+/// only devices that write whole frames send them.
 /// </remarks>
 /// <typeparam name="TKey">The type of the key the device uses to address its LEDs.</typeparam>
 public readonly ref struct UpdateBatch<TKey>
@@ -38,6 +39,7 @@ public readonly ref struct UpdateBatch<TKey>
     /// </summary>
     /// <remarks>
     /// That is the case if the device has to be written completely.
+    /// Over transparent it contains all LEDs that were driven.
     /// </remarks>
     public bool IsFlush { get; }
 

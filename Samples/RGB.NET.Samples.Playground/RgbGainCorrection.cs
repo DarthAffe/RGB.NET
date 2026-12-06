@@ -14,8 +14,9 @@ internal sealed record RgbGainCorrection(float Red, float Green, float Blue) : I
     #region Methods
 
     /// <inheritdoc />
-    public void Apply(Span<Color> colors)
+    public void Apply(in ColorCorrectionContext context, Span<Color> colors)
     {
+        // The alpha is kept, a transparent color stays transparent
         for (int i = 0; i < colors.Length; i++)
         {
             Color color = colors[i];

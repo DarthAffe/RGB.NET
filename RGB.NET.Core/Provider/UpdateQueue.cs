@@ -115,20 +115,26 @@ public abstract class UpdateQueue
     /// Writes the colors that differ from the output to the output.
     /// </summary>
     /// <remarks>
-    /// The colors are composited over black and rounded to the <see cref="ColorResolution"/> first.
+    /// The colors are composited and rounded to the <see cref="ColorResolution"/> first. The output is always opaque.
     /// The LEDs that changed are written with the next batch.
-    /// A color with an alpha below 1 has its red, green and blue multiplied by the alpha, and its alpha set to 1, so the output is always opaque.
-    /// A transparent color turns the LED off. A negative or NaN alpha counts as 0, NaN in the output becomes 0.
+    /// Over black, a color with an alpha below 1 has its red, green and blue multiplied by the alpha, so a transparent color turns the LED off.
+    /// Over transparent, a color with an alpha above 0 keeps its red, green and blue. A transparent color does not drive the LED, its output is kept and nothing is sent.
+    /// A LED that is driven for the first time is sent even if its output did not change, the device never got it.
+    /// A negative or NaN alpha counts as 0, NaN in the output becomes 0.
     /// </remarks>
     /// <param name="colors">The new colors, one per slot.</param>
     /// <param name="output">The output colors the queue was configured with.</param>
     /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
-    /// <returns>The number of slots whose output changed.</returns>
-    internal abstract int Commit(ReadOnlySpan<Color> colors, Color[] output, bool flush);
+    /// <param name="overBlack">A value indicating whether translucent colors are composited over black or over transparent. Flushes follow the last commit.</param>
+    /// <returns>The number of slots that are sent because of this commit, not counting the flush.</returns>
+    internal abstract int Commit(ReadOnlySpan<Color> colors, Color[] output, bool flush, bool overBlack = true);
 
     /// <summary>
     /// Sends the latest colors of all LEDs again with the next batch.
     /// </summary>
+    /// <remarks>
+    /// If the last commit was over transparent, only the LEDs that were driven are sent.
+    /// </remarks>
     internal abstract void RequestFlush();
 
     /// <summary>
@@ -219,6 +225,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     private SlotTable _table = new([], [], []);
     private bool _isFlushPending;
     private bool _isRegistered;
+    private bool _isOverTransparent;
 
     /// <inheritdoc />
     internal override bool HasPendingUpdate
@@ -263,7 +270,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     /// Sets the LEDs that can be sent.
     /// </summary>
     /// <remarks>
-    /// All pending changes are dropped.
+    /// All pending changes are dropped, and so is which LEDs were driven over transparent.
     /// The first call adds the queue to its loop.
     /// </remarks>
     /// <param name="output">The output colors of the device, one per slot. The queue reads the colors to send from it.</param>
@@ -294,10 +301,11 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     }
 
     /// <inheritdoc />
-    internal override int Commit(ReadOnlySpan<Color> colors, Color[] output, bool flush)
+    internal override int Commit(ReadOnlySpan<Color> colors, Color[] output, bool flush, bool overBlack = true)
     {
         lock (_lock)
         {
+            _isOverTransparent = !overBlack;
             SlotTable table = _table;
 
             // A frame that raced a reconfiguration, the next one sends everything anyway
@@ -305,39 +313,80 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
 
             ReadOnlySpan<Vector128<float>> next = MemoryMarshal.Cast<Color, Vector128<float>>(colors);
             Span<Vector128<float>> last = MemoryMarshal.Cast<Color, Vector128<float>>(output.AsSpan());
-            Vector128<float> resolution = _resolution;
-
-            int count = 0;
-            int slot = 0;
-            if (Vector256.IsHardwareAccelerated)
-                count += Commit256(table, next, last, ColorResolution, ref slot);
-
-            for (; slot < next.Length; slot++)
-            {
-                Vector128<float> requested = next[slot];
-
-                // Alpha is the first component, negative or NaN counts as 0
-                float alpha = requested.ToScalar();
-                alpha = alpha > 0 ? alpha : 0;
-
-                // Over black, an alpha of 1 survives the rounding exactly
-                // Dividing keeps 1 at exactly 1, so multiplying and rounding gives the exact steps back
-                Vector128<float> color = Vector128.Round((requested * alpha).WithElement(0, 1.0f) * resolution) / resolution;
-
-                // NaN becomes 0, it would never equal the last output and be sent every frame
-                color &= Vector128.Equals(color, color);
-                if (Vector128.EqualsAll(color, last[slot])) continue;
-
-                last[slot] = color;
-                count++;
-                MarkDirty(table, slot);
-            }
+            int count = overBlack ? CommitOverBlack(table, next, last) : CommitOverTransparent(table, next, last);
 
             if (flush)
                 MarkAllDirty(table);
 
             return count;
         }
+    }
+
+    private int CommitOverBlack(SlotTable table, ReadOnlySpan<Vector128<float>> next, Span<Vector128<float>> last)
+    {
+        Vector128<float> resolution = _resolution;
+
+        int count = 0;
+        int slot = 0;
+        if (Vector256.IsHardwareAccelerated)
+            count += Commit256(table, next, last, ColorResolution, ref slot);
+
+        for (; slot < next.Length; slot++)
+        {
+            Vector128<float> requested = next[slot];
+
+            // Alpha is the first component, negative or NaN counts as 0
+            float alpha = requested.ToScalar();
+            alpha = alpha > 0 ? alpha : 0;
+
+            // Over black, an alpha of 1 survives the rounding exactly
+            // Dividing keeps 1 at exactly 1, so multiplying and rounding gives the exact steps back
+            Vector128<float> color = Vector128.Round((requested * alpha).WithElement(0, 1.0f) * resolution) / resolution;
+
+            // NaN becomes 0, it would never equal the last output and be sent every frame
+            color &= Vector128.Equals(color, color);
+            if (Vector128.EqualsAll(color, last[slot])) continue;
+
+            last[slot] = color;
+            count++;
+            MarkDirty(table, slot);
+        }
+
+        return count;
+    }
+
+    private int CommitOverTransparent(SlotTable table, ReadOnlySpan<Vector128<float>> next, Span<Vector128<float>> last)
+    {
+        Vector128<float> resolution = _resolution;
+        int[] entries = table.Entries;
+        ulong[] driven = table.Driven;
+
+        int count = 0;
+        for (int slot = 0; slot < next.Length; slot++)
+        {
+            Vector128<float> requested = next[slot];
+
+            // Transparent, negative or NaN alpha leaves the LED alone
+            if (!(requested.ToScalar() > 0)) continue;
+
+            Vector128<float> color = Vector128.Round(requested.WithElement(0, 1.0f) * resolution) / resolution;
+            color &= Vector128.Equals(color, color); // NaN becomes 0
+
+            // The first time it is driven it is sent even if the output did not change, the device never got it
+            int entry = entries[slot];
+            bool isFirstDrive = (entry >= 0) && !Bitset.IsSet(driven, entry);
+            if (!isFirstDrive && Vector128.EqualsAll(color, last[slot])) continue;
+
+            last[slot] = color;
+            count++;
+            if (entry >= 0)
+            {
+                Bitset.Set(driven, entry);
+                Bitset.Set(table.PendingDirty, entry);
+            }
+        }
+
+        return count;
     }
 
     // Two colors at once, same math as Commit
@@ -555,7 +604,12 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
 
     private void MarkAllDirty(SlotTable table)
     {
-        Bitset.SetAll(table.PendingDirty, table.Slots.Length);
+        // Over transparent, LEDs nothing drove are left to the device
+        if (_isOverTransparent)
+            Bitset.Or(table.PendingDirty, table.Driven);
+        else
+            Bitset.SetAll(table.PendingDirty, table.Slots.Length);
+
         _isFlushPending = true;
     }
 
@@ -577,6 +631,9 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         public ulong[] PendingDirty;
         public ulong[] WritingDirty;
 
+        // The entries a commit over transparent ever drove, a new table starts without
+        public readonly ulong[] Driven;
+
         #endregion
 
         #region Constructors
@@ -591,6 +648,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             this.Changed = new LedUpdate<TKey>[slots.Length];
             this.PendingDirty = new ulong[Bitset.GetWordCount(slots.Length)];
             this.WritingDirty = new ulong[PendingDirty.Length];
+            this.Driven = new ulong[PendingDirty.Length];
 
             // The slots are ascending without duplicates, so the last one tells whether they are 0..n-1
             this.IsIdentity = (Slots.Length == 0) || (Slots[^1] == (Slots.Length - 1));

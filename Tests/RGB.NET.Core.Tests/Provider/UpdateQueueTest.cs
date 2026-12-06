@@ -85,6 +85,16 @@ public class UpdateQueueTest
 
     private static void CommitAll(TestQueue queue, Core.Color[] colors) => queue.Commit(colors, queue.Output, true);
 
+    // Everything else is transparent and not driven
+    private static int CommitOverTransparent(TestQueue queue, bool flush, params (int slot, Core.Color color)[] changes)
+    {
+        Core.Color[] colors = new Core.Color[queue.Output.Length];
+        foreach ((int slot, Core.Color color) in changes)
+            colors[slot] = color;
+
+        return queue.Commit(colors, queue.Output, flush, false);
+    }
+
     // Mostly normal colors, with alphas of 0, NaN and components outside of 0..1
     private static Core.Color CreateEdgeCaseColor(Random random)
     {
@@ -225,6 +235,104 @@ public class UpdateQueueTest
 
         // Without NaN in the output the diff finds nothing new
         Assert.AreEqual(0, queue.Commit(colors, queue.Output, false));
+    }
+
+    [TestMethod]
+    public void OverTransparentTranslucentColorsAreSentUnscaled()
+    {
+        TestQueue queue = CreateQueue();
+
+        Assert.AreEqual(2, CommitOverTransparent(queue, false, (0, new Core.Color(0.5f, 1, 0.5f, 0)), (1, new Core.Color(0.001f, 0, 0, 1))));
+        queue.Process(false);
+
+        CollectionAssert.AreEqual(new[] { (0, "K0", Core.Color.FromRgb(255, 128, 0)), (1, "K1", BLUE) }, queue.Batches.Single().Changed);
+        CollectionAssert.AreEqual(new[] { Core.Color.FromRgb(255, 128, 0), BLUE, BLACK, BLACK }, queue.Output);
+    }
+
+    [TestMethod]
+    public void OverTransparentTransparentColorsKeepTheOutputAndSendNothing()
+    {
+        TestQueue queue = CreateQueue();
+        CommitOverTransparent(queue, false, (0, RED));
+        queue.Process(false);
+
+        Core.Color negative = Core.Color.FromVector128Unclamped(Vector128.Create(-1f, 0, 1, 0));
+        Core.Color nan = Core.Color.FromVector128Unclamped(Vector128.Create(float.NaN, 0, 1, 0));
+        Assert.AreEqual(0, CommitOverTransparent(queue, false, (0, Core.Color.Transparent), (1, negative), (2, nan)));
+
+        Assert.IsFalse(queue.HasPendingUpdate);
+        CollectionAssert.AreEqual(new[] { RED, BLACK, BLACK, BLACK }, queue.Output);
+    }
+
+    [TestMethod]
+    public void OverTransparentTheFirstDriveIsSentEvenWithoutChange()
+    {
+        TestQueue queue = CreateQueue();
+
+        // The output starts black, but the device never got it
+        Assert.AreEqual(1, CommitOverTransparent(queue, false, (2, BLACK)));
+        queue.Process(false);
+        CollectionAssert.AreEqual(new[] { (2, "K2", BLACK) }, queue.Batches.Single().Changed);
+
+        Assert.AreEqual(0, CommitOverTransparent(queue, false, (2, BLACK)));
+        Assert.IsFalse(queue.HasPendingUpdate);
+    }
+
+    [TestMethod]
+    public void OverTransparentFlushesOnlySendDrivenLeds()
+    {
+        TestQueue queue = CreateQueue();
+
+        // Nothing driven, nothing to flush
+        CommitOverTransparent(queue, true);
+        Assert.IsFalse(queue.HasPendingUpdate);
+
+        CommitOverTransparent(queue, false, (1, RED), (3, GREEN));
+        queue.Process(false);
+        queue.Batches.Clear();
+
+        CommitOverTransparent(queue, true);
+        queue.Process(false);
+        queue.RequestFlush();
+        queue.Process(false);
+        queue.Rebind();
+        queue.Process(false);
+
+        Assert.HasCount(3, queue.Batches);
+        foreach (RecordedBatch batch in queue.Batches)
+        {
+            Assert.IsTrue(batch.IsFlush);
+            CollectionAssert.AreEqual(new[] { (1, "K1", RED), (3, "K3", GREEN) }, batch.Changed);
+
+            // Whole frames still have the undriven LEDs, black until driven
+            CollectionAssert.AreEqual(new[] { BLACK, RED, BLACK, GREEN }, batch.Colors);
+        }
+    }
+
+    [TestMethod]
+    public void OverTransparentConfigureForgetsTheDrivenLeds()
+    {
+        TestQueue queue = CreateQueue();
+        CommitOverTransparent(queue, false, (1, RED));
+        queue.Process(false);
+
+        queue.Configure(4, [0, 1, 2, 3], ["K0", "K1", "K2", "K3"]);
+        CommitOverTransparent(queue, true);
+        Assert.IsFalse(queue.HasPendingUpdate);
+    }
+
+    [TestMethod]
+    public void FlushesFollowTheLastCommit()
+    {
+        TestQueue queue = CreateQueue();
+        CommitOverTransparent(queue, false, (1, RED));
+        queue.Process(false);
+
+        Commit(queue);
+        queue.RequestFlush();
+        queue.Process(false);
+
+        Assert.HasCount(4, queue.Batches[^1].Changed);
     }
 
     [TestMethod]

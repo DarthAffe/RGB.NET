@@ -207,6 +207,26 @@ public class RGBSurfaceTest
     }
 
     [TestMethod]
+    public void OverTransparentClearedLedsKeepTheirLastColor()
+    {
+        Assert.IsTrue(new SurfaceOptions().CompositeOverBlack);
+
+        using RGBSurface surface = new(new SurfaceOptions { CompositeOverBlack = false });
+        TestDevice device = TestDevice.CreateRow(2);
+        surface.Attach(device);
+        device.Leds[0].Color = new Core.Color(0.5f, 1, 0, 0);
+
+        surface.Update();
+        Assert.AreEqual(RED, device.Leds[0].Output);
+        CollectionAssert.AreEqual(new[] { (0, (int)LedId.Keyboard_Escape, RED) }, device.TestQueue.Write().Changed);
+
+        // Cleared to transparent, nothing drives it anymore
+        surface.Update();
+        Assert.AreEqual(RED, device.Leds[0].Output);
+        Assert.IsNull(device.TestQueue.Write());
+    }
+
+    [TestMethod]
     public void ColorsSubmittedInUpdatedAreUsedByTheNextFrame()
     {
         using RGBSurface surface = new();

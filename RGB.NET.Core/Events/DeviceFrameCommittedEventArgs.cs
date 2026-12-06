@@ -27,7 +27,8 @@ public readonly ref struct DeviceFrameCommittedEventArgs
     /// Gets the colors handed to the update-queue, one per slot.
     /// </summary>
     /// <remarks>
-    /// They have the color corrections applied, are composited over black and rounded to the resolution of the device.
+    /// They have the color corrections applied, are composited as set by <see cref="SurfaceOptions.CompositeOverBlack"/> and rounded to the resolution of the device.
+    /// Over transparent, LEDs that are not driven keep their last output.
     /// They are always opaque.
     /// </remarks>
     public ReadOnlySpan<Color> Output { get; }
@@ -40,6 +41,9 @@ public readonly ref struct DeviceFrameCommittedEventArgs
     /// <summary>
     /// Gets the number of slots whose output changed in this commit.
     /// </summary>
+    /// <remarks>
+    /// Over transparent, LEDs driven for the first time are counted too, they are sent even if their output did not change.
+    /// </remarks>
     public int ChangedCount { get; }
 
     #endregion

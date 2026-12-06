@@ -74,11 +74,12 @@ public sealed class ColorCorrectionCollection : IReadOnlyCollection<IColorCorrec
     /// <summary>
     /// Applies all corrections in order to the specified colors.
     /// </summary>
+    /// <param name="context">The device and its LEDs, one per color.</param>
     /// <param name="colors">The colors to correct.</param>
-    public void Apply(Span<Color> colors)
+    public void Apply(in ColorCorrectionContext context, Span<Color> colors)
     {
         foreach (IColorCorrection correction in _corrections)
-            correction.Apply(colors);
+            correction.Apply(in context, colors);
     }
 
     /// <summary>
