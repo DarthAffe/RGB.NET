@@ -1,7 +1,8 @@
 ﻿// ReSharper disable UnusedAutoPropertyAccessor.Global
 // ReSharper disable MemberCanBePrivate.Global
 
-using System;
+using RGB.NET.Core;
+using RGB.NET.Devices.Msi.Native;
 
 namespace RGB.NET.Devices.Msi.Exceptions;
 
@@ -9,7 +10,7 @@ namespace RGB.NET.Devices.Msi.Exceptions;
 /// <summary>
 /// Represents an exception thrown by the MysticLight-SDK.
 /// </summary>
-public sealed class MysticLightException : Exception
+public sealed class MysticLightException : RGBDeviceException
 {
     #region Properties & Fields
 
@@ -48,6 +49,9 @@ public sealed class MysticLightException : Exception
     {
         this.ErrorCode = errorCode;
         this.Description = description;
+
+        // The other codes do not tell what is wrong
+        this.Kind = errorCode == _MsiSDK.MLAPI_TIMEOUT ? ProviderProblemKind.Timeout : ProviderProblemKind.Other;
     }
 
     #endregion

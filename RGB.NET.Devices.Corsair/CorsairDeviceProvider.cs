@@ -110,7 +110,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
             }
             catch (TimeoutException ex)
             {
-                throw new RGBDeviceException($"iCUE did not accept the connection within {Options.ConnectionTimeout}.", ex);
+                throw new RGBDeviceException($"iCUE did not accept the connection within {Options.ConnectionTimeout}.", ex) { Kind = ProviderProblemKind.Timeout };
             }
 
             error = sdk.GetSessionDetails(out _CorsairSessionDetails details);
@@ -188,7 +188,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
         }
         // While connecting the SDK retries on its own, only a refused connection ends it
         else if (state == CorsairSessionState.ConnectionRefused)
-            _connecting?.TrySetException(new RGBDeviceException("iCUE refused the connection."));
+            _connecting?.TrySetException(new RGBDeviceException("iCUE refused the connection.") { Kind = ProviderProblemKind.AccessDenied });
     }
 
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]

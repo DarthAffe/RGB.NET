@@ -53,6 +53,9 @@ internal static partial class Log
     [LoggerMessage(EventId = 2037, Level = LogLevel.Debug, Message = "Provider '{Provider}' still fails to create device '{Device}' ({Failures} failures in a row).")]
     public static partial void DeviceCreateFailedAgain(this ILogger logger, Exception exception, string provider, DeviceId device, int failures);
 
+    [LoggerMessage(EventId = 2038, Level = LogLevel.Warning, Message = "Provider '{Provider}' reported device '{Device}' more than once in one snapshot. Only the first is used, two devices with the same id need a provider fix.")]
+    public static partial void DuplicateDeviceId(this ILogger logger, string provider, DeviceId device);
+
     [LoggerMessage(EventId = 2032, Level = LogLevel.Warning, Message = "Provider '{Provider}' failed to dispose device '{Device}'.")]
     public static partial void DeviceDisposeFailed(this ILogger logger, Exception exception, string provider, DeviceId device);
 

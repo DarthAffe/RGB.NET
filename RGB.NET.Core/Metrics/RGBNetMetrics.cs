@@ -124,7 +124,6 @@ public static class RGBNetMetrics
     private static string GetName(ConnectionChangeReason reason)
         => reason switch
         {
-            ConnectionChangeReason.Arrived => nameof(ConnectionChangeReason.Arrived),
             ConnectionChangeReason.Departed => nameof(ConnectionChangeReason.Departed),
             ConnectionChangeReason.WriteFailures => nameof(ConnectionChangeReason.WriteFailures),
             ConnectionChangeReason.SessionLost => nameof(ConnectionChangeReason.SessionLost),

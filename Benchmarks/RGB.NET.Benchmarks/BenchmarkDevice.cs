@@ -83,6 +83,7 @@ internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>
 
         public string Name => "Benchmark";
         public ProviderState State => ProviderState.Ready;
+        public ProviderProblem? Problem => null;
         public ImmutableArray<IRGBDevice> Devices => [.. DeviceList];
         public bool SupportsControlHandoff => false;
 
@@ -93,6 +94,12 @@ internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>
         }
 
         public event EventHandler<ProviderStateChangedEventArgs>? StateChanged
+        {
+            add { }
+            remove { }
+        }
+
+        public event EventHandler<DeviceConnectionChangedEventArgs>? DeviceConnectionChanged
         {
             add { }
             remove { }

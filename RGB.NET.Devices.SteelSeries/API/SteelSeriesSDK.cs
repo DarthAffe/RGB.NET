@@ -135,7 +135,8 @@ internal sealed class SteelSeriesSDK
     /// <exception cref="RGBDeviceException">The address is missing or the API refused the registration.</exception>
     internal async ValueTask ConnectAsync(string corePropsPath, CancellationToken cancellationToken)
     {
-        if (!File.Exists(corePropsPath)) throw new RGBDeviceException($"The GameSense address '{corePropsPath}' does not exist. SteelSeries GG needs to be running.");
+        if (!File.Exists(corePropsPath))
+            throw new RGBDeviceException($"The GameSense address '{corePropsPath}' does not exist. SteelSeries GG needs to be running.") { Kind = ProviderProblemKind.ServiceUnavailable };
 
         byte[] coreProps = await File.ReadAllBytesAsync(corePropsPath, cancellationToken).ConfigureAwait(false);
         Uri address = GetAddress(coreProps);
@@ -291,7 +292,7 @@ internal sealed class SteelSeriesSDK
         if (response.IsSuccessStatusCode) return;
 
         string error = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        throw new RGBDeviceException($"Failed to register '{path}' at GameSense. (StatusCode: {(int)response.StatusCode}, {error})");
+        throw new RGBDeviceException($"Failed to register '{path}' at GameSense. (StatusCode: {(int)response.StatusCode}, {error})") { Kind = ProviderProblemKind.ServiceUnavailable };
     }
 
     /// <summary>

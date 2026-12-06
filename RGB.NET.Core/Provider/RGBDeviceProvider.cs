@@ -1,7 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Net.WebSockets;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Channels;
@@ -49,6 +53,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private readonly Dictionary<DeviceId, DeviceEntry> _entries = [];
 
     private readonly Dictionary<DeviceId, int> _createFailures = [];
+    private readonly HashSet<DeviceId> _reportedDuplicates = [];
 
     private TaskCompletionSource? _startSignal;
     private readonly List<ProviderProblem> _startProblems = [];
@@ -72,6 +77,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private volatile ProviderState _state;
     /// <inheritdoc />
     public ProviderState State => _state;
+
+    private volatile ProviderProblem? _problem;
+    /// <inheritdoc />
+    public ProviderProblem? Problem => _problem;
 
     /// <inheritdoc />
     public ImmutableArray<IRGBDevice> Devices { get; private set; } = [];
@@ -119,6 +128,9 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     /// <inheritdoc />
     public event EventHandler<ProviderStateChangedEventArgs>? StateChanged;
+
+    /// <inheritdoc />
+    public event EventHandler<DeviceConnectionChangedEventArgs>? DeviceConnectionChanged;
 
     #endregion
 
@@ -475,7 +487,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         {
             // Before the SDK is loaded, another provider might be using it
             if (IsExclusivePerProcess && !ExclusiveSessions.TryAcquire(this))
-                throw new RGBDeviceException($"Another {GetType().Name} is connected. Its SDK supports only one session per process.");
+                throw new RGBDeviceException($"Another {GetType().Name} is connected. Its SDK supports only one session per process.") { Kind = ProviderProblemKind.ServiceUnavailable };
 
             OnConnecting();
             await ConnectSessionAsync(stopToken).ConfigureAwait(false);
@@ -693,12 +705,25 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         {
             case WatcherItem { Event: DeviceEvent<TDescriptor>.Snapshot snapshot } snapshotItem:
                 if (snapshotItem.IsFirst)
+                {
                     _createFailures.Clear();
+                    _reportedDuplicates.Clear();
+                }
 
                 HashSet<DeviceId> present = [];
                 foreach (TDescriptor descriptor in snapshot.Present)
-                    if (present.Add(descriptor.Id))
-                        Arrive(descriptor, changes);
+                {
+                    if (!present.Add(descriptor.Id))
+                    {
+                        // Once per session, polling watchers report it with every poll
+                        if (_reportedDuplicates.Add(descriptor.Id))
+                            Logger.DuplicateDeviceId(Name, descriptor.Id);
+
+                        continue;
+                    }
+
+                    Arrive(descriptor, changes);
+                }
 
                 foreach (DeviceEntry entry in _entries.Values.ToArray())
                     if (!present.Contains(entry.Device.Id))
@@ -870,7 +895,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private void Raise(Changes changes)
     {
         foreach (DeviceConnectionChangedEventArgs args in changes.ConnectionChanges)
+        {
             args.Device.Implementation.RaiseConnectionChanged(args, ex => Logger.ProviderEventHandlerFailed(ex, Name, nameof(IRGBDevice.ConnectionChanged)));
+            RaiseEvent(DeviceConnectionChanged, args, nameof(DeviceConnectionChanged));
+        }
 
         if ((changes.Added.Count > 0) || (changes.Removed.Count > 0))
             RaiseEvent(DevicesChanged, new DevicesChangedEventArgs([.. changes.Added], [.. changes.Removed]), nameof(DevicesChanged));
@@ -1161,6 +1189,11 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         ProviderState oldState;
         lock (_lock)
         {
+            if (problem != null)
+                _problem = problem;
+            else if (state is ProviderState.Ready or ProviderState.Stopped)
+                _problem = null;
+
             oldState = _state;
             if (oldState == state) return;
 
@@ -1186,10 +1219,15 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private static ProviderProblemKind GetProblemKind(Exception? exception)
         => exception switch
         {
+            RGBDeviceException { Kind: ProviderProblemKind kind } => kind,
             DllNotFoundException or EntryPointNotFoundException or BadImageFormatException => ProviderProblemKind.SdkNotFound,
             UnauthorizedAccessException => ProviderProblemKind.AccessDenied,
             TimeoutException or OperationCanceledException => ProviderProblemKind.Timeout,
-            _ => ProviderProblemKind.ServiceUnavailable
+            SocketException or HttpRequestException or WebSocketException => ProviderProblemKind.ServiceUnavailable,
+            // Pipes and streams, not missing files
+            IOException and not (FileNotFoundException or DirectoryNotFoundException) => ProviderProblemKind.ServiceUnavailable,
+            { InnerException: Exception inner } => GetProblemKind(inner),
+            _ => ProviderProblemKind.Other
         };
 
     private void RaiseEvent<TArgs>(EventHandler<TArgs>? handler, TArgs args, string eventName)
@@ -1214,7 +1252,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// Stops the provider and waits up to five seconds for it.
     /// </summary>
     /// <remarks>
-    /// This is the one to use from a handler of <see cref="DevicesChanged"/>, <see cref="StateChanged"/> or <see cref="IRGBDevice.ConnectionChanged"/>.
+    /// This is the one to use from a handler of <see cref="DevicesChanged"/>, <see cref="StateChanged"/>, <see cref="DeviceConnectionChanged"/> or <see cref="IRGBDevice.ConnectionChanged"/>.
     /// Await it there, do not wait for it, the stop waits for the thread raising the event.
     /// </remarks>
     /// <returns>A task that completes when the provider is disposed.</returns>

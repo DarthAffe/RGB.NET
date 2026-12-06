@@ -402,7 +402,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// <param name="provider">The provider to add.</param>
     /// <param name="configure">The action configuring how the provider is added.</param>
     /// <param name="cancellationToken">The token to cancel the start of the provider.</param>
-    /// <returns>The result of the start, or the current state and devices if the provider was already started.</returns>
+    /// <returns>The result of the start, or the current state, devices and <see cref="IRGBDeviceProvider.Problem"/> if the provider was already started.</returns>
     /// <exception cref="InvalidOperationException">The provider is already added.</exception>
     public async Task<ProviderStartResult> AddProviderAsync(IRGBDeviceProvider provider, Action<ProviderAttachOptions>? configure = null, CancellationToken cancellationToken = default)
     {
@@ -431,7 +431,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         {
             result = provider.State == ProviderState.Stopped
                          ? await provider.StartAsync(cancellationToken).ConfigureAwait(false)
-                         : new ProviderStartResult(provider.State, provider.Devices, []);
+                         : new ProviderStartResult(provider.State, provider.Devices, provider.Problem is ProviderProblem problem ? [problem] : []);
         }
         catch
         {
@@ -453,7 +453,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// </remarks>
     /// <param name="provider">The provider to add.</param>
     /// <param name="configure">The action configuring how the provider is added.</param>
-    /// <returns>The result of the start, or the current state and devices if the provider was already started.</returns>
+    /// <returns>The result of the start, or the current state, devices and <see cref="IRGBDeviceProvider.Problem"/> if the provider was already started.</returns>
     /// <exception cref="InvalidOperationException">The provider is already added, or it is called from a handler of an event of a provider or of the connection of a device, await <see cref="AddProviderAsync"/> there.</exception>
     public ProviderStartResult AddProvider(IRGBDeviceProvider provider, Action<ProviderAttachOptions>? configure = null)
     {

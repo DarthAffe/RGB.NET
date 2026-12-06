@@ -158,6 +158,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         if (id == default) throw new ArgumentException("The device needs a valid id.", nameof(id));
         ArgumentNullException.ThrowIfNull(deviceInfo);
         ArgumentNullException.ThrowIfNull(queue);
+        if (queue.Device != null) throw new ArgumentException($"The update-queue already writes the device '{queue.Device.Id}', every device needs its own.", nameof(queue));
 
         this.Id = id;
         this.DeviceInfo = deviceInfo;
@@ -337,6 +338,11 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
 
     /// <inheritdoc />
     public void RequestFlush() => Volatile.Write(ref _isFlushRequested, 1);
+
+    /// <inheritdoc />
+    public bool TryGetHardwareKey(LedId id, [NotNullWhen(true)] out object? key) => TryGetHardwareKeyCore(id, out key);
+
+    private protected abstract bool TryGetHardwareKeyCore(LedId id, [NotNullWhen(true)] out object? key);
 
     /// <summary>
     /// Applies the color corrections to the requested colors and hands the slots whose output changed to the update-queue.
@@ -597,6 +603,18 @@ public abstract class RGBDevice<TDeviceInfo, TKey> : RGBDevice, IRGBDevice<TDevi
     /// <param name="key">The key if the LED can be sent.</param>
     /// <returns><c>true</c> if the LED can be sent; <c>false</c> if it only exists for placement and is never sent.</returns>
     protected abstract bool TryResolveKey(LedId id, [MaybeNullWhen(false)] out TKey key);
+
+    private protected override bool TryGetHardwareKeyCore(LedId id, [NotNullWhen(true)] out object? key)
+    {
+        if (TryResolveKey(id, out TKey? resolved))
+        {
+            key = resolved;
+            return true;
+        }
+
+        key = null;
+        return false;
+    }
 
     private protected override void OnLedsConfigured(SlotSet slotSet)
     {

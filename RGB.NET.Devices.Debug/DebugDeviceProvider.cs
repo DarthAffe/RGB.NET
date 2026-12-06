@@ -197,7 +197,7 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     {
         lock (_lock)
             if (_isSessionLost)
-                throw new InvalidOperationException("The simulated session is lost.");
+                throw new RGBDeviceException("The simulated session is lost.") { Kind = ProviderProblemKind.ServiceUnavailable };
 
         return ValueTask.CompletedTask;
     }

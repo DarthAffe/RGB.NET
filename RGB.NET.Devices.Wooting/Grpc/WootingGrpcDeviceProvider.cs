@@ -121,7 +121,17 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
 
     private async ValueTask<ImmutableArray<WootingGrpcDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        RgbGetConnectedDevicesResponse response = await Client.GetConnectedDevicesAsync(new RgbGetConnectedDevicesRequest(), CreateCallOptions(cancellationToken)).ResponseAsync.ConfigureAwait(false);
+        RgbGetConnectedDevicesResponse response;
+        try
+        {
+            response = await Client.GetConnectedDevicesAsync(new RgbGetConnectedDevicesRequest(), CreateCallOptions(cancellationToken)).ResponseAsync.ConfigureAwait(false);
+        }
+        // A stopped service often runs into the deadline before the refused connection is reported
+        catch (RpcException ex) when (ex.StatusCode is StatusCode.Unavailable or StatusCode.DeadlineExceeded)
+        {
+            throw new RGBDeviceException($"The Wooting RGB service did not answer at '{Options.Address}'.", ex) { Kind = ProviderProblemKind.ServiceUnavailable };
+        }
+
         return WootingGrpcDeviceDescriptor.Describe(Name, response.Devices);
     }
 

@@ -1,7 +1,7 @@
 ﻿// ReSharper disable UnusedAutoPropertyAccessor.Global
 // ReSharper disable MemberCanBePrivate.Global
 
-using System;
+using RGB.NET.Core;
 
 namespace RGB.NET.Devices.CorsairLegacy;
 
@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.CorsairLegacy;
 /// <summary>
 /// Represents an exception thrown by the CUE.
 /// </summary>
-public sealed class CUEException : Exception
+public sealed class CUEException : RGBDeviceException
 {
     #region Properties & Fields
 
@@ -40,6 +40,12 @@ public sealed class CUEException : Exception
         : base($"{message} (ErrorCode: {error})")
     {
         this.Error = error;
+        this.Kind = error switch
+        {
+            CorsairError.ServerNotFound => ProviderProblemKind.ServiceUnavailable,
+            CorsairError.NoControl => ProviderProblemKind.AccessDenied,
+            _ => ProviderProblemKind.Other
+        };
     }
 
     #endregion

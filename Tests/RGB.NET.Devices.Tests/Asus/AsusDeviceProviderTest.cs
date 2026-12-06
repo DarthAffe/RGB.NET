@@ -285,7 +285,9 @@ public class AsusDeviceProviderTest
         ProviderStartResult result = await fixture.Provider.StartAsync();
 
         Assert.AreEqual(ProviderState.Unavailable, result.State);
-        Assert.IsInstanceOfType<COMException>(result.Problems.Single().Exception);
+        ProviderProblem problem = result.Problems.Single();
+        Assert.AreEqual(ProviderProblemKind.ServiceUnavailable, problem.Kind);
+        Assert.IsInstanceOfType<COMException>(problem.Exception?.InnerException);
     }
 
     [TestMethod]

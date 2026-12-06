@@ -46,6 +46,25 @@ public class RGBDeviceTest
     }
 
     [TestMethod]
+    public void AQueueCannotWriteTwoDevices()
+    {
+        TestDevice device = TestDevice.CreateRow(1);
+
+        Assert.ThrowsExactly<ArgumentException>(() => TestDevice.CreateSharingQueue(device));
+    }
+
+    [TestMethod]
+    public void HardwareKeysAreTheKeysOfTheQueue()
+    {
+        TestDevice device = TestDevice.CreateRow(2, id => id != LedId.Keyboard_F1);
+
+        Assert.IsTrue(device.TryGetHardwareKey(LedId.Keyboard_Escape, out object key));
+        Assert.AreEqual((int)LedId.Keyboard_Escape, key);
+        Assert.IsFalse(device.TryGetHardwareKey(LedId.Keyboard_F1, out key));
+        Assert.IsNull(key);
+    }
+
+    [TestMethod]
     public void InitializeCanOnlyBeCalledOnce()
     {
         TestDevice device = TestDevice.CreateRow(1);

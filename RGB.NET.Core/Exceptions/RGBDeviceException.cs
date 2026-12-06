@@ -4,10 +4,22 @@ namespace RGB.NET.Core;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents an exception thrown by an <see cref="IRGBDevice" />.
+/// Represents an exception thrown by a provider or one of its devices.
 /// </summary>
 public class RGBDeviceException : Exception
 {
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets the kind of problem the exception is reported as, if the thrower knows it.
+    /// </summary>
+    /// <remarks>
+    /// If it is <c>null</c> the kind is guessed from the inner exception.
+    /// </remarks>
+    public ProviderProblemKind? Kind { get; init; }
+
+    #endregion
+
     #region Constructors
 
     /// <summary>

@@ -3,13 +3,11 @@
 /// <summary>
 /// Represents the reason the <see cref="DeviceConnectionState"/> of a device changed.
 /// </summary>
+/// <remarks>
+/// New devices are announced by <see cref="IRGBDeviceProvider.DevicesChanged"/>, they start connected without a change.
+/// </remarks>
 public enum ConnectionChangeReason
 {
-    /// <summary>
-    /// The device was found.
-    /// </summary>
-    Arrived,
-
     /// <summary>
     /// The device was unplugged or is no longer reported.
     /// </summary>

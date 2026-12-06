@@ -24,7 +24,7 @@ public enum ProviderState
     /// The SDK or service could not be reached.
     /// </summary>
     /// <remarks>
-    /// The provider retries while watching is enabled.
+    /// The provider retries as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
     /// </remarks>
     Unavailable,
 
@@ -32,7 +32,15 @@ public enum ProviderState
     /// The session was lost.
     /// </summary>
     /// <remarks>
-    /// The provider tries to connect again.
+    /// The provider connects again as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>.
     /// </remarks>
-    Lost
+    Lost,
+
+    /// <summary>
+    /// The provider is stopping.
+    /// </summary>
+    /// <remarks>
+    /// It is <see cref="Stopped"/> once the session is disconnected.
+    /// </remarks>
+    Stopping
 }

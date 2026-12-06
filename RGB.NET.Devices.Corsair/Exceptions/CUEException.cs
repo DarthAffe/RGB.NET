@@ -1,7 +1,7 @@
 ﻿// ReSharper disable UnusedAutoPropertyAccessor.Global
 // ReSharper disable MemberCanBePrivate.Global
 
-using System;
+using RGB.NET.Core;
 
 namespace RGB.NET.Devices.Corsair;
 
@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.Corsair;
 /// <summary>
 /// Represents an exception thrown by the iCUE-SDK.
 /// </summary>
-public sealed class CUEException : Exception
+public sealed class CUEException : RGBDeviceException
 {
     #region Properties & Fields
 
@@ -40,6 +40,12 @@ public sealed class CUEException : Exception
         : base($"{message} (ErrorCode: {error})")
     {
         this.Error = error;
+        this.Kind = error switch
+        {
+            CorsairError.NotConnected => ProviderProblemKind.ServiceUnavailable,
+            CorsairError.NoControl or CorsairError.NotAllowed => ProviderProblemKind.AccessDenied,
+            _ => ProviderProblemKind.Other
+        };
     }
 
     #endregion

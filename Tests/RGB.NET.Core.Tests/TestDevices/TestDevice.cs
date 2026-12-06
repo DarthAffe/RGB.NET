@@ -24,6 +24,7 @@ internal sealed class TestProvider : IRGBDeviceProvider
 
     public string Name => "Test";
     public ProviderState State => ProviderState.Ready;
+    public ProviderProblem Problem => null;
     public ImmutableArray<IRGBDevice> Devices => [.. DeviceList];
     public bool SupportsControlHandoff => false;
 
@@ -34,6 +35,12 @@ internal sealed class TestProvider : IRGBDeviceProvider
     }
 
     public event EventHandler<ProviderStateChangedEventArgs> StateChanged
+    {
+        add { }
+        remove { }
+    }
+
+    public event EventHandler<DeviceConnectionChangedEventArgs> DeviceConnectionChanged
     {
         add { }
         remove { }
@@ -127,6 +134,12 @@ internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
             for (int i = 0; i < ledCount; i++)
                 leds.Add(LedId.Keyboard_Escape + i, new Point(i * 10, 0), new Size(10, 10));
         }, _ => true);
+
+    /// <summary>
+    /// Creates a device without LEDs that is written by the queue of the specified device.
+    /// </summary>
+    public static TestDevice CreateSharingQueue(TestDevice device)
+        => new(new DeviceId("Test", "sharing"), new TestDeviceInfo(), device.TestQueue, _ => { }, _ => true);
 
     /// <summary>
     /// Creates a device with the specified number of LEDs in a row, 10x10 each, starting at Keyboard_Escape.

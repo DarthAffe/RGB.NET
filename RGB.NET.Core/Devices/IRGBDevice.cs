@@ -1,5 +1,6 @@
 ﻿using System;
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core;
@@ -160,6 +161,17 @@ public interface IRGBDevice : INotifyPropertyChanged
     /// Sends all LEDs with the next update, not only the changed ones.
     /// </summary>
     void RequestFlush();
+
+    /// <summary>
+    /// Gets the key the provider addresses the specified LED with, like the id of the LED in the SDK.
+    /// </summary>
+    /// <remarks>
+    /// It is boxed and meant to be shown, for example to find out how a device maps its LEDs.
+    /// </remarks>
+    /// <param name="id">The id of the LED.</param>
+    /// <param name="key">The key if the LED is sent to the device.</param>
+    /// <returns><c>true</c> if the LED is sent to the device; <c>false</c> if it only exists for placement or the device does not know it.</returns>
+    bool TryGetHardwareKey(LedId id, [NotNullWhen(true)] out object? key);
 
     /// <summary>
     /// Adds, removes or re-places LEDs in one step.

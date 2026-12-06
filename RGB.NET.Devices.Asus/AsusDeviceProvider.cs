@@ -4,9 +4,11 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Asus.Native;
 
@@ -22,6 +24,13 @@ namespace RGB.NET.Devices.Asus;
 /// </remarks>
 public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOptions, AsusDeviceDescriptor>
 {
+    #region Constants
+
+    // The SDK is not installed
+    private const int REGDB_E_CLASSNOTREG = unchecked((int)0x80040154);
+
+    #endregion
+
     #region Properties & Fields
 
     private volatile IAuraSdk2? _sdk;
@@ -57,9 +66,20 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
         => RunInMtaAsync(() =>
         {
-            IAuraSdk2 sdk = _AuraSdk.Create();
-            sdk.SwitchMode();
+            IAuraSdk2 sdk;
+            try
+            {
+                sdk = _AuraSdk.Create();
+            }
+            catch (COMException ex)
+            {
+                throw new RGBDeviceException("Failed to create the Aura SDK. It needs to be installed and the Aura service running.", ex)
+                      {
+                          Kind = ex.HResult == REGDB_E_CLASSNOTREG ? ProviderProblemKind.SdkNotFound : ProviderProblemKind.ServiceUnavailable
+                      };
+            }
 
+            sdk.SwitchMode();
             _sdk = sdk;
         });
 

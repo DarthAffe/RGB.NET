@@ -40,6 +40,15 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     ProviderState State { get; }
 
     /// <summary>
+    /// Gets the problem the session ran into last, like the failed connect that made it <see cref="ProviderState.Unavailable"/>.
+    /// </summary>
+    /// <remarks>
+    /// It stays while the provider connects again and is <c>null</c> once it is <see cref="ProviderState.Ready"/> or <see cref="ProviderState.Stopped"/>.
+    /// Problems of single devices are only reported by <see cref="StartAsync"/>.
+    /// </remarks>
+    ProviderProblem? Problem { get; }
+
+    /// <summary>
     /// Gets a snapshot of the devices provided by this provider, including the disconnected ones.
     /// </summary>
     ImmutableArray<IRGBDevice> Devices { get; }
@@ -69,6 +78,15 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// It is raised on an internal thread of the provider or on the thread calling one of its methods, and is not posted to the <see cref="SurfaceOptions.EventContext"/>.
     /// </remarks>
     event EventHandler<ProviderStateChangedEventArgs>? StateChanged;
+
+    /// <summary>
+    /// Occurs when the <see cref="IRGBDevice.ConnectionState"/> of one of the devices changed.
+    /// </summary>
+    /// <remarks>
+    /// It is raised right after <see cref="IRGBDevice.ConnectionChanged"/> of the device, on the same thread and in the same order, so one handler covers all devices.
+    /// It is not posted to the <see cref="SurfaceOptions.EventContext"/>.
+    /// </remarks>
+    event EventHandler<DeviceConnectionChangedEventArgs>? DeviceConnectionChanged;
 
     #endregion
 

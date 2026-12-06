@@ -1,7 +1,7 @@
 ﻿// ReSharper disable UnusedAutoPropertyAccessor.Global
 // ReSharper disable MemberCanBePrivate.Global
 
-using System;
+using RGB.NET.Core;
 
 namespace RGB.NET.Devices.Razer;
 
@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.Razer;
 /// <summary>
 /// Represents an exception thrown by the Razer-SDK.
 /// </summary>
-public sealed class RazerException : Exception
+public sealed class RazerException : RGBDeviceException
 {
     #region Properties & Fields
 
@@ -40,6 +40,12 @@ public sealed class RazerException : Exception
         : base($"{message} (ErrorCode: {errorCode})")
     {
         this.ErrorCode = errorCode;
+        this.Kind = errorCode switch
+        {
+            RazerError.ServiceNotActive => ProviderProblemKind.ServiceUnavailable,
+            RazerError.AccessDenied => ProviderProblemKind.AccessDenied,
+            _ => ProviderProblemKind.Other
+        };
     }
 
     #endregion

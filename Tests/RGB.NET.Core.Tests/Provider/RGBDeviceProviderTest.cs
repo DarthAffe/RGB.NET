@@ -1,8 +1,11 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
@@ -168,11 +171,43 @@ public class RGBDeviceProviderTest
         Assert.AreEqual(ProviderState.Unavailable, result.State);
         Assert.IsEmpty(result.Devices);
         Assert.AreEqual(ProviderProblemKind.SdkNotFound, result.Problems.Single().Kind);
+        Assert.AreSame(result.Problems.Single(), provider.Problem);
 
         await TestTime.AdvanceUntilAsync(time, STEP, () => provider.Devices.Length == 1);
         Assert.AreEqual(ProviderState.Ready, provider.State);
         Assert.AreEqual(3, provider.ConnectCount);
         Assert.IsFalse(provider.Calls.Contains("disconnect"));
+        Assert.IsNull(provider.Problem);
+    }
+
+    [TestMethod]
+    public async Task FailedConnectsReportTheKindOfTheirException()
+    {
+        (Exception Exception, ProviderProblemKind Kind)[] cases =
+        [
+            (new RGBDeviceException("Denied.") { Kind = ProviderProblemKind.AccessDenied }, ProviderProblemKind.AccessDenied),
+            (new RGBDeviceException("Wrapped.", new SocketException()), ProviderProblemKind.ServiceUnavailable),
+            (new RGBDeviceException("Unknown."), ProviderProblemKind.Other),
+            (new SocketException(), ProviderProblemKind.ServiceUnavailable),
+            (new HttpRequestException(), ProviderProblemKind.ServiceUnavailable),
+            (new IOException("Pipe is broken."), ProviderProblemKind.ServiceUnavailable),
+            (new FileNotFoundException(), ProviderProblemKind.Other),
+            (new DllNotFoundException(), ProviderProblemKind.SdkNotFound),
+            (new UnauthorizedAccessException(), ProviderProblemKind.AccessDenied),
+            (new TimeoutException(), ProviderProblemKind.Timeout),
+            (new InvalidOperationException("Wrapped.", new UnauthorizedAccessException()), ProviderProblemKind.AccessDenied),
+            (new InvalidOperationException("Unknown."), ProviderProblemKind.Other)
+        ];
+
+        foreach ((Exception exception, ProviderProblemKind kind) in cases)
+        {
+            await using TestDeviceProvider provider = new(Options(new FakeTimeProvider(), options => options.SessionRetry.Enabled = false));
+            provider.Connect = _ => throw exception;
+
+            ProviderStartResult result = await provider.StartAsync();
+
+            Assert.AreEqual(kind, result.Problems.Single().Kind, exception.GetType().Name);
+        }
     }
 
     [TestMethod]
@@ -180,7 +215,7 @@ public class RGBDeviceProviderTest
     {
         FakeTimeProvider time = new();
         await using TestDeviceProvider provider = new(Options(time, options => options.SessionRetry.Enabled = false));
-        provider.Connect = _ => throw new InvalidOperationException("Service not running.");
+        provider.Connect = _ => throw new RGBDeviceException("Service not running.") { Kind = ProviderProblemKind.ServiceUnavailable };
 
         ProviderStartResult result = await provider.StartAsync();
         Assert.AreEqual(ProviderProblemKind.ServiceUnavailable, result.Problems.Single().Kind);
@@ -640,6 +675,44 @@ public class RGBDeviceProviderTest
 
         Assert.AreEqual(ProviderState.Ready, result.State);
         Assert.AreEqual(2, logger.Count(2040));
+    }
+
+    [TestMethod]
+    public async Task DeviceConnectionChangesAreRaisedByTheProvider()
+    {
+        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a"), new("b")] };
+        await provider.StartAsync();
+
+        List<string> events = [];
+        foreach (IRGBDevice device in provider.Devices)
+            device.ConnectionChanged += (_, args) => events.Add($"device {args.Device.Id.HardwareKey} {args.NewState} {Environment.CurrentManagedThreadId}");
+        provider.DeviceConnectionChanged += (sender, args) =>
+        {
+            Assert.AreSame(provider, sender);
+            events.Add($"provider {args.Device.Id.HardwareKey} {args.NewState} {Environment.CurrentManagedThreadId}");
+        };
+
+        await provider.StopAsync();
+
+        int thread = Environment.CurrentManagedThreadId;
+        CollectionAssert.AreEqual(new[] { $"device a Removed {thread}", $"provider a Removed {thread}", $"device b Removed {thread}", $"provider b Removed {thread}" },
+                                  events);
+    }
+
+    [TestMethod]
+    public async Task ADuplicateIdInASnapshotIsLoggedOncePerSession()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        await using TestDeviceProvider provider = new(Options(time), logger) { Present = [new("a"), new("a")] };
+
+        ProviderStartResult result = await provider.StartAsync();
+        provider.ChannelWatcher.RequestSnapshot();
+        await TestTime.AdvanceUntilAsync(time, STEP, () => provider.EnumerateCount == 2);
+        await Task.Delay(50);
+
+        Assert.HasCount(1, result.Devices);
+        Assert.AreEqual(1, logger.Count(2038));
     }
 
     [TestMethod]

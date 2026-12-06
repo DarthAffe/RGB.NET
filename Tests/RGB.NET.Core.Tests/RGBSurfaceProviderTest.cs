@@ -82,6 +82,21 @@ public class RGBSurfaceProviderTest
     }
 
     [TestMethod]
+    public async Task AStartedProviderReportsItsCurrentProblem()
+    {
+        await using RGBSurface surface = new();
+        await using TestDeviceProvider provider = Create(new FakeTimeProvider());
+        provider.Connect = _ => throw new DllNotFoundException("SDK.dll");
+        await provider.StartAsync();
+
+        ProviderStartResult result = await surface.AddProviderAsync(provider);
+
+        Assert.AreEqual(ProviderState.Unavailable, result.State);
+        Assert.AreEqual(ProviderProblemKind.SdkNotFound, result.Problems.Single().Kind);
+        Assert.AreSame(provider.Problem, result.Problems.Single());
+    }
+
+    [TestMethod]
     public async Task DevicesFollowTheProvider()
     {
         FakeTimeProvider time = new();
