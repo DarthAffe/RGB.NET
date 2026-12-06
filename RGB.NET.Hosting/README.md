@@ -51,7 +51,7 @@ Binding uses reflection, so these overloads are marked as not trim- and AOT-safe
 builder.Services.AddRgbNet(rgb => rgb
     .AddProvider<CorsairDeviceProvider, CorsairDeviceProviderOptions>()
     // read once when the surface is created
-    .ConfigureSurface(options => options.ClearBeforeRender = false)
+    .ConfigureSurface(options => options.ClearAfterCommit = false)
     // applies to every provider, here layouts from the RGB.NET.Layout-package
     .ConfigureAttach(options => options.UseLayouts(new FileSystemLayoutResolver("Layouts")))
     // runs before a device is attached, here to restore a saved position with a service of the app

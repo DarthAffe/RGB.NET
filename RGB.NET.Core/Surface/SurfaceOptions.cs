@@ -14,14 +14,15 @@ public sealed class SurfaceOptions
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets a bool indicating whether every LED is set to <see cref="Color.Transparent"/> once a frame committed its colors.
+    /// Gets or sets a bool indicating whether the LEDs of a device are set to <see cref="Color.Transparent"/> right after the device was committed.
     /// </summary>
     /// <remarks>
     /// This turns off LEDs nothing draws on in the next frame.
-    /// Colors set between frames with <see cref="IRGBDevice.Submit"/> are used by the next frame. Set it to <c>false</c> to keep the colors between frames.
+    /// It happens before <see cref="RGBSurface.Updated"/>, so colors set there or between frames with <see cref="IRGBDevice.Submit"/> are used by the next frame.
+    /// Frames with <see cref="UpdateFlags.SkipCommit"/> clear nothing. Set it to <c>false</c> to keep the colors between frames.
     /// Default is <c>true</c>.
     /// </remarks>
-    public bool ClearBeforeRender { get; set; } = true;
+    public bool ClearAfterCommit { get; set; } = true;
 
     /// <summary>
     /// Gets or sets the context <see cref="RGBSurface.DevicesChanged"/> and <see cref="RGBSurface.LayoutChanged"/> are posted to.

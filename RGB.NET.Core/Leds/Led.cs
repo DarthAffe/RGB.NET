@@ -103,7 +103,9 @@ public sealed class Led : AbstractBindable
     /// </summary>
     /// <remarks>
     /// Setting it overwrites the previous value instead of blending it.
-    /// The device shows the color composited over black, so a transparent color turns the LED off.
+    /// The device shows the color composited over black, so a transparent color turns the LED off. <see cref="Output"/> is the color the device actually got.
+    /// Set it from the frame thread, for example in a renderer or <see cref="RGBSurface.Updating"/>, or between frames. The latest write wins.
+    /// With <see cref="SurfaceOptions.ClearAfterCommit"/> it is reset to <see cref="Color.Transparent"/> after every commit of the device.
     /// A LED that is not part of its device returns <see cref="Color.Transparent"/> and ignores new values.
     /// </remarks>
     public Color Color

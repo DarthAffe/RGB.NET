@@ -213,6 +213,14 @@ public class ColorTest
     }
 
     [TestMethod]
+    public void ConstructorNaNIsZero()
+    {
+        Assert.AreEqual(new Core.Color(0f, 0, 0, 0), new Core.Color(float.NaN, float.NaN, float.NaN, float.NaN));
+        Assert.AreEqual(new Core.Color(1f, 0, 0.5f, 0), new Core.Color(1f, float.NaN, 0.5f, float.NaN));
+        Assert.AreEqual(new Core.Color(1f, 1, 0, 0), Core.Color.FromVector128(Vector128.Create(float.PositiveInfinity, float.PositiveInfinity, float.NegativeInfinity, float.NaN)));
+    }
+
+    [TestMethod]
     public void FromVector128Test()
     {
         Core.Color color = Core.Color.FromVector128(Vector128.Create(0.25f, 0.5f, 0.75f, 1f));

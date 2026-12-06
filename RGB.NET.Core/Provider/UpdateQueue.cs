@@ -118,7 +118,7 @@ public abstract class UpdateQueue
     /// The colors are composited over black and rounded to the <see cref="ColorResolution"/> first.
     /// The LEDs that changed are written with the next batch.
     /// A color with an alpha below 1 has its red, green and blue multiplied by the alpha, and its alpha set to 1, so the output is always opaque.
-    /// A transparent color turns the LED off. A negative or NaN alpha counts as 0.
+    /// A transparent color turns the LED off. A negative or NaN alpha counts as 0, NaN in the output becomes 0.
     /// </remarks>
     /// <param name="colors">The new colors, one per slot.</param>
     /// <param name="output">The output colors the queue was configured with.</param>
@@ -323,6 +323,9 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
                 // Over black, an alpha of 1 survives the rounding exactly
                 // Dividing keeps 1 at exactly 1, so multiplying and rounding gives the exact steps back
                 Vector128<float> color = Vector128.Round((requested * alpha).WithElement(0, 1.0f) * resolution) / resolution;
+
+                // NaN becomes 0, it would never equal the last output and be sent every frame
+                color &= Vector128.Equals(color, color);
                 if (Vector128.EqualsAll(color, last[slot])) continue;
 
                 last[slot] = color;
@@ -358,6 +361,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             alpha &= Vector256.GreaterThan(alpha, Vector256<float>.Zero); // Negative or NaN counts as 0
             Vector256<float> color = Vector256.Round(Vector256.ConditionalSelect(Vector256.Create(-1, 0, 0, 0, -1, 0, 0, 0).AsSingle(),
                                                                                  Vector256<float>.One, requested * alpha) * resolutions) / resolutions;
+            color &= Vector256.Equals(color, color); // NaN becomes 0
 
             // 4 bits per color, a color changed if any of its components did
             uint changed = (~Vector256.Equals(color, Vector256.LoadUnsafe(ref lastData, (nuint)i * 4))).ExtractMostSignificantBits();

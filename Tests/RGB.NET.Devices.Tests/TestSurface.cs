@@ -8,5 +8,5 @@ namespace RGB.NET.Devices.Tests;
 internal static class TestSurface
 {
     // The tests set the colors once and expect later frames to send them again
-    public static RGBSurface Create() => new(new SurfaceOptions { ClearBeforeRender = false });
+    public static RGBSurface Create() => new(new SurfaceOptions { ClearAfterCommit = false });
 }

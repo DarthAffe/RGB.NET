@@ -11,9 +11,9 @@ public class LedGroupRendererTest
     private static readonly Color RED = new(1f, 1, 0, 0);
     private static readonly Color BLUE = new(1f, 0, 0, 1);
 
-    private static (RGBSurface surface, TestDevice device) CreateSurface(int ledCount = 3, bool clearBeforeRender = false)
+    private static (RGBSurface surface, TestDevice device) CreateSurface(int ledCount = 3, bool clearAfterCommit = false)
     {
-        RGBSurface surface = new(new SurfaceOptions { ClearBeforeRender = clearBeforeRender });
+        RGBSurface surface = new(new SurfaceOptions { ClearAfterCommit = clearAfterCommit });
         TestDevice device = TestDevice.CreateRow(ledCount);
         surface.Attach(device);
         return (surface, device);
@@ -100,7 +100,7 @@ public class LedGroupRendererTest
     [TestMethod]
     public void BlendModeMixesWithLowerGroups()
     {
-        (RGBSurface surface, TestDevice device) = CreateSurface(clearBeforeRender: true);
+        (RGBSurface surface, TestDevice device) = CreateSurface(clearAfterCommit: true);
         _ = new ListLedGroup(surface, device.Leds) { Brush = new SolidColorBrush(new Color(1, 0.5f, 0, 0)) };
         _ = new ListLedGroup(surface, device.Leds) { Brush = new SolidColorBrush(new Color(1, 0.25f, 0.5f, 0)), BlendMode = BlendMode.Add, ZIndex = 1 };
 
@@ -112,7 +112,7 @@ public class LedGroupRendererTest
     [TestMethod]
     public void GroupOpacityIsApplied()
     {
-        (RGBSurface surface, TestDevice device) = CreateSurface(clearBeforeRender: true);
+        (RGBSurface surface, TestDevice device) = CreateSurface(clearAfterCommit: true);
         _ = new ListLedGroup(surface, device.Leds) { Brush = new SolidColorBrush(RED) { Opacity = 0.5f }, Opacity = 0.5f };
 
         Render(surface);

@@ -352,7 +352,8 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// A transparent color turns the LED off.
     /// </remarks>
     /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
-    internal void Commit(bool flush)
+    /// <param name="onHandlerFailed">Called for every handler of <see cref="FrameCommitted"/> that throws. If <c>null</c> the exception is not caught.</param>
+    internal void Commit(bool flush, Action<Exception>? onHandlerFailed = null)
     {
         // Flag first, ConfigureLeds sets it after the slots, so a racing frame cannot use up the flush of the new ones
         if (Interlocked.Exchange(ref _isFlushRequested, 0) != 0)
@@ -371,7 +372,27 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         if (flush || (changedCount > 0))
             UpdateQueue.Signal();
 
-        FrameCommitted?.Invoke(this, new DeviceFrameCommittedEventArgs(this, slots, flush, changedCount));
+        DeviceFrameCommittedHandler? handler = FrameCommitted;
+        if (handler == null) return;
+
+        DeviceFrameCommittedEventArgs args = new(this, slots, flush, changedCount);
+        if (onHandlerFailed == null)
+        {
+            handler(this, args);
+            return;
+        }
+
+        foreach (DeviceFrameCommittedHandler invocation in Delegate.EnumerateInvocationList(handler))
+        {
+            try
+            {
+                invocation(this, args);
+            }
+            catch (Exception ex)
+            {
+                onHandlerFailed(ex);
+            }
+        }
     }
 
     /// <summary>
@@ -457,6 +478,14 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// <returns><c>true</c> if the surface was changed; otherwise, <c>false</c>.</returns>
     internal bool TrySetSurface(RGBSurface? expected, RGBSurface? surface)
         => Interlocked.CompareExchange(ref _surface, surface, expected) == expected;
+
+    /// <summary>
+    /// Raises <see cref="AbstractBindable.PropertyChanged"/> for <see cref="Surface"/>.
+    /// </summary>
+    /// <remarks>
+    /// Called by the surface after it attached or detached the device, outside of its locks.
+    /// </remarks>
+    internal void RaiseSurfaceChanged() => OnPropertyChanged(nameof(Surface));
 
     private void SetPlacement<T>(ref T storage, T value, [CallerMemberName] string? propertyName = null)
     {

@@ -35,7 +35,8 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
 
     private readonly TimeProvider _timeProvider;
     private readonly SynchronizationContext? _eventContext;
-    private readonly bool _clearBeforeRender;
+    private readonly bool _clearAfterCommit;
+    private readonly Action<Exception> _onFrameCommittedFailed;
 
     private readonly Lock _collectionLock = new();
     private ImmutableArray<int> _rendererOrders = [];
@@ -110,11 +111,18 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// <summary>
     /// Occurs on the frame thread at the start of every frame.
     /// </summary>
+    /// <remarks>
+    /// A failing handler is logged and does not stop the other handlers or the frame.
+    /// </remarks>
     public event EventHandler<SurfaceUpdateEventArgs>? Updating;
 
     /// <summary>
     /// Occurs on the frame thread at the end of every frame.
     /// </summary>
+    /// <remarks>
+    /// The devices are committed and, with <see cref="SurfaceOptions.ClearAfterCommit"/>, cleared already, so colors set here are used by the next frame.
+    /// A failing handler is logged and does not stop the other handlers.
+    /// </remarks>
     public event EventHandler<SurfaceUpdateEventArgs>? Updated;
 
     /// <summary>
@@ -148,13 +156,16 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         options ??= new SurfaceOptions();
         ArgumentNullException.ThrowIfNull(options.TimeProvider);
 
-        this._clearBeforeRender = options.ClearBeforeRender;
+        this._clearAfterCommit = options.ClearAfterCommit;
         this._eventContext = options.EventContext;
         this._timeProvider = options.TimeProvider;
         this._loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
 
         _logger = _loggerFactory.CreateLogger<RGBSurface>();
         _logThrottle = new LogThrottle(_timeProvider, LOG_INTERVAL);
+
+        // Created once, the commit runs every frame
+        _onFrameCommittedFailed = ex => LogHandlerFailed(ex, nameof(IRGBDevice.FrameCommitted));
     }
 
     #endregion
@@ -206,31 +217,16 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         ImmutableArray<ISurfaceRenderer> renderers = Renderers;
         FrameTime time = NextFrameTime();
 
-        EventHandler<SurfaceUpdateEventArgs>? updating = Updating;
-        if (updating != null)
-        {
-            try { updating(this, new SurfaceUpdateEventArgs(trigger, flags, time)); }
-            catch (Exception ex) { LogHandlerFailed(ex, nameof(Updating)); }
-        }
+        SurfaceUpdateEventArgs args = new(trigger, flags, time);
+        RaiseFrameEvent(Updating, args, nameof(Updating));
 
         if ((flags & UpdateFlags.SkipRender) == 0)
             Render(new FrameContext(this, time, flags, devices.AsSpan()), renderers);
 
-        bool isCommitted = (flags & UpdateFlags.SkipCommit) == 0;
-        if (isCommitted)
+        if ((flags & UpdateFlags.SkipCommit) == 0)
             Commit(devices, (flags & UpdateFlags.FlushLeds) != 0);
 
-        EventHandler<SurfaceUpdateEventArgs>? updated = Updated;
-        if (updated != null)
-        {
-            try { updated(this, new SurfaceUpdateEventArgs(trigger, flags, time)); }
-            catch (Exception ex) { LogHandlerFailed(ex, nameof(Updated)); }
-        }
-
-        // After the frame, so colors set between frames are still used by the next one
-        if (isCommitted && _clearBeforeRender)
-            foreach (IRGBDevice device in devices)
-                device.Implementation.Slots.Requested.AsSpan().Fill(Color.Transparent);
+        RaiseFrameEvent(Updated, args, nameof(Updated));
 
         if (RGBNetMetrics.FRAME_DURATION.Enabled)
             RGBNetMetrics.RecordFrame(_timeProvider.GetElapsedTime(_lastFrameTimestamp));
@@ -276,14 +272,36 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     {
         foreach (IRGBDevice device in devices)
         {
+            RGBDevice implementation = device.Implementation;
             try
             {
-                device.Implementation.Commit(flush);
+                implementation.Commit(flush, _onFrameCommittedFailed);
             }
             catch (Exception ex)
             {
                 if (_logThrottle.Hit(device, out int count))
                     _logger.DeviceCommitFailed(ex, device.Id, count);
+            }
+
+            // Right after the commit, so colors set in Updated or between frames are used by the next one
+            if (_clearAfterCommit)
+                implementation.Slots.Requested.AsSpan().Fill(Color.Transparent);
+        }
+    }
+
+    private void RaiseFrameEvent(EventHandler<SurfaceUpdateEventArgs>? handler, SurfaceUpdateEventArgs args, string eventName)
+    {
+        if (handler == null) return;
+
+        foreach (EventHandler<SurfaceUpdateEventArgs> invocation in Delegate.EnumerateInvocationList(handler))
+        {
+            try
+            {
+                invocation(this, args);
+            }
+            catch (Exception ex)
+            {
+                LogHandlerFailed(ex, eventName);
             }
         }
     }
@@ -313,6 +331,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             layoutVersion = Interlocked.Increment(ref _layoutVersion);
         }
 
+        RaiseSurfaceChanged(device);
         RaiseStructuralEvent(DevicesChanged, new DevicesChangedEventArgs([device], []), nameof(DevicesChanged));
         RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(layoutVersion), nameof(LayoutChanged));
     }
@@ -355,6 +374,9 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             layoutVersion = Interlocked.Increment(ref _layoutVersion);
         }
 
+        foreach (IRGBDevice device in attached)
+            RaiseSurfaceChanged(device);
+
         RaiseStructuralEvent(DevicesChanged, new DevicesChangedEventArgs([.. attached], []), nameof(DevicesChanged));
         RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(layoutVersion), nameof(LayoutChanged));
     }
@@ -384,7 +406,10 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         }
 
         foreach (IRGBDevice device in detached)
+        {
             _logThrottle.Forget(device);
+            RaiseSurfaceChanged(device);
+        }
 
         RaiseStructuralEvent(DevicesChanged, new DevicesChangedEventArgs([], [.. detached]), nameof(DevicesChanged));
         RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(layoutVersion), nameof(LayoutChanged));
@@ -527,6 +552,19 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         attachment.Provider.DevicesChanged -= attachment.Handler;
         DetachRange(Devices.Where(x => x.Implementation.OwningProvider == attachment.Provider));
         return true;
+    }
+
+    // A failing handler of one device does not stop the surface events
+    private void RaiseSurfaceChanged(IRGBDevice device)
+    {
+        try
+        {
+            device.Implementation.RaiseSurfaceChanged();
+        }
+        catch (Exception ex)
+        {
+            _logger.SurfaceEventHandlerFailed(ex, nameof(IRGBDevice.PropertyChanged));
+        }
     }
 
     private void OnProviderDevicesChanged(ProviderAttachment attachment, DevicesChangedEventArgs args)

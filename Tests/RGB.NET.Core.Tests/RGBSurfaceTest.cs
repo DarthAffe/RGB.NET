@@ -148,9 +148,9 @@ public class RGBSurfaceTest
     }
 
     [TestMethod]
-    public void ColorsAreClearedAfterTheFrameByDefault()
+    public void ColorsAreClearedAfterTheCommitByDefault()
     {
-        Assert.IsTrue(new SurfaceOptions().ClearBeforeRender);
+        Assert.IsTrue(new SurfaceOptions().ClearAfterCommit);
 
         using RGBSurface surface = new();
         TestDevice device = TestDevice.CreateRow(2);
@@ -192,9 +192,9 @@ public class RGBSurfaceTest
     }
 
     [TestMethod]
-    public void ColorsAreKeptWithoutClearBeforeRender()
+    public void ColorsAreKeptWithoutClearAfterCommit()
     {
-        using RGBSurface surface = new(new SurfaceOptions { ClearBeforeRender = false });
+        using RGBSurface surface = new(new SurfaceOptions { ClearAfterCommit = false });
         TestDevice device = TestDevice.CreateRow(1);
         surface.Attach(device);
         device.Leds[0].Color = RED;
@@ -204,6 +204,48 @@ public class RGBSurfaceTest
 
         Assert.AreEqual(RED, device.Leds[0].Color);
         Assert.AreEqual(RED, device.Leds[0].Output);
+    }
+
+    [TestMethod]
+    public void ColorsSubmittedInUpdatedAreUsedByTheNextFrame()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(2);
+        surface.Attach(device);
+        Core.Color[] seen = new Core.Color[2];
+        device.FrameCommitted += (_, args) => args.Output.CopyTo(seen);
+        surface.Updated += (_, args) =>
+        {
+            if (args.Time.FrameNumber == 1)
+                device.Submit([RED, GREEN]);
+        };
+
+        surface.Update();
+        Assert.AreEqual(RED, device.Leds[0].Color);
+
+        surface.Update();
+        CollectionAssert.AreEqual(new[] { RED, GREEN }, seen);
+        Assert.AreEqual(Core.Color.Transparent, device.Leds[0].Color);
+    }
+
+    [TestMethod]
+    public void EveryDeviceIsClearedRightAfterItsCommit()
+    {
+        using RGBSurface surface = new();
+        TestDevice device1 = TestDevice.CreateRow(1, hardwareKey: "1");
+        TestDevice device2 = TestDevice.CreateRow(1, hardwareKey: "2");
+        surface.Attach(device1);
+        surface.Attach(device2);
+        List<(Core.Color, Core.Color)> seen = [];
+        device2.FrameCommitted += (_, _) => seen.Add((device1.Leds[0].Color, device2.Leds[0].Color));
+        device1.Leds[0].Color = RED;
+        device2.Leds[0].Color = GREEN;
+
+        surface.Update();
+
+        // The first device is cleared already, the second one only after its handlers
+        CollectionAssert.AreEqual(new[] { (Core.Color.Transparent, GREEN) }, seen);
+        Assert.AreEqual(Core.Color.Transparent, device2.Leds[0].Color);
     }
 
     [TestMethod]
@@ -291,15 +333,40 @@ public class RGBSurfaceTest
         TestDevice device = TestDevice.CreateRow(1);
         surface.Attach(device);
         device.Leds[0].Color = RED;
+        List<string> calls = [];
         surface.Updating += (_, _) => throw new InvalidOperationException("Test");
-        bool isUpdated = false;
-        surface.Updated += (_, _) => isUpdated = true;
+        surface.Updating += (_, _) => calls.Add("updating");
+        surface.Updated += (_, _) => throw new InvalidOperationException("Test");
+        surface.Updated += (_, _) => calls.Add("updated");
 
         surface.Update();
 
         Assert.AreEqual(RED, device.Leds[0].Output);
-        Assert.IsTrue(isUpdated);
+        CollectionAssert.AreEqual(new[] { "updating", "updated" }, calls);
+        Assert.AreEqual(2, logger.Count(1002));
+    }
+
+    [TestMethod]
+    public void FailingFrameCommittedHandlerIsLoggedAndTheFrameContinues()
+    {
+        TestLogger logger = new();
+        using RGBSurface surface = new(null, logger);
+        TestDevice device1 = TestDevice.CreateRow(1, hardwareKey: "1");
+        TestDevice device2 = TestDevice.CreateRow(1, hardwareKey: "2");
+        surface.Attach(device1);
+        surface.Attach(device2);
+        List<string> calls = [];
+        device1.FrameCommitted += (_, _) => throw new InvalidOperationException("Test");
+        device1.FrameCommitted += (_, _) => calls.Add("1");
+        device2.FrameCommitted += (_, _) => calls.Add("2");
+        device1.Leds[0].Color = RED;
+
+        surface.Update();
+
+        CollectionAssert.AreEqual(new[] { "1", "2" }, calls);
+        Assert.AreEqual(Core.Color.Transparent, device1.Leds[0].Color);
         Assert.AreEqual(1, logger.Count(1002));
+        Assert.AreEqual(0, logger.Count(1001));
     }
 
     [TestMethod]
@@ -492,6 +559,34 @@ public class RGBSurfaceTest
         CollectionAssert.AreEqual(new IRGBDevice[] { device }, devicesChanged[1].Removed.ToArray());
         CollectionAssert.AreEqual(new[] { 1L, 2L }, layoutChanged);
         Assert.IsEmpty(surface.Devices);
+    }
+
+    [TestMethod]
+    public void SurfaceChangesAreNotifiedOutsideOfTheLocks()
+    {
+        using RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(1);
+        List<string> events = [];
+        bool canOtherThreadAttach = false;
+        device.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName != nameof(IRGBDevice.Surface)) return;
+
+            events.Add(device.Surface == null ? "detached" : "attached");
+            canOtherThreadAttach = Task.Run(() => surface.Attach(TestDevice.CreateRow(1, hardwareKey: $"other{events.Count}"))).Wait(TIMEOUT);
+        };
+        surface.DevicesChanged += (_, args) =>
+        {
+            if (args.Added.Contains(device) || args.Removed.Contains(device))
+                events.Add("devices");
+        };
+
+        surface.Attach(device);
+        Assert.IsTrue(canOtherThreadAttach);
+        surface.Detach(device);
+
+        CollectionAssert.AreEqual(new[] { "attached", "devices", "detached", "devices" }, events);
+        Assert.IsTrue(canOtherThreadAttach);
     }
 
     [TestMethod]

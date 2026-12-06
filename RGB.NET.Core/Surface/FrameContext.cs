@@ -52,7 +52,7 @@ public readonly ref struct FrameContext
     /// Gets the requested colors of the specified device, one per slot in the order of <see cref="IRGBDevice.Leds"/>.
     /// </summary>
     /// <remarks>
-    /// The colors are transparent at the start of a frame, except the ones set since the last frame, unless <see cref="SurfaceOptions.ClearBeforeRender"/> is turned off to keep them between frames.
+    /// The colors are transparent at the start of a frame, except the ones set since the last commit, unless <see cref="SurfaceOptions.ClearAfterCommit"/> is turned off to keep them between frames.
     /// The LEDs of the device can be changed by another thread at any time, use <see cref="GetColors(IRGBDevice, out LedCollection)"/> if the colors are matched to LEDs.
     /// </remarks>
     /// <param name="device">The device to get the colors of.</param>
@@ -65,7 +65,7 @@ public readonly ref struct FrameContext
     /// </summary>
     /// <remarks>
     /// There is one color per LED in the same order.
-    /// The colors are transparent at the start of a frame, except the ones set since the last frame, unless <see cref="SurfaceOptions.ClearBeforeRender"/> is turned off to keep them between frames.
+    /// The colors are transparent at the start of a frame, except the ones set since the last commit, unless <see cref="SurfaceOptions.ClearAfterCommit"/> is turned off to keep them between frames.
     /// Both are read from the same configuration, so they match even if <see cref="IRGBDevice.ConfigureLeds"/> runs on another thread.
     /// </remarks>
     /// <param name="device">The device to get the colors of.</param>

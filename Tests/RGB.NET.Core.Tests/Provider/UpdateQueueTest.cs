@@ -208,6 +208,26 @@ public class UpdateQueueTest
     }
 
     [TestMethod]
+    public void NaNComponentsAreSentAsZeroOnlyOnce()
+    {
+        TestQueue queue = CreateQueue(5);
+        Core.Color[] colors =
+        [
+            Core.Color.FromVector128Unclamped(Vector128.Create(1, float.NaN, 1, 0)),
+            Core.Color.FromVector128Unclamped(Vector128.Create(0.5f, 1, float.NaN, 0)),
+            Core.Color.FromVector128Unclamped(Vector128.Create(0, float.PositiveInfinity, 0, 0)),
+            Core.Color.FromVector128Unclamped(Vector128.Create(float.NaN, float.NaN, float.NaN, float.NaN)),
+            RED
+        ];
+
+        Assert.AreEqual(3, queue.Commit(colors, queue.Output, false));
+        CollectionAssert.AreEqual(new[] { GREEN, Core.Color.FromRgb(128, 0, 0), BLACK, BLACK, RED }, queue.Output);
+
+        // Without NaN in the output the diff finds nothing new
+        Assert.AreEqual(0, queue.Commit(colors, queue.Output, false));
+    }
+
+    [TestMethod]
     public void NewestValuePerSlotWins()
     {
         TestQueue queue = CreateQueue();
@@ -450,6 +470,7 @@ public class UpdateQueueTest
                 if (!(alpha > 0)) alpha = 0;
 
                 Vector128<float> color = Vector128.Round((requested * alpha).WithElement(0, 1.0f) * 255) / 255;
+                color = Vector128.ConditionalSelect(Vector128.Equals(color, color), color, Vector128<float>.Zero);
                 if (Vector128.EqualsAll(color, expectedOutput[i].AsVector128())) continue;
 
                 expectedOutput[i] = Unsafe.BitCast<Vector128<float>, Core.Color>(color);

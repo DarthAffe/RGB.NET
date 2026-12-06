@@ -75,7 +75,7 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// Initializes a new instance of the <see cref="Color"/> struct using ARGB-percent values.
     /// </summary>
     /// <remarks>
-    /// Values outside of [0..1] are clamped.
+    /// Values outside of [0..1] are clamped, NaN becomes 0.
     /// Use <see cref="FromRgb"/> or <see cref="FromArgb"/> for byte values.
     /// </remarks>
     /// <param name="a">The alpha component value of this <see cref="Color"/>.</param>
@@ -217,13 +217,13 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// Creates a new <see cref="Color"/> from a vector containing the components in the order A, R, G, B.
     /// </summary>
     /// <remarks>
-    /// Values outside of [0..1] are clamped.
+    /// Values outside of [0..1] are clamped, NaN becomes 0.
     /// </remarks>
     /// <param name="vector">The vector containing the components.</param>
     /// <returns>The color created from the vector.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static Color FromVector128(Vector128<float> vector)
-        => FromVector128Unclamped(Vector128.Min(Vector128.Max(vector, Vector128<float>.Zero), Vector128<float>.One));
+        => FromVector128Unclamped(Vector128.Min(Vector128.MaxNumber(vector, Vector128<float>.Zero), Vector128<float>.One)); // MaxNumber takes the 0 over NaN
 
     // The components (A, R, G, B) need to be in [0..1] already
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

@@ -12,8 +12,8 @@ namespace RGB.NET.Rendering;
 /// Represents a group of LEDs a <see cref="IBrush"/> is drawn on.
 /// </summary>
 /// <remarks>
-/// The colors of a surface are cleared after every frame, so a group with an <see cref="Opacity"/> below 1 is blended over the groups below it.
-/// If <see cref="SurfaceOptions.ClearBeforeRender"/> is turned off, the colors are kept and such a group is also blended over its own result of the last frame.
+/// The colors of a surface are cleared after every commit, so a group with an <see cref="Opacity"/> below 1 is blended over the groups below it.
+/// If <see cref="SurfaceOptions.ClearAfterCommit"/> is turned off, the colors are kept and such a group is also blended over its own result of the last frame.
 /// </remarks>
 public abstract class LedGroup : AbstractBindable
 {

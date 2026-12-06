@@ -42,6 +42,9 @@ public interface IRGBDevice : INotifyPropertyChanged
     /// <summary>
     /// Gets the surface this device is attached to.
     /// </summary>
+    /// <remarks>
+    /// A change is notified on the thread attaching or detaching the device, before <see cref="RGBSurface.DevicesChanged"/>.
+    /// </remarks>
     RGBSurface? Surface { get; }
 
     /// <summary>
@@ -144,6 +147,7 @@ public interface IRGBDevice : INotifyPropertyChanged
     /// <remarks>
     /// The args contain the colors handed to the update-queue.
     /// The args point to the buffers of the device, so they can only be used during the handler.
+    /// A failing handler is logged by the surface and does not stop the other handlers or the frame.
     /// </remarks>
     event DeviceFrameCommittedHandler? FrameCommitted;
 
@@ -154,6 +158,10 @@ public interface IRGBDevice : INotifyPropertyChanged
     /// <summary>
     /// Sets the colors of all LEDs for the next update, one color per slot.
     /// </summary>
+    /// <remarks>
+    /// Call it from the frame thread, for example in a renderer or <see cref="RGBSurface.Updating"/>, or between frames. The latest write wins.
+    /// With <see cref="SurfaceOptions.ClearAfterCommit"/> the colors are reset to <see cref="Color.Transparent"/> after every commit of the device.
+    /// </remarks>
     /// <param name="colors">The colors in slot order. The length has to match the number of LEDs.</param>
     void Submit(ReadOnlySpan<Color> colors);
 

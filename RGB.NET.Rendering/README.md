@@ -30,7 +30,7 @@ RectangleLedGroup left = new(surface, new Rectangle(0, 0, 200, 100)) { Brush = n
 ```
 
 Groups are drawn in ascending `ZIndex`. `Opacity` and `BlendMode` control how a group is mixed into the colors below, `IsEnabled` hides it.  
-The surface is cleared after every frame, so a LED no group draws on is off. Set `SurfaceOptions.ClearBeforeRender` to `false` to keep the colors between frames.
+The surface is cleared after every commit, so a LED no group draws on is off. Set `SurfaceOptions.ClearAfterCommit` to `false` to keep the colors between frames.
 
 ## Brushes and Textures
 - `SolidColorBrush` draws one color.
