@@ -10,7 +10,10 @@ namespace RGB.NET.Layout;
 /// <summary>
 /// Resolves the names of <see cref="LedId"/>s, ignoring the case.
 /// </summary>
-internal static class LedIdNames
+/// <remarks>
+/// Layouts read their LED ids with it, use it to read LED ids from other files the same way.
+/// </remarks>
+public static class LedIdNames
 {
     #region Constants
 
@@ -23,7 +26,7 @@ internal static class LedIdNames
     /// <summary>
     /// Gets the names of all ids except <see cref="LedId.Invalid"/> in the order of <see cref="LedId"/>.
     /// </summary>
-    internal static IReadOnlyList<string> Names { get; } = Enum.GetNames<LedId>().Where(x => x != nameof(LedId.Invalid)).ToArray();
+    public static IReadOnlyList<string> Names { get; } = Enum.GetNames<LedId>().Where(x => x != nameof(LedId.Invalid)).ToArray().AsReadOnly();
 
     #endregion
 
@@ -35,8 +38,10 @@ internal static class LedIdNames
     /// <param name="name">The name of the id. The case and surrounding whitespace are ignored.</param>
     /// <param name="id">The id if the name is known; otherwise <c>default</c>.</param>
     /// <returns><c>true</c> if the name is known; otherwise, <c>false</c>.</returns>
-    internal static bool TryGet(string name, out LedId id)
+    public static bool TryGet(string name, out LedId id)
     {
+        ArgumentNullException.ThrowIfNull(name);
+
         bool found = NAMES.TryGetValue(name.Trim(), out (LedId Id, string Name) entry);
         id = entry.Id;
         return found;
@@ -48,8 +53,10 @@ internal static class LedIdNames
     /// <param name="name">The name of the id. The case and surrounding whitespace are ignored.</param>
     /// <param name="exactName">The name as it is written in <see cref="LedId"/> if the name is known; otherwise <c>null</c>.</param>
     /// <returns><c>true</c> if the name is known; otherwise, <c>false</c>.</returns>
-    internal static bool TryGetName(string name, [NotNullWhen(true)] out string? exactName)
+    public static bool TryGetName(string name, [NotNullWhen(true)] out string? exactName)
     {
+        ArgumentNullException.ThrowIfNull(name);
+
         exactName = NAMES.TryGetValue(name.Trim(), out (LedId Id, string Name) entry) ? entry.Name : null;
         return exactName != null;
     }

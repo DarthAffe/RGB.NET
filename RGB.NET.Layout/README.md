@@ -72,6 +72,7 @@ Layouts are JSON files, comments and trailing commas are allowed:
 - `image` and `images` of the device and its LEDs are for apps, `data` holds any JSON for apps. It is available as a `JsonElement` in `layout.CustomData`.
 - `variants` change the LEDs for keyboards with a specific physical layout, one file covers ANSI and ISO.
 - Loading is strict: typos are errors with a suggestion. LED ids this version doesn't know are skipped, so newer layouts keep loading.
+- LED ids ignore the case. `LedIdNames.TryGet` reads them the same way for other files.
 
 The format is described in [format.md](https://github.com/DarthAffe/RGB.NET/blob/master/Tools/RGB.NET.Layout.Authoring/Skill/rgbnet-layout/references/format.md)
 and by the schema [DeviceLayout.schema.json](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.schema.json), editors use it for completion.

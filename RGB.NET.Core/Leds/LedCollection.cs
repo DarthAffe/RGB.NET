@@ -130,7 +130,7 @@ public sealed class LedCollection : IReadOnlyList<Led>
 
         private readonly List<Led> _added = [];
         private readonly List<Led> _removed = [];
-        private readonly Dictionary<Led, (Point location, Size size)> _originalPlacements = [];
+        private readonly Dictionary<Led, Original> _originals = [];
 
         private bool _isCompleted;
 
@@ -168,6 +168,21 @@ public sealed class LedCollection : IReadOnlyList<Led>
         /// Gets the LEDs that were removed.
         /// </summary>
         internal ImmutableArray<Led> Removed => [.. _removed];
+
+        /// <summary>
+        /// Gets the size set with <see cref="SetDeviceSize"/>, <c>null</c> if it was not set.
+        /// </summary>
+        internal Size? DeviceSize { get; private set; }
+
+        /// <summary>
+        /// Gets a bool indicating whether <see cref="SetMetadata(object)"/> was called.
+        /// </summary>
+        internal bool IsMetadataSet { get; private set; }
+
+        /// <summary>
+        /// Gets the metadata set with <see cref="SetMetadata(object)"/>.
+        /// </summary>
+        internal object? Metadata { get; private set; }
 
         #endregion
 
@@ -249,14 +264,81 @@ public sealed class LedCollection : IReadOnlyList<Led>
         /// <exception cref="ArgumentException"><paramref name="led"/> is not one of the LEDs of this builder.</exception>
         public void Place(Led led, Point location, Size size)
         {
+            Track(led);
+            led.Place(location, size);
+        }
+
+        /// <summary>
+        /// Changes the location, size and shape of a LED of this builder.
+        /// </summary>
+        /// <remarks>
+        /// The change is visible on the LED right away. Its notifications are raised once <see cref="IRGBDevice.ConfigureLeds"/> completes,
+        /// and a failed <see cref="IRGBDevice.ConfigureLeds"/> puts the LED back as it was.
+        /// </remarks>
+        /// <param name="led">The LED to place.</param>
+        /// <param name="location">The new location relative to the device.</param>
+        /// <param name="size">The new size.</param>
+        /// <param name="shape">The new shape.</param>
+        /// <param name="shapeData">The data of a <see cref="Shape.Custom"/> shape.</param>
+        /// <exception cref="ArgumentException"><paramref name="led"/> is not one of the LEDs of this builder.</exception>
+        public void Place(Led led, Point location, Size size, Shape shape, string? shapeData)
+        {
+            Track(led);
+            led.Place(location, size);
+            led.SetShape(shape, shapeData);
+        }
+
+        /// <summary>
+        /// Changes the <see cref="Led.LayoutMetadata"/> of a LED of this builder.
+        /// </summary>
+        /// <remarks>
+        /// The change is visible on the LED right away, a failed <see cref="IRGBDevice.ConfigureLeds"/> puts the old metadata back.
+        /// </remarks>
+        /// <param name="led">The LED to change.</param>
+        /// <param name="metadata">The new metadata.</param>
+        /// <exception cref="ArgumentException"><paramref name="led"/> is not one of the LEDs of this builder.</exception>
+        public void SetMetadata(Led led, object? metadata)
+        {
+            Track(led);
+            led.LayoutMetadata = metadata;
+        }
+
+        /// <summary>
+        /// Sets the <see cref="IRGBDevice.Size"/> of the device.
+        /// </summary>
+        /// <remarks>
+        /// It is applied once <see cref="IRGBDevice.ConfigureLeds"/> completes, a failed <see cref="IRGBDevice.ConfigureLeds"/> keeps the old size.
+        /// </remarks>
+        /// <param name="size">The new size.</param>
+        public void SetDeviceSize(Size size)
+        {
+            ThrowIfCompleted();
+            DeviceSize = size;
+        }
+
+        /// <summary>
+        /// Sets the <see cref="IRGBDevice.LayoutMetadata"/> of the device.
+        /// </summary>
+        /// <remarks>
+        /// It is applied once <see cref="IRGBDevice.ConfigureLeds"/> completes, a failed <see cref="IRGBDevice.ConfigureLeds"/> keeps the old metadata.
+        /// </remarks>
+        /// <param name="metadata">The new metadata.</param>
+        public void SetMetadata(object? metadata)
+        {
+            ThrowIfCompleted();
+            IsMetadataSet = true;
+            Metadata = metadata;
+        }
+
+        // Remembers how an existing LED was, new ones are dropped if the configuration fails
+        private void Track(Led led)
+        {
             ArgumentNullException.ThrowIfNull(led);
             ThrowIfCompleted();
             if (!_ledsById.TryGetValue(led.Id, out Led? current) || (current != led)) throw new ArgumentException($"The LED '{led.Id}' is not part of this builder.", nameof(led));
 
             if (led.Index >= 0)
-                _originalPlacements.TryAdd(led, (led.Location, led.Size));
-
-            led.Place(location, size);
+                _originals.TryAdd(led, new Original(led.Location, led.Size, led.Shape, led.ShapeData, led.LayoutMetadata));
         }
 
         /// <summary>
@@ -281,13 +363,17 @@ public sealed class LedCollection : IReadOnlyList<Led>
         /// Completes the builder without applying the changes.
         /// </summary>
         /// <remarks>
-        /// LEDs that were placed are put back.
+        /// LEDs that were changed are put back.
         /// </remarks>
         internal void Discard()
         {
             _isCompleted = true;
-            foreach ((Led led, (Point location, Size size)) in _originalPlacements)
-                led.Place(location, size);
+            foreach ((Led led, Original original) in _originals)
+            {
+                led.Place(original.Location, original.Size);
+                led.SetShape(original.Shape, original.ShapeData);
+                led.LayoutMetadata = original.Metadata;
+            }
         }
 
         private void ThrowIfCompleted()
@@ -296,5 +382,7 @@ public sealed class LedCollection : IReadOnlyList<Led>
         }
 
         #endregion
+
+        private readonly record struct Original(Point Location, Size Size, Shape Shape, string? ShapeData, object? Metadata);
     }
 }

@@ -318,6 +318,63 @@ public class RGBDeviceTest
     }
 
     [TestMethod]
+    public void DevicePropertiesSetInsideConfigureLedsAreNotifiedOnceItCompletes()
+    {
+        TestDevice device = TestDevice.CreateRow(1);
+        List<(string property, bool isLockHeld)> notifications = [];
+        device.PropertyChanged += (_, args) => notifications.Add((args.PropertyName, device.LayoutLock.IsHeldByCurrentThread));
+
+        device.ConfigureLeds(leds =>
+        {
+            leds.Device.Size = new Size(50, 50);
+            leds.Device.Size = new Size(60, 60);
+            leds.Device.Location = new Point(5, 5);
+            Assert.IsEmpty(notifications);
+        });
+
+        CollectionAssert.AreEquivalent(new[] { nameof(IRGBDevice.Location), nameof(IRGBDevice.Size), nameof(IRGBDevice.ActualLocation), nameof(IRGBDevice.ActualSize), nameof(IRGBDevice.Boundary) },
+                                       notifications.Select(x => x.property).ToArray());
+        Assert.IsFalse(notifications.Any(x => x.isLockHeld));
+    }
+
+    [TestMethod]
+    public void SizeAndMetadataOfTheBuilderAreAppliedOnceConfigureLedsCompletes()
+    {
+        TestDevice device = TestDevice.CreateRow(1);
+        object metadata = new();
+        device.LayoutMetadata = metadata;
+        List<string> properties = [];
+        device.PropertyChanged += (_, args) => properties.Add(args.PropertyName);
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => device.ConfigureLeds(leds =>
+        {
+            leds.SetDeviceSize(new Size(50, 50));
+            leds.SetMetadata("new");
+            throw new InvalidOperationException();
+        }));
+
+        Assert.AreEqual(new Size(10, 10), device.Size);
+        Assert.AreSame(metadata, device.LayoutMetadata);
+        Assert.IsEmpty(properties);
+
+        // The size is kept back until the end, so it isn't visible inside
+        device.ConfigureLeds(leds =>
+        {
+            leds.SetDeviceSize(new Size(50, 50));
+            leds.SetMetadata(null);
+            Assert.AreEqual(new Size(10, 10), device.Size);
+        });
+
+        Assert.AreEqual(new Size(50, 50), device.Size);
+        Assert.IsNull(device.LayoutMetadata);
+        CollectionAssert.AreEquivalent(new[] { nameof(IRGBDevice.Size), nameof(IRGBDevice.ActualSize), nameof(IRGBDevice.Boundary) }, properties);
+
+        // Set like the property, it doesn't follow the LEDs anymore
+        device.ConfigureLeds(leds => leds.Add(LedId.Keyboard_A, new Point(100, 0), new Size(10, 10)));
+        Assert.AreEqual(new Size(50, 50), device.Size);
+    }
+
+    [TestMethod]
     public void SubmitSetsAllColors()
     {
         TestDevice device = TestDevice.CreateRow(2);

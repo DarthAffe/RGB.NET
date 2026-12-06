@@ -11,6 +11,7 @@ namespace RGB.NET.Core;
 /// </summary>
 /// <remarks>
 /// After <see cref="Freeze"/> the mapping cannot be changed anymore and is safe to share between devices and threads.
+/// Enumerating the mapping, <see cref="LedIds"/> and <see cref="Mappings"/> keep the order the entries were added in, also after freezing.
 /// </remarks>
 /// <typeparam name="T">The identifier the <see cref="LedId"/> is mapped to.</typeparam>
 public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
@@ -25,16 +26,21 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     public static LedMapping<T> Empty { get; } = new LedMapping<T>().Freeze();
 #pragma warning restore CA1000
 
-    private Dictionary<LedId, T>? _mapping = [];
+    private OrderedDictionary<LedId, T>? _mapping = [];
     private Dictionary<T, LedId>? _reverseMapping = [];
 
     private FrozenDictionary<LedId, T>? _frozenMapping;
     private FrozenDictionary<T, LedId>? _frozenReverseMapping;
 
+    // The frozen dictionaries don't keep the order
+    private (LedId ledId, T mapping)[] _frozenEntries = [];
+    private IReadOnlyCollection<LedId>? _frozenLedIds;
+    private IReadOnlyCollection<T>? _frozenMappings;
+
     /// <summary>
     /// Gets a bool indicating whether this mapping is frozen and cannot be changed anymore.
     /// </summary>
-    [MemberNotNullWhen(true, nameof(_frozenMapping), nameof(_frozenReverseMapping))]
+    [MemberNotNullWhen(true, nameof(_frozenMapping), nameof(_frozenReverseMapping), nameof(_frozenLedIds), nameof(_frozenMappings))]
     [MemberNotNullWhen(false, nameof(_mapping), nameof(_reverseMapping))]
     public bool IsFrozen => _frozenMapping != null;
 
@@ -46,12 +52,12 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     /// <summary>
     /// Gets a collection of all mapped led ids.
     /// </summary>
-    public IReadOnlyCollection<LedId> LedIds => IsFrozen ? _frozenMapping.Keys : _mapping.Keys;
+    public IReadOnlyCollection<LedId> LedIds => IsFrozen ? _frozenLedIds : _mapping.Keys;
 
     /// <summary>
     /// Gets a collection of all mapped custom identifiers.
     /// </summary>
-    public IReadOnlyCollection<T> Mappings => IsFrozen ? _frozenReverseMapping.Keys : _reverseMapping.Keys;
+    public IReadOnlyCollection<T> Mappings => IsFrozen ? _frozenMappings : _mapping.Values;
 
     #endregion
 
@@ -202,6 +208,13 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     {
         if (IsFrozen) return this;
 
+        _frozenEntries = new (LedId, T)[_mapping.Count];
+        int i = 0;
+        foreach ((LedId ledId, T mapping) in _mapping)
+            _frozenEntries[i++] = (ledId, mapping);
+
+        _frozenLedIds = [.. _mapping.Keys];
+        _frozenMappings = [.. _mapping.Values];
         _frozenReverseMapping = _reverseMapping.ToFrozenDictionary();
         _frozenMapping = _mapping.ToFrozenDictionary();
         _mapping = null;
@@ -219,9 +232,16 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     /// <inheritdoc />
     public IEnumerator<(LedId ledId, T mapping)> GetEnumerator()
     {
-        IEnumerable<KeyValuePair<LedId, T>> entries = IsFrozen ? _frozenMapping : _mapping;
-        foreach ((LedId ledId, T mapping) in entries)
-            yield return (ledId, mapping);
+        if (IsFrozen)
+        {
+            foreach ((LedId ledId, T mapping) entry in _frozenEntries)
+                yield return entry;
+        }
+        else
+        {
+            foreach ((LedId ledId, T mapping) in _mapping)
+                yield return (ledId, mapping);
+        }
     }
 
     /// <inheritdoc />

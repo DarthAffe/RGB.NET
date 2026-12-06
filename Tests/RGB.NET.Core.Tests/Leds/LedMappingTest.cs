@@ -132,6 +132,30 @@ public class LedMappingTest
     }
 
     [TestMethod]
+    public void TheOrderOfTheEntriesIsKept()
+    {
+        LedMapping<int> mapping = [];
+        for (int i = 0; i < 64; i++)
+            mapping.Add(LedId.Keyboard_Custom64 - i, i);
+
+        // Setting moves the entry to the end, removing doesn't change the order of the others
+        mapping[LedId.Keyboard_Custom64] = 64;
+        mapping.Remove(1);
+
+        (LedId, int)[] expected = [.. Enumerable.Range(2, 62).Select(i => (LedId.Keyboard_Custom64 - i, i)), (LedId.Keyboard_Custom64, 64)];
+
+        CollectionAssert.AreEqual(expected, mapping.ToArray());
+        CollectionAssert.AreEqual(expected.Select(x => x.Item1).ToArray(), mapping.LedIds.ToArray());
+        CollectionAssert.AreEqual(expected.Select(x => x.Item2).ToArray(), mapping.Mappings.ToArray());
+
+        mapping.Freeze();
+
+        CollectionAssert.AreEqual(expected, mapping.ToArray());
+        CollectionAssert.AreEqual(expected.Select(x => x.Item1).ToArray(), mapping.LedIds.ToArray());
+        CollectionAssert.AreEqual(expected.Select(x => x.Item2).ToArray(), mapping.Mappings.ToArray());
+    }
+
+    [TestMethod]
     public void FrozenMappingCantBeChanged()
     {
         LedMapping<int> mapping = new LedMapping<int> { { LedId.Keyboard_A, 1 } }.Freeze();

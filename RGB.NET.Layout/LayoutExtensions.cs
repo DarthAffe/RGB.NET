@@ -44,6 +44,7 @@ public static class LayoutExtensions
     /// Sets the size of the device if the layout has one, the <see cref="IRGBDevice.LayoutMetadata"/> to <see cref="DeviceLayout.CustomData"/>
     /// and the placement, shape and <see cref="Led.LayoutMetadata"/> of every LED.
     /// LEDs whose id names no <see cref="LedId"/> are skipped. A LED listed twice gets the placement of its last entry.
+    /// Everything is set through the builder, so if the <see cref="IRGBDevice.ConfigureLeds"/> fails afterwards the device keeps all of it as it was.
     /// </remarks>
     /// <param name="layout">The layout to apply.</param>
     /// <param name="leds">The builder of the LEDs to apply the layout to.</param>
@@ -61,8 +62,8 @@ public static class LayoutExtensions
             layout = layout.GetVariant(keyboard.Layout);
 
         if ((layout.Width > 0) && (layout.Height > 0))
-            device.Size = new Size(layout.Width, layout.Height);
-        device.LayoutMetadata = layout.CustomData;
+            leds.SetDeviceSize(new Size(layout.Width, layout.Height));
+        leds.SetMetadata(layout.CustomData);
 
         HashSet<LedId>? layoutIds = removeExcessLeds ? [] : null;
         foreach (LedLayout ledLayout in layout.Leds)
@@ -76,16 +77,14 @@ public static class LayoutExtensions
             Size size = new(ledLayout.Width, ledLayout.Height);
 
             Led? led = leds[id.Value];
-            if (led != null)
-                leds.Place(led, location, size);
-            else if (createMissingLeds)
+            if (led == null)
+            {
+                if (!createMissingLeds) continue;
                 led = leds.Add(id.Value, location, size);
-            else
-                continue;
+            }
 
-            led.Shape = ledLayout.Shape;
-            led.ShapeData = ledLayout.ShapeData;
-            led.LayoutMetadata = ledLayout.CustomData;
+            leds.Place(led, location, size, ledLayout.Shape, ledLayout.ShapeData);
+            leds.SetMetadata(led, ledLayout.CustomData);
         }
 
         if (layoutIds == null) return;

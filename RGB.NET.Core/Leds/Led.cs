@@ -45,7 +45,7 @@ public sealed class Led : AbstractBindable
     /// Gets the location of the LED relative to the device, without the scale and rotation of the device.
     /// </summary>
     /// <remarks>
-    /// It only changes through <see cref="LedCollection.Builder.Place"/>.
+    /// It only changes through <see cref="LedCollection.Builder.Place(Led, Point, Size)"/>.
     /// </remarks>
     public Point Location { get; private set; }
 
@@ -53,7 +53,7 @@ public sealed class Led : AbstractBindable
     /// Gets the size of the LED, without the scale of the device.
     /// </summary>
     /// <remarks>
-    /// It only changes through <see cref="LedCollection.Builder.Place"/>.
+    /// It only changes through <see cref="LedCollection.Builder.Place(Led, Point, Size)"/>.
     /// </remarks>
     public Size Size { get; private set; }
 
@@ -80,22 +80,42 @@ public sealed class Led : AbstractBindable
     /// </summary>
     public Rectangle AbsoluteBoundary { get; private set; }
 
+    private Shape _shape = Shape.Rectangle;
     /// <summary>
     /// Gets or sets the <see cref="Core.Shape"/> of the <see cref="Led"/>.
     /// </summary>
+    /// <remarks>
+    /// Inside <see cref="IRGBDevice.ConfigureLeds"/> set it with <see cref="LedCollection.Builder.Place(Led, Point, Size, Shape, string)"/>, so a failed configuration puts it back.
+    /// </remarks>
     public Shape Shape
     {
-        get;
-        set => SetProperty(ref field, value);
-    } = Shape.Rectangle;
+        get => _shape;
+        set
+        {
+            lock (_device.LayoutLock)
+                _shape = value;
 
+            RaiseGeometryChanged();
+        }
+    }
+
+    private string? _shapeData;
     /// <summary>
     /// Gets or sets the data used for by the <see cref="Core.Shape.Custom"/>-<see cref="Core.Shape"/>.
     /// </summary>
+    /// <remarks>
+    /// Inside <see cref="IRGBDevice.ConfigureLeds"/> set it with <see cref="LedCollection.Builder.Place(Led, Point, Size, Shape, string)"/>, so a failed configuration puts it back.
+    /// </remarks>
     public string? ShapeData
     {
-        get;
-        set => SetProperty(ref field, value);
+        get => _shapeData;
+        set
+        {
+            lock (_device.LayoutLock)
+                _shapeData = value;
+
+            RaiseGeometryChanged();
+        }
     }
 
     /// <summary>
@@ -148,6 +168,9 @@ public sealed class Led : AbstractBindable
     /// <summary>
     /// Gets or sets some custom metadata of this led.
     /// </summary>
+    /// <remarks>
+    /// Inside <see cref="IRGBDevice.ConfigureLeds"/> set it with <see cref="LedCollection.Builder.SetMetadata(Led, object)"/>, so a failed configuration puts it back.
+    /// </remarks>
     public object? LayoutMetadata { get; set; }
 
     #endregion
@@ -197,6 +220,28 @@ public sealed class Led : AbstractBindable
     }
 
     /// <summary>
+    /// Changes the shape.
+    /// </summary>
+    /// <remarks>
+    /// Called inside the layout lock of the device, the notifications follow with <see cref="RaiseGeometryChanged"/>.
+    /// </remarks>
+    /// <param name="shape">The new shape.</param>
+    /// <param name="shapeData">The new data of a custom shape.</param>
+    internal void SetShape(Shape shape, string? shapeData)
+    {
+        _shape = shape;
+        _shapeData = shapeData;
+    }
+
+    /// <summary>
+    /// Marks the current geometry and shape as reported.
+    /// </summary>
+    /// <remarks>
+    /// Called inside the layout lock of the device for new LEDs, they are reported by <see cref="IRGBDevice.LedsChanged"/>, not by their properties.
+    /// </remarks>
+    internal void ResetReported() => _reported = GetGeometry();
+
+    /// <summary>
     /// Recalculates the placement from the placement of the device.
     /// </summary>
     /// <remarks>
@@ -230,14 +275,16 @@ public sealed class Led : AbstractBindable
     }
 
     /// <summary>
-    /// Raises the notifications for every geometry property that changed since the last call.
+    /// Raises the notifications for every geometry and shape property that changed since the last call.
     /// </summary>
     /// <remarks>
-    /// Called outside the layout lock of the device.
+    /// Does nothing inside the layout lock of the device, <see cref="IRGBDevice.ConfigureLeds"/> calls it again after the lock was released.
     /// The last reported values are swapped under the lock, so every change is reported once, by whichever thread comes first.
     /// </remarks>
     internal void RaiseGeometryChanged()
     {
+        if (_device.LayoutLock.IsHeldByCurrentThread) return;
+
         Geometry current, reported;
         lock (_device.LayoutLock)
         {
@@ -255,10 +302,12 @@ public sealed class Led : AbstractBindable
         if (current.ActualSize != reported.ActualSize) OnPropertyChanged(nameof(ActualSize));
         if (current.Boundary != reported.Boundary) OnPropertyChanged(nameof(Boundary));
         if (current.AbsoluteBoundary != reported.AbsoluteBoundary) OnPropertyChanged(nameof(AbsoluteBoundary));
+        if (current.Shape != reported.Shape) OnPropertyChanged(nameof(Shape));
+        if (current.ShapeData != reported.ShapeData) OnPropertyChanged(nameof(ShapeData));
         // ReSharper restore ExplicitCallerInfoArgument
     }
 
-    private Geometry GetGeometry() => new(Location, Size, ActualLocation, ActualSize, Boundary, AbsoluteBoundary);
+    private Geometry GetGeometry() => new(Location, Size, ActualLocation, ActualSize, Boundary, AbsoluteBoundary, _shape, _shapeData);
 
     /// <summary>
     /// Converts the <see cref="Id"/> and the <see cref="Color"/> of this <see cref="Led"/> to a human-readable string.
@@ -270,5 +319,5 @@ public sealed class Led : AbstractBindable
 
     #endregion
 
-    private readonly record struct Geometry(Point Location, Size Size, Point ActualLocation, Size ActualSize, Rectangle Boundary, Rectangle AbsoluteBoundary);
+    private readonly record struct Geometry(Point Location, Size Size, Point ActualLocation, Size ActualSize, Rectangle Boundary, Rectangle AbsoluteBoundary, Shape Shape, string? ShapeData);
 }

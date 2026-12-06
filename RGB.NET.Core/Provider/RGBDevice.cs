@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
-using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Threading;
@@ -95,6 +94,9 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Inside <see cref="ConfigureLeds"/> set it with <see cref="LedCollection.Builder.SetMetadata(object)"/>, so a failed configuration keeps the old one.
+    /// </remarks>
     public object? LayoutMetadata { get; set; }
 
     /// <inheritdoc />
@@ -109,12 +111,22 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// <inheritdoc />
     /// <remarks>
     /// Until it is set, the size follows the bounds of the LEDs.
+    /// Inside <see cref="ConfigureLeds"/> set it with <see cref="LedCollection.Builder.SetDeviceSize"/>, so a failed configuration keeps the old one.
     /// </remarks>
     public Size Size
     {
         get => _size;
-        set => SetSize(value, true);
+        set
+        {
+            lock (LayoutLock)
+                if (!ApplySize(value, true)) return;
+
+            RaisePlacementChanged();
+        }
     }
+
+    // The placement the notifications were raised for last
+    private Placement _reportedPlacement;
 
     /// <inheritdoc />
     public Scale Scale
@@ -169,6 +181,8 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
 
         queue.Name = id.ToString();
         queue.Device = this;
+
+        _reportedPlacement = GetPlacement();
     }
 
     #endregion
@@ -235,7 +249,6 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
 
         LedsChangedEventArgs? args;
         LedCollection leds;
-        Size ledBounds;
         lock (LayoutLock)
         {
             // The lock is reentrant, an inner call would be overwritten by the outer one
@@ -270,8 +283,20 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
                     args = new LedsChangedEventArgs(this, builder.Added, builder.Removed);
                 }
 
+                if (builder.DeviceSize is { } size)
+                    ApplySize(size, true);
+                else
+                    ApplySize(GetLedBounds(leds), false);
+
+                if (builder.IsMetadataSet)
+                    LayoutMetadata = builder.Metadata;
+
+                // After the size, it can move them
+                if (args != null)
+                    foreach (Led led in args.Added)
+                        led.ResetReported();
+
                 Surface?.OnDeviceLayoutChanged();
-                ledBounds = GetLedBounds(leds);
             }
             finally
             {
@@ -279,15 +304,14 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
             }
         }
 
-        bool isSizeChanged = SetSize(ledBounds, false);
+        RaiseDevicePlacementChanged();
         foreach (Led led in leds)
             led.RaiseGeometryChanged();
 
         if (args != null)
             LedsChanged?.Invoke(this, args);
 
-        if (!isSizeChanged)
-            Surface?.OnDeviceLayoutApplied();
+        Surface?.OnDeviceLayoutApplied();
     }
 
     private SlotSet ReplaceSlots(SlotSet oldSlots, LedCollection leds, ImmutableArray<Led> removed)
@@ -513,44 +537,38 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// </remarks>
     internal void RaiseSurfaceChanged() => OnPropertyChanged(nameof(Surface));
 
-    private void SetPlacement<T>(ref T storage, T value, [CallerMemberName] string? propertyName = null)
+    private void SetPlacement<T>(ref T storage, T value)
     {
-        (Point actualLocation, Size actualSize, Rectangle boundary) old;
         lock (LayoutLock)
         {
             if (!RequiresUpdate(ref storage, value)) return;
 
             storage = value;
-            old = ApplyPlacementChange();
+            ApplyPlacementChange();
         }
 
-        RaisePlacementChanged(propertyName, old);
+        RaisePlacementChanged();
     }
 
     /// <summary>
     /// Sets the <see cref="Size"/>.
     /// </summary>
     /// <remarks>
+    /// Called inside the <see cref="LayoutLock"/>.
     /// A size that is not explicit is the one of the LEDs and is ignored once the size was set.
     /// </remarks>
     /// <param name="size">The new size.</param>
     /// <param name="isExplicit">A value indicating whether the size was set, not derived from the LEDs.</param>
     /// <returns><c>true</c> if the size was changed; otherwise, <c>false</c>.</returns>
-    private bool SetSize(Size size, bool isExplicit)
+    private bool ApplySize(Size size, bool isExplicit)
     {
-        (Point actualLocation, Size actualSize, Rectangle boundary) old;
-        lock (LayoutLock)
-        {
-            if (isExplicit) _isSizeSet = true;
-            else if (_isSizeSet) return false;
+        if (isExplicit) _isSizeSet = true;
+        else if (_isSizeSet) return false;
 
-            if (!RequiresUpdate(ref _size, size)) return false;
+        if (!RequiresUpdate(ref _size, size)) return false;
 
-            _size = size;
-            old = ApplyPlacementChange();
-        }
-
-        RaisePlacementChanged(nameof(Size), old);
+        _size = size;
+        ApplyPlacementChange();
         return true;
     }
 
@@ -561,11 +579,8 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// Called inside the <see cref="LayoutLock"/>.
     /// The LEDs are placed in the same lock, so the <see cref="RGBSurface.LayoutVersion"/> is only increased once they are.
     /// </remarks>
-    /// <returns>The placement before the change.</returns>
-    private (Point actualLocation, Size actualSize, Rectangle boundary) ApplyPlacementChange()
+    private void ApplyPlacementChange()
     {
-        (Point, Size, Rectangle) old = (ActualLocation, ActualSize, Boundary);
-
         ActualLocation = Location;
         ActualSize = Size * Scale;
         Boundary = new Rectangle(Location, new Rectangle(Location, ActualSize).GetRotatedBounds(Rotation).Size);
@@ -574,32 +589,56 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
             led.ApplyDevicePlacement();
 
         Surface?.OnDeviceLayoutChanged();
-        return old;
     }
 
     /// <summary>
     /// Raises the notifications of a placement change after the <see cref="LayoutLock"/> was released.
     /// </summary>
     /// <remarks>
-    /// Compares against the current values, another thread may cause a duplicate notification but none is lost.
+    /// Does nothing inside the lock, <see cref="ConfigureLeds"/> raises them once it released it.
     /// </remarks>
-    /// <param name="propertyName">The name of the property that was set.</param>
-    /// <param name="old">The placement before the change.</param>
-    private void RaisePlacementChanged(string? propertyName, (Point actualLocation, Size actualSize, Rectangle boundary) old)
+    private void RaisePlacementChanged()
     {
-        OnPropertyChanged(propertyName);
-        if (ActualLocation != old.actualLocation) OnPropertyChanged(nameof(ActualLocation));
-        if (ActualSize != old.actualSize) OnPropertyChanged(nameof(ActualSize));
-        if (Boundary != old.boundary) OnPropertyChanged(nameof(Boundary));
-
-        // Reported once ConfigureLeds completes
         if (LayoutLock.IsHeldByCurrentThread) return;
 
+        RaiseDevicePlacementChanged();
         foreach (Led led in Slots.Leds)
             led.RaiseGeometryChanged();
 
         Surface?.OnDeviceLayoutApplied();
     }
+
+    /// <summary>
+    /// Raises the notifications for every placement property of the device that changed since the last call.
+    /// </summary>
+    /// <remarks>
+    /// Called outside the <see cref="LayoutLock"/>.
+    /// The last reported values are swapped under the lock, so every change is reported once, by whichever thread comes first.
+    /// </remarks>
+    private void RaiseDevicePlacementChanged()
+    {
+        Placement current, reported;
+        lock (LayoutLock)
+        {
+            current = GetPlacement();
+            reported = _reportedPlacement;
+            _reportedPlacement = current;
+        }
+
+        if (current == reported) return;
+
+        // ReSharper disable ExplicitCallerInfoArgument
+        if (current.Location != reported.Location) OnPropertyChanged(nameof(Location));
+        if (current.Size != reported.Size) OnPropertyChanged(nameof(Size));
+        if (current.Scale != reported.Scale) OnPropertyChanged(nameof(Scale));
+        if (current.Rotation != reported.Rotation) OnPropertyChanged(nameof(Rotation));
+        if (current.ActualLocation != reported.ActualLocation) OnPropertyChanged(nameof(ActualLocation));
+        if (current.ActualSize != reported.ActualSize) OnPropertyChanged(nameof(ActualSize));
+        if (current.Boundary != reported.Boundary) OnPropertyChanged(nameof(Boundary));
+        // ReSharper restore ExplicitCallerInfoArgument
+    }
+
+    private Placement GetPlacement() => new(Location, _size, Scale, Rotation, ActualLocation, ActualSize, Boundary);
 
     /// <summary>
     /// Converts the <see cref="Id"/> of this device to a human-readable string.
@@ -608,6 +647,8 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     public override string ToString() => Id.ToString();
 
     #endregion
+
+    private readonly record struct Placement(Point Location, Size Size, Scale Scale, Rotation Rotation, Point ActualLocation, Size ActualSize, Rectangle Boundary);
 }
 
 /// <inheritdoc cref="RGBDevice" />

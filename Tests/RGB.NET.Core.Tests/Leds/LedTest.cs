@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Tests.TestDevices;
 
@@ -161,6 +162,78 @@ public class LedTest
         Assert.AreEqual(new Rectangle(10, 0, 10, 10), led.Boundary);
         Assert.AreEqual(0, count);
         Assert.AreEqual(new Size(20, 10), device.Size);
+    }
+
+    [TestMethod]
+    public void ShapeAndMetadataOfTheBuilderAreNotifiedAfterConfigureLedsAndPutBackIfItFails()
+    {
+        TestDevice device = TestDevice.CreateRow(2);
+        Led led = device.Leds[1];
+        object metadata = new();
+        led.LayoutMetadata = metadata;
+        List<(string property, bool isLockHeld)> notifications = [];
+        led.PropertyChanged += (_, args) => notifications.Add((args.PropertyName, device.LayoutLock.IsHeldByCurrentThread));
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => device.ConfigureLeds(leds =>
+        {
+            leds.Place(led, new Point(10, 0), new Size(10, 10), Shape.Custom, "M0,0 L1,1");
+            leds.SetMetadata(led, "new");
+            throw new InvalidOperationException();
+        }));
+
+        Assert.AreEqual(Shape.Rectangle, led.Shape);
+        Assert.IsNull(led.ShapeData);
+        Assert.AreSame(metadata, led.LayoutMetadata);
+        Assert.IsEmpty(notifications);
+
+        device.ConfigureLeds(leds =>
+        {
+            leds.Place(led, new Point(10, 0), new Size(10, 10), Shape.Custom, "M0,0 L1,1");
+            leds.SetMetadata(led, "new");
+
+            // Visible right away
+            Assert.AreEqual(Shape.Custom, led.Shape);
+            Assert.AreEqual("new", led.LayoutMetadata);
+        });
+
+        Assert.AreEqual(Shape.Custom, led.Shape);
+        Assert.AreEqual("M0,0 L1,1", led.ShapeData);
+        CollectionAssert.AreEquivalent(new[] { nameof(Led.Shape), nameof(Led.ShapeData) }, notifications.Select(x => x.property).ToArray());
+        Assert.IsFalse(notifications.Any(x => x.isLockHeld));
+    }
+
+    [TestMethod]
+    public void ShapeSetOutsideOfConfigureLedsIsNotifiedOnce()
+    {
+        TestDevice device = TestDevice.CreateRow(1);
+        Led led = device.Leds[0];
+        List<string> properties = [];
+        led.PropertyChanged += (_, args) => properties.Add(args.PropertyName);
+
+        led.Shape = Shape.Circle;
+        led.Shape = Shape.Circle;
+        led.ShapeData = "M0,0";
+
+        CollectionAssert.AreEqual(new[] { nameof(Led.Shape), nameof(Led.ShapeData) }, properties);
+    }
+
+    [TestMethod]
+    public void NewLedsDoNotNotifyTheirShape()
+    {
+        TestDevice device = TestDevice.CreateRow(1);
+        List<string> properties = [];
+
+        device.ConfigureLeds(leds =>
+        {
+            Led led = leds.Add(LedId.Keyboard_A, new Point(20, 0), new Size(10, 10));
+            led.PropertyChanged += (_, args) => properties.Add(args.PropertyName);
+            leds.Place(led, new Point(30, 0), new Size(10, 10), Shape.Circle, null);
+            led.ShapeData = "M0,0";
+        });
+
+        Assert.AreEqual(Shape.Circle, device.Leds[LedId.Keyboard_A]!.Shape);
+        Assert.AreEqual("M0,0", device.Leds[LedId.Keyboard_A]!.ShapeData);
+        Assert.IsEmpty(properties);
     }
 
     [TestMethod]

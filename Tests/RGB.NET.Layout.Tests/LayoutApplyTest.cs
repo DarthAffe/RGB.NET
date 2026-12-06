@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
@@ -46,6 +47,23 @@ public class LayoutApplyTest
     public void UnknownLedIdTest(string id)
     {
         Assert.IsNull(new LedLayout { Id = id }.LedId);
+    }
+
+    [TestMethod]
+    public void LedIdNamesTest()
+    {
+        Assert.IsTrue(LedIdNames.TryGet(" keyboard_escape ", out LedId id));
+        Assert.AreEqual(LedId.Keyboard_Escape, id);
+        Assert.IsTrue(LedIdNames.TryGetName("KEYBOARD_F1", out string name));
+        Assert.AreEqual(nameof(LedId.Keyboard_F1), name);
+
+        Assert.IsFalse(LedIdNames.TryGet("Invalid", out _));
+        Assert.IsFalse(LedIdNames.TryGetName("NoLed", out _));
+        Assert.DoesNotContain(nameof(LedId.Invalid), LedIdNames.Names);
+        Assert.AreEqual(nameof(LedId.Logo), LedIdNames.Names[0]);
+
+        Assert.ThrowsExactly<ArgumentNullException>(() => LedIdNames.TryGet(null, out _));
+        Assert.ThrowsExactly<ArgumentNullException>(() => LedIdNames.TryGetName(null, out _));
     }
 
     #endregion
@@ -225,6 +243,57 @@ public class LayoutApplyTest
         });
 
         CollectionAssert.AreEqual(expected[3..].Prepend(LedId.Keyboard_Escape).ToArray(), device.Leds.Select(x => x.Id).ToArray());
+    }
+
+    [TestMethod]
+    public void NoHandlerRunsInsideTheLayoutLockTest()
+    {
+        TestDevice device = TestDevice.Create(LedId.Keyboard_Escape, LedId.Keyboard_Enter);
+        List<string> raised = [];
+        void Raised(string name)
+        {
+            Assert.IsFalse(device.LayoutLock.IsHeldByCurrentThread, $"{name} was raised inside the layout lock.");
+            raised.Add(name);
+        }
+
+        device.PropertyChanged += (_, e) => Raised($"Device {e.PropertyName}");
+        device.LedsChanged += (_, _) => Raised("LedsChanged");
+        foreach (Led led in device.Leds)
+            led.PropertyChanged += (_, e) => Raised($"{led.Id} {e.PropertyName}");
+
+        LoadKeyboard().ApplyTo(device, new LayoutApplyOptions { CreateMissingLeds = true });
+
+        CollectionAssert.IsSubsetOf(new[] { "Device Size", "Keyboard_Escape Location", "Keyboard_Enter Shape", "Keyboard_Enter ShapeData", "LedsChanged" }, raised);
+    }
+
+    [TestMethod]
+    public void AFailedConfigurationKeepsTheOldLayoutTest()
+    {
+        TestDevice device = TestDevice.Create(LedId.Keyboard_Escape, LedId.Keyboard_Enter);
+        Led enter = device.Leds[LedId.Keyboard_Enter];
+        object deviceMetadata = new();
+        object ledMetadata = new();
+        device.LayoutMetadata = deviceMetadata;
+        enter.LayoutMetadata = ledMetadata;
+        Size size = device.Size;
+        Point location = enter.Location;
+        int notifications = 0;
+        device.PropertyChanged += (_, _) => notifications++;
+        enter.PropertyChanged += (_, _) => notifications++;
+
+        Assert.ThrowsExactly<InvalidOperationException>(() => device.ConfigureLeds(leds =>
+        {
+            LoadKeyboard().ApplyTo(leds);
+            throw new InvalidOperationException();
+        }));
+
+        Assert.AreEqual(size, device.Size);
+        Assert.AreSame(deviceMetadata, device.LayoutMetadata);
+        Assert.AreEqual(location, enter.Location);
+        Assert.AreEqual(Shape.Rectangle, enter.Shape);
+        Assert.IsNull(enter.ShapeData);
+        Assert.AreSame(ledMetadata, enter.LayoutMetadata);
+        Assert.AreEqual(0, notifications);
     }
 
     [TestMethod]

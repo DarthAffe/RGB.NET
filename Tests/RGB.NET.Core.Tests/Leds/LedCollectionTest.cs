@@ -91,6 +91,10 @@ public class LedCollectionTest
 
         Assert.ThrowsExactly<InvalidOperationException>(() => builder.Add(LedId.Keyboard_A, new Point(), new Size(1)));
         Assert.ThrowsExactly<InvalidOperationException>(() => builder.Remove(LedId.Keyboard_Escape));
+        Assert.ThrowsExactly<InvalidOperationException>(() => builder.Place(device.Leds[0], new Point(), new Size(1), Shape.Circle, null));
+        Assert.ThrowsExactly<InvalidOperationException>(() => builder.SetMetadata(device.Leds[0], "led"));
+        Assert.ThrowsExactly<InvalidOperationException>(() => builder.SetMetadata("device"));
+        Assert.ThrowsExactly<InvalidOperationException>(() => builder.SetDeviceSize(new Size(1)));
     }
 
     [TestMethod]
