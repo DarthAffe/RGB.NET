@@ -9,6 +9,7 @@ using RGB.NET.Devices.Tests.Contract;
 namespace RGB.NET.Devices.Tests.DynamicLighting;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class DynamicLightingContractTest : ProviderContractTest
 {
     private protected override ProviderFixture CreateFixture() => new DynamicLightingFixture();

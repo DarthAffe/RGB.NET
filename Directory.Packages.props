@@ -11,10 +11,10 @@
     <PackageVersion Include="HidSharp" Version="2.6.4" />
     <PackageVersion Include="HPPH" Version="2.0.0" />
     <PackageVersion Include="LibUsbDotNet" Version="3.0.224" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
-    <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.15" />
-    <PackageVersion Include="System.IO.Ports" Version="10.0.15" />
+    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
+    <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="10.0.0" />
+    <PackageVersion Include="System.IO.Ports" Version="10.0.0" />
   </ItemGroup>
 
   <ItemGroup Label="Tools">

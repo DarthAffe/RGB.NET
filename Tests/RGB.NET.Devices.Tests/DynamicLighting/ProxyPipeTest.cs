@@ -9,6 +9,7 @@ using RGB.NET.Devices.DynamicLighting;
 namespace RGB.NET.Devices.Tests.DynamicLighting;
 
 [TestClass]
+[OSCondition(OperatingSystems.Windows)]
 public class ProxyPipeTest
 {
     #region Constants

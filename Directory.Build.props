@@ -17,7 +17,7 @@
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/DarthAffe/RGB.NET</PackageProjectUrl>
     <PackageLicenseExpression>LGPL-2.1-only</PackageLicenseExpression>
-    <RepositoryType>Github</RepositoryType>
+    <RepositoryType>git</RepositoryType>
     <RepositoryUrl>https://github.com/DarthAffe/RGB.NET</RepositoryUrl>
 
     <PackageReleaseNotes></PackageReleaseNotes>
@@ -26,7 +26,6 @@
 
     <OutputPath>$(MSBuildThisFileDirectory)bin\</OutputPath>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <IncludeSource>True</IncludeSource>
     <IncludeSymbols>True</IncludeSymbols>
     <DebugType>portable</DebugType>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>

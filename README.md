@@ -25,6 +25,7 @@ ProviderStartResult result = await surface.AddProviderAsync(new CorsairDevicePro
 The provider is started and its devices are attached to the surface. Devices plugged in later are attached as well, unplugged ones are kept and used again once they return.  
 The result tells if the provider is ready and which problems it ran into, like a missing SDK. A provider that can't connect yet keeps retrying in the background.  
 Since the surface owns the provider it disposes it together with itself.
+> The `CorsairDeviceProvider` used in the examples is Windows only, like most providers using a vendor SDK.  
 > Some providers need definitions of the devices before they can find them. (For example the `WS281XDeviceProvider` needs the serial ports of the controllers.)
 
 5. Start updating the surface. In most cases the built-in timer is preferable, but you can also call `surface.Update()` yourself or add your own `IUpdateTrigger`.

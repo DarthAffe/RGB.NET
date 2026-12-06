@@ -362,7 +362,7 @@ CorsairError CorsairReadDeviceProperty(const CorsairDeviceId deviceId, CorsairDe
             if (device->type != CDT_Keyboard) return CE_InvalidOperation;
 
             property->type = CT_Int32;
-            property->value.int32 = propertyId == CDPI_PhysicalLayout ? CPL_US : CLL_US_Int;
+            property->value.int32 = propertyId == CDPI_PhysicalLayout ? static_cast<int>(CPL_US) : static_cast<int>(CLL_US_Int);
             return CE_Success;
 
         case CDPI_ChannelLedCount:
