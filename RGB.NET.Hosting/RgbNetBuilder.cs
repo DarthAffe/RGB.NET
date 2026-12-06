@@ -52,6 +52,7 @@ public sealed class RgbNetBuilder
     /// It is a singleton in the container.
     /// The provider is created with <see cref="ActivatorUtilities"/>. The options are passed to its constructor, other parameters like the <c>ILoggerFactory</c> are taken from the container.
     /// A provider type can be added more than once, every call adds its own instance. It can be resolved as <typeparamref name="TProvider"/> (the last one added) and as <see cref="IRGBDeviceProvider"/>.
+    /// Each instance needs its own <see cref="IRGBDeviceProvider.Name"/>, the surface does not take two providers with the same name.
     /// </remarks>
     /// <typeparam name="TProvider">The type of the provider.</typeparam>
     /// <typeparam name="TOptions">The type of the options of the provider.</typeparam>
@@ -75,6 +76,7 @@ public sealed class RgbNetBuilder
     /// The configuration is bound first, the action runs after that.
     /// The provider is created with <see cref="ActivatorUtilities"/>. The options are passed to its constructor, other parameters like the <c>ILoggerFactory</c> are taken from the container.
     /// A provider type can be added more than once, every call adds its own instance. It can be resolved as <typeparamref name="TProvider"/> (the last one added) and as <see cref="IRGBDeviceProvider"/>.
+    /// Each instance needs its own <see cref="IRGBDeviceProvider.Name"/>, the surface does not take two providers with the same name.
     /// </remarks>
     /// <typeparam name="TProvider">The type of the provider.</typeparam>
     /// <typeparam name="TOptions">The type of the options of the provider.</typeparam>

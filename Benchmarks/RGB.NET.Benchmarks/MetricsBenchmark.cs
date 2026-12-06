@@ -54,8 +54,7 @@ public class MetricsBenchmark
 
         _surface = new RGBSurface();
 
-        // Recording allocates on every write
-        DebugDeviceProvider provider = new(new DebugProviderOptions { RecordWrites = false });
+        DebugDeviceProvider provider = new();
         for (int i = 0; i < DEVICE_COUNT; i++)
             provider.SimulateArrive(LAYOUT, $"metrics{i}");
 

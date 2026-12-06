@@ -14,8 +14,8 @@ namespace RGB.NET.Core.Tests.TestDevices;
 /// <summary>
 /// A provider recording every call. By default it connects, watches with a <see cref="ChannelWatcher{TDescriptor}"/> over <see cref="Present"/> and creates <see cref="TestDevice"/>s.
 /// </summary>
-internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILoggerFactory loggerFactory = null)
-    : RGBDeviceProvider<RGBDeviceProviderOptions, TestDescriptor>("Test", options, loggerFactory)
+internal sealed class TestDeviceProvider(RGBDeviceProviderOptions options, ILoggerFactory loggerFactory = null, string name = "Test")
+    : RGBDeviceProvider<RGBDeviceProviderOptions, TestDescriptor>(name, options, loggerFactory)
 {
     public ConcurrentQueue<string> Calls { get; } = new();
     public ImmutableArray<TestDescriptor> Present { get; set; } = [];

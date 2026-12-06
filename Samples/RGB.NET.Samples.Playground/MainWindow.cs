@@ -37,7 +37,7 @@ internal sealed class MainWindow : Window
 
         SimulationPanel simulation = new(_log);
         IEnumerable<KeyValuePair<string, Func<IRGBDeviceProvider>>> providers =
-            [new(SIMULATED, () => new DebugDeviceProvider(new DebugProviderOptions { RecordWrites = false })),
+            [new(SIMULATED, () => new DebugDeviceProvider()),
              .. KnownProviders.Create().OrderBy(provider => provider.Key, StringComparer.Ordinal)];
         _providers = new ProvidersPanel(surface, _log, providers);
         _providers.ProviderCreated += provider =>

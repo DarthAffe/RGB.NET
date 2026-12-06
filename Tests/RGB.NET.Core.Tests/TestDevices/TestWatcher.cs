@@ -8,7 +8,7 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core.Tests.TestDevices;
 
-internal sealed record TestDescriptor(string Key, RGBDeviceType Type = RGBDeviceType.Unknown) : DeviceDescriptor(new DeviceId("Test", Key), Type, "Test", "Test");
+internal sealed record TestDescriptor(string Key, RGBDeviceType Type = RGBDeviceType.Unknown, string Provider = "Test") : DeviceDescriptor(new DeviceId(Provider, Key), Type, "Test", "Test");
 
 /// <summary>
 /// Reads the events of a watcher step by step. Disposing it disposes the watcher first, so a pending read ends.

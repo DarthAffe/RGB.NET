@@ -86,8 +86,7 @@ public class ShutdownTest
 
     private static DebugDeviceProvider Create(TestLogger logger)
     {
-        // Nothing is read back and recording allocates on every write
-        DebugDeviceProvider provider = new(new DebugProviderOptions { RecordWrites = false }, logger);
+        DebugDeviceProvider provider = new(loggerFactory: logger);
         for (int i = 0; i < 5; i++)
             provider.SimulateArrive(Layouts.Keyboard(20), $"keyboard{i}");
 

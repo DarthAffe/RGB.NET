@@ -254,10 +254,20 @@ public class DebugDeviceProviderTest
     }
 
     [TestMethod]
+    public void TheNameIsTheProviderPartOfTheIds()
+    {
+        using DebugDeviceProvider provider = new(new DebugProviderOptions { Name = "Second" });
+
+        Assert.AreEqual("Second", provider.Name);
+        Assert.AreEqual(new DeviceId("Second", "keyboard"), provider.SimulateArrive(Keyboard(), "keyboard"));
+        Assert.ThrowsExactly<ArgumentException>(() => new DebugDeviceProvider(new DebugProviderOptions { Name = "a:b" }));
+    }
+
+    [TestMethod]
     public async Task WritesAreOnlyRecordedIfWanted()
     {
         await using RGBSurface surface = new();
-        await using DebugDeviceProvider provider = new(new DebugProviderOptions { TimeProvider = new FakeTimeProvider(), RecordWrites = false });
+        await using DebugDeviceProvider provider = new(new DebugProviderOptions { TimeProvider = new FakeTimeProvider() });
         DeviceId id = provider.SimulateArrive(Keyboard(), "keyboard");
         await surface.AddProviderAsync(provider);
         IRGBDevice device = surface.Devices.Single();
@@ -303,7 +313,7 @@ public class DebugDeviceProviderTest
 
     #region Methods
 
-    private static DebugDeviceProvider Create(FakeTimeProvider time) => new(new DebugProviderOptions { TimeProvider = time });
+    private static DebugDeviceProvider Create(FakeTimeProvider time) => new(new DebugProviderOptions { TimeProvider = time, RecordWrites = true });
 
     private static DeviceLayout Keyboard()
         => new()

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
@@ -341,11 +342,23 @@ public class LedGroupRendererTest
     public void FailingGroupDoesNotStopOtherGroups()
     {
         (RGBSurface surface, TestDevice device) = CreateSurface();
-        _ = new ListLedGroup(surface, device.Leds) { Brush = new RecordingBrush(BLUE) { Throw = true } };
+        RecordingBrush failing = new(BLUE) { Throw = true };
+        ListLedGroup failed = new(surface, device.Leds) { Brush = failing, ZIndex = 2 };
+        _ = new ListLedGroup(surface, device.Leds) { Brush = new RecordingBrush(BLUE) { Throw = true }, ZIndex = 3 };
         _ = new ListLedGroup(surface, device.Leds) { Brush = new SolidColorBrush(RED), ZIndex = 1 };
+        List<Exception> exceptions = [];
+        surface.RendererFailed += (_, args) => exceptions.Add(args.Exception);
 
         Render(surface);
 
         Assert.AreEqual(RED, device.Leds[0].Color);
+
+        // The first failed group is named
+        LedGroupRenderException exception = Assert.IsInstanceOfType<LedGroupRenderException>(exceptions.Single());
+        Assert.AreSame(failed, exception.Group);
+        Assert.AreSame(failing, exception.Brush);
+        Assert.AreEqual(2, exception.FailedGroups);
+        Assert.IsInstanceOfType<InvalidOperationException>(exception.InnerException);
+        Assert.AreEqual("The ListLedGroup with z-index 2 failed to render the RecordingBrush: Test 1 more group(s) failed in the same frame.", exception.Message);
     }
 }

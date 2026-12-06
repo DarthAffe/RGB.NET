@@ -127,6 +127,15 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     public event EventHandler<SurfaceUpdateEventArgs>? Updated;
 
     /// <summary>
+    /// Occurs on the frame thread when a renderer threw.
+    /// </summary>
+    /// <remarks>
+    /// It is raised for every failed render, so a broken renderer raises it every frame. The log only gets one line per interval.
+    /// The frame goes on with the next renderer. A failing handler is logged and does not stop the other handlers.
+    /// </remarks>
+    public event EventHandler<RendererFailedEventArgs>? RendererFailed;
+
+    /// <summary>
     /// Occurs when a device was attached or detached.
     /// </summary>
     /// <remarks>
@@ -263,6 +272,9 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
                 RGBNetMetrics.CountRenderFailure(renderer);
                 if (_logThrottle.Hit(renderer, out int count))
                     _logger.RendererFailed(ex, renderer.GetType().Name, count);
+
+                if (RendererFailed is { } handler)
+                    RaiseFrameEvent(handler, new RendererFailedEventArgs(renderer, ex), nameof(RendererFailed));
             }
 
             if (isMeasured)
@@ -291,11 +303,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         }
     }
 
-    private void RaiseFrameEvent(EventHandler<SurfaceUpdateEventArgs>? handler, SurfaceUpdateEventArgs args, string eventName)
+    private void RaiseFrameEvent<TArgs>(EventHandler<TArgs>? handler, TArgs args, string eventName)
     {
         if (handler == null) return;
 
-        foreach (EventHandler<SurfaceUpdateEventArgs> invocation in Delegate.EnumerateInvocationList(handler))
+        foreach (EventHandler<TArgs> invocation in Delegate.EnumerateInvocationList(handler))
         {
             try
             {
@@ -351,39 +363,6 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     }
 
     /// <summary>
-    /// Attaches the devices that are not attached to a surface yet.
-    /// </summary>
-    /// <remarks>
-    /// One event is raised for all of them.
-    /// </remarks>
-    /// <param name="devices">The devices to attach.</param>
-    /// <param name="attachment">The provider attachment the devices come from. Nothing is attached if it was removed in the meantime.</param>
-    private void AttachRange(List<IRGBDevice> devices, ProviderAttachment attachment)
-    {
-        List<IRGBDevice> attached = [];
-        long layoutVersion;
-        lock (_collectionLock)
-        {
-            if (_isDisposed || !attachment.IsActive) return;
-
-            foreach (IRGBDevice device in devices)
-                if (device.Implementation.TrySetSurface(null, this))
-                    attached.Add(device);
-
-            if (attached.Count == 0) return;
-
-            Devices = Devices.AddRange(attached);
-            layoutVersion = Interlocked.Increment(ref _layoutVersion);
-        }
-
-        foreach (IRGBDevice device in attached)
-            RaiseSurfaceChanged(device);
-
-        RaiseStructuralEvent(DevicesChanged, new DevicesChangedEventArgs([.. attached], []), nameof(DevicesChanged));
-        RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(layoutVersion), nameof(LayoutChanged));
-    }
-
-    /// <summary>
     /// Detaches the devices that are attached to this surface and raises one event for all of them.
     /// </summary>
     /// <param name="devices">The devices to detach.</param>
@@ -430,7 +409,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// <param name="configure">The action configuring how the provider is added.</param>
     /// <param name="cancellationToken">The token to cancel the start of the provider.</param>
     /// <returns>The result of the start, or the current state, devices and <see cref="IRGBDeviceProvider.Problem"/> if the provider was already started.</returns>
-    /// <exception cref="InvalidOperationException">The provider is already added.</exception>
+    /// <exception cref="InvalidOperationException">The provider or another one with the same <see cref="IRGBDeviceProvider.Name"/> is already added.</exception>
     public async Task<ProviderStartResult> AddProviderAsync(IRGBDeviceProvider provider, Action<ProviderAttachOptions>? configure = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(provider);
@@ -445,6 +424,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         {
             ObjectDisposedException.ThrowIf(_isDisposed, this);
             if (Providers.Contains(provider)) throw new InvalidOperationException($"The provider '{provider.Name}' is already added to the surface.");
+
+            // The name is the provider part of the device ids
+            foreach (IRGBDeviceProvider added in Providers)
+                if (string.Equals(added.Name, provider.Name, StringComparison.Ordinal))
+                    throw new InvalidOperationException($"Another provider named '{provider.Name}' is already added to the surface. Their devices could get the same ids, give each its own name.");
 
             _attachments = _attachments.Add(attachment);
             Providers = Providers.Add(provider);
@@ -481,7 +465,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// <param name="provider">The provider to add.</param>
     /// <param name="configure">The action configuring how the provider is added.</param>
     /// <returns>The result of the start, or the current state, devices and <see cref="IRGBDeviceProvider.Problem"/> if the provider was already started.</returns>
-    /// <exception cref="InvalidOperationException">The provider is already added, or it is called from a handler of an event of a provider or of the connection of a device, await <see cref="AddProviderAsync"/> there.</exception>
+    /// <exception cref="InvalidOperationException">The provider or another one with the same <see cref="IRGBDeviceProvider.Name"/> is already added, or it is called from a handler of an event of a provider or of the connection of a device, await <see cref="AddProviderAsync"/> there.</exception>
     public ProviderStartResult AddProvider(IRGBDeviceProvider provider, Action<ProviderAttachOptions>? configure = null)
     {
         ArgumentNullException.ThrowIfNull(provider);
@@ -572,46 +556,87 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     private void OnProviderDevicesChanged(ProviderAttachment attachment, DevicesChangedEventArgs args)
     {
         if (args.Removed.Length > 0)
+        {
             DetachRange(args.Removed);
+
+            lock (attachment.AttachLock)
+                foreach (IRGBDevice device in args.Removed)
+                    attachment.Checked.Remove(device);
+        }
 
         if (args.Added.Length > 0)
             AttachDevices(attachment, args.Added);
     }
 
+    /// <summary>
+    /// Attaches the devices of the provider that are not checked yet and pass the filter.
+    /// </summary>
+    /// <remarks>
+    /// The filter and <see cref="ProviderAttachOptions.DeviceAdding"/> run once per device, one device at a time. One event is raised for all attached devices.
+    /// Nothing is attached if the attachment was removed in the meantime.
+    /// </remarks>
+    /// <param name="attachment">The provider attachment the devices come from.</param>
+    /// <param name="devices">The devices to attach.</param>
     private void AttachDevices(ProviderAttachment attachment, ImmutableArray<IRGBDevice> devices)
     {
         ProviderAttachOptions options = attachment.Options;
         if (!options.AttachDevices) return;
 
-        List<IRGBDevice> attach = [];
-        foreach (IRGBDevice device in devices)
+        List<IRGBDevice> attached = [];
+        long layoutVersion;
+        lock (attachment.AttachLock)
         {
-            if ((device.Surface != null) || (device.ConnectionState == DeviceConnectionState.Removed)) continue;
+            List<IRGBDevice> attach = [];
+            foreach (IRGBDevice device in devices)
+            {
+                if ((device.Surface != null) || (device.ConnectionState == DeviceConnectionState.Removed)) continue;
+                if (!attachment.IsActive || !attachment.Checked.Add(device)) continue;
 
-            try
-            {
-                if ((options.Filter != null) && !options.Filter(device)) continue;
-            }
-            catch (Exception ex)
-            {
-                _logger.DeviceFilterFailed(ex, device.Id);
-                continue;
+                try
+                {
+                    if ((options.Filter != null) && !options.Filter(device)) continue;
+                }
+                catch (Exception ex)
+                {
+                    _logger.DeviceFilterFailed(ex, device.Id);
+                    continue;
+                }
+
+                try
+                {
+                    options.DeviceAdding?.Invoke(device);
+                }
+                catch (Exception ex)
+                {
+                    _logger.DeviceAddingFailed(ex, device.Id);
+                }
+
+                attach.Add(device);
             }
 
-            try
-            {
-                options.DeviceAdding?.Invoke(device);
-            }
-            catch (Exception ex)
-            {
-                _logger.DeviceAddingFailed(ex, device.Id);
-            }
+            if (attach.Count == 0) return;
 
-            attach.Add(device);
+            // Still under the attach lock, so the other caller does not return before the devices are attached
+            lock (_collectionLock)
+            {
+                if (_isDisposed || !attachment.IsActive) return;
+
+                foreach (IRGBDevice device in attach)
+                    if (device.Implementation.TrySetSurface(null, this))
+                        attached.Add(device);
+
+                if (attached.Count == 0) return;
+
+                Devices = Devices.AddRange(attached);
+                layoutVersion = Interlocked.Increment(ref _layoutVersion);
+            }
         }
 
-        if (attach.Count > 0)
-            AttachRange(attach, attachment);
+        foreach (IRGBDevice device in attached)
+            RaiseSurfaceChanged(device);
+
+        RaiseStructuralEvent(DevicesChanged, new DevicesChangedEventArgs([.. attached], []), nameof(DevicesChanged));
+        RaiseStructuralEvent(LayoutChanged, new SurfaceLayoutChangedEventArgs(layoutVersion), nameof(LayoutChanged));
     }
 
     /// <summary>
@@ -938,5 +963,11 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         public EventHandler<DevicesChangedEventArgs>? Handler { get; set; }
 
         public bool IsActive { get; set; } = true;
+
+        // The reconciler and AddProviderAsync can attach at the same time
+        public Lock AttachLock { get; } = new();
+
+        // Devices the filter and DeviceAdding ran for, changed under the attach lock
+        public HashSet<IRGBDevice> Checked { get; } = [];
     }
 }

@@ -22,6 +22,7 @@ public sealed class ProviderAttachOptions
     /// </summary>
     /// <remarks>
     /// If <c>null</c> all devices are attached.
+    /// It runs once per device, for the devices of one provider one at a time.
     /// The provider still loads and controls a filtered device, it is only not drawn on this surface.
     /// Use <see cref="RGBDeviceProviderOptions.DeviceTypes"/> or <see cref="RGBDeviceProviderOptions.DeviceFilter"/> to not load it at all.
     /// </remarks>
@@ -32,7 +33,7 @@ public sealed class ProviderAttachOptions
     /// </summary>
     /// <remarks>
     /// Use it to apply a saved layout and position. The device is not visible on the surface yet and does not show up at (0, 0) first.
-    /// It runs on the thread reporting the device. If it throws, the exception is logged and the device is attached anyway.
+    /// It runs once per device on the thread reporting it, for the devices of one provider one at a time. If it throws, the exception is logged and the device is attached anyway.
     /// </remarks>
     public Action<IRGBDevice>? DeviceAdding { get; set; }
 

@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using System.Runtime.ExceptionServices;
 using System.Threading;
 using RGB.NET.Core;
 
@@ -57,35 +56,40 @@ public sealed class LedGroupRenderer : ISurfaceRenderer
 
     /// <inheritdoc />
     /// <remarks>
-    /// A group that throws does not stop the others. The first exception is rethrown after all groups are drawn.
+    /// A group that throws does not stop the others. After all groups are drawn, a <see cref="LedGroupRenderException"/> naming the first failed group and its brush is thrown.
     /// </remarks>
     public void Render(in FrameContext context)
     {
         long layoutVersion = context.Surface.LayoutVersion;
 
-        ExceptionDispatchInfo? failure = null;
+        (LedGroup group, IBrush brush, Exception exception)? failure = null;
+        int failedGroups = 0;
         foreach (GroupEntry entry in GetSortedEntries())
         {
+            LedGroup group = entry.Group;
+            if (!group.IsEnabled) continue;
+
+            IBrush? brush = group.Brush;
+            if ((brush == null) || !brush.IsEnabled) continue;
+
             try
             {
-                Render(context, entry, layoutVersion);
+                Render(context, entry, brush, layoutVersion);
             }
             catch (Exception ex)
             {
-                failure ??= ExceptionDispatchInfo.Capture(ex);
+                failure ??= (group, brush, ex);
+                failedGroups++;
             }
         }
 
-        failure?.Throw();
+        if (failure is (LedGroup failedGroup, IBrush failedBrush, Exception exception))
+            throw new LedGroupRenderException(failedGroup, failedBrush, failedGroups, exception);
     }
 
-    private void Render(in FrameContext context, GroupEntry entry, long layoutVersion)
+    private void Render(in FrameContext context, GroupEntry entry, IBrush brush, long layoutVersion)
     {
         LedGroup group = entry.Group;
-        if (!group.IsEnabled) return;
-
-        IBrush? brush = group.Brush;
-        if ((brush == null) || !brush.IsEnabled) return;
 
         entry.Update(context.Surface, group.Leds, layoutVersion, brush.Mode);
 

@@ -26,7 +26,8 @@ ImmutableArray<RecordedWrite> writes = provider.GetWrites(keyboard);
 provider.ClearWrites();
 ```
 
-Set `DebugProviderOptions.RecordWrites` to `false` if the writes aren't needed, for example in benchmarks.
+`GetWrites` needs `DebugProviderOptions.RecordWrites`, it is off by default since every recorded write allocates.
+To add more than one provider to a surface, give each its own `DebugProviderOptions.Name`.
 
 # Required SDK
 This provider does not require an additional SDK.

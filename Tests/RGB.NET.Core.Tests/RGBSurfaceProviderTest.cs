@@ -199,7 +199,7 @@ public class RGBSurfaceProviderTest
     {
         RGBSurface surface = new();
         TestDeviceProvider owned = Create(new FakeTimeProvider(), "a");
-        await using TestDeviceProvider other = Create(new FakeTimeProvider(), "b");
+        await using TestDeviceProvider other = new(new RGBDeviceProviderOptions { TimeProvider = new FakeTimeProvider() }, name: "Other") { Present = [new TestDescriptor("b", Provider: "Other")] };
         await surface.AddProviderAsync(owned, options => options.OwnsProvider = true);
         await surface.AddProviderAsync(other);
         IRGBDevice b = other.Devices.Single();
@@ -271,6 +271,61 @@ public class RGBSurfaceProviderTest
         await surface.AddProviderAsync(provider);
 
         await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => surface.AddProviderAsync(provider));
+    }
+
+    [TestMethod]
+    public async Task AProviderWithTheNameOfAnAddedOneIsRejected()
+    {
+        await using RGBSurface surface = new();
+        await using TestDeviceProvider provider = Create(new FakeTimeProvider(), "a");
+        await using TestDeviceProvider sameName = Create(new FakeTimeProvider(), "b");
+        await surface.AddProviderAsync(provider);
+
+        InvalidOperationException exception = await Assert.ThrowsExactlyAsync<InvalidOperationException>(() => surface.AddProviderAsync(sameName));
+
+        Assert.Contains("'Test'", exception.Message);
+        Assert.AreEqual(ProviderState.Stopped, sameName.State);
+        CollectionAssert.AreEqual(new IRGBDeviceProvider[] { provider }, surface.Providers.ToArray());
+
+        // The name is free again once the provider is removed
+        await surface.RemoveProviderAsync(provider);
+        await surface.AddProviderAsync(sameName);
+        Assert.AreEqual("Test:b", surface.Devices.Single().Id.ToString());
+    }
+
+    [TestMethod]
+    public async Task FilterAndDeviceAddingRunOnceIfTheReconcilerAndTheAddAttachAtTheSameTime()
+    {
+        FakeTimeProvider time = new();
+        await using RGBSurface surface = new();
+        await using TestDeviceProvider provider = Create(time, "a");
+        using ManualResetEventSlim filtering = new();
+        using ManualResetEventSlim release = new();
+        ConcurrentQueue<string> calls = new();
+
+        Task<ProviderStartResult> add = surface.AddProviderAsync(provider, options =>
+        {
+            options.Filter = device =>
+            {
+                calls.Enqueue($"filter {device.Id.HardwareKey}");
+                filtering.Set();
+                release.Wait(TimeSpan.FromSeconds(10));
+                return true;
+            };
+            options.DeviceAdding = device => calls.Enqueue($"adding {device.Id.HardwareKey}");
+        });
+
+        // The reconciler is in the filter, the start stops waiting for it and the add attaches the devices itself
+        Assert.IsTrue(filtering.Wait(TimeSpan.FromSeconds(10)));
+        Task advance = Task.Run(() => time.Advance(new RGBDeviceProviderOptions().StartTimeout));
+        await Task.Delay(100);
+        release.Set();
+        await advance;
+        ProviderStartResult result = await add;
+
+        Assert.AreEqual(ProviderProblemKind.Timeout, result.Problems.Single().Kind);
+        CollectionAssert.AreEqual(new[] { "filter a", "adding a" }, calls.ToArray());
+        Assert.HasCount(1, surface.Devices);
     }
 
     [TestMethod]

@@ -43,8 +43,7 @@ public class FrameBenchmark
     {
         _surface = new RGBSurface();
 
-        // Recording allocates on every write
-        DebugDeviceProvider provider = new(new DebugProviderOptions { RecordWrites = false });
+        DebugDeviceProvider provider = new();
         for (int i = 0; i < DeviceCount; i++)
             provider.SimulateArrive(LAYOUT, $"frame{i}");
 

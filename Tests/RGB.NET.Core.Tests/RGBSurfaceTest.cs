@@ -294,6 +294,27 @@ public class RGBSurfaceTest
     }
 
     [TestMethod]
+    public void RendererFailedIsRaisedForEveryFailure()
+    {
+        TestLogger logger = new();
+        using RGBSurface surface = new(new SurfaceOptions { TimeProvider = new FakeTimeProvider() }, logger);
+        InvalidOperationException failure = new("Test");
+        TestRenderer failing = new(0, (in FrameContext _) => throw failure);
+        surface.AddRenderer(failing);
+        List<RendererFailedEventArgs> failures = [];
+        surface.RendererFailed += (_, _) => throw new InvalidOperationException("Handler");
+        surface.RendererFailed += (_, args) => failures.Add(args);
+
+        surface.Update();
+        surface.Update();
+
+        Assert.HasCount(2, failures);
+        Assert.IsTrue(failures.All(x => (x.Renderer == failing) && (x.Exception == failure)));
+        Assert.AreEqual(1, logger.Count(1000));
+        Assert.AreEqual(1, logger.Count(1002));
+    }
+
+    [TestMethod]
     public void FrameDurationIsRecordedForEveryFrame()
     {
         FakeTimeProvider time = new();

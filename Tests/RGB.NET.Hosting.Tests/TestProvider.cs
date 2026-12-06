@@ -31,7 +31,7 @@ internal sealed record TestDescriptor(DeviceId Id) : DeviceDescriptor(Id, RGBDev
 /// A provider without devices. Its session connects through <see cref="TestProviderOptions.Connect"/> and is recorded in the <see cref="CallLog"/>.
 /// </summary>
 internal sealed class TestProvider(TestProviderOptions options = null, ILoggerFactory loggerFactory = null, CallLog log = null)
-    : RGBDeviceProvider<TestProviderOptions, TestDescriptor>("Test", options ?? new TestProviderOptions(), loggerFactory)
+    : RGBDeviceProvider<TestProviderOptions, TestDescriptor>(options?.Label ?? "Test", options ?? new TestProviderOptions(), loggerFactory)
 {
     public TestProviderOptions CurrentOptions => Options;
     public ILoggerFactory LoggerFactory { get; } = loggerFactory;

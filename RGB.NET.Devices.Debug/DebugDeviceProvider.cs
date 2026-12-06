@@ -20,7 +20,7 @@ namespace RGB.NET.Devices.Debug;
 /// <remarks>
 /// It is meant for tests and as the template of new providers.
 /// Simulated devices go through the watcher like real hardware, so arriving, departing and returning devices are reconciled the same way.
-/// Every write to a device is recorded and can be made to fail.
+/// Writes to a device can be recorded and made to fail.
 /// </remarks>
 public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions, DebugDeviceDescriptor>
 {
@@ -46,7 +46,7 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
     public DebugDeviceProvider(DebugProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : base("Debug", options ?? new DebugProviderOptions(), loggerFactory)
+        : base(options?.Name ?? DebugProviderOptions.DEFAULT_NAME, options ?? new DebugProviderOptions(), loggerFactory)
     { }
 
     #endregion
