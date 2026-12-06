@@ -134,6 +134,32 @@ public class DebugDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ADeviceThatCannotBeWrittenDoesNotFlap()
+    {
+        FakeTimeProvider time = new();
+        await using RGBSurface surface = new();
+        await using DebugDeviceProvider provider = Create(time);
+        DeviceId id = provider.SimulateArrive(Keyboard(), "keyboard");
+        await surface.AddProviderAsync(provider);
+        IRGBDevice device = surface.Devices.Single();
+        ConcurrentQueue<DeviceConnectionChangedEventArgs> changes = new();
+        device.ConnectionChanged += (_, args) => changes.Enqueue(args);
+
+        provider.FailNextWrites(id, int.MaxValue);
+        device.Submit([RED, RED, RED]);
+        surface.Update();
+
+        // A minute of failing writes, without a delay that were about 4.4 changes per second
+        DateTimeOffset end = time.GetUtcNow() + TimeSpan.FromMinutes(1);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(250), () => time.GetUtcNow() >= end);
+
+        // 1 + 2 + 4 + 8 + 16 + 30 s, so at most six disconnects and reconnects
+        Assert.IsGreaterThanOrEqualTo(4, changes.Count);
+        Assert.IsLessThanOrEqualTo(12, changes.Count);
+        Assert.IsTrue(changes.All(x => x.Reason is ConnectionChangeReason.WriteFailures or ConnectionChangeReason.Rebound));
+    }
+
+    [TestMethod]
     public async Task FailedWritesDisconnectTheDeviceWithoutWatching()
     {
         FakeTimeProvider time = new();

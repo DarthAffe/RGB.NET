@@ -52,6 +52,9 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private readonly Dictionary<DeviceId, DeviceEntry> _entries = [];
 
     private readonly Dictionary<DeviceId, int> _createFailures = [];
+
+    // Devices disconnected by failed writes, by id so a replaced device keeps it
+    private readonly Dictionary<DeviceId, ReconnectDelay> _reconnectDelays = [];
     private readonly HashSet<DeviceId> _reportedDuplicates = [];
 
     private TaskCompletionSource? _startSignal;
@@ -269,6 +272,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                            MinUpdateInterval = Options.MinUpdateInterval ?? DefaultMinUpdateInterval
                        };
                 loop.WriteFailed += OnWriteFailed;
+                loop.WriteSucceeded += OnWriteSucceeded;
                 loop.PassCompleted = () => OnUpdatePassCompleted(group);
                 _updateLoops.Add(group, loop);
             }
@@ -361,6 +365,12 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             ReportSessionLost();
         else if ((queue.Device != null) && ((result == UpdateResult.DeviceGone) || (consecutiveFailures >= Options.Watch.FailuresUntilDisconnected)))
             Post(new WriteFailedItem(queue.Device, result));
+    }
+
+    private void OnWriteSucceeded(UpdateQueue queue)
+    {
+        if (queue.Device != null)
+            Post(new WriteSucceededItem(queue.Device));
     }
 
     /// <inheritdoc />
@@ -708,9 +718,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
             Raise(changes);
 
-            if (changes.IsSnapshotRequested)
-                RequestSnapshot();
-
             if (isFirstSnapshot)
                 CompleteStart();
         }
@@ -732,6 +739,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 {
                     _createFailures.Clear();
                     _reportedDuplicates.Clear();
+                    ClearReconnectDelays();
                 }
 
                 HashSet<DeviceId> present = [];
@@ -757,6 +765,12 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     foreach (DeviceId id in _createFailures.Keys.ToArray())
                         if (!present.Contains(id))
                             _createFailures.Remove(id);
+
+                // A device that was gone might work again once it returns
+                if (_reconnectDelays.Count > 0)
+                    foreach (DeviceId id in _reconnectDelays.Keys.ToArray())
+                        if (!present.Contains(id))
+                            RemoveReconnectDelay(id);
                 break;
 
             case WatcherItem { Event: DeviceEvent<TDescriptor>.Arrived arrived }:
@@ -765,6 +779,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
             case WatcherItem { Event: DeviceEvent<TDescriptor>.Departed departed }:
                 _createFailures.Remove(departed.Id);
+                RemoveReconnectDelay(departed.Id);
                 if (_entries.TryGetValue(departed.Id, out DeviceEntry? departedEntry))
                     Disconnect(departedEntry, ConnectionChangeReason.Departed, null, changes);
                 break;
@@ -780,7 +795,14 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 if (writeFailed.Result == UpdateResult.DeviceGone)
                     Disconnect(failedEntry, ConnectionChangeReason.Departed, null, changes);
                 else if (Disconnect(failedEntry, ConnectionChangeReason.WriteFailures, null, changes))
-                    changes.IsSnapshotRequested = true;
+                    DelayReconnect(failedEntry.Device.Id);
+                break;
+
+            case WriteSucceededItem writeSucceeded:
+                // A write that was still running at the disconnect does not count, its delay would be gone without bringing it back
+                if (_entries.TryGetValue(writeSucceeded.Device.Id, out DeviceEntry? succeededEntry) && (succeededEntry.Device == writeSucceeded.Device)
+                 && (succeededEntry.Device.ConnectionState == DeviceConnectionState.Connected))
+                    RemoveReconnectDelay(writeSucceeded.Device.Id);
                 break;
 
             case RemoveDueItem removeDue:
@@ -792,8 +814,56 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         }
     }
 
+    /// <summary>
+    /// Keeps a device disconnected by failed writes away for a delay that grows with every disconnect in a row.
+    /// </summary>
+    /// <remarks>
+    /// A fresh snapshot brings it back after the delay. The first successful write ends the row.
+    /// </remarks>
+    /// <param name="id">The id of the device.</param>
+    private void DelayReconnect(DeviceId id)
+    {
+        if (!_reconnectDelays.TryGetValue(id, out ReconnectDelay? delay))
+            _reconnectDelays.Add(id, delay = new ReconnectDelay());
+
+        delay.Timer?.Dispose();
+        delay.Timer = null;
+
+        RetryOptions retry = Options.Watch.ReconnectRetry;
+        if (!retry.Enabled)
+        {
+            delay.Due = DateTimeOffset.MaxValue;
+            return;
+        }
+
+        TimeSpan wait = retry.GetDelay(delay.Disconnects++);
+        delay.Due = Options.TimeProvider.GetUtcNow() + wait;
+        delay.Timer = Options.TimeProvider.CreateTimer(_ => RequestSnapshot(), null, wait, Timeout.InfiniteTimeSpan);
+        Logger.DeviceReconnectDelayed(Name, id, wait, delay.Disconnects);
+    }
+
+    private bool IsReconnectDelayed(DeviceId id)
+        => _reconnectDelays.TryGetValue(id, out ReconnectDelay? delay) && (Options.TimeProvider.GetUtcNow() < delay.Due);
+
+    private void RemoveReconnectDelay(DeviceId id)
+    {
+        if (_reconnectDelays.Remove(id, out ReconnectDelay? delay))
+            delay.Timer?.Dispose();
+    }
+
+    private void ClearReconnectDelays()
+    {
+        foreach (ReconnectDelay delay in _reconnectDelays.Values)
+            delay.Timer?.Dispose();
+
+        _reconnectDelays.Clear();
+    }
+
     private void Arrive(TDescriptor descriptor, Changes changes)
     {
+        // Not even a replacement, it would fail the same way
+        if (IsReconnectDelayed(descriptor.Id)) return;
+
         if (!_entries.TryGetValue(descriptor.Id, out DeviceEntry? entry))
         {
             Add(descriptor, changes);
@@ -1078,6 +1148,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
             PublishDevices(changes);
             _createFailures.Clear();
+            ClearReconnectDelays();
             _isControlReleased = false;
         }
 
@@ -1096,6 +1167,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         foreach (DeviceUpdateLoop loop in loops)
         {
             loop.WriteFailed -= OnWriteFailed;
+            loop.WriteSucceeded -= OnWriteSucceeded;
             await loop.DisposeAsync().ConfigureAwait(false);
         }
 
@@ -1460,6 +1532,13 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         public int RemoveGeneration { get; set; }
     }
 
+    private sealed class ReconnectDelay
+    {
+        public int Disconnects { get; set; }
+        public DateTimeOffset Due { get; set; }
+        public ITimer? Timer { get; set; }
+    }
+
     /// <summary>
     /// Collects what a reconcile pass changed to raise the events after the lock is released.
     /// </summary>
@@ -1469,7 +1548,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         public List<RGBDevice> Removed { get; } = [];
         public List<RGBDevice> Disposals { get; } = [];
         public List<DeviceConnectionChangedEventArgs> ConnectionChanges { get; } = [];
-        public bool IsSnapshotRequested { get; set; }
 
         public void AddConnectionChange(DeviceConnectionChangedEventArgs? args)
         {
@@ -1488,6 +1566,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     }
 
     private sealed record WriteFailedItem(RGBDevice Device, UpdateResult Result) : ReconcileItem;
+
+    private sealed record WriteSucceededItem(RGBDevice Device) : ReconcileItem;
 
     private sealed record RemoveDueItem(DeviceEntry Entry, int Generation) : ReconcileItem;
 }

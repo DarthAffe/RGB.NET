@@ -56,6 +56,9 @@ internal static partial class Log
     [LoggerMessage(EventId = 2038, Level = LogLevel.Warning, Message = "Provider '{Provider}' reported device '{Device}' more than once in one snapshot. Only the first is used, two devices with the same id need a provider fix.")]
     public static partial void DuplicateDeviceId(this ILogger logger, string provider, DeviceId device);
 
+    [LoggerMessage(EventId = 2039, Level = LogLevel.Debug, Message = "Provider '{Provider}' connects device '{Device}' again in {Delay} ({Disconnects} disconnects by failed writes in a row).")]
+    public static partial void DeviceReconnectDelayed(this ILogger logger, string provider, DeviceId device, TimeSpan delay, int disconnects);
+
     [LoggerMessage(EventId = 2032, Level = LogLevel.Warning, Message = "Provider '{Provider}' failed to dispose device '{Device}'.")]
     public static partial void DeviceDisposeFailed(this ILogger logger, Exception exception, string provider, DeviceId device);
 

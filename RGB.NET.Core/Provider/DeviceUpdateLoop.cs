@@ -128,6 +128,14 @@ public sealed class DeviceUpdateLoop
     internal event Action<UpdateQueue, UpdateResult, int>? WriteFailed;
 
     /// <summary>
+    /// Occurs on the loop thread after the first successful write of a queue, and after the first one after it was resumed.
+    /// </summary>
+    /// <remarks>
+    /// A write is successful once its pass was completed. Handlers must not block.
+    /// </remarks>
+    internal event Action<UpdateQueue>? WriteSucceeded;
+
+    /// <summary>
     /// Gets or sets the function called on the loop thread after a pass over all queues.
     /// </summary>
     /// <remarks>
@@ -406,6 +414,7 @@ public sealed class DeviceUpdateLoop
             entry.IsResetRequested = false;
             entry.ConsecutiveFailures = 0;
             entry.IsWriteFailing = false;
+            entry.IsSuccessPending = true;
         }
 
         long now = TimeProvider.GetTimestamp();
@@ -472,6 +481,12 @@ public sealed class DeviceUpdateLoop
     {
         if (result == UpdateResult.Ok)
         {
+            if (entry.IsSuccessPending)
+            {
+                entry.IsSuccessPending = false;
+                WriteSucceeded?.Invoke(entry.Queue);
+            }
+
             if (entry.ConsecutiveFailures == 0) return false;
 
             if (entry.IsWriteFailing)
@@ -618,6 +633,7 @@ public sealed class DeviceUpdateLoop
         public int ConsecutiveFailures { get; set; }
         public bool IsWriteFailing { get; set; }
         public bool IsWrittenInPass { get; set; }
+        public bool IsSuccessPending { get; set; } = true;
 
         #endregion
 

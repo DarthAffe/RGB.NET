@@ -49,13 +49,31 @@ public sealed class DeviceWatchOptions
     /// <summary>
     /// Gets or sets the number of failed writes in a row after which a device is disconnected.
     /// </summary>
+    /// <remarks>
+    /// It is connected again as set by <see cref="ReconnectRetry"/>.
+    /// </remarks>
     public int FailuresUntilDisconnected { get; set; } = 3;
+
+    /// <summary>
+    /// Gets or sets how a device disconnected by failed writes is connected again.
+    /// </summary>
+    /// <remarks>
+    /// The delay grows with every disconnect in a row and starts over after a successful write, so a device that is present but cannot be written
+    /// does not flap. Until the delay passed, the device is not connected again, even if it is reported.
+    /// If disabled, it is only connected again after it departed and arrived again or the session reconnected.
+    /// </remarks>
+    public RetryOptions ReconnectRetry { get; set; } = new();
 
     #endregion
 
     #region Methods
 
-    internal DeviceWatchOptions Clone() => (DeviceWatchOptions)MemberwiseClone();
+    internal DeviceWatchOptions Clone()
+    {
+        DeviceWatchOptions clone = (DeviceWatchOptions)MemberwiseClone();
+        clone.ReconnectRetry = ReconnectRetry?.Clone()!;
+        return clone;
+    }
 
     #endregion
 }

@@ -104,10 +104,17 @@ public class RGBDeviceProviderOptions
         if (Watch.Debounce < TimeSpan.Zero) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.Debounce)} cannot be negative.");
         if ((Watch.RemoveAfter < TimeSpan.Zero) && (Watch.RemoveAfter != Timeout.InfiniteTimeSpan)) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.RemoveAfter)} cannot be negative unless it is infinite.");
         if (Watch.FailuresUntilDisconnected < 1) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.FailuresUntilDisconnected)} needs to be at least 1.");
+        if (Watch.ReconnectRetry == null) throw Invalid($"{nameof(Watch)}.{nameof(DeviceWatchOptions.ReconnectRetry)} cannot be null.");
 
-        if (SessionRetry.InitialDelay <= TimeSpan.Zero) throw Invalid($"{nameof(SessionRetry)}.{nameof(RetryOptions.InitialDelay)} needs to be positive.");
-        if (!(SessionRetry.Multiplier >= 1)) throw Invalid($"{nameof(SessionRetry)}.{nameof(RetryOptions.Multiplier)} needs to be at least 1.");
-        if (SessionRetry.MaxDelay < SessionRetry.InitialDelay) throw Invalid($"{nameof(SessionRetry)}.{nameof(RetryOptions.MaxDelay)} cannot be shorter than {nameof(RetryOptions.InitialDelay)}.");
+        ValidateRetry(SessionRetry, nameof(SessionRetry));
+        ValidateRetry(Watch.ReconnectRetry, $"{nameof(Watch)}.{nameof(DeviceWatchOptions.ReconnectRetry)}");
+    }
+
+    private static void ValidateRetry(RetryOptions retry, string name)
+    {
+        if (retry.InitialDelay <= TimeSpan.Zero) throw Invalid($"{name}.{nameof(RetryOptions.InitialDelay)} needs to be positive.");
+        if (!(retry.Multiplier >= 1)) throw Invalid($"{name}.{nameof(RetryOptions.Multiplier)} needs to be at least 1.");
+        if (retry.MaxDelay < retry.InitialDelay) throw Invalid($"{name}.{nameof(RetryOptions.MaxDelay)} cannot be shorter than {nameof(RetryOptions.InitialDelay)}.");
     }
 
     private static ArgumentException Invalid(string message) => new($"Invalid provider options: {message}");

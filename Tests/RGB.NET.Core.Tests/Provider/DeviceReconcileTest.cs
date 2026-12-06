@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Concurrent;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -275,7 +276,7 @@ public class DeviceReconcileTest
     }
 
     [TestMethod]
-    public async Task RepeatedWriteFailuresDisconnectAndRequestASnapshot()
+    public async Task RepeatedWriteFailuresDisconnectAndRequestASnapshotAfterTheReconnectDelay()
     {
         FakeTimeProvider time = new();
         await using TestDeviceProvider provider = await StartAsync(time, "a");
@@ -289,12 +290,104 @@ public class DeviceReconcileTest
         device.Commit(false);
 
         await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => !states.IsEmpty);
-        await TestTime.WaitUntilAsync(() => provider.EnumerateCount == 2);
+        Assert.AreEqual(1, provider.EnumerateCount);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => provider.EnumerateCount == 2);
 
         // The loop may retry once more before the device is paused
         Assert.IsTrue(device.TestQueue.Batches.Count >= provider.CurrentOptions.Watch.FailuresUntilDisconnected);
         Assert.AreEqual(ConnectionChangeReason.WriteFailures, states.Single().Reason);
         Assert.AreSame(device, provider.Devices.Single());
+    }
+
+    [TestMethod]
+    public async Task ADeviceThatCannotBeWrittenIsConnectedAgainWithAGrowingDelay()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a");
+        provider.Rebind = (_, _) => true;
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        ConcurrentQueue<(DeviceConnectionState State, DateTimeOffset Time)> states = new();
+        device.ConnectionChanged += (_, args) => states.Enqueue((args.NewState, time.GetUtcNow()));
+
+        // Present, but every write fails
+        device.TestQueue.Result = UpdateResult.Retry;
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        device.Commit(false);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => states.Count >= 6);
+
+        (DeviceConnectionState State, DateTimeOffset Time)[] changes = [.. states];
+        TimeSpan[] delays = new TimeSpan[3];
+        for (int i = 0; i < delays.Length; i++)
+        {
+            Assert.AreEqual(DeviceConnectionState.Disconnected, changes[i * 2].State);
+            Assert.AreEqual(DeviceConnectionState.Connected, changes[(i * 2) + 1].State);
+            delays[i] = changes[(i * 2) + 1].Time - changes[i * 2].Time;
+        }
+
+        // 1 s, 2 s and 4 s, plus the debounce of the snapshot
+        for (int i = 0; i < delays.Length; i++)
+        {
+            TimeSpan expected = TimeSpan.FromSeconds(1 << i);
+            Assert.IsGreaterThanOrEqualTo(expected, delays[i]);
+            Assert.IsLessThan(expected + TimeSpan.FromSeconds(1), delays[i]);
+        }
+    }
+
+    [TestMethod]
+    public async Task ASuccessfulWriteStartsTheReconnectDelayOver()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a");
+        provider.Rebind = (_, _) => true;
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        ConcurrentQueue<(DeviceConnectionState State, DateTimeOffset Time)> states = new();
+        device.ConnectionChanged += (_, args) => states.Enqueue((args.NewState, time.GetUtcNow()));
+        using ManualResetEventSlim succeeded = new();
+
+        device.TestQueue.Result = UpdateResult.Retry;
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        device.Commit(false);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => states.Count == 3);
+
+        // The second reconnect writes fine
+        device.TestQueue.Result = UpdateResult.Ok;
+        provider.Loop().WriteSucceeded += _ => succeeded.Set();
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => succeeded.IsSet);
+
+        device.TestQueue.Result = UpdateResult.Retry;
+        device.Leds[0].Color = new Core.Color(1f, 0, 0, 1);
+        device.Commit(false);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => states.Count == 6);
+
+        (DeviceConnectionState State, DateTimeOffset Time)[] changes = [.. states];
+        Assert.IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(2), changes[3].Time - changes[2].Time);
+        Assert.IsLessThan(TimeSpan.FromSeconds(2), changes[5].Time - changes[4].Time);
+    }
+
+    [TestMethod]
+    public async Task WithoutReconnectRetryAFailingDeviceStaysDisconnectedUntilItReturns()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time, options => options.Watch.ReconnectRetry.Enabled = false)) { Present = [new("a")], Rebind = (_, _) => true };
+        await provider.StartAsync();
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        ConcurrentQueue<DeviceConnectionChangedEventArgs> states = Record(device);
+
+        device.TestQueue.Result = UpdateResult.Retry;
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        device.Commit(false);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => !states.IsEmpty);
+
+        // Reported again, but not taken back
+        provider.ChannelWatcher.RequestSnapshot();
+        time.Advance(TimeSpan.FromMinutes(1));
+        await Task.Delay(50);
+        Assert.AreEqual(DeviceConnectionState.Disconnected, device.ConnectionState);
+
+        device.TestQueue.Result = UpdateResult.Ok;
+        provider.ChannelWatcher.Depart(device.Id);
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a"));
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => device.ConnectionState == DeviceConnectionState.Connected);
     }
 
     [TestMethod]
@@ -312,7 +405,7 @@ public class DeviceReconcileTest
         device.Commit(false);
 
         await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => !states.IsEmpty);
-        await TestTime.WaitUntilAsync(() => provider.EnumerateCount == 2);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => provider.EnumerateCount == 2);
 
         // Every failed flush sends the queue again
         Assert.IsTrue(device.TestQueue.Batches.Count >= provider.CurrentOptions.Watch.FailuresUntilDisconnected);

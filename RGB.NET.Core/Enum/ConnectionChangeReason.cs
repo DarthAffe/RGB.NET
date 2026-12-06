@@ -16,6 +16,9 @@ public enum ConnectionChangeReason
     /// <summary>
     /// Writing to the device failed too often in a row.
     /// </summary>
+    /// <remarks>
+    /// The device is connected again after a delay, see <see cref="DeviceWatchOptions.ReconnectRetry"/>.
+    /// </remarks>
     WriteFailures,
 
     /// <summary>
