@@ -97,7 +97,8 @@ public sealed class CoolerMasterDeviceProvider : NativeSdkDeviceProvider<CoolerM
 
     /// <inheritdoc />
     protected override IDeviceWatcher<CoolerMasterDeviceDescriptor> CreateWatcher()
-        => new DeviceChangeWatcher<CoolerMasterDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
+        => new DeviceChangeWatcher<CoolerMasterDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval,
+                                                                 new DeviceChangeWatcherOptions { TimeProvider = Options.TimeProvider });
 
     private ValueTask<ImmutableArray<CoolerMasterDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {

@@ -78,7 +78,8 @@ public sealed class PlayStationDeviceProvider : RGBDeviceProvider<PlayStationDev
 
     /// <inheritdoc />
     protected override IDeviceWatcher<PlayStationDeviceDescriptor> CreateWatcher()
-        => new HidDeviceWatcher<PlayStationDeviceDescriptor, PlayStationControllerType>(Options.DeviceDefinitions, Describe, timeProvider: Options.TimeProvider, logger: Logger);
+        => new HidDeviceWatcher<PlayStationDeviceDescriptor, PlayStationControllerType>(Options.DeviceDefinitions, Describe,
+                                                                                        new HidDeviceWatcherOptions<PlayStationControllerType> { TimeProvider = Options.TimeProvider, Logger = Logger });
 
     private IEnumerable<PlayStationDeviceDescriptor> Describe(HidDevice device, HidDeviceDefinition<PlayStationControllerType> definition)
     {

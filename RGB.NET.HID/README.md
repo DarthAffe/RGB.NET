@@ -45,6 +45,7 @@ Invalid files throw a `HidDefinitionException` that contains the file, line and 
 ## Watching Devices
 The watcher reports every connected device matching a definition and reports again whenever devices are plugged in or out.
 A device is described once while it stays connected, so describing it can open it without other devices plugged in or out causing it again.
+If describing fails, for example while another program holds the device, it's tried again after `DescribeRetryInterval` (2 seconds).
 ```csharp
 public sealed record MyDeviceDescriptor(DeviceId Id, string DevicePath, HidDeviceDefinition<MyDeviceData> Definition)
     : DeviceDescriptor(Id, Definition.DeviceType, "My Vendor", Definition.Model);
@@ -52,22 +53,30 @@ public sealed record MyDeviceDescriptor(DeviceId Id, string DevicePath, HidDevic
 protected override IDeviceWatcher<MyDeviceDescriptor> CreateWatcher()
     => new HidDeviceWatcher<MyDeviceDescriptor, MyDeviceData>(DEFINITIONS,
                                                               (device, definition) => [new MyDeviceDescriptor(new DeviceId("MyProvider", device.GetSerialNumber()), device.DevicePath, definition)],
-                                                              logger: Logger);
+                                                              new HidDeviceWatcherOptions<MyDeviceData>
+                                                              {
+                                                                  TimeProvider = Options.TimeProvider,
+                                                                  Logger = Logger,
+                                                                  // Devices of the vendor that aren't defined are logged once with their ids
+                                                                  UndefinedVendorIds = [0x1234]
+                                                              });
 ```
+
+The watcher finds the HID-devices of this machine. To test a provider with devices of your own, implement `IHidDeviceList` and pass it as `DeviceList`.
 
 ## Watching Device Changes
 Providers whose SDK or service finds the devices itself can let the system tell them when to look again, instead of polling.
 The watcher enumerates after the USB, HID or serial devices of the system changed, when a snapshot is requested, for example from a device event of the SDK, and every `DeviceWatchOptions.FallbackPollInterval` in case something was missed.
 ```csharp
 protected override IDeviceWatcher<MyDeviceDescriptor> CreateWatcher()
-    => new DeviceChangeWatcher<MyDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
+    => new DeviceChangeWatcher<MyDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, new DeviceChangeWatcherOptions { TimeProvider = Options.TimeProvider });
 ```
 
 ## Detecting Unknown Devices
 Devices of known vendors that aren't defined can be detected as well. Defined devices always use their definition.
 A device is first detected by the HID LampArray (Windows Dynamic Lighting) it describes itself with, then by a rule of the provider, for example the range of its product id.
 The name of the device is the product name it reports. Every detection is logged.
-If the LampArray can't be read, for example while another program holds the device, the product id decides until the device is detected again after the next change of the device list.
+If the LampArray can't be read, for example while another program holds the device, the product id decides until the LampArray is read on a retry.
 Virtual devices that vendor tools create for Dynamic Lighting are never reported, since they can't be matched to the hardware.
 ```csharp
 HidDeviceDetection<MyDeviceData> detection = new([0x1234])
@@ -81,5 +90,5 @@ HidDeviceDetection<MyDeviceData> detection = new([0x1234])
                                   : null // skipped
 };
 
-new HidDeviceWatcher<MyDeviceDescriptor, MyDeviceData>(DEFINITIONS, describe, logger: Logger, detection: detection);
+new HidDeviceWatcher<MyDeviceDescriptor, MyDeviceData>(DEFINITIONS, describe, new HidDeviceWatcherOptions<MyDeviceData> { Logger = Logger, Detection = detection });
 ```

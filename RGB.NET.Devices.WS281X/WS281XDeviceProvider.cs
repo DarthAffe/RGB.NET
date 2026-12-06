@@ -87,7 +87,8 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
     /// A port that stays silent is only opened again when something changed, opening it restarts most Arduinos.
     /// </remarks>
     protected override IDeviceWatcher<WS281XDeviceDescriptor> CreateWatcher()
-        => _watcher = new DeviceChangeWatcher<WS281XDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
+        => _watcher = new DeviceChangeWatcher<WS281XDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval,
+                                                                      new DeviceChangeWatcherOptions { TimeProvider = Options.TimeProvider });
 
     private async ValueTask<ImmutableArray<WS281XDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {

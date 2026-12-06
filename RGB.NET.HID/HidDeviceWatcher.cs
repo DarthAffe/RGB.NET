@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Frozen;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
@@ -9,7 +10,6 @@ using System.Threading.Channels;
 using System.Threading.Tasks;
 using HidSharp;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 
@@ -24,6 +24,7 @@ namespace RGB.NET.HID;
 /// With a <see cref="HidDeviceDetection{TData}"/> devices of known vendors that are not defined are detected as well.
 /// Defined devices are reported first, so they win if a detected device gets the same id.
 /// A device is described once while it stays connected, it is described again after it was plugged out or when the watcher is watched again.
+/// Devices that could not be described or detected are tried again after <see cref="HidDeviceWatcherOptions{TData}.DescribeRetryInterval"/>, their failure is logged once.
 /// Virtual HID-devices created by software, like the Dynamic Lighting devices vendor tools create through the Windows Virtual HID Framework, are never reported.
 /// </remarks>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
@@ -31,20 +32,16 @@ namespace RGB.NET.HID;
 public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescriptor>
     where TDescriptor : DeviceDescriptor
 {
-    #region Constants
-
-    private static readonly TimeSpan DEFAULT_DEBOUNCE = TimeSpan.FromMilliseconds(500);
-
-    #endregion
-
     #region Properties & Fields
 
     private readonly IHidDeviceList _deviceList;
     private readonly HidDeviceDefinitions<TData> _definitions;
     private readonly Func<HidDevice, HidDeviceDefinition<TData>, IEnumerable<TDescriptor>> _describe;
     private readonly HidDeviceDetection<TData>? _detection;
+    private readonly FrozenSet<int> _undefinedVendorIds;
 
     private readonly TimeSpan _debounce;
+    private readonly TimeSpan _retryInterval;
     private readonly TimeProvider _timeProvider;
 
     private readonly ILogger _logger;
@@ -52,6 +49,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     // Detected once per vendor and product id, since reading a LampArray opens the device, only final answers are kept
     private readonly Lock _detectedLock = new();
     private readonly Dictionary<(int VendorId, int ProductId), HidDeviceDefinition<TData>?> _detected = [];
+    private readonly HashSet<(int VendorId, int ProductId)> _loggedUndefined = [];
 
     #endregion
 
@@ -65,27 +63,32 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     /// The function describing a connected device matching a definition. It can return no descriptor to skip the device, or more than one for devices with multiple channels.
     /// A device is usually connected with more than one HID-interface, descriptors with an id that is already reported are ignored.
     /// It is called once per HID-interface while it stays connected and keeps its definition, its descriptors are reused for the following snapshots.
-    /// If it throws the device is skipped until the device list changes again.
+    /// If it throws the device is skipped and tried again after <see cref="HidDeviceWatcherOptions{TData}.DescribeRetryInterval"/> or the next change of the device list.
     /// </param>
-    /// <param name="debounce">The time the device list has to stay unchanged before a new snapshot is reported. If <c>null</c> 500ms are used.</param>
-    /// <param name="timeProvider">The time provider used for the debounce. If <c>null</c> <see cref="TimeProvider.System"/> is used.</param>
-    /// <param name="logger">The logger used to report devices that cannot be described and the detected devices.</param>
-    /// <param name="detection">The detection of devices that are not defined. If <c>null</c> only defined devices are reported.</param>
+    /// <param name="options">The options of the watcher. If <c>null</c> the defaults are used.</param>
     public HidDeviceWatcher(HidDeviceDefinitions<TData> definitions, Func<HidDevice, HidDeviceDefinition<TData>, IEnumerable<TDescriptor>> describe,
-                            TimeSpan? debounce = null, TimeProvider? timeProvider = null, ILogger? logger = null, HidDeviceDetection<TData>? detection = null)
+                            HidDeviceWatcherOptions<TData>? options = null)
     {
         ArgumentNullException.ThrowIfNull(definitions);
         ArgumentNullException.ThrowIfNull(describe);
-        if (debounce != null)
-            ArgumentOutOfRangeException.ThrowIfLessThan(debounce.Value, TimeSpan.Zero, nameof(debounce));
 
-        this._deviceList = HidDeviceLists.Current;
+        options ??= new HidDeviceWatcherOptions<TData>();
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.Debounce, TimeSpan.Zero, nameof(options.Debounce));
+        if ((options.DescribeRetryInterval <= TimeSpan.Zero) && (options.DescribeRetryInterval != Timeout.InfiniteTimeSpan))
+            throw new ArgumentOutOfRangeException(nameof(options), options.DescribeRetryInterval, "The describe retry interval needs to be positive or infinite.");
+        ArgumentNullException.ThrowIfNull(options.TimeProvider, nameof(options.TimeProvider));
+        ArgumentNullException.ThrowIfNull(options.Logger, nameof(options.Logger));
+        ArgumentNullException.ThrowIfNull(options.UndefinedVendorIds, nameof(options.UndefinedVendorIds));
+
+        this._deviceList = options.DeviceList ?? HidDeviceLists.Current;
         this._definitions = definitions;
         this._describe = describe;
-        this._debounce = debounce ?? DEFAULT_DEBOUNCE;
-        this._timeProvider = timeProvider ?? TimeProvider.System;
-        this._logger = logger ?? NullLogger.Instance;
-        this._detection = detection;
+        this._detection = options.Detection;
+        this._undefinedVendorIds = options.UndefinedVendorIds.ToFrozenSet();
+        this._debounce = options.Debounce;
+        this._retryInterval = options.DescribeRetryInterval;
+        this._timeProvider = options.TimeProvider;
+        this._logger = options.Logger;
     }
 
     #endregion
@@ -109,7 +112,12 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
 
             while (true)
             {
-                await changed.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+                // Devices that failed are tried again after the interval, if nothing changes before
+                if (!await WaitForChangeAsync(changed.Reader, described.HasFailures, cancellationToken).ConfigureAwait(false))
+                {
+                    yield return CreateSnapshot(described);
+                    continue;
+                }
 
                 // Plugging in a device changes the list multiple times, so wait until it is quiet
                 do await Task.Delay(_debounce, _timeProvider, cancellationToken).ConfigureAwait(false);
@@ -124,6 +132,31 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         }
     }
 
+    /// <summary>
+    /// Waits for the next change of the device list.
+    /// </summary>
+    /// <returns><c>true</c> if the device list changed; <c>false</c> if the retry interval passed before.</returns>
+    private async ValueTask<bool> WaitForChangeAsync(ChannelReader<bool> changed, bool retry, CancellationToken cancellationToken)
+    {
+        if (!retry || (_retryInterval == Timeout.InfiniteTimeSpan))
+        {
+            await changed.ReadAsync(cancellationToken).ConfigureAwait(false);
+            return true;
+        }
+
+        using CancellationTokenSource retryTimeout = new(_retryInterval, _timeProvider);
+        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, retryTimeout.Token);
+        try
+        {
+            await changed.ReadAsync(linked.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (OperationCanceledException) when (retryTimeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            return false;
+        }
+    }
+
     private DeviceEvent<TDescriptor>.Snapshot CreateSnapshot(DescribedDevices described)
     {
         ImmutableArray<TDescriptor>.Builder present = ImmutableArray.CreateBuilder<TDescriptor>();
@@ -134,6 +167,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         {
             if (IsVirtual(device)) continue;
 
+            described.Seen(device.DevicePath);
             if (_definitions.TryGet(device.VendorID, device.ProductID, out HidDeviceDefinition<TData>? definition))
                 Describe(device, definition, described, present, ids);
             else if ((_detection != null) && _detection.VendorIds.Contains(device.VendorID))
@@ -144,16 +178,18 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
 
                 interfaces.Add(device);
             }
+            else if (_undefinedVendorIds.Contains(device.VendorID))
+                LogUndefined(device);
         }
 
         // After the defined devices, so they win if a detected device gets the same id
         if (unknown != null)
             foreach (List<HidDevice> interfaces in unknown.Values)
-                if (GetDetectedDefinition(interfaces) is { } definition)
+                if (GetDetectedDefinition(interfaces, described) is { } definition)
                     foreach (HidDevice device in interfaces)
                         Describe(device, definition, described, present, ids);
 
-        described.RemoveMissing();
+        described.Complete();
 
         return new DeviceEvent<TDescriptor>.Snapshot(present.DrainToImmutable());
     }
@@ -168,7 +204,8 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
             }
             catch (Exception ex)
             {
-                _logger.HidDeviceDescribeFailed(ex, definition.Model, device.DevicePath);
+                if (described.Fail((device.DevicePath, 0, 0)))
+                    _logger.HidDeviceDescribeFailed(ex, definition.Model, device.DevicePath);
                 return;
             }
 
@@ -180,34 +217,51 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
                 present.Add(descriptor);
     }
 
-    private HidDeviceDefinition<TData>? GetDetectedDefinition(List<HidDevice> interfaces)
+    private void LogUndefined(HidDevice device)
+    {
+        lock (_detectedLock)
+            if (!_loggedUndefined.Add((device.VendorID, device.ProductID)))
+                return;
+
+        if (_logger.IsEnabled(LogLevel.Information))
+            _logger.HidDeviceUndefined(device.VendorID, device.ProductID, GetProductName([device]));
+    }
+
+    private HidDeviceDefinition<TData>? GetDetectedDefinition(List<HidDevice> interfaces, DescribedDevices described)
     {
         (int vendorId, int productId) = (interfaces[0].VendorID, interfaces[0].ProductID);
         lock (_detectedLock)
             if (_detected.TryGetValue((vendorId, productId), out HidDeviceDefinition<TData>? known))
                 return known;
 
+        // While it keeps failing, it is only logged the first time
+        (string?, int, int) key = (null, vendorId, productId);
+        bool log = !described.HasFailed(key);
+
         HidDeviceDefinition<TData>? definition;
         bool isFinal;
         try
         {
-            definition = Detect(_detection!, interfaces, out isFinal);
+            definition = Detect(_detection!, interfaces, log, out isFinal);
         }
         catch (Exception ex)
         {
-            _logger.HidDeviceDetectFailed(ex, vendorId, productId);
+            if (described.Fail(key))
+                _logger.HidDeviceDetectFailed(ex, vendorId, productId);
             return null;
         }
 
-        // A failed LampArray read is tried again on the next change, the product id only stands in until then
+        // A failed LampArray read is tried again, the product id only stands in until then
         if (isFinal)
             lock (_detectedLock)
                 _detected[(vendorId, productId)] = definition;
+        else
+            described.Fail(key);
 
         return definition;
     }
 
-    private HidDeviceDefinition<TData>? Detect(HidDeviceDetection<TData> detection, List<HidDevice> interfaces, out bool isFinal)
+    private HidDeviceDefinition<TData>? Detect(HidDeviceDetection<TData> detection, List<HidDevice> interfaces, bool log, out bool isFinal)
     {
         HidDevice first = interfaces[0];
         string? productName = GetProductName(interfaces);
@@ -218,7 +272,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
             {
                 if (!HidLampArray.HasLampArray(device)) continue;
 
-                HidLampArrayAttributes? attributes = TryReadLampArray(device);
+                HidLampArrayAttributes? attributes = TryReadLampArray(device, log);
                 if ((attributes is { } read) && (detection.FromLampArray!(new HidUnknownDevice(device, productName), read) is { } fromLampArray))
                 {
                     _logger.HidDeviceDetected(first.VendorID, first.ProductID, productName, HidDetectionModes.LampArray, fromLampArray.DeviceType, fromLampArray.Model);
@@ -231,15 +285,17 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
 
         if (detection.UsesProductId && (detection.FromProductId!(new HidUnknownDevice(first, productName)) is { } fromProductId))
         {
-            _logger.HidDeviceDetected(first.VendorID, first.ProductID, productName, HidDetectionModes.ProductId, fromProductId.DeviceType, fromProductId.Model);
+            if (isFinal || log)
+                _logger.HidDeviceDetected(first.VendorID, first.ProductID, productName, HidDetectionModes.ProductId, fromProductId.DeviceType, fromProductId.Model);
             return fromProductId;
         }
 
-        _logger.HidDeviceNotDetected(first.VendorID, first.ProductID, productName);
+        if (isFinal || log)
+            _logger.HidDeviceNotDetected(first.VendorID, first.ProductID, productName);
         return null;
     }
 
-    private HidLampArrayAttributes? TryReadLampArray(HidDevice device)
+    private HidLampArrayAttributes? TryReadLampArray(HidDevice device, bool log)
     {
         try
         {
@@ -247,7 +303,8 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException)
         {
-            _logger.HidLampArrayReadFailed(ex, device.VendorID, device.ProductID, device.DevicePath);
+            if (log)
+                _logger.HidLampArrayReadFailed(ex, device.VendorID, device.ProductID, device.DevicePath);
             return null;
         }
     }
@@ -281,7 +338,7 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     #endregion
 
     /// <summary>
-    /// Holds the descriptors of the HID-interfaces described in one enumeration, by their device path.
+    /// Holds the descriptors of the HID-interfaces described in one enumeration, by their device path, and what failed in the last snapshot.
     /// </summary>
     private sealed class DescribedDevices
     {
@@ -290,13 +347,35 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         private readonly Dictionary<string, (HidDeviceDefinition<TData> Definition, TDescriptor[] Descriptors)> _descriptors = [];
         private readonly HashSet<string> _seen = [];
 
+        // A failed describe by its device path, a failed detection by its vendor and product id
+        private HashSet<(string? DevicePath, int VendorId, int ProductId)> _failed = [];
+        private HashSet<(string? DevicePath, int VendorId, int ProductId)> _failing = [];
+
+        /// <summary>
+        /// Gets a bool indicating whether something failed in the last snapshot.
+        /// </summary>
+        internal bool HasFailures => _failed.Count > 0;
+
         #endregion
 
         #region Methods
 
+        internal void Seen(string devicePath) => _seen.Add(devicePath);
+
+        /// <summary>
+        /// Marks the specified describe or detection as failed in this snapshot.
+        /// </summary>
+        /// <returns><c>true</c> if it did not fail in the last snapshot and is logged; otherwise, <c>false</c>.</returns>
+        internal bool Fail((string? DevicePath, int VendorId, int ProductId) key)
+        {
+            _failing.Add(key);
+            return !_failed.Contains(key);
+        }
+
+        internal bool HasFailed((string? DevicePath, int VendorId, int ProductId) key) => _failed.Contains(key);
+
         internal bool TryGet(string devicePath, HidDeviceDefinition<TData> definition, [NotNullWhen(true)] out TDescriptor[]? descriptors)
         {
-            _seen.Add(devicePath);
             if (_descriptors.TryGetValue(devicePath, out (HidDeviceDefinition<TData> Definition, TDescriptor[] Descriptors) described) && described.Definition.Equals(definition))
             {
                 descriptors = described.Descriptors;
@@ -310,18 +389,21 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         internal void Add(string devicePath, HidDeviceDefinition<TData> definition, TDescriptor[] descriptors) => _descriptors[devicePath] = (definition, descriptors);
 
         /// <summary>
-        /// Removes the interfaces that were not part of the snapshot.
+        /// Removes the interfaces that were not part of the snapshot and keeps what failed in it.
         /// </summary>
         /// <remarks>
         /// They are described again once they are back.
         /// </remarks>
-        internal void RemoveMissing()
+        internal void Complete()
         {
             foreach (string devicePath in _descriptors.Keys)
                 if (!_seen.Contains(devicePath))
                     _descriptors.Remove(devicePath);
 
             _seen.Clear();
+
+            (_failed, _failing) = (_failing, _failed);
+            _failing.Clear();
         }
 
         #endregion

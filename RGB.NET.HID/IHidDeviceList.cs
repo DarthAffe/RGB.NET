@@ -8,9 +8,10 @@ namespace RGB.NET.HID;
 /// Represents the list of connected HID-devices.
 /// </summary>
 /// <remarks>
-/// It is the seam that lets tests replace <see cref="DeviceList.Local"/>.
+/// The watchers use the devices of this machine, as reported by <see cref="DeviceList.Local"/>.
+/// Implement it to test a provider with devices of your own, see <see cref="HidDeviceWatcherOptions{TData}.DeviceList"/>.
 /// </remarks>
-internal interface IHidDeviceList
+public interface IHidDeviceList
 {
     /// <summary>
     /// Occurs when the list of connected devices changed.

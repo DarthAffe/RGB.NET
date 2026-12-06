@@ -98,7 +98,13 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
                                                                                 .Select(productId => new HidDeviceDefinition<LogitechDeviceData>(LogitechDeviceDefinitions.VENDOR_ID, productId, RGBDeviceType.Unknown,
                                                                                                                                                   "Lightspeed Receiver", LogitechReceiverData.Instance));
 
-        return new HidDeviceWatcher<LogitechDeviceDescriptor, LogitechDeviceData>(Options.DeviceDefinitions.With(receivers), Describe, timeProvider: Options.TimeProvider, logger: Logger);
+        return new HidDeviceWatcher<LogitechDeviceDescriptor, LogitechDeviceData>(Options.DeviceDefinitions.With(receivers), Describe,
+                                                                                  new HidDeviceWatcherOptions<LogitechDeviceData>
+                                                                                  {
+                                                                                      TimeProvider = Options.TimeProvider,
+                                                                                      Logger = Logger,
+                                                                                      UndefinedVendorIds = [LogitechDeviceDefinitions.VENDOR_ID]
+                                                                                  });
     }
 
     private IEnumerable<LogitechDeviceDescriptor> Describe(HidDevice device, HidDeviceDefinition<LogitechDeviceData> definition)

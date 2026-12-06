@@ -95,7 +95,8 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     /// As long as devices are connected, enumerating them does not touch them. After a failed write they are enumerated at once.
     /// </remarks>
     protected override IDeviceWatcher<WootingNativeDeviceDescriptor> CreateWatcher()
-        => _watcher = new DeviceChangeWatcher<WootingNativeDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
+        => _watcher = new DeviceChangeWatcher<WootingNativeDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval,
+                                                                             new DeviceChangeWatcherOptions { TimeProvider = Options.TimeProvider });
 
     private ValueTask<ImmutableArray<WootingNativeDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {

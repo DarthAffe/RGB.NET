@@ -117,18 +117,12 @@ internal static class TestLampArray
 }
 
 /// <summary>
-/// The HID-devices the watchers find instead of the ones of this machine, from its creation until it is disposed.
+/// The HID-devices the watchers find instead of the ones of this machine, given to them in their options.
 /// </summary>
-internal sealed class TestHidDeviceList : IHidDeviceList, IDisposable
+internal sealed class TestHidDeviceList : IHidDeviceList
 {
     private readonly Lock _lock = new();
-    private readonly IDisposable _scope;
     private List<HidDevice> _devices = [];
-
-    public TestHidDeviceList()
-    {
-        _scope = HidDeviceLists.Replace(this);
-    }
 
     public event EventHandler Changed;
 
@@ -147,8 +141,6 @@ internal sealed class TestHidDeviceList : IHidDeviceList, IDisposable
     }
 
     public void RaiseChanged() => Changed?.Invoke(this, EventArgs.Empty);
-
-    public void Dispose() => _scope.Dispose();
 }
 
 /// <summary>

@@ -20,6 +20,7 @@ public class HidDeviceDetectionTest
     private const int UNKNOWN = 0x0100;
 
     private static readonly TimeSpan DEBOUNCE = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan RETRY = TimeSpan.FromSeconds(2);
 
     private static readonly HidDeviceDefinitions<string> DEFINITIONS = new([new HidDeviceDefinition<string>(VENDOR, KEYBOARD, RGBDeviceType.Keyboard, "Keyboard", "defined")]);
 
@@ -46,9 +47,6 @@ public class HidDeviceDetectionTest
         _calls = [];
     }
 
-    [TestCleanup]
-    public void Cleanup() => _deviceList.Dispose();
-
     #endregion
 
     #region Helper
@@ -69,9 +67,11 @@ public class HidDeviceDetectionTest
         return device.ProductId == UNKNOWN ? new HidDeviceDefinition<string>(device.VendorId, device.ProductId, RGBDeviceType.Mouse, device.ProductName ?? "?", "productid") : null;
     }
 
+    private HidDeviceWatcherOptions<string> Options(HidDeviceDetection<string> detection, int[] undefinedVendorIds = null)
+        => new() { Debounce = DEBOUNCE, TimeProvider = _time, Logger = _logger, Detection = detection, DeviceList = _deviceList, UndefinedVendorIds = undefinedVendorIds ?? [] };
+
     private HidDeviceWatcher<TestDescriptor, string> CreateWatcher(HidDetectionModes modes = HidDetectionModes.All)
-        => new(DEFINITIONS, Describe, DEBOUNCE, _time, _logger,
-               new HidDeviceDetection<string>([VENDOR]) { Modes = modes, FromLampArray = FromLampArray, FromProductId = FromProductId });
+        => new(DEFINITIONS, Describe, Options(new HidDeviceDetection<string>([VENDOR]) { Modes = modes, FromLampArray = FromLampArray, FromProductId = FromProductId }));
 
     private async Task<string[]> FirstSnapshotAsync(HidDetectionModes modes = HidDetectionModes.All)
     {
@@ -89,6 +89,17 @@ public class HidDeviceDetectionTest
         _deviceList.RaiseChanged();
         await TestTime.WaitUntilAsync(() => _time.Timers > timers);
         _time.Advance(DEBOUNCE);
+
+        return await reader.NextSnapshotAsync();
+    }
+
+    private async Task<string[]> SnapshotAfterRetryAsync(WatchReader reader)
+    {
+        // Nothing changes, the retry interval passes
+        int timers = _time.Timers;
+        Assert.IsTrue(reader.IsPending);
+        await TestTime.WaitUntilAsync(() => _time.Timers > timers);
+        _time.Advance(RETRY);
 
         return await reader.NextSnapshotAsync();
     }
@@ -169,6 +180,45 @@ public class HidDeviceDetectionTest
         CollectionAssert.AreEqual(new[] { "productid 0100", "lamparray a Keyboard" }, _calls);
         Assert.AreEqual(2, device.OpenCount);
         Assert.AreEqual(1, LogCount(5003));
+    }
+
+    [TestMethod]
+    public async Task AFailedLampArrayReadIsDetectedAgainAfterTheRetryInterval()
+    {
+        TestHidDevice device = TestLampArray.Device(VENDOR, UNKNOWN, "a", LampArrayKind.Keyboard);
+        device.FailingOpens = 1;
+        _deviceList.Set(device);
+        await using WatchReader reader = new(CreateWatcher());
+
+        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await reader.NextSnapshotAsync());
+        CollectionAssert.AreEqual(new[] { "a:lamparray-Keyboard:Test" }, await SnapshotAfterRetryAsync(reader));
+
+        // Detected for good, nothing is tried again
+        Assert.IsTrue(reader.IsPending);
+        int timers = _time.Timers;
+        _time.Advance(RETRY * 3);
+        Assert.IsTrue(reader.IsPending);
+        Assert.AreEqual(timers, _time.Timers);
+        Assert.AreEqual(2, device.OpenCount);
+    }
+
+    [TestMethod]
+    public async Task ALampArrayThatKeepsFailingIsLoggedOnce()
+    {
+        TestHidDevice device = TestLampArray.Device(VENDOR, UNKNOWN, "a", LampArrayKind.Keyboard);
+        device.FailingOpens = 3;
+        _deviceList.Set(device);
+        await using WatchReader reader = new(CreateWatcher());
+
+        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await reader.NextSnapshotAsync());
+        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterRetryAsync(reader));
+        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterRetryAsync(reader));
+        CollectionAssert.AreEqual(new[] { "a:lamparray-Keyboard:Test" }, await SnapshotAfterRetryAsync(reader));
+
+        Assert.AreEqual(4, device.OpenCount);
+        Assert.AreEqual(1, LogCount(5003));
+        // The product id while it stands in and the LampArray once it is read
+        Assert.AreEqual(2, LogCount(5001));
     }
 
     [TestMethod]
@@ -263,7 +313,7 @@ public class HidDeviceDetectionTest
                                                                                              described.Add(definition.ProviderData);
                                                                                              return [new TestDescriptor("same")];
                                                                                          },
-                                                                                         DEBOUNCE, _time, _logger, new HidDeviceDetection<string>([VENDOR]) { FromProductId = FromProductId }));
+                                                                                         Options(new HidDeviceDetection<string>([VENDOR]) { FromProductId = FromProductId })));
 
         CollectionAssert.AreEqual(new[] { "same" }, await reader.NextSnapshotAsync());
         CollectionAssert.AreEqual(new[] { "defined", "productid" }, described);
@@ -286,8 +336,8 @@ public class HidDeviceDetectionTest
     public async Task ExceptionsOfTheProviderSkipTheDevice()
     {
         _deviceList.Set(new TestHidDevice(VENDOR, UNKNOWN, "a"));
-        await using WatchReader reader = new(new HidDeviceWatcher<TestDescriptor, string>(DEFINITIONS, Describe, DEBOUNCE, _time, _logger,
-                                                                                         new HidDeviceDetection<string>([VENDOR]) { FromProductId = _ => throw new InvalidOperationException() }));
+        await using WatchReader reader = new(new HidDeviceWatcher<TestDescriptor, string>(DEFINITIONS, Describe,
+                                                                                         Options(new HidDeviceDetection<string>([VENDOR]) { FromProductId = _ => throw new InvalidOperationException() })));
 
         Assert.IsEmpty(await reader.NextSnapshotAsync());
         Assert.AreEqual(1, LogCount(5004));
@@ -299,16 +349,46 @@ public class HidDeviceDetectionTest
     {
         int calls = 0;
         _deviceList.Set(new TestHidDevice(VENDOR, UNKNOWN, "a"));
-        await using WatchReader reader = new(new HidDeviceWatcher<TestDescriptor, string>(DEFINITIONS, Describe, DEBOUNCE, _time, _logger,
-                                                                                         new HidDeviceDetection<string>([VENDOR])
+        await using WatchReader reader = new(new HidDeviceWatcher<TestDescriptor, string>(DEFINITIONS, Describe,
+                                                                                         Options(new HidDeviceDetection<string>([VENDOR])
                                                                                          {
                                                                                              FromProductId = device => ++calls == 1 ? throw new InvalidOperationException() : FromProductId(device)
-                                                                                         }));
+                                                                                         })));
 
         Assert.IsEmpty(await reader.NextSnapshotAsync());
         CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterChangeAsync(reader));
         CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterChangeAsync(reader));
         Assert.AreEqual(2, calls);
+    }
+
+    [TestMethod]
+    public async Task AThrowingDetectionIsTriedAgainAfterTheRetryIntervalAndLoggedOnce()
+    {
+        int calls = 0;
+        _deviceList.Set(new TestHidDevice(VENDOR, UNKNOWN, "a"));
+        await using WatchReader reader = new(new HidDeviceWatcher<TestDescriptor, string>(DEFINITIONS, Describe,
+                                                                                         Options(new HidDeviceDetection<string>([VENDOR])
+                                                                                         {
+                                                                                             FromProductId = device => ++calls <= 2 ? throw new InvalidOperationException() : FromProductId(device)
+                                                                                         })));
+
+        Assert.IsEmpty(await reader.NextSnapshotAsync());
+        Assert.IsEmpty(await SnapshotAfterRetryAsync(reader));
+        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterRetryAsync(reader));
+        Assert.AreEqual(3, calls);
+        Assert.AreEqual(1, LogCount(5004));
+    }
+
+    [TestMethod]
+    public async Task DetectedDevicesAreNotLoggedAsUndefined()
+    {
+        _deviceList.Set(new TestHidDevice(VENDOR, UNKNOWN, "a"), new TestHidDevice(VENDOR, 0x0200, "b"));
+        await using WatchReader reader = new(new HidDeviceWatcher<TestDescriptor, string>(DEFINITIONS, Describe,
+                                                                                         Options(new HidDeviceDetection<string>([VENDOR]) { FromProductId = FromProductId }, [VENDOR])));
+
+        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await reader.NextSnapshotAsync());
+        Assert.AreEqual(1, LogCount(5002));
+        Assert.AreEqual(0, LogCount(5005));
     }
 
     #endregion

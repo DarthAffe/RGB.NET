@@ -62,7 +62,12 @@ public sealed class SteelSeriesDeviceProvider : RGBDeviceProvider<SteelSeriesDev
     protected override IDeviceWatcher<SteelSeriesDeviceDescriptor> CreateWatcher()
         // Every device of a device type gets the same id, the watcher only reports the first of them
         => new HidDeviceWatcher<SteelSeriesDeviceDescriptor, SteelSeriesDeviceData>(Options.DeviceDefinitions, (_, definition) => [new SteelSeriesDeviceDescriptor(Name, definition)],
-                                                                                    timeProvider: Options.TimeProvider, logger: Logger);
+                                                                                    new HidDeviceWatcherOptions<SteelSeriesDeviceData>
+                                                                                    {
+                                                                                        TimeProvider = Options.TimeProvider,
+                                                                                        Logger = Logger,
+                                                                                        UndefinedVendorIds = [SteelSeriesDeviceDefinitions.VENDOR_ID]
+                                                                                    });
 
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(SteelSeriesDeviceDescriptor descriptor)

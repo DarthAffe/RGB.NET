@@ -22,6 +22,7 @@ public class HidDeviceWatcherTest
     private const int UNKNOWN = 0x0003;
 
     private static readonly TimeSpan DEBOUNCE = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan RETRY = TimeSpan.FromSeconds(2);
 
     private static readonly HidDeviceDefinitions<int> DEFINITIONS = new([
         new HidDeviceDefinition<int>(VENDOR, KEYBOARD, RGBDeviceType.Keyboard, "Keyboard", 1),
@@ -46,17 +47,23 @@ public class HidDeviceWatcherTest
         _time = new CountingTimeProvider();
     }
 
-    [TestCleanup]
-    public void Cleanup() => _deviceList.Dispose();
-
     #endregion
 
     #region Helper
 
     private static IEnumerable<TestDescriptor> DescribeByPath(HidDevice device, HidDeviceDefinition<int> definition) => [new TestDescriptor(device.DevicePath)];
 
-    private HidDeviceWatcher<TestDescriptor, int> CreateWatcher(Func<HidDevice, HidDeviceDefinition<int>, IEnumerable<TestDescriptor>> describe = null, ILogger logger = null)
-        => new(DEFINITIONS, describe ?? DescribeByPath, DEBOUNCE, _time, logger);
+    private HidDeviceWatcher<TestDescriptor, int> CreateWatcher(Func<HidDevice, HidDeviceDefinition<int>, IEnumerable<TestDescriptor>> describe = null, ILogger logger = null,
+                                                                TimeSpan? retryInterval = null, int[] undefinedVendorIds = null)
+        => new(DEFINITIONS, describe ?? DescribeByPath, new HidDeviceWatcherOptions<int>
+                                                        {
+                                                            Debounce = DEBOUNCE,
+                                                            TimeProvider = _time,
+                                                            Logger = logger ?? new TestLogger(),
+                                                            DescribeRetryInterval = retryInterval ?? RETRY,
+                                                            DeviceList = _deviceList,
+                                                            UndefinedVendorIds = undefinedVendorIds ?? []
+                                                        });
 
     private async Task WaitForTimersAsync(int count) => await TestTime.WaitUntilAsync(() => _time.Timers >= count);
 
@@ -255,13 +262,99 @@ public class HidDeviceWatcherTest
         await using WatchReader reader = new(CreateWatcher((device, definition) => ++describes == 1 ? throw new InvalidOperationException("Device is busy.") : DescribeByPath(device, definition)));
         CollectionAssert.AreEqual(Array.Empty<string>(), await reader.NextSnapshotAsync());
 
-        await ChangeAsync(reader, 1);
-        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
-
+        // The first timer waits for the retry
         await ChangeAsync(reader, 2);
         CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
 
+        await ChangeAsync(reader, 3);
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+
         Assert.AreEqual(2, describes);
+    }
+
+    [TestMethod]
+    public async Task FailedDescribesAreTriedAgainAfterTheRetryInterval()
+    {
+        int describes = 0;
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"));
+        await using WatchReader reader = new(CreateWatcher((device, definition) => ++describes == 1 ? throw new InvalidOperationException("Device is busy.") : DescribeByPath(device, definition)));
+        CollectionAssert.AreEqual(Array.Empty<string>(), await reader.NextSnapshotAsync());
+
+        Assert.IsTrue(reader.IsPending);
+        await WaitForTimersAsync(1);
+        _time.Advance(RETRY - TimeSpan.FromTicks(1));
+        Assert.IsTrue(reader.IsPending);
+
+        _time.Advance(TimeSpan.FromTicks(1));
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+
+        // Nothing failed, so nothing is tried again
+        Assert.IsTrue(reader.IsPending);
+        _time.Advance(RETRY * 3);
+        Assert.IsTrue(reader.IsPending);
+        Assert.AreEqual(1, _time.Timers);
+        Assert.AreEqual(2, describes);
+    }
+
+    [TestMethod]
+    public async Task ADescribeThatKeepsFailingIsLoggedOnce()
+    {
+        TestLogger logger = new();
+        int describes = 0;
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, MOUSE, "b"));
+        await using WatchReader reader = new(CreateWatcher((device, definition) => device.DevicePath == "a" && (++describes <= 3) ? throw new InvalidOperationException("Device is busy.") : DescribeByPath(device, definition), logger));
+        CollectionAssert.AreEqual(new[] { "b" }, await reader.NextSnapshotAsync());
+
+        for (int i = 1; i <= 2; i++)
+        {
+            Assert.IsTrue(reader.IsPending);
+            await WaitForTimersAsync(i);
+            _time.Advance(RETRY);
+            CollectionAssert.AreEqual(new[] { "b" }, await reader.NextSnapshotAsync());
+        }
+
+        Assert.IsTrue(reader.IsPending);
+        await WaitForTimersAsync(3);
+        _time.Advance(RETRY);
+        CollectionAssert.AreEqual(new[] { "a", "b" }, await reader.NextSnapshotAsync());
+
+        Assert.AreEqual(4, describes);
+        Assert.AreEqual(1, logger.Entries.Count(x => x.EventId == 5000));
+    }
+
+    [TestMethod]
+    public async Task AnInfiniteRetryIntervalOnlyTriesAgainOnTheNextChange()
+    {
+        int describes = 0;
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"));
+        await using WatchReader reader = new(CreateWatcher((device, definition) => ++describes == 1 ? throw new InvalidOperationException("Device is busy.") : DescribeByPath(device, definition),
+                                                           retryInterval: Timeout.InfiniteTimeSpan));
+        CollectionAssert.AreEqual(Array.Empty<string>(), await reader.NextSnapshotAsync());
+
+        Assert.IsTrue(reader.IsPending);
+        _time.Advance(TimeSpan.FromHours(1));
+        Assert.IsTrue(reader.IsPending);
+        Assert.AreEqual(0, _time.Timers);
+
+        await ChangeAsync(reader, 1);
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+    }
+
+    [TestMethod]
+    public async Task UndefinedDevicesOfTheVendorsAreLoggedOnce()
+    {
+        TestLogger logger = new();
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"), new TestHidDevice(VENDOR, UNKNOWN, "b0", "Pad"), new TestHidDevice(VENDOR, UNKNOWN, "b1", "Pad"),
+                        new TestHidDevice(0x4321, UNKNOWN, "c"));
+        await using WatchReader reader = new(CreateWatcher(logger: logger, undefinedVendorIds: [VENDOR]));
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+
+        await ChangeAsync(reader, 1);
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+
+        (int eventId, LogLevel level, _) = logger.Entries.Single();
+        Assert.AreEqual(5005, eventId);
+        Assert.AreEqual(LogLevel.Information, level);
     }
 
     [TestMethod]
@@ -335,8 +428,13 @@ public class HidDeviceWatcherTest
     }
 
     [TestMethod]
-    public void DebounceMustNotBeNegative()
-        => Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new HidDeviceWatcher<TestDescriptor, int>(DEFINITIONS, DescribeByPath, TimeSpan.FromTicks(-1)));
+    public void TheOptionsAreValidated()
+    {
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new HidDeviceWatcher<TestDescriptor, int>(DEFINITIONS, DescribeByPath, new HidDeviceWatcherOptions<int> { Debounce = TimeSpan.FromTicks(-1) }));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new HidDeviceWatcher<TestDescriptor, int>(DEFINITIONS, DescribeByPath, new HidDeviceWatcherOptions<int> { DescribeRetryInterval = TimeSpan.Zero }));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new HidDeviceWatcher<TestDescriptor, int>(DEFINITIONS, DescribeByPath, new HidDeviceWatcherOptions<int> { Logger = null }));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new HidDeviceWatcher<TestDescriptor, int>(DEFINITIONS, DescribeByPath, new HidDeviceWatcherOptions<int> { UndefinedVendorIds = null }));
+    }
 
     #endregion
 }

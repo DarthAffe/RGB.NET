@@ -37,15 +37,14 @@ public class DeviceChangeWatcherTest
         _enumerations = 0;
     }
 
-    [TestCleanup]
-    public void Cleanup() => _deviceList.Dispose();
-
     #endregion
 
     #region Helper
 
+    private DeviceChangeWatcherOptions Options => new() { Debounce = DEBOUNCE, TimeProvider = _time, DeviceList = _deviceList };
+
     private DeviceChangeWatcher<TestDescriptor> CreateWatcher(TimeSpan? fallbackInterval = null, Func<CancellationToken, ValueTask<ImmutableArray<TestDescriptor>>> enumerate = null)
-        => new(enumerate ?? EnumerateAsync, fallbackInterval ?? Timeout.InfiniteTimeSpan, DEBOUNCE, _time);
+        => new(enumerate ?? EnumerateAsync, fallbackInterval ?? Timeout.InfiniteTimeSpan, Options);
 
     // The watcher enumerates on its own thread, the present devices are set before it is signaled
     private ValueTask<ImmutableArray<TestDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
@@ -269,7 +268,8 @@ public class DeviceChangeWatcherTest
     {
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DeviceChangeWatcher<TestDescriptor>(EnumerateAsync, TimeSpan.Zero));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DeviceChangeWatcher<TestDescriptor>(EnumerateAsync, TimeSpan.FromSeconds(-2)));
-        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DeviceChangeWatcher<TestDescriptor>(EnumerateAsync, FALLBACK, TimeSpan.FromTicks(-1)));
+        Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new DeviceChangeWatcher<TestDescriptor>(EnumerateAsync, FALLBACK, new DeviceChangeWatcherOptions { Debounce = TimeSpan.FromTicks(-1) }));
+        Assert.ThrowsExactly<ArgumentNullException>(() => new DeviceChangeWatcher<TestDescriptor>(EnumerateAsync, FALLBACK, new DeviceChangeWatcherOptions { TimeProvider = null }));
         Assert.ThrowsExactly<ArgumentNullException>(() => new DeviceChangeWatcher<TestDescriptor>(null, FALLBACK));
     }
 

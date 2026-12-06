@@ -23,12 +23,6 @@ namespace RGB.NET.HID;
 public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor>
     where TDescriptor : DeviceDescriptor
 {
-    #region Constants
-
-    private static readonly TimeSpan DEFAULT_DEBOUNCE = TimeSpan.FromMilliseconds(500);
-
-    #endregion
-
     #region Properties & Fields
 
     private readonly IHidDeviceList _deviceList;
@@ -53,21 +47,22 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
     /// The time after the last snapshot a new one is reported if nothing else caused one, usually <see cref="DeviceWatchOptions.FallbackPollInterval"/>.
     /// <see cref="Timeout.InfiniteTimeSpan"/> disables it.
     /// </param>
-    /// <param name="debounce">The time the device list has to stay unchanged before a new snapshot is reported. If <c>null</c> 500ms are used.</param>
-    /// <param name="timeProvider">The time provider used for the debounce and the fallback interval. If <c>null</c> <see cref="TimeProvider.System"/> is used.</param>
-    public DeviceChangeWatcher(Func<CancellationToken, ValueTask<ImmutableArray<TDescriptor>>> enumerate, TimeSpan fallbackInterval, TimeSpan? debounce = null, TimeProvider? timeProvider = null)
+    /// <param name="options">The options of the watcher. If <c>null</c> the defaults are used.</param>
+    public DeviceChangeWatcher(Func<CancellationToken, ValueTask<ImmutableArray<TDescriptor>>> enumerate, TimeSpan fallbackInterval, DeviceChangeWatcherOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(enumerate);
         if ((fallbackInterval <= TimeSpan.Zero) && (fallbackInterval != Timeout.InfiniteTimeSpan))
             throw new ArgumentOutOfRangeException(nameof(fallbackInterval), fallbackInterval, "The fallback interval needs to be positive or infinite.");
-        if (debounce != null)
-            ArgumentOutOfRangeException.ThrowIfLessThan(debounce.Value, TimeSpan.Zero, nameof(debounce));
 
-        this._deviceList = HidDeviceLists.Current;
+        options ??= new DeviceChangeWatcherOptions();
+        ArgumentOutOfRangeException.ThrowIfLessThan(options.Debounce, TimeSpan.Zero, nameof(options.Debounce));
+        ArgumentNullException.ThrowIfNull(options.TimeProvider, nameof(options.TimeProvider));
+
+        this._deviceList = options.DeviceList ?? HidDeviceLists.Current;
         this._enumerate = enumerate;
         this._fallbackInterval = fallbackInterval;
-        this._debounce = debounce ?? DEFAULT_DEBOUNCE;
-        this._timeProvider = timeProvider ?? TimeProvider.System;
+        this._debounce = options.Debounce;
+        this._timeProvider = options.TimeProvider;
     }
 
     #endregion

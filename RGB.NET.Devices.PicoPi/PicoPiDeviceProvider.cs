@@ -59,7 +59,8 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
 
     /// <inheritdoc />
     protected override IDeviceWatcher<PicoPiDeviceDescriptor> CreateWatcher()
-        => new HidDeviceWatcher<PicoPiDeviceDescriptor, object?>(Options.DeviceDefinitions, Describe, timeProvider: Options.TimeProvider, logger: Logger);
+        => new HidDeviceWatcher<PicoPiDeviceDescriptor, object?>(Options.DeviceDefinitions, Describe,
+                                                                 new HidDeviceWatcherOptions<object?> { TimeProvider = Options.TimeProvider, Logger = Logger });
 
     private IEnumerable<PicoPiDeviceDescriptor> Describe(HidDevice device, HidDeviceDefinition<object?> definition)
     {

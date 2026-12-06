@@ -209,7 +209,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
     /// </remarks>
     protected override IDeviceWatcher<CorsairDeviceDescriptor> CreateWatcher()
     {
-        DeviceChangeWatcher<CorsairDeviceDescriptor> watcher = new(EnumerateAsync, Options.Watch.FallbackPollInterval, timeProvider: Options.TimeProvider);
+        DeviceChangeWatcher<CorsairDeviceDescriptor> watcher = new(EnumerateAsync, Options.Watch.FallbackPollInterval, new DeviceChangeWatcherOptions { TimeProvider = Options.TimeProvider });
         _watcher = watcher;
         return watcher;
     }
