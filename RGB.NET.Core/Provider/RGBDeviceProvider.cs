@@ -25,7 +25,7 @@ namespace RGB.NET.Core.Provider;
 /// </remarks>
 /// <typeparam name="TOptions">The type of the options of the provider.</typeparam>
 /// <typeparam name="TDescriptor">The type of the descriptors the watcher of the provider reports.</typeparam>
-public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvider
+public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvider<TOptions>
     where TOptions : RGBDeviceProviderOptions
     where TDescriptor : DeviceDescriptor
 {

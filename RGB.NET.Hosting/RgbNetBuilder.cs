@@ -59,7 +59,7 @@ public sealed class RgbNetBuilder
     /// <param name="configure">The action configuring the options.</param>
     /// <returns>This builder.</returns>
     public RgbNetBuilder AddProvider<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TProvider, TOptions>(Action<TOptions>? configure = null)
-        where TProvider : class, IRGBDeviceProvider
+        where TProvider : class, IRGBDeviceProvider<TOptions>
         where TOptions : RGBDeviceProviderOptions, new()
         => AddProvider<TProvider, TOptions>(() =>
         {
@@ -74,6 +74,7 @@ public sealed class RgbNetBuilder
     /// <remarks>
     /// It is a singleton in the container.
     /// The configuration is bound first, the action runs after that.
+    /// A key without a matching option throws an <see cref="InvalidOperationException"/> when the host starts.
     /// The provider is created with <see cref="ActivatorUtilities"/>. The options are passed to its constructor, other parameters like the <c>ILoggerFactory</c> are taken from the container.
     /// A provider type can be added more than once, every call adds its own instance. It can be resolved as <typeparamref name="TProvider"/> (the last one added) and as <see cref="IRGBDeviceProvider"/>.
     /// Each instance needs its own <see cref="IRGBDeviceProvider.Name"/>, the surface does not take two providers with the same name.
@@ -86,7 +87,7 @@ public sealed class RgbNetBuilder
     [RequiresUnreferencedCode(BINDING_MESSAGE)]
     [RequiresDynamicCode(BINDING_MESSAGE)]
     public RgbNetBuilder AddProvider<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TProvider, TOptions>(IConfiguration configuration, Action<TOptions>? configure = null)
-        where TProvider : class, IRGBDeviceProvider
+        where TProvider : class, IRGBDeviceProvider<TOptions>
         where TOptions : RGBDeviceProviderOptions, new()
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -94,14 +95,14 @@ public sealed class RgbNetBuilder
         return AddProvider<TProvider, TOptions>(() =>
         {
             TOptions options = new();
-            configuration.Bind(options);
+            configuration.Bind(options, x => x.ErrorOnUnknownConfiguration = true);
             configure?.Invoke(options);
             return options;
         });
     }
 
     private RgbNetBuilder AddProvider<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] TProvider, TOptions>(Func<TOptions> createOptions)
-        where TProvider : class, IRGBDeviceProvider
+        where TProvider : class, IRGBDeviceProvider<TOptions>
         where TOptions : RGBDeviceProviderOptions
     {
         ProviderRegistration registration = new();

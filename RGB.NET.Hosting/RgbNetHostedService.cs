@@ -68,6 +68,10 @@ internal sealed class RgbNetHostedService : IHostedService
         {
             ProviderStartResult result = starts[i].Result;
             _logger.ProviderAdded(providers[i].Name, result.State, result.Devices.Length);
+
+            if (result.State != ProviderState.Ready)
+                foreach (ProviderProblem problem in result.Problems)
+                    _logger.ProviderStartProblem(problem.Exception, providers[i].Name, result.State, problem.Message);
         }
 
         _providers = [.. providers];

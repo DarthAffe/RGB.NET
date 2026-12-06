@@ -23,7 +23,7 @@ public sealed class RainbowService(RGBSurface surface) : BackgroundService { ...
 A provider is created with `ActivatorUtilities`: its options are passed to the constructor, everything else (like the `ILoggerFactory`) is taken from the container. A provider type can be added more than once, each call adds its own instance with its own name (like `OpenRGBDeviceProviderOptions.Name`), since the surface doesn't take two providers with the same name. They can be resolved as `IEnumerable<IRGBDeviceProvider>`, the provider type itself resolves to the last one added.
 
 ## Start and Stop
-When the host starts, all providers are created first, so invalid options fail the start before a device is touched. Invalid definitions, like a WLED-device with a bad address, don't fail it, they are skipped and logged. Then they are started and attached to the surface concurrently. Each start waits at most for the `StartTimeout` of its provider, a provider that isn't ready by then stays attached and keeps trying in the background. After that the timer of the surface is started.
+When the host starts, all providers are created first, so invalid options fail the start before a device is touched. Invalid definitions, like a WLED-device with a bad address, don't fail it, they are skipped and logged. Then they are started and attached to the surface concurrently. Each start waits at most for the `StartTimeout` of its provider, a provider that isn't ready by then stays attached and keeps trying in the background, its problems are logged as warnings. After that the timer of the surface is started.
 
 When the host stops, the timer is stopped first, then the providers are detached and stopped one after another in reverse order.
 
@@ -44,6 +44,26 @@ builder.Services.AddRgbNet(rgb => rgb
   }
 }
 ```
+A key that doesn't match an option fails the start with an `InvalidOperationException`, so a typo isn't silently ignored.
+
+Every provider has these keys, the provider's own options (like `LibrarySearchPaths`) are added next to them:
+
+| Key | Value |
+|---|---|
+| `DeviceTypes` | `RGBDeviceType` flags, like `"Keyboard, Mouse"` |
+| `StartTimeout` | time span, `"never"` waits for the session forever |
+| `MinUpdateInterval` | time span, without it the provider's default is used |
+| `Watch:Enabled` | `true` or `false` |
+| `Watch:PollInterval`, `Watch:Debounce` | time span |
+| `Watch:FallbackPollInterval` | time span, `"never"` turns the fallback poll off |
+| `Watch:RemoveAfter` | time span, `"never"` (the default) keeps unplugged devices forever |
+| `Watch:FailuresUntilDisconnected` | number |
+| `SessionRetry:Enabled`, `Watch:ReconnectRetry:Enabled` | `true` or `false` |
+| `SessionRetry:InitialDelay`, `SessionRetry:MaxDelay`, `Watch:ReconnectRetry:InitialDelay`, `Watch:ReconnectRetry:MaxDelay` | time span |
+| `SessionRetry:Multiplier`, `Watch:ReconnectRetry:Multiplier` | number, at least 1 |
+
+A time span is written as `[d.]hh:mm:ss[.fffffff]`, like `"00:00:05"` for 5 seconds or `"00:00:00.250"` for 250 milliseconds. "never" is `Timeout.InfiniteTimeSpan`, which is written as `"-00:00:00.001"`.
+
 Binding uses reflection, so these overloads are marked as not trim- and AOT-safe. Trimmed or AOT-compiled apps set the options in the action instead.
 
 ## Surface and Devices

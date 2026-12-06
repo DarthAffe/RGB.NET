@@ -84,6 +84,7 @@ public class RgbNetHostingTest
                                                                       ["RgbNet:Test:DeviceTypes"] = "Keyboard, Mouse",
                                                                       ["RgbNet:Test:StartTimeout"] = "00:00:02",
                                                                       ["RgbNet:Test:Watch:Debounce"] = "00:00:00.5",
+                                                                      ["RgbNet:Test:Watch:FallbackPollInterval"] = "-00:00:00.001",
                                                                   })
                                                                   .Build();
 
@@ -98,6 +99,23 @@ public class RgbNetHostingTest
         Assert.AreEqual(RGBDeviceType.Keyboard | RGBDeviceType.Mouse, options.DeviceTypes);
         Assert.AreEqual(TimeSpan.FromSeconds(2), options.StartTimeout);
         Assert.AreEqual(TimeSpan.FromMilliseconds(500), options.Watch.Debounce);
+        Assert.AreEqual(Timeout.InfiniteTimeSpan, options.Watch.FallbackPollInterval);
+    }
+
+    [TestMethod]
+    [DataRow("RgbNet:Test:Lable")]
+    [DataRow("RgbNet:Test:Watch:Debounc")]
+    public void UnknownKeysInTheConfigurationFail(string key)
+    {
+        IConfiguration configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> { [key] = "1" }).Build();
+
+        ServiceCollection services = new();
+        services.AddRgbNet(rgb => rgb.AddProvider<TestProvider, TestProviderOptions>(configuration.GetSection("RgbNet:Test")));
+
+        using ServiceProvider serviceProvider = Build(services);
+
+        InvalidOperationException exception = Assert.ThrowsExactly<InvalidOperationException>(serviceProvider.GetRequiredService<TestProvider>);
+        Assert.Contains(key.Split(':')[^1], exception.Message);
     }
 
     [TestMethod]
@@ -112,6 +130,8 @@ public class RgbNetHostingTest
             Assert.ThrowsExactly<ArgumentNullException>(() => rgb.ConfigureSurface(null));
             Assert.ThrowsExactly<ArgumentNullException>(() => rgb.ConfigureAttach(null));
             Assert.ThrowsExactly<ArgumentNullException>(() => rgb.OnDeviceAdding(null));
+
+            // Options of another type do not compile: rgb.AddProvider<TestProvider, RGBDeviceProviderOptions>()
         });
 
         Assert.ThrowsExactly<ArgumentNullException>(() => ((IServiceCollection)null).AddRgbNet());
@@ -210,7 +230,10 @@ public class RgbNetHostingTest
     [TestMethod]
     public async Task AProviderNotStartingInTimeDoesntBlockTheStart()
     {
+        TestLoggerProvider logger = new();
+
         ServiceCollection services = new();
+        services.AddLogging(x => x.AddProvider(logger));
         services.AddRgbNet(rgb => rgb.AddProvider<TestProvider, TestProviderOptions>(x =>
                                      {
                                          x.Label = "Hanging";
@@ -232,6 +255,11 @@ public class RgbNetHostingTest
         // It stays added and keeps trying
         Assert.HasCount(2, surface.Providers);
         Assert.HasCount(1, surface.UpdateTriggers);
+
+        // Only the provider that is not ready reports its problems
+        (int _, LogLevel level, string message) = logger.Entries.Single(x => x.EventId == 15002);
+        Assert.AreEqual(LogLevel.Warning, level);
+        Assert.StartsWith($"Provider 'Hanging' is not ready ({ProviderState.Connecting})", message);
 
         await service.StopAsync(CancellationToken.None).WaitAsync(WAIT);
         Assert.IsTrue(providers.All(x => x.State == ProviderState.Stopped));

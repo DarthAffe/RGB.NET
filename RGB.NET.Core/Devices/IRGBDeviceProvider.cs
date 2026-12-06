@@ -167,3 +167,14 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
 
     #endregion
 }
+
+/// <inheritdoc />
+/// <summary>
+/// Represents a generic device-provider created with a known options type.
+/// </summary>
+/// <remarks>
+/// It has no members of its own. It ties a provider to the type of its options, so code creating providers from options can check at compile time that they match.
+/// </remarks>
+/// <typeparam name="TOptions">The type of the options the provider is created with.</typeparam>
+public interface IRGBDeviceProvider<TOptions> : IRGBDeviceProvider
+    where TOptions : RGBDeviceProviderOptions;
