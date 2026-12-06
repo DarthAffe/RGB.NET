@@ -29,8 +29,10 @@ public sealed class DeviceUpdateLoop
     private volatile bool _isStopRequested;
     private bool _isDisposed;
 
-    // Held for the whole pass (writes and completion), so nothing is released while it is used
-    private readonly Lock _passLock = new();
+    // A pass covers the writes and the completion, nothing is released before it ended
+    private bool _isInPass;
+    private long _passNumber;
+    private TaskCompletionSource? _passEnded;
     private int _passCompletedFailures;
 
     /// <summary>
@@ -182,58 +184,104 @@ public sealed class DeviceUpdateLoop
     /// Removes the specified queue from this loop.
     /// </summary>
     /// <remarks>
-    /// Waits for a running pass to finish, its completion included.
+    /// The queue is not written anymore by the next pass. A running pass is not waited for, the returned task is.
     /// </remarks>
     /// <param name="queue">The queue to remove.</param>
-    internal void Unregister(UpdateQueue queue)
+    /// <returns>A task that completes once the running pass ended, its completion included.</returns>
+    internal Task UnregisterAsync(UpdateQueue queue)
     {
-        Entry? removed = null;
         lock (_lock)
         {
+            Entry? removed = null;
             foreach (Entry entry in _entries)
                 if (entry.Queue == queue)
                     removed = entry;
 
-            if (removed == null) return;
+            if (removed == null) return Task.CompletedTask;
 
             _entries = _entries.Remove(removed);
-        }
-
-        lock (_passLock)
             removed.IsRemoved = true;
+            return GetPassEnd();
+        }
     }
 
     /// <summary>
     /// Resets the number of failed writes in a row of the specified queue.
     /// </summary>
     /// <remarks>
-    /// Waits for a running pass to finish, its completion included.
+    /// The loop applies it before it looks at the queue again, a running pass is not waited for.
     /// </remarks>
     /// <param name="queue">The queue to reset.</param>
     internal void ResetFailures(UpdateQueue queue)
     {
-        lock (_passLock)
-        {
+        lock (_lock)
             foreach (Entry entry in _entries)
-            {
-                if (entry.Queue != queue) continue;
-
-                entry.ConsecutiveFailures = 0;
-                entry.IsWriteFailing = false;
-            }
-        }
+                if (entry.Queue == queue)
+                    entry.IsResetRequested = true;
     }
 
     /// <summary>
-    /// Waits for a running pass to finish, its completion included.
+    /// Gets a task that completes once the running pass ended, its completion included.
     /// </summary>
     /// <remarks>
-    /// Returns right away on the loop thread.
+    /// The task is completed already if no pass is running.
+    /// A queue that is paused before is not written anymore once it completed. Do not block the loop thread on it, the pass would wait for itself.
     /// </remarks>
-    internal void WaitForPass()
+    /// <returns>A task that completes once the running pass ended.</returns>
+    internal Task WaitForPassAsync()
     {
-        // Entering is the wait
-        lock (_passLock) { }
+        lock (_lock)
+            return GetPassEnd();
+    }
+
+    /// <summary>
+    /// Gets a task that completes once a running write of the specified queue ended, the completion of its pass included.
+    /// </summary>
+    /// <remarks>
+    /// The task is completed already if the running pass did not write the queue. A queue that is paused before is not written anymore once it completed.
+    /// </remarks>
+    /// <param name="queue">The queue.</param>
+    /// <returns>A task that completes once the running write of the queue ended.</returns>
+    internal Task WaitForWriteAsync(UpdateQueue queue)
+    {
+        lock (_lock)
+        {
+            if (!_isInPass) return Task.CompletedTask;
+
+            foreach (Entry entry in _entries)
+                if ((entry.Queue == queue) && (entry.WritePass == _passNumber))
+                    return GetPassEnd();
+
+            return Task.CompletedTask;
+        }
+    }
+
+    // Only allocates if someone waits
+    private Task GetPassEnd()
+        => _isInPass ? (_passEnded ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task : Task.CompletedTask;
+
+    private ImmutableArray<Entry> BeginPass()
+    {
+        // Together with the entries, so a queue removed after this is waited for
+        lock (_lock)
+        {
+            _isInPass = true;
+            _passNumber++;
+            return _entries;
+        }
+    }
+
+    private void EndPass()
+    {
+        TaskCompletionSource? passEnded;
+        lock (_lock)
+        {
+            _isInPass = false;
+            passEnded = _passEnded;
+            _passEnded = null;
+        }
+
+        passEnded?.TrySetResult();
     }
 
     /// <summary>
@@ -319,10 +367,11 @@ public sealed class DeviceUpdateLoop
     private TimeSpan? ProcessQueues()
     {
         long? nextDue = null;
-        lock (_passLock)
+        ImmutableArray<Entry> entries = BeginPass();
+        try
         {
             bool hasWritten = false;
-            foreach (Entry entry in _entries)
+            foreach (Entry entry in entries)
             {
                 if (_isStopRequested) break;
 
@@ -332,7 +381,11 @@ public sealed class DeviceUpdateLoop
             }
 
             // A pass interrupted by a stop still needs to be completed
-            if (hasWritten && CompletePass() && !_isStopRequested) return TimeSpan.Zero;
+            if (hasWritten && CompletePass(entries) && !_isStopRequested) return TimeSpan.Zero;
+        }
+        finally
+        {
+            EndPass();
         }
 
         if (_isStopRequested || !nextDue.HasValue) return null;
@@ -346,9 +399,20 @@ public sealed class DeviceUpdateLoop
     {
         if (entry.IsRemoved) return null;
 
+        if (entry.IsResetRequested)
+        {
+            entry.IsResetRequested = false;
+            entry.ConsecutiveFailures = 0;
+            entry.IsWriteFailing = false;
+        }
+
         long now = TimeProvider.GetTimestamp();
         (long? due, bool isHeartbeat) = GetNextWrite(entry, now);
         if (!due.HasValue || (due.Value > now)) return due;
+
+        // Marked before the pause is checked again, so WaitForWriteAsync either sees this write or the write sees the pause
+        entry.MarkWriting(_passNumber);
+        if (entry.Queue.IsPaused) return null;
 
         hasWritten |= Write(entry, isHeartbeat, now);
         return GetNextWrite(entry, now).due;
@@ -358,7 +422,7 @@ public sealed class DeviceUpdateLoop
     /// Completes the pass and settles the writes of the queues written in it.
     /// </summary>
     /// <returns><c>true</c> if the failures of a queue changed; otherwise, <c>false</c>.</returns>
-    private bool CompletePass()
+    private bool CompletePass(ImmutableArray<Entry> entries)
     {
         UpdateResult result;
         Exception? exception = null;
@@ -389,7 +453,7 @@ public sealed class DeviceUpdateLoop
         }
 
         bool hasChanged = false;
-        foreach (Entry entry in _entries)
+        foreach (Entry entry in entries)
         {
             if (!entry.IsWrittenInPass) continue;
 
@@ -427,6 +491,8 @@ public sealed class DeviceUpdateLoop
     {
         UpdateQueue queue = entry.Queue;
         if (queue.IsPaused) return (null, false);
+
+        // HasPendingUpdate includes a pending rebind
 
         if (queue.HasPendingUpdate)
         {
@@ -523,13 +589,40 @@ public sealed class DeviceUpdateLoop
     {
         #region Properties & Fields
 
+        private long _writePass;
+
         public UpdateQueue Queue { get; } = queue;
-        public bool IsRemoved { get; set; }
+
+        /// <summary>
+        /// Gets the number of the last pass that wrote the queue.
+        /// </summary>
+        public long WritePass => Volatile.Read(ref _writePass);
+
+        // Set by other threads, the rest belongs to the loop thread
+        public bool IsRemoved
+        {
+            get => Volatile.Read(ref field);
+            set => Volatile.Write(ref field, value);
+        }
+
+        public bool IsResetRequested
+        {
+            get => Volatile.Read(ref field);
+            set => Volatile.Write(ref field, value);
+        }
+
         public bool HasWritten { get; set; }
         public long LastWrite { get; set; }
         public int ConsecutiveFailures { get; set; }
         public bool IsWriteFailing { get; set; }
         public bool IsWrittenInPass { get; set; }
+
+        #endregion
+
+        #region Methods
+
+        // A full fence, the pause is read after it
+        public void MarkWriting(long pass) => Interlocked.Exchange(ref _writePass, pass);
 
         #endregion
     }

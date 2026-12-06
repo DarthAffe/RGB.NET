@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace RGB.NET.Core.Provider;
 
@@ -36,6 +37,7 @@ public abstract class UpdateQueue
     #region Properties & Fields
 
     private int _isDisposed;
+    private int _isRebindPending;
 
     /// <summary>
     /// Gets the loop writing this queue.
@@ -82,7 +84,15 @@ public abstract class UpdateQueue
     /// <summary>
     /// Gets a bool indicating whether there are changes to write.
     /// </summary>
+    /// <remarks>
+    /// A pending rebind counts as a change.
+    /// </remarks>
     internal abstract bool HasPendingUpdate { get; }
+
+    /// <summary>
+    /// Gets a bool indicating whether the device got a new transport that <see cref="OnRebind"/> was not called for yet.
+    /// </summary>
+    private protected bool IsRebindPending => Volatile.Read(ref _isRebindPending) != 0;
 
     #endregion
 
@@ -107,7 +117,8 @@ public abstract class UpdateQueue
     /// Called when the device got a new transport.
     /// </summary>
     /// <remarks>
-    /// The next batch is a flush.
+    /// It is called on the thread writing the queue, right before the next write, so it never runs during a write. The next batch is a flush.
+    /// If it throws, the write counts as failed and it is called again before the next one.
     /// </remarks>
     protected virtual void OnRebind() { }
 
@@ -141,7 +152,8 @@ public abstract class UpdateQueue
     /// Takes the pending changes and writes them to the device.
     /// </summary>
     /// <remarks>
-    /// Must only be called by one thread at a time. Nothing is written if there are no changes and it is no heartbeat.
+    /// Must only be called by one thread at a time. A pending rebind is applied first.
+    /// Nothing is written if there are no changes and it is no heartbeat.
     /// If the write fails the changes are kept for the next call.
     /// </remarks>
     /// <param name="isHeartbeat">A value indicating whether the batch is a keep-alive.</param>
@@ -157,13 +169,16 @@ public abstract class UpdateQueue
     /// Stops writing this queue.
     /// </summary>
     /// <remarks>
-    /// Waits for a running pass of the loop to finish, its completion included. The SDK is not used anymore once it returns.
+    /// A running write is not waited for, so a hanging device never blocks the caller.
+    /// The SDK is not used by this queue anymore once <see cref="DeviceUpdateLoop.WaitForPassAsync"/> of the loop completed.
     /// </remarks>
-    internal void Pause()
-    {
-        IsPaused = true;
-        Loop.WaitForPass();
-    }
+    internal void Pause() => IsPaused = true;
+
+    /// <summary>
+    /// Gets a task that completes once a running write of this queue ended, the completion of its pass included.
+    /// </summary>
+    /// <returns>A task that completes once the running write ended, completed already if there is none.</returns>
+    internal Task WaitForWriteAsync() => Loop.WaitForWriteAsync(this);
 
     /// <summary>
     /// Writes this queue again, starting with a fresh count of failed writes.
@@ -179,11 +194,35 @@ public abstract class UpdateQueue
     /// Tells the queue that the device got a new transport.
     /// </summary>
     /// <remarks>
-    /// The next batch is a flush.
+    /// <see cref="OnRebind"/> is called before the next write, the batch is a flush.
     /// </remarks>
     internal void Rebind()
     {
-        OnRebind();
+        Volatile.Write(ref _isRebindPending, 1);
+        Signal();
+    }
+
+    /// <summary>
+    /// Calls <see cref="OnRebind"/> and requests a flush if the device got a new transport.
+    /// </summary>
+    /// <remarks>
+    /// Called by the thread writing the queue, right before it takes the next batch.
+    /// </remarks>
+    private protected void ApplyRebind()
+    {
+        if (Interlocked.Exchange(ref _isRebindPending, 0) == 0) return;
+
+        try
+        {
+            OnRebind();
+        }
+        catch
+        {
+            // The new transport is not ready, the next write tries again
+            Volatile.Write(ref _isRebindPending, 1);
+            throw;
+        }
+
         RequestFlush();
     }
 
@@ -192,6 +231,7 @@ public abstract class UpdateQueue
     /// </summary>
     /// <remarks>
     /// Queues release what they hold here.
+    /// If a write of the loop was running, it is called after that pass ended, on another thread.
     /// </remarks>
     protected virtual void OnDisposed() { }
 
@@ -199,14 +239,15 @@ public abstract class UpdateQueue
     /// Removes the queue from its loop and releases its resources.
     /// </summary>
     /// <remarks>
-    /// A running write is finished first.
+    /// The caller is not blocked by a running write, <see cref="OnDisposed"/> waits for the end of its pass.
     /// Called by the device when it is disposed.
     /// </remarks>
-    internal void Dispose()
+    /// <returns>A task that completes once <see cref="OnDisposed"/> was called.</returns>
+    internal async Task DisposeAsync()
     {
         if (Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
 
-        Loop.Unregister(this);
+        await Loop.UnregisterAsync(this).ConfigureAwait(false);
         OnDisposed();
     }
 
@@ -232,6 +273,8 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     {
         get
         {
+            if (IsRebindPending) return true;
+
             lock (_lock)
                 return Bitset.Any(_table.PendingDirty);
         }
@@ -466,6 +509,8 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     /// <inheritdoc />
     internal override UpdateResult Process(bool isHeartbeat)
     {
+        ApplyRebind();
+
         SlotTable table;
         bool isFlush;
         lock (_lock)

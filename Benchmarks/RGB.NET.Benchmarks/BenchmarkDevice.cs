@@ -65,6 +65,9 @@ internal sealed class BenchmarkDevice : RGBDevice<BenchmarkDevice.Info, int>
 
     protected override void OnDisposed() => _ownedLoop?.Dispose();
 
+    // Nothing writes during the cleanup, so this completes right away
+    public void Dispose() => DisposeAsync().GetAwaiter().GetResult();
+
     #endregion
 
     internal sealed class Info : IRGBDeviceInfo

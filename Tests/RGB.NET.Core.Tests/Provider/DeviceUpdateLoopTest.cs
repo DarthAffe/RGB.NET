@@ -97,6 +97,24 @@ public class DeviceUpdateLoopTest
             }
         }
 
+        public int RebindCount { get; private set; }
+        public int RebindThreadId { get; private set; }
+        public bool WasReboundWhileWriting { get; private set; }
+        public Exception RebindException { get; set; }
+
+        protected override void OnRebind()
+        {
+            RebindCount++;
+            RebindThreadId = Environment.CurrentManagedThreadId;
+            WasReboundWhileWriting = IsWriting;
+
+            if (RebindException == null) return;
+
+            Exception exception = RebindException;
+            RebindException = null;
+            throw exception;
+        }
+
         public int DisposeCount { get; private set; }
         public Action Disposed { get; set; }
 
@@ -149,13 +167,13 @@ public class DeviceUpdateLoopTest
     }
 
     [TestMethod]
-    public void QueueIsDisposedOnce()
+    public async Task QueueIsDisposedOnce()
     {
         DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
         LoopQueue queue = new(loop);
 
-        queue.Dispose();
-        queue.Dispose();
+        await queue.DisposeAsync();
+        await queue.DisposeAsync();
 
         Assert.AreEqual(1, queue.DisposeCount);
     }
@@ -604,7 +622,7 @@ public class DeviceUpdateLoopTest
     }
 
     [TestMethod]
-    public void DisposingAQueueWaitsForItsRunningWrite()
+    public async Task DisposingAQueueReleasesItAfterTheRunningWrite()
     {
         DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
         using ManualResetEventSlim gate = new();
@@ -613,17 +631,35 @@ public class DeviceUpdateLoopTest
         queue.CommitAndSignal();
         Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
 
-        Task dispose = Task.Run(queue.Dispose);
-        Assert.IsFalse(dispose.Wait(50));
+        // The caller gets the task right away
+        Task dispose = queue.DisposeAsync();
+        await Task.Delay(50);
+        Assert.IsFalse(dispose.IsCompleted);
+        Assert.AreEqual(0, queue.DisposeCount);
 
         gate.Set();
-        Assert.IsTrue(dispose.Wait(TEST_TIMEOUT));
+        await dispose.WaitAsync(TEST_TIMEOUT);
 
+        Assert.AreEqual(1, queue.DisposeCount);
         Assert.IsFalse(queue.WasDisposedWhileWriting);
     }
 
     [TestMethod]
-    public void DisposingAQueueWaitsForThePassCompletion()
+    public async Task DisposedQueueIsNotWrittenByTheNextPass()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+
+        await queue.DisposeAsync();
+        queue.CommitAndSignal();
+
+        Assert.IsNull(probe.NextWait());
+        Assert.IsEmpty(queue.Writes);
+    }
+
+    [TestMethod]
+    public async Task DisposingAQueueWaitsForThePassCompletion()
     {
         DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
         using ManualResetEventSlim entered = new();
@@ -644,16 +680,17 @@ public class DeviceUpdateLoopTest
         queue.CommitAndSignal();
         Assert.IsTrue(entered.Wait(TEST_TIMEOUT));
 
-        Task dispose = Task.Run(queue.Dispose);
-        Assert.IsFalse(dispose.Wait(50));
+        Task dispose = queue.DisposeAsync();
+        await Task.Delay(50);
+        Assert.IsFalse(dispose.IsCompleted);
 
         gate.Set();
-        Assert.IsTrue(dispose.Wait(TEST_TIMEOUT));
+        await dispose.WaitAsync(TEST_TIMEOUT);
         Assert.IsFalse(wasCompleting);
     }
 
     [TestMethod]
-    public void PauseWaitsForTheRunningPass()
+    public async Task PauseAndResumeDoNotWaitForTheRunningPass()
     {
         DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
         using ManualResetEventSlim gate = new();
@@ -668,13 +705,93 @@ public class DeviceUpdateLoopTest
         queue.CommitAndSignal();
         Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
 
-        Task pause = Task.Run(queue.Pause);
-        Assert.IsFalse(pause.Wait(50));
+        queue.Pause();
+        Assert.IsTrue(queue.IsPaused);
+        queue.Resume();
+        queue.Pause();
+
+        // The pass is what the provider waits for before the SDK is released
+        Task pass = loop.WaitForPassAsync();
+        await Task.Delay(50);
+        Assert.IsFalse(pass.IsCompleted);
 
         gate.Set();
-        Assert.IsTrue(pause.Wait(TEST_TIMEOUT));
+        await pass.WaitAsync(TEST_TIMEOUT);
         Assert.IsTrue(isCompleted);
         Assert.IsTrue(queue.IsPaused);
+    }
+
+    [TestMethod]
+    public void WithoutARunningPassThereIsNothingToWaitFor()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        LoopQueue queue = new(loop);
+        Assert.IsTrue(loop.WaitForPassAsync().IsCompleted);
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        Assert.IsTrue(SpinWait.SpinUntil(() => loop.WaitForPassAsync().IsCompleted, TEST_TIMEOUT));
+    }
+
+    [TestMethod]
+    public async Task WaitForWriteOnlyWaitsForAQueueTheRunningPassWrote()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        using ManualResetEventSlim gate = new();
+        LoopQueue first = new(loop) { Gate = gate };
+        LoopQueue second = new(loop);
+
+        first.CommitAndSignal();
+        Assert.IsTrue(first.Entered.Wait(TEST_TIMEOUT));
+        second.Pause();
+        second.CommitOnly();
+
+        Task firstWrite = loop.WaitForWriteAsync(first);
+        Assert.IsTrue(loop.WaitForWriteAsync(second).IsCompleted);
+        await Task.Delay(50);
+        Assert.IsFalse(firstWrite.IsCompleted);
+
+        gate.Set();
+        await firstWrite.WaitAsync(TEST_TIMEOUT);
+        Assert.IsEmpty(second.Writes);
+    }
+
+    [TestMethod]
+    public void RebindIsAppliedOnTheLoopThreadBeforeTheNextWrite()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        using ManualResetEventSlim gate = new();
+        LoopQueue queue = new(loop) { Gate = gate };
+
+        queue.CommitAndSignal();
+        Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
+
+        // The running write keeps its transport
+        queue.Rebind();
+        Assert.AreEqual(0, queue.RebindCount);
+
+        gate.Set();
+        Assert.IsFalse(queue.NextWrite());
+        Assert.IsFalse(queue.NextWrite());
+
+        Assert.AreEqual(1, queue.RebindCount);
+        Assert.AreEqual(queue.ThreadId, queue.RebindThreadId);
+        Assert.IsFalse(queue.WasReboundWhileWriting);
+    }
+
+    [TestMethod]
+    public void AFailedRebindIsTriedAgainBeforeTheNextWrite()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()) { RetryDelay = TimeSpan.Zero });
+        ConcurrentQueue<UpdateResult> failures = new();
+        loop.WriteFailed += (_, result, _) => failures.Enqueue(result);
+        LoopQueue queue = new(loop) { RebindException = new InvalidOperationException("Not ready.") };
+
+        queue.Rebind();
+        queue.NextWrite();
+
+        CollectionAssert.AreEqual(new[] { UpdateResult.Retry }, failures.ToArray());
+        Assert.AreEqual(2, queue.RebindCount);
     }
 
     [TestMethod]

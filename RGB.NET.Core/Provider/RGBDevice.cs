@@ -5,6 +5,7 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace RGB.NET.Core.Provider;
 
@@ -194,6 +195,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// </summary>
     /// <remarks>
     /// Devices release what they hold here.
+    /// If a write of the update-loop was running, it is called after that pass ended, on another thread.
     /// </remarks>
     protected virtual void OnDisposed() { }
 
@@ -201,13 +203,14 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// Disposes the update-queue and everything else the device holds.
     /// </summary>
     /// <remarks>
-    /// Called by the provider after the device was removed.
+    /// Called by the provider after the device was removed. A running write does not block the caller.
     /// </remarks>
-    internal void Dispose()
+    /// <returns>A task that completes once <see cref="OnDisposed"/> was called.</returns>
+    internal async Task DisposeAsync()
     {
         if (Interlocked.Exchange(ref _isDisposed, 1) != 0) return;
 
-        UpdateQueue.Dispose();
+        await UpdateQueue.DisposeAsync().ConfigureAwait(false);
         OnDisposed();
     }
 
@@ -436,7 +439,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// </summary>
     /// <remarks>
     /// The update-queue is only written while the device is connected.
-    /// Leaving <see cref="DeviceConnectionState.Connected"/> waits for a running pass of the update-loop.
+    /// Leaving <see cref="DeviceConnectionState.Connected"/> does not wait for a running write, the provider waits for it where the SDK needs to be idle.
     /// </remarks>
     /// <param name="state">The new state.</param>
     /// <param name="reason">The reason of the change.</param>

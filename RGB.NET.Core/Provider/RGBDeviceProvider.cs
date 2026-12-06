@@ -45,6 +45,9 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private readonly ILoggerFactory _loggerFactory;
     private readonly Dictionary<int, DeviceUpdateLoop> _updateLoops = [];
 
+    // Devices whose queue waits for a running write before it is released
+    private readonly List<Task> _pendingDisposals = [];
+
     private readonly Dictionary<DeviceId, (string BaseName, string Name)> _deviceNames = [];
     private readonly HashSet<string> _usedDeviceNames = [];
 
@@ -211,7 +214,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     /// <remarks>
     /// The device keeps its LEDs, placement and settings. If this returns <c>false</c> the device is removed and a new one is created.
-    /// After a successful rebind every LED is sent again.
+    /// It is never called while a write of the device is still running. After a successful rebind every LED is sent again.
     /// </remarks>
     /// <param name="device">The disconnected device.</param>
     /// <param name="descriptor">The description of the hardware.</param>
@@ -442,6 +445,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                             await sessionLost.Handled.Task.WaitAsync(stopToken).ConfigureAwait(false);
                     }
 
+                    // A stop leaves the waiting to the teardown
+                    await WaitForWritesAsync(GetUpdateLoops()).WaitAsync(stopToken).ConfigureAwait(false);
                     await DisconnectAsync().ConfigureAwait(false);
 
                     if (hasSnapshot)
@@ -786,6 +791,14 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
         if (device.ConnectionState != DeviceConnectionState.Disconnected) return;
 
+        // A write from before the disconnect might still use the old transport, a fresh snapshot after it brings the device back
+        Task write = device.UpdateQueue.WaitForWriteAsync();
+        if (!write.IsCompleted)
+        {
+            _ = write.ContinueWith(_ => RequestSnapshot(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            return;
+        }
+
         bool isRebound;
         try
         {
@@ -947,6 +960,40 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private bool IsLoaded(TDescriptor descriptor)
         => ((Options.DeviceTypes & descriptor.DeviceType) != 0) && (Options.DeviceFilter?.Invoke(descriptor) ?? true);
 
+    private DeviceUpdateLoop[] GetUpdateLoops()
+    {
+        lock (_lock)
+            return [.. _updateLoops.Values];
+    }
+
+    /// <summary>
+    /// Waits until the SDK is not used by a write anymore.
+    /// </summary>
+    /// <remarks>
+    /// The queues have to be paused or removed before. Waits for the running passes of the specified loops and for the devices that are still disposed.
+    /// Never called under <see cref="_reconcileLock"/>, a hanging write must not block the devices of the other loops.
+    /// </remarks>
+    /// <param name="loops">The loops of the provider.</param>
+    /// <returns>A task that completes once the SDK is idle.</returns>
+    private Task WaitForWritesAsync(DeviceUpdateLoop[] loops)
+    {
+        List<Task> pending = [];
+        lock (_lock)
+        {
+            _pendingDisposals.RemoveAll(x => x.IsCompleted);
+            pending.AddRange(_pendingDisposals);
+        }
+
+        foreach (DeviceUpdateLoop loop in loops)
+        {
+            Task pass = loop.WaitForPassAsync();
+            if (!pass.IsCompleted)
+                pending.Add(pass);
+        }
+
+        return pending.Count == 0 ? Task.CompletedTask : Task.WhenAll(pending);
+    }
+
     private async Task DisconnectAsync()
     {
         if (!_isSessionConnected) return;
@@ -966,8 +1013,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     /// <inheritdoc />
     /// <remarks>
-    /// The watcher stops first, then the update-loops. After that the devices are removed and disposed and the session is disconnected.
-    /// The token only cancels waiting for a running start or stop, a stop that began always completes.
+    /// The watcher stops first, then the update-loops. After that the devices are removed and disposed and the session is disconnected
+    /// once no write uses the SDK anymore. The token only cancels waiting for a running start or stop, a stop that began always completes.
     /// From a handler of an event of the provider or of its devices await it, do not wait for it, the stop waits for the thread raising the event.
     /// </remarks>
     public async Task StopAsync(CancellationToken cancellationToken = default)
@@ -1020,6 +1067,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
         Raise(changes);
 
+        // A loop whose thread did not stop in time might still be inside the SDK
+        await WaitForWritesAsync(loops).ConfigureAwait(false);
         await DisconnectAsync().ConfigureAwait(false);
         OnStopped();
 
@@ -1032,11 +1081,24 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         Logger.ProviderStopped(Name);
     }
 
+    // Does not wait for a running write, the teardown does
     private void DisposeDevice(RGBDevice device)
+    {
+        Task disposal = DisposeDeviceAsync(device);
+        if (disposal.IsCompleted) return;
+
+        lock (_lock)
+        {
+            _pendingDisposals.RemoveAll(x => x.IsCompleted);
+            _pendingDisposals.Add(disposal);
+        }
+    }
+
+    private async Task DisposeDeviceAsync(RGBDevice device)
     {
         try
         {
-            device.Dispose();
+            await device.DisposeAsync().ConfigureAwait(false);
         }
         catch (Exception ex)
         {
@@ -1062,7 +1124,11 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             try
             {
                 if (_isSessionConnected)
+                {
+                    // The suspended devices are not written anymore once the running passes ended
+                    await WaitForWritesAsync(GetUpdateLoops()).WaitAsync(cancellationToken).ConfigureAwait(false);
                     await ReleaseControlCoreAsync(cancellationToken).ConfigureAwait(false);
+                }
             }
             catch
             {

@@ -548,7 +548,7 @@ public class RGBDeviceProviderTest
         await TestTime.WaitUntilAsync(() => groups.Contains(3));
 
         Assert.IsTrue(groups.All(x => x is 0 or 3));
-        grouped.Dispose();
+        await grouped.DisposeAsync();
     }
 
     [TestMethod]

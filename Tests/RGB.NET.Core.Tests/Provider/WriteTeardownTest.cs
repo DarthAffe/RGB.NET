@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Concurrent;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,7 +11,7 @@ using RGB.NET.Core.Tests.TestDevices;
 namespace RGB.NET.Core.Tests.Provider;
 
 /// <summary>
-/// The SDK is not released while a write or the completion of its pass uses it.
+/// The SDK is not released while a write or the completion of its pass uses it, and a hanging write does not block the other devices.
 /// </summary>
 [TestClass]
 public class WriteTeardownTest
@@ -22,13 +23,17 @@ public class WriteTeardownTest
     // Long enough for a teardown that does not wait to get through
     private static readonly TimeSpan GRACE = TimeSpan.FromMilliseconds(50);
 
+    private static readonly TimeSpan DEBOUNCE = new DeviceWatchOptions().Debounce;
+
     #endregion
 
     #region Helper
 
-    private static async Task<TestDeviceProvider> StartAsync(params string[] keys)
+    private static Task<TestDeviceProvider> StartAsync(params string[] keys) => StartAsync(new FakeTimeProvider(), keys);
+
+    private static async Task<TestDeviceProvider> StartAsync(FakeTimeProvider time, params string[] keys)
     {
-        TestDeviceProvider provider = new(new RGBDeviceProviderOptions { TimeProvider = new FakeTimeProvider() })
+        TestDeviceProvider provider = new(new RGBDeviceProviderOptions { TimeProvider = time })
                                       {
                                           SupportsHandoff = true,
                                           Present = [.. keys.Select(x => new TestDescriptor(x))]
@@ -165,6 +170,97 @@ public class WriteTeardownTest
         completionGate.Set();
         await stop.WaitAsync(TestTime.TIMEOUT);
         AssertOrder(provider, "write a", "pass", "disconnect");
+
+        await provider.DisposeAsync();
+    }
+
+    [TestMethod]
+    public async Task AHangingWriteDoesNotBlockTheOtherDevices()
+    {
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim gate = new();
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a", "b");
+        TestDevice a = (TestDevice)provider.Devices[0];
+        TestDevice b = (TestDevice)provider.Devices[1];
+        ConcurrentQueue<DeviceConnectionChangedEventArgs> states = new();
+        b.ConnectionChanged += (_, args) => states.Enqueue(args);
+
+        // Both are on the default loop, the write of a never returns until the gate is set
+        BlockWrites(provider, a, entered, gate);
+        Write(a);
+        Assert.IsTrue(entered.Wait(TestTime.TIMEOUT));
+
+        provider.ChannelWatcher.Depart(b.Id);
+        provider.ChannelWatcher.Arrive(new TestDescriptor("c"));
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => provider.Devices.Length == 3);
+
+        Assert.AreEqual(DeviceConnectionState.Disconnected, states.Single().NewState);
+        Assert.AreEqual(DeviceConnectionState.Connected, provider.Devices[2].ConnectionState);
+
+        // The queue of b is released once the write is done, Remove does not wait for it
+        Assert.IsTrue(provider.Remove(b));
+        Assert.HasCount(2, provider.Devices);
+        Assert.DoesNotContain("dispose b", provider.Calls);
+
+        gate.Set();
+        await TestTime.WaitUntilAsync(() => provider.Calls.Contains("dispose b"));
+        AssertOrder(provider, "write a", "pass", "dispose b");
+    }
+
+    [TestMethod]
+    public async Task AReturningDeviceIsReboundAfterItsRunningWrite()
+    {
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim gate = new();
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a");
+        provider.Rebind = (_, _) => true;
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        BlockWrites(provider, device, entered, gate);
+
+        Write(device);
+        Assert.IsTrue(entered.Wait(TestTime.TIMEOUT));
+        provider.ChannelWatcher.Depart(device.Id);
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => device.ConnectionState == DeviceConnectionState.Disconnected);
+
+        // The old transport is still written
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a"));
+        time.Advance(DEBOUNCE);
+        await Task.Delay(GRACE);
+        Assert.DoesNotContain("rebind a", provider.Calls);
+        Assert.AreEqual(DeviceConnectionState.Disconnected, device.ConnectionState);
+
+        gate.Set();
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => device.ConnectionState == DeviceConnectionState.Connected);
+        AssertOrder(provider, "write a", "pass", "rebind a");
+    }
+
+    [TestMethod]
+    public async Task AStopReleasesTheQueuesAfterTheRunningWrite()
+    {
+        using ManualResetEventSlim entered = new();
+        using ManualResetEventSlim gate = new();
+        TestDeviceProvider provider = await StartAsync("a", "b");
+        TestDevice a = (TestDevice)provider.Devices[0];
+        provider.Loop().StopTimeout = TimeSpan.FromMilliseconds(10);
+        BlockWrites(provider, a, entered, gate);
+
+        Write(a);
+        Assert.IsTrue(entered.Wait(TestTime.TIMEOUT));
+        Task stop = Task.Run(() => provider.StopAsync());
+        await Task.Delay(GRACE);
+
+        // The devices are gone, their queues and the SDK wait for the write
+        Assert.IsEmpty(provider.Devices);
+        Assert.DoesNotContain("dispose a", provider.Calls);
+        Assert.DoesNotContain("dispose b", provider.Calls);
+        Assert.DoesNotContain("disconnect", provider.Calls);
+
+        gate.Set();
+        await stop.WaitAsync(TestTime.TIMEOUT);
+        AssertOrder(provider, "write a", "pass", "dispose a", "disconnect");
+        AssertOrder(provider, "write a", "pass", "dispose b", "disconnect");
 
         await provider.DisposeAsync();
     }
