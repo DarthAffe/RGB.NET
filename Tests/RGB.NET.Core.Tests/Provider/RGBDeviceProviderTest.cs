@@ -631,6 +631,26 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ARescanEnumeratesAProviderThatEnumeratesOnlyOnceAgain()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time)) { Present = [new("a")] };
+        provider.Watcher = () => new EnumerateOnceWatcher<TestDescriptor>(_ => ValueTask.FromResult(provider.Present));
+
+        // Without a session there is nothing to enumerate
+        provider.RequestRescan();
+
+        ProviderStartResult result = await provider.StartAsync();
+        IRGBDevice a = result.Devices.Single();
+        provider.Present = [new("b")];
+        provider.RequestRescan();
+        await TestTime.AdvanceUntilAsync(time, STEP, () => provider.Devices.Length == 2);
+
+        Assert.AreEqual(DeviceConnectionState.Disconnected, a.ConnectionState);
+        Assert.AreEqual(DeviceConnectionState.Connected, provider.Devices.Single(x => x != a).ConnectionState);
+    }
+
+    [TestMethod]
     public void OptionsAreCopied()
     {
         RGBDeviceProviderOptions options = Options(new FakeTimeProvider());
@@ -721,16 +741,6 @@ public class RGBDeviceProviderTest
 
         Assert.HasCount(1, result.Devices);
         Assert.AreEqual(1, logger.Count(2038));
-    }
-
-    [TestMethod]
-    public async Task ControlHandoffThrowsIfNotSupported()
-    {
-        await using TestDeviceProvider provider = new(Options(new FakeTimeProvider()));
-
-        Assert.IsFalse(provider.SupportsControlHandoff);
-        await Assert.ThrowsExactlyAsync<NotSupportedException>(() => provider.ReleaseControlAsync());
-        await Assert.ThrowsExactlyAsync<NotSupportedException>(() => provider.ResumeControlAsync());
     }
 
     [TestMethod]

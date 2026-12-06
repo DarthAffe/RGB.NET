@@ -1217,8 +1217,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </remarks>
     public async Task ReleaseControlAsync(CancellationToken cancellationToken = default)
     {
-        if (!SupportsControlHandoff) throw new NotSupportedException($"The provider '{Name}' cannot hand over the control over its devices.");
-
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
@@ -1227,7 +1225,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
             try
             {
-                if (_isSessionConnected && !_isSessionReleased)
+                if (SupportsControlHandoff && _isSessionConnected && !_isSessionReleased)
                 {
                     // The suspended devices are not written anymore once the running passes ended
                     await WaitForWritesAsync(GetUpdateLoops()).WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -1255,30 +1253,52 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </remarks>
     public async Task ResumeControlAsync(CancellationToken cancellationToken = default)
     {
-        if (!SupportsControlHandoff) throw new NotSupportedException($"The provider '{Name}' cannot hand over the control over its devices.");
-
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
             ThrowIfNotStarted();
+
+            bool isReleased;
             lock (_reconcileLock)
-                if (!_isControlReleased)
-                    return;
+                isReleased = _isControlReleased;
 
-            // A session that connected after the release might not have handed over the control yet
-            if (_isSessionConnected && _isSessionReleased)
+            if (isReleased)
             {
-                await ResumeControlCoreAsync(cancellationToken).ConfigureAwait(false);
-                _isSessionReleased = false;
-            }
+                // A session that connected after the release might not have handed over the control yet
+                if (_isSessionConnected && _isSessionReleased)
+                {
+                    await ResumeControlCoreAsync(cancellationToken).ConfigureAwait(false);
+                    _isSessionReleased = false;
+                }
 
-            SetControlReleased(false);
-            Logger.ControlResumed(Name);
+                SetControlReleased(false);
+                Logger.ControlResumed(Name);
+            }
+            else
+                FlushConnectedDevices();
+
+            // The devices might have changed in the meantime, like after a wake
+            RequestSnapshot();
         }
         finally
         {
             _lifecycleLock.Release();
         }
+    }
+
+    /// <inheritdoc />
+    public void RequestRescan() => RequestSnapshot();
+
+    private void FlushConnectedDevices()
+    {
+        lock (_reconcileLock)
+            foreach (DeviceEntry entry in _entries.Values)
+                if (entry.Device.ConnectionState == DeviceConnectionState.Connected)
+                {
+                    // Not waiting for the next frame, the surface might not render anymore
+                    entry.Device.UpdateQueue.RequestFlush();
+                    entry.Device.UpdateQueue.Signal();
+                }
     }
 
     private void ThrowIfNotStarted()
@@ -1319,6 +1339,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private async Task ReapplyControlReleaseAsync(CancellationToken stopToken)
     {
+        if (!SupportsControlHandoff) return;
+
         lock (_reconcileLock)
             if (!_isControlReleased)
                 return;

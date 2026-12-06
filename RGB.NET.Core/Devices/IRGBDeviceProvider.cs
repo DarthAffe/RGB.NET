@@ -56,6 +56,10 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// <summary>
     /// Gets a bool indicating whether this provider can hand the control over its devices to another application.
     /// </summary>
+    /// <remarks>
+    /// If it can, the vendor software gets the devices back while the control is released.
+    /// If not, <see cref="ReleaseControlAsync"/> still stops writing the devices, but they keep the latest frame.
+    /// </remarks>
     bool SupportsControlHandoff { get; }
 
     #endregion
@@ -119,15 +123,15 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     Task StopAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Hands the control over the devices to another application.
+    /// Stops writing the devices and hands the control over them to another application if the provider can.
     /// </summary>
     /// <remarks>
-    /// Connected devices go to <see cref="DeviceConnectionState.Suspended"/> and keep their latest frame.
+    /// Connected devices go to <see cref="DeviceConnectionState.Suspended"/>. Whether the vendor software gets them back is set by <see cref="SupportsControlHandoff"/>,
+    /// otherwise they keep the latest frame. Works for every provider, for example before the system goes to sleep.
     /// Does nothing if the control is already released.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>A task that completes when the control is released.</returns>
-    /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>
     /// <exception cref="InvalidOperationException">The provider is not started.</exception>
     Task ReleaseControlAsync(CancellationToken cancellationToken = default);
 
@@ -135,14 +139,24 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// Takes back the control over the devices after <see cref="ReleaseControlAsync"/>.
     /// </summary>
     /// <remarks>
-    /// Suspended devices are connected again and written completely.
-    /// Does nothing if the control is not released.
+    /// Suspended devices are connected again. All connected devices are written completely and enumerated again,
+    /// so devices that lost their colors or are listed late, like after the system woke up, are covered.
+    /// That is also done if the control is not released.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>A task that completes when the control is taken back.</returns>
-    /// <exception cref="NotSupportedException"><see cref="SupportsControlHandoff"/> is <c>false</c>.</exception>
     /// <exception cref="InvalidOperationException">The provider is not started.</exception>
     Task ResumeControlAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Enumerates the devices again.
+    /// </summary>
+    /// <remarks>
+    /// New devices are added and missing ones disconnected, like changes the provider is notified about. It also works for providers that enumerate their devices only once.
+    /// It returns right away, the changes are raised by <see cref="DevicesChanged"/> and <see cref="DeviceConnectionChanged"/>.
+    /// Does nothing if the session is not connected.
+    /// </remarks>
+    void RequestRescan();
 
     /// <summary>
     /// Removes the specified disconnected device right away instead of keeping it for the case the same hardware returns.

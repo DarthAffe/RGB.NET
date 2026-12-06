@@ -94,10 +94,14 @@ public class DeviceProviderExtensionsTest
     [TestMethod]
     public async Task ReleaseControlRethrowsTheExceptionOfReleaseControlAsync()
     {
-        await using TestDeviceProvider provider = Create(false, "a");
+        await using TestDeviceProvider provider = Create(true, "a");
+        provider.OnRelease = () => throw new NotSupportedException("SDK refused.");
+        provider.OnResume = () => throw new NotSupportedException("SDK refused.");
         provider.Start();
 
         Assert.ThrowsExactly<NotSupportedException>(provider.ReleaseControl);
+        provider.OnRelease = null;
+        provider.ReleaseControl();
         Assert.ThrowsExactly<NotSupportedException>(provider.ResumeControl);
     }
 

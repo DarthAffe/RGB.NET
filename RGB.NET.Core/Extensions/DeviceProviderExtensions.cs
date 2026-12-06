@@ -44,10 +44,9 @@ public static class DeviceProviderExtensions
     }
 
     /// <summary>
-    /// Hands the control over the devices of the provider to another application and blocks until it is done.
+    /// Stops writing the devices of the provider, hands the control over them to another application if it can and blocks until it is done.
     /// </summary>
     /// <param name="provider">The provider releasing the control.</param>
-    /// <exception cref="NotSupportedException"><see cref="IRGBDeviceProvider.SupportsControlHandoff"/> is <c>false</c>.</exception>
     /// <exception cref="InvalidOperationException">The provider is not started, or it is called from a handler of an event of a provider or of the connection of a device.</exception>
     /// <seealso cref="IRGBDeviceProvider.ReleaseControlAsync"/>
     public static void ReleaseControl(this IRGBDeviceProvider provider)
@@ -62,7 +61,6 @@ public static class DeviceProviderExtensions
     /// Takes back the control over the devices of the provider and blocks until it is done.
     /// </summary>
     /// <param name="provider">The provider resuming the control.</param>
-    /// <exception cref="NotSupportedException"><see cref="IRGBDeviceProvider.SupportsControlHandoff"/> is <c>false</c>.</exception>
     /// <exception cref="InvalidOperationException">The provider is not started, or it is called from a handler of an event of a provider or of the connection of a device.</exception>
     /// <seealso cref="IRGBDeviceProvider.ResumeControlAsync"/>
     public static void ResumeControl(this IRGBDeviceProvider provider)

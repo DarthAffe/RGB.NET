@@ -87,7 +87,62 @@ public class ControlHandoffTest
     }
 
     [TestMethod]
-    public async Task ReleaseAndResumeAreIgnoredIfNothingChanges()
+    public async Task WithoutHandoffTheDevicesAreOnlySuspended()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, false, "a");
+        provider.Rebind = (_, _) => true;
+        TestDevice device = (TestDevice)provider.Devices.Single();
+
+        await provider.ReleaseControlAsync();
+
+        Assert.AreEqual(DeviceConnectionState.Suspended, device.ConnectionState);
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        device.Commit(false);
+        await Task.Delay(50);
+        Assert.IsEmpty(device.TestQueue.Batches);
+
+        // The release holds over a reconnect of the session
+        provider.LoseSession();
+        await TestTime.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected);
+        await TestTime.AdvanceUntilAsync(time, STEP, () => device.ConnectionState == DeviceConnectionState.Suspended);
+
+        await provider.ResumeControlAsync();
+        await TestTime.WaitUntilAsync(() => device.TestQueue.Batches.Count == 1);
+
+        Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
+        Assert.IsTrue(device.TestQueue.Batches[0].IsFlush);
+        Assert.DoesNotContain("release", provider.Calls);
+        Assert.DoesNotContain("resume", provider.Calls);
+    }
+
+    [TestMethod]
+    public async Task ResumeWithoutAReleaseWritesEverythingAgainAndFindsDevicesListedLate()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a");
+        TestDevice a = (TestDevice)provider.Devices.Single();
+        a.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        a.Commit(false);
+        await TestTime.WaitUntilAsync(() => a.TestQueue.Batches.Count == 1);
+        int enumerations = provider.EnumerateCount;
+
+        // Like after a wake: the device lost its colors and the SDK lists another one without a notification
+        provider.Present = [new("a"), new("b")];
+        await provider.ResumeControlAsync();
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => provider.Devices.Length == 2);
+        await TestTime.WaitUntilAsync(() => a.TestQueue.Batches.Count == 2);
+
+        Assert.AreEqual(enumerations + 1, provider.EnumerateCount);
+        TestBatch flush = a.TestQueue.Batches[1];
+        Assert.IsTrue(flush.IsFlush);
+        Assert.HasCount(a.Leds.Count, flush.Changed);
+        Assert.IsTrue(provider.Devices.All(x => x.ConnectionState == DeviceConnectionState.Connected));
+        Assert.DoesNotContain("resume", provider.Calls);
+    }
+
+    [TestMethod]
+    public async Task TheSdkIsOnlyCalledIfTheControlChanges()
     {
         await using TestDeviceProvider provider = await StartAsync(new FakeTimeProvider(), "a");
 
@@ -169,11 +224,13 @@ public class ControlHandoffTest
 
     #region Methods
 
-    private static async Task<TestDeviceProvider> StartAsync(FakeTimeProvider time, params string[] keys)
+    private static Task<TestDeviceProvider> StartAsync(FakeTimeProvider time, params string[] keys) => StartAsync(time, true, keys);
+
+    private static async Task<TestDeviceProvider> StartAsync(FakeTimeProvider time, bool supportsHandoff, params string[] keys)
     {
         TestDeviceProvider provider = new(new RGBDeviceProviderOptions { TimeProvider = time })
                                       {
-                                          SupportsHandoff = true,
+                                          SupportsHandoff = supportsHandoff,
                                           Present = [.. keys.Select(x => new TestDescriptor(x))]
                                       };
         await provider.StartAsync();

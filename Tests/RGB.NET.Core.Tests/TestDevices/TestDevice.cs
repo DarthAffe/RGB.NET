@@ -50,8 +50,9 @@ internal sealed class TestProvider : IRGBDeviceProvider
 
     public Task<ProviderStartResult> StartAsync(CancellationToken cancellationToken = default) => StartHandler?.Invoke() ?? Task.FromResult(new ProviderStartResult(State, Devices, []));
     public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
-    public Task ReleaseControlAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
-    public Task ResumeControlAsync(CancellationToken cancellationToken = default) => throw new NotSupportedException();
+    public Task ReleaseControlAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public Task ResumeControlAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public void RequestRescan() { }
     public bool Remove(IRGBDevice device) => false;
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
