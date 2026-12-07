@@ -64,6 +64,7 @@ public class LogitechDeviceProviderTest
         receiver.WirelessProductIds = [0x4079, 0x405F];
         fixture.Devices.Add(receiver);
         await fixture.WaitUntilAsync(() => ConnectedModels(fixture).SequenceEqual(["G Pro Wireless", "G213", "G910", "POWERPLAY"]), "the wireless devices are connected");
+        Assert.AreEqual(new UsbId(0x046D, 0x4079), fixture.Provider.Devices.Single(x => (x.ConnectionState == DeviceConnectionState.Connected) && (x.DeviceInfo.Model == "G Pro Wireless")).DeviceInfo.UsbId);
         Assert.AreEqual(2, receiver.OpenCount);
         Assert.AreEqual(0, receiver.OpenStreams);
     }
@@ -145,6 +146,7 @@ public class LogitechDeviceProviderTest
         Assert.AreEqual(RGBDeviceType.Mouse, perDevice.DeviceType);
         Assert.AreEqual("Logitech", perDevice.Manufacturer);
         Assert.AreEqual("G600", perDevice.Model);
+        Assert.AreEqual(new UsbId(0x046D, 0xC24A), perDevice.UsbId);
     }
 
     [TestMethod]

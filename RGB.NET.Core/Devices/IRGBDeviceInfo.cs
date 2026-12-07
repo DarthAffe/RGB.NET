@@ -30,5 +30,13 @@ public interface IRGBDeviceInfo
     /// </summary>
     string Model { get; }
 
+    /// <summary>
+    /// Gets the USB id of the <see cref="IRGBDevice"/>, if the provider knows it.
+    /// </summary>
+    /// <remarks>
+    /// Layouts can be chosen by it. The default implementation returns <c>null</c>.
+    /// </remarks>
+    UsbId? UsbId => null;
+
     #endregion
 }

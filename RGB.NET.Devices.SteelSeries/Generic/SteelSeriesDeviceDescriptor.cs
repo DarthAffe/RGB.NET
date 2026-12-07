@@ -34,6 +34,7 @@ public sealed record SteelSeriesDeviceDescriptor : DeviceDescriptor
     {
         this.SteelSeriesDeviceType = definition.ProviderData.DeviceType;
         this.LedMapping = definition.ProviderData.LedMapping;
+        UsbId = definition.UsbId;
 
         LedSignature = LedSetSignature.From([.. LedMapping.LedIds]);
     }

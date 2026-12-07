@@ -80,10 +80,12 @@ public class PlayStationDeviceProviderTest
         PlayStationRGBDeviceInfo info = (PlayStationRGBDeviceInfo)dualSense.DeviceInfo;
         Assert.AreEqual((RGBDeviceType.GameController, "Sony", "DualSense"), (info.DeviceType, info.Manufacturer, info.Model));
         Assert.AreEqual((PlayStationControllerType.DualSense, PlayStationTransport.Usb), (info.ControllerType, info.Transport));
+        Assert.AreEqual(new UsbId(0x054C, 0x0CE6), info.UsbId);
         CollectionAssert.AreEqual(Enumerable.Range(0, 6).Select(x => LedId.GameController1 + x).ToArray(), dualSense.Leds.Select(x => x.Id).ToArray());
 
         info = (PlayStationRGBDeviceInfo)dualShock4.DeviceInfo;
         Assert.AreEqual((PlayStationControllerType.DualShock4, PlayStationTransport.Bluetooth), (info.ControllerType, info.Transport));
+        Assert.AreEqual(new UsbId(0x054C, 0x05C4), info.UsbId);
         CollectionAssert.AreEqual(new[] { LedId.GameController1 }, dualShock4.Leds.Select(x => x.Id).ToArray());
     }
 

@@ -210,6 +210,35 @@ public class DeviceReconcileTest
     }
 
     [TestMethod]
+    public async Task ReturningDeviceWithAnotherUsbIdIsReplaced()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time))
+        {
+            Present = [new TestDescriptor("a") { UsbId = new UsbId(0x1234, 0x0001) }],
+            Rebind = (_, _) => true
+        };
+        await provider.StartAsync();
+        IRGBDevice device = provider.Devices.Single();
+
+        // The same USB id is rebound
+        provider.ChannelWatcher.Depart(device.Id);
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => device.ConnectionState == DeviceConnectionState.Disconnected);
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a") { UsbId = new UsbId(0x1234, 0x0001) });
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => device.ConnectionState == DeviceConnectionState.Connected);
+        Assert.AreSame(device, provider.Devices.Single());
+
+        provider.ChannelWatcher.Depart(device.Id);
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => device.ConnectionState == DeviceConnectionState.Disconnected);
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a") { UsbId = new UsbId(0x1234, 0x0002) });
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => provider.Devices.Single() != device);
+
+        Assert.AreEqual(DeviceConnectionState.Removed, device.ConnectionState);
+        Assert.AreEqual(2, provider.Calls.Count(x => x == "create a"));
+        Assert.AreEqual(1, provider.Calls.Count(x => x == "rebind a"));
+    }
+
+    [TestMethod]
     public async Task DisconnectedDeviceIsRemovedAfterRemoveAfter()
     {
         FakeTimeProvider time = new();

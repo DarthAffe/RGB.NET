@@ -32,10 +32,20 @@ public class DynamicLightingDeviceDescriptorTest
         Assert.AreEqual("Dynamic Lighting", descriptor.Manufacturer);
         Assert.AreEqual("Test Device", descriptor.Model);
         Assert.AreEqual(7, descriptor.Handle);
-        Assert.AreEqual(0x1209, descriptor.VendorId);
+        Assert.AreEqual(new UsbId(0x1209, 1), descriptor.UsbId);
         Assert.AreEqual(0x102, descriptor.HardwareVersion);
         Assert.AreEqual(TimeSpan.FromMilliseconds(16.5), descriptor.MinUpdateInterval);
         Assert.AreEqual(1, descriptor.LampCount);
+    }
+
+    [TestMethod]
+    public void DevicesWithoutUsbIdHaveNone()
+    {
+        ProxyDevice device = Device("keyboard", Lamp(10, 10, 0x04));
+        device.VendorId = 0;
+        device.ProductId = 0;
+
+        Assert.IsNull(Describe(device).UsbId);
     }
 
     [TestMethod]

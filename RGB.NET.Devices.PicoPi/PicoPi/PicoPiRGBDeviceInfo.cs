@@ -22,6 +22,9 @@ public sealed class PicoPiRGBDeviceInfo : IRGBDeviceInfo
     /// <inheritdoc />
     public string Model { get; }
 
+    /// <inheritdoc />
+    public UsbId? UsbId { get; }
+
     /// <summary>
     /// Gets the Id of the board.
     /// </summary>
@@ -62,6 +65,7 @@ public sealed class PicoPiRGBDeviceInfo : IRGBDeviceInfo
         this.DeviceName = deviceName;
         this.Manufacturer = descriptor.Manufacturer;
         this.Model = descriptor.Model;
+        this.UsbId = descriptor.UsbId;
         this.Id = descriptor.BoardId;
         this.Version = descriptor.Version;
         this.Channel = descriptor.Channel;

@@ -29,7 +29,7 @@ Many devices with Dynamic Lighting support are controlled by their vendor's prov
 ```csharp
 await surface.AddProviderAsync(new DynamicLightingDeviceProvider(new DynamicLightingDeviceProviderOptions
 {
-    DeviceFilter = descriptor => descriptor is DynamicLightingDeviceDescriptor { VendorId: not 0x1532 }
+    DeviceFilter = descriptor => descriptor.UsbId?.VendorId != 0x1532
 }));
 ```
 

@@ -107,7 +107,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
 
         // Every device of an endpoint gets the same id, the watcher only reports the first of them
         HidDeviceWatcher<RazerDeviceDescriptor, RazerDeviceData> hidWatcher = new(Options.DeviceDefinitions,
-                                                                                    (_, definition) => [new RazerDeviceDescriptor(Name, definition.DeviceType, definition.Model, definition.ProviderData)],
+                                                                                    (_, definition) => [new RazerDeviceDescriptor(Name, definition.DeviceType, definition.Model, definition.ProviderData) { UsbId = definition.UsbId }],
                                                                                     new HidDeviceWatcherOptions<RazerDeviceData>
                                                                                     {
                                                                                         TimeProvider = Options.TimeProvider,

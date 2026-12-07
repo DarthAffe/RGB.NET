@@ -83,6 +83,7 @@ public class RazerDeviceProviderTest
         // The detected mouse is named by its product name
         CollectionAssert.AreEquivalent(new[] { ("BlackWidow Ultimate 2012", RazerEndpointType.Keyboard), ("Test", RazerEndpointType.Mouse) },
                                        provider.Devices.Select(x => (x.DeviceInfo.Model, ((RazerRGBDeviceInfo)x.DeviceInfo).EndpointType)).ToArray());
+        CollectionAssert.AreEquivalent(new UsbId?[] { new UsbId(0x1532, 0x010D), new UsbId(0x1532, 0x00FF) }, provider.Devices.Select(x => x.DeviceInfo.UsbId).ToArray());
     }
 
     [TestMethod]
@@ -96,6 +97,7 @@ public class RazerDeviceProviderTest
 
         // The mouse has its own effect
         IRGBDevice mouse = fixture.Provider.Devices.Single(x => x.DeviceInfo.Model == "Emulator Mouse");
+        Assert.IsNull(mouse.DeviceInfo.UsbId);
         mouse.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, mouse.Leds.Count)]);
         fixture.Surface.Update();
         await fixture.WaitUntilAsync(() => fixture.HasReceived(mouse), "the colors are received");

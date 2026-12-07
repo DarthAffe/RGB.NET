@@ -22,6 +22,9 @@ public class RazerRGBDeviceInfo : IRGBDeviceInfo
     /// <inheritdoc />
     public string Model { get; }
 
+    /// <inheritdoc />
+    public UsbId? UsbId { get; }
+
     /// <summary>
     /// Gets the Razer-SDK endpoint type the <see cref="IRGBDevice"/> is addressed through.
     /// </summary>
@@ -42,6 +45,7 @@ public class RazerRGBDeviceInfo : IRGBDeviceInfo
         this.DeviceName = deviceName;
         this.Manufacturer = descriptor.Manufacturer;
         this.Model = descriptor.Model;
+        this.UsbId = descriptor.UsbId;
         this.EndpointType = descriptor.Endpoint;
     }
 

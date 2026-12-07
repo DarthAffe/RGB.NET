@@ -30,6 +30,7 @@ public sealed record LogitechDeviceDescriptor : DeviceDescriptor
         : base(new DeviceId(provider, GetHardwareKey(definition.ProviderData)), definition.DeviceType, "Logitech", definition.Model)
     {
         this.Data = definition.ProviderData;
+        UsbId = definition.UsbId;
 
         LedSignature = LedSetSignature.From([.. GetLedIds(definition.ProviderData)]);
     }

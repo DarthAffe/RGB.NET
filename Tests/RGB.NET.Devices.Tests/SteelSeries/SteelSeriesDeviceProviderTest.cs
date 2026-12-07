@@ -66,6 +66,7 @@ public class SteelSeriesDeviceProviderTest
         Assert.AreEqual(RGBDeviceType.Mouse, info.DeviceType);
         Assert.AreEqual("SteelSeries", info.Manufacturer);
         Assert.AreEqual("Rival 5", info.Model);
+        Assert.AreEqual(new UsbId(0x1038, 0x183C), info.UsbId);
         Assert.AreEqual("SteelSeries Rival 5", info.DeviceName);
         Assert.AreEqual(SteelSeriesDeviceType.TenZone, info.SteelSeriesDeviceType);
     }

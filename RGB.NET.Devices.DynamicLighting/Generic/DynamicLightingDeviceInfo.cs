@@ -30,15 +30,8 @@ public sealed class DynamicLightingDeviceInfo : IRGBDeviceInfo
     /// </summary>
     public string Kind { get; }
 
-    /// <summary>
-    /// Gets the USB/HID vendor id.
-    /// </summary>
-    public int VendorId { get; }
-
-    /// <summary>
-    /// Gets the USB/HID product id.
-    /// </summary>
-    public int ProductId { get; }
+    /// <inheritdoc />
+    public UsbId? UsbId { get; }
 
     /// <summary>
     /// Gets the hardware version (USB bcdDevice).
@@ -66,8 +59,7 @@ public sealed class DynamicLightingDeviceInfo : IRGBDeviceInfo
         this.Manufacturer = descriptor.Manufacturer;
         this.Model = descriptor.Model;
         this.Kind = descriptor.Kind;
-        this.VendorId = descriptor.VendorId;
-        this.ProductId = descriptor.ProductId;
+        this.UsbId = descriptor.UsbId;
         this.HardwareVersion = descriptor.HardwareVersion;
         this.InterfaceId = descriptor.InterfaceId;
     }

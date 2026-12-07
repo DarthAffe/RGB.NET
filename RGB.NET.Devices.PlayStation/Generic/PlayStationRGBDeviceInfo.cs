@@ -22,6 +22,9 @@ public sealed class PlayStationRGBDeviceInfo : IRGBDeviceInfo
     /// <inheritdoc />
     public string Model { get; }
 
+    /// <inheritdoc />
+    public UsbId? UsbId { get; }
+
     /// <summary>
     /// Gets the type of the controller.
     /// </summary>
@@ -47,6 +50,7 @@ public sealed class PlayStationRGBDeviceInfo : IRGBDeviceInfo
         this.DeviceName = deviceName;
         this.Manufacturer = descriptor.Manufacturer;
         this.Model = descriptor.Model;
+        this.UsbId = descriptor.UsbId;
         this.ControllerType = descriptor.ControllerType;
         this.Transport = descriptor.Transport;
     }

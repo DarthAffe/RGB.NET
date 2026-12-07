@@ -237,7 +237,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     /// <remarks>
     /// The device keeps its LEDs, placement and settings. If this returns <c>false</c> the device is removed and a new one is created.
-    /// It is never called while a write of the device is still running. After a successful rebind every LED is sent again.
+    /// It is never called while a write of the device is still running, or if the <see cref="DeviceDescriptor.UsbId"/> changed. After a successful rebind every LED is sent again.
     /// </remarks>
     /// <param name="device">The disconnected device.</param>
     /// <param name="descriptor">The description of the hardware.</param>
@@ -908,7 +908,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         bool isRebound;
         try
         {
-            isRebound = TryRebind(device, descriptor);
+            // Another USB id is other hardware, the device-info and layout would not fit it
+            isRebound = (entry.Descriptor.UsbId == descriptor.UsbId) && TryRebind(device, descriptor);
         }
         catch (Exception ex)
         {

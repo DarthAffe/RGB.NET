@@ -110,6 +110,7 @@ public class PicoPiDeviceProviderTest
         Assert.AreEqual(RGBDeviceType.LedStripe, info.DeviceType);
         Assert.AreEqual("RGB.NET", info.Manufacturer);
         Assert.AreEqual("WS2812B-Controller", info.Model);
+        Assert.AreEqual(new UsbId(0x1209, 0x2812), info.UsbId);
         Assert.AreEqual("RGB.NET WS2812B-Controller", info.DeviceName);
         Assert.AreEqual("E6605838833A2B2F", info.Id);
         Assert.AreEqual((0x0200, 2, 30, 7), (info.Version, info.Channel, info.LedCount, info.Pin));

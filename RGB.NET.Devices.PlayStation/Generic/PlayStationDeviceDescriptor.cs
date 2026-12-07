@@ -42,6 +42,7 @@ public sealed record PlayStationDeviceDescriptor : DeviceDescriptor
         this.ControllerType = definition.ProviderData;
         this.Transport = transport;
         this.HidDevice = device;
+        UsbId = definition.UsbId;
 
         LedSignature = LedSetSignature.From(LedMappings.Get(ControllerType));
     }

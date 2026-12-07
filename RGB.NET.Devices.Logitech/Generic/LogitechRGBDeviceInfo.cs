@@ -22,6 +22,9 @@ public sealed class LogitechRGBDeviceInfo : IRGBDeviceInfo
     /// <inheritdoc />
     public string Model { get; }
 
+    /// <inheritdoc />
+    public UsbId? UsbId { get; }
+
     /// <summary>
     /// Gets a flag that describes device capabilities. (<see cref="LogitechDeviceCaps" />)
     /// </summary>
@@ -52,6 +55,7 @@ public sealed class LogitechRGBDeviceInfo : IRGBDeviceInfo
         this.DeviceName = deviceName;
         this.Manufacturer = descriptor.Manufacturer;
         this.Model = descriptor.Model;
+        this.UsbId = descriptor.UsbId;
 
         if (descriptor.Data is LogitechZoneData zone)
         {

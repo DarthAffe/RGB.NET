@@ -22,6 +22,9 @@ public sealed class SteelSeriesRGBDeviceInfo : IRGBDeviceInfo
     /// <inheritdoc />
     public string Model { get; }
 
+    /// <inheritdoc />
+    public UsbId? UsbId { get; }
+
     /// <summary>
     /// Gets the type of this device used in the SDK.
     /// </summary>
@@ -42,6 +45,7 @@ public sealed class SteelSeriesRGBDeviceInfo : IRGBDeviceInfo
         this.DeviceName = deviceName;
         this.Manufacturer = descriptor.Manufacturer;
         this.Model = descriptor.Model;
+        this.UsbId = descriptor.UsbId;
         this.SteelSeriesDeviceType = descriptor.SteelSeriesDeviceType;
     }
 

@@ -20,4 +20,12 @@ public abstract record DeviceDescriptor(DeviceId Id, RGBDeviceType DeviceType, s
     /// If it is <c>null</c> the device is always reused.
     /// </remarks>
     public LedSetSignature? LedSignature { get; init; }
+
+    /// <summary>
+    /// Gets the USB id of the device, if the provider knows it.
+    /// </summary>
+    /// <remarks>
+    /// A disconnected device whose hardware returns with another USB id is replaced instead of being rebound.
+    /// </remarks>
+    public UsbId? UsbId { get; init; }
 }

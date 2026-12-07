@@ -59,6 +59,7 @@ public sealed record PicoPiDeviceDescriptor : DeviceDescriptor
         this.LedCount = ledCount;
         this.Pin = pin;
         this.Connection = connection;
+        UsbId = definition.UsbId;
 
         LedSignature = LedSetSignature.From([.. GetLedIds(ledCount)]);
     }

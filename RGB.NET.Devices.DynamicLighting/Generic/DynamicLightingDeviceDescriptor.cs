@@ -45,16 +45,6 @@ public sealed record DynamicLightingDeviceDescriptor : DeviceDescriptor
     public string Kind { get; }
 
     /// <summary>
-    /// Gets the USB/HID vendor id.
-    /// </summary>
-    public int VendorId { get; }
-
-    /// <summary>
-    /// Gets the USB/HID product id.
-    /// </summary>
-    public int ProductId { get; }
-
-    /// <summary>
     /// Gets the hardware version (USB bcdDevice).
     /// </summary>
     public int HardwareVersion { get; }
@@ -89,8 +79,6 @@ public sealed record DynamicLightingDeviceDescriptor : DeviceDescriptor
         this.Handle = device.Device;
         this.InterfaceId = device.Id;
         this.Kind = device.Kind;
-        this.VendorId = device.VendorId;
-        this.ProductId = device.ProductId;
         this.HardwareVersion = device.Version;
         this.MinUpdateInterval = TimeSpan.FromMilliseconds(Math.Max(0, device.MinUpdateInterval));
         this.Leds = leds;
@@ -101,6 +89,7 @@ public sealed record DynamicLightingDeviceDescriptor : DeviceDescriptor
         LedMapping = mapping.Freeze();
 
         LedSignature = LedSetSignature.From(LedMapping);
+        UsbId = GetUsbId(device);
     }
 
     #endregion
@@ -114,6 +103,10 @@ public sealed record DynamicLightingDeviceDescriptor : DeviceDescriptor
     /// <param name="interfaceId">The Windows device interface id.</param>
     /// <returns>The id.</returns>
     internal static DeviceId GetId(string provider, string interfaceId) => new(provider, $"interface:{interfaceId}");
+
+    // Devices that are not connected by USB or HID report 0
+    private static UsbId? GetUsbId(ProxyDevice device)
+        => (device.VendorId == 0) && (device.ProductId == 0) ? null : RGB.NET.Core.UsbId.From(device.VendorId, device.ProductId);
 
     /// <summary>
     /// Describes the specified device of the proxy.
