@@ -82,6 +82,45 @@ public class PollingWatcherTest
     }
 
     [TestMethod]
+    public async Task ADeviceIsKeptUntilItWasMissingForTheSetNumberOfPolls()
+    {
+        FakeTimeProvider time = new();
+        TestDescriptor a = new("a");
+        TestDescriptor b = new("b");
+        ImmutableArray<TestDescriptor> present = [a, b];
+        PollingWatcher<TestDescriptor> watcher = new(_ => ValueTask.FromResult(present), INTERVAL, time, 3);
+        await using WatchReader reader = new(watcher);
+        await reader.NextAsync();
+
+        present = [b];
+        CollectionAssert.AreEquivalent(new[] { a, b }, (await reader.NextAsync<DeviceEvent<TestDescriptor>.Snapshot>(time, INTERVAL)).Present.ToArray());
+        CollectionAssert.AreEquivalent(new[] { a, b }, (await reader.NextAsync<DeviceEvent<TestDescriptor>.Snapshot>(time, INTERVAL)).Present.ToArray());
+        CollectionAssert.AreEqual(new[] { b }, (await reader.NextAsync<DeviceEvent<TestDescriptor>.Snapshot>(time, INTERVAL)).Present.ToArray());
+    }
+
+    [TestMethod]
+    public async Task AFoundDeviceStartsCountingAgain()
+    {
+        FakeTimeProvider time = new();
+        TestDescriptor a = new("a");
+        ImmutableArray<TestDescriptor> present = [a];
+        await using WatchReader reader = new(new PollingWatcher<TestDescriptor>(_ => ValueTask.FromResult(present), INTERVAL, time));
+        await reader.NextAsync();
+
+        foreach (ImmutableArray<TestDescriptor> next in (ImmutableArray<TestDescriptor>[])[[], [a], []])
+        {
+            present = next;
+            CollectionAssert.AreEqual(new[] { a }, (await reader.NextAsync<DeviceEvent<TestDescriptor>.Snapshot>(time, INTERVAL)).Present.ToArray());
+        }
+
+        Assert.IsEmpty((await reader.NextAsync<DeviceEvent<TestDescriptor>.Snapshot>(time, INTERVAL)).Present);
+    }
+
+    [TestMethod]
+    public void MissesUntilDepartedMustBePositive()
+        => Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new PollingWatcher<TestDescriptor>(_ => ValueTask.FromResult(ImmutableArray<TestDescriptor>.Empty), INTERVAL, missesUntilDeparted: 0));
+
+    [TestMethod]
     public void IntervalMustBePositive()
         => Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new PollingWatcher<TestDescriptor>(_ => ValueTask.FromResult(ImmutableArray<TestDescriptor>.Empty), TimeSpan.Zero));
 

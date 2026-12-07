@@ -25,6 +25,9 @@ internal sealed unsafe class _WootingSDK
     /// </summary>
     internal const int COLOR_BUFFER_SIZE = WootingLedMappings.ROWS * WootingLedMappings.COLUMNS * 3;
 
+    private const byte GET_CURRENT_KEYBOARD_PROFILE_INDEX = 11;
+    private const int FEATURE_RESPONSE_SIZE = 256;
+
     #endregion
 
     #region Properties & Fields
@@ -39,6 +42,10 @@ internal sealed unsafe class _WootingSDK
     private readonly delegate* unmanaged[Cdecl]<byte> _arrayUpdateKeyboard;
     private readonly delegate* unmanaged[Cdecl]<byte> _resetRgb;
     private readonly delegate* unmanaged[Cdecl]<byte> _close;
+
+    // Older SDKs might not have it
+    private readonly delegate* unmanaged[Cdecl]<byte*, nuint, byte, byte, byte, byte, byte, int> _sendFeatureWithResponse;
+    private readonly byte[] _featureResponse = new byte[FEATURE_RESPONSE_SIZE];
 
     private readonly Action _onDevicesClosed;
 
@@ -80,6 +87,9 @@ internal sealed unsafe class _WootingSDK
         _arrayUpdateKeyboard = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_rgb_array_update_keyboard");
         _resetRgb = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_rgb_reset_rgb");
         _close = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_rgb_close");
+
+        if (library.TryGetExport("wooting_usb_send_feature_with_response", out nint sendFeatureWithResponse))
+            _sendFeatureWithResponse = (delegate* unmanaged[Cdecl]<byte*, nuint, byte, byte, byte, byte, byte, int>)sendFeatureWithResponse;
     }
 
     #endregion
@@ -180,6 +190,39 @@ internal sealed unsafe class _WootingSDK
         }
 
         _onDevicesClosed();
+    }
+
+    /// <summary>
+    /// Reads the index of the profile that is active on the specified device.
+    /// </summary>
+    /// <param name="deviceIndex">The index of the device.</param>
+    /// <param name="session">The session the index is from.</param>
+    /// <param name="profile">The index of the profile, 0 is the digital profile.</param>
+    /// <returns><c>true</c> if the profile was read; <c>false</c> if the SDK does not support it, the device is not connected or did not answer.</returns>
+    internal bool TryGetProfile(byte deviceIndex, int session, out int profile)
+    {
+        profile = -1;
+        if (_sendFeatureWithResponse == null) return false;
+
+        lock (_lock)
+        {
+            if (!_isConnected || _areDevicesClosed || (session != _session)) return false;
+
+            WootingSdkDevice? device = null;
+            foreach (WootingSdkDevice known in _devices)
+                if (known.Index == deviceIndex)
+                    device = known;
+
+            if (device == null) return false;
+
+            _selectDevice(deviceIndex);
+            fixed (byte* response = _featureResponse)
+                if (_sendFeatureWithResponse(response, FEATURE_RESPONSE_SIZE, GET_CURRENT_KEYBOARD_PROFILE_INDEX, 0, 0, 0, 0) != FEATURE_RESPONSE_SIZE)
+                    return false;
+
+            profile = _featureResponse[device.V2Interface ? 5 : 4];
+            return true;
+        }
     }
 
     /// <summary>

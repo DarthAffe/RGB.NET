@@ -9,7 +9,8 @@ namespace RGB.NET.Devices.Wooting.Native;
 /// <param name="Model">The model of the device, like "Wooting Two HE".</param>
 /// <param name="DeviceType">The type of the device.</param>
 /// <param name="Layout">The physical layout of the device.</param>
-internal sealed record WootingSdkDevice(byte Index, string Model, WootingDeviceType DeviceType, WootingLayoutType Layout)
+/// <param name="V2Interface">A bool indicating whether the device uses the v2 interface, which moves the data of feature responses by one byte.</param>
+internal sealed record WootingSdkDevice(byte Index, string Model, WootingDeviceType DeviceType, WootingLayoutType Layout, bool V2Interface)
 {
     #region Methods
 
@@ -24,7 +25,7 @@ internal sealed record WootingSdkDevice(byte Index, string Model, WootingDeviceT
         if ((info == null) || (info->connected == 0) || (info->ledIndexMax == 0)) return null;
 
         string model = info->model == null ? string.Empty : Marshal.PtrToStringUTF8((nint)info->model) ?? string.Empty;
-        return new WootingSdkDevice(index, model, info->deviceType, info->layout);
+        return new WootingSdkDevice(index, model, info->deviceType, info->layout, info->v2Interface != 0);
     }
 
     #endregion

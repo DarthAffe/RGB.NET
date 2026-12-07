@@ -44,6 +44,12 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
     /// <inheritdoc />
     protected override NativeLibraryCandidates LibraryCandidates => LIBRARY_CANDIDATES;
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The Logitech-SDK keeps one session per process.
+    /// </remarks>
+    protected override bool IsExclusivePerProcess => true;
+
     #endregion
 
     #region Constructors

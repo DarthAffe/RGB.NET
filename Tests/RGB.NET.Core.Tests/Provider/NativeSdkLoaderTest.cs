@@ -95,8 +95,10 @@ public class NativeSdkLoaderTest
 
         string[] paths = [.. NativeSdkLoader.GetProbePaths(["x64/a.dll", $"%{ENVIRONMENT_VARIABLE}%/b.dll"], [directory, file])];
 
+        // The relative candidate keeps its folder, the rooted one only gives its file name
         CollectionAssert.AreEqual(new[]
                                   {
+                                      Path.GetFullPath("x64/a.dll", directory),
                                       Path.Combine(directory, "a.dll"),
                                       Path.Combine(directory, "b.dll"),
                                       file,

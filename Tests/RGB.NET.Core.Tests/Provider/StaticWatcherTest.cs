@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -51,7 +52,7 @@ public class StaticWatcherTest
         TestDescriptor a = new("a");
         TestDescriptor b = new("b");
         Probe probe = new() { ["a"] = true, ["b"] = false };
-        await using WatchReader reader = new(new StaticWatcher<TestDescriptor>([a, b], probe.Run, INTERVAL, time));
+        await using WatchReader reader = new(new StaticWatcher<TestDescriptor>([a, b], probe.Run, INTERVAL, time, missesUntilDeparted: 1));
         await reader.NextAsync();
         Assert.IsTrue(reader.IsPending);
 
@@ -76,7 +77,8 @@ public class StaticWatcherTest
         FakeTimeProvider time = new();
         TestDescriptor a = new("a");
         bool fail = false;
-        await using WatchReader reader = new(new StaticWatcher<TestDescriptor>([a], (_, _) => fail ? throw new InvalidOperationException("Timeout.") : ValueTask.FromResult(true), INTERVAL, time));
+        await using WatchReader reader = new(new StaticWatcher<TestDescriptor>([a], (_, _) => fail ? throw new InvalidOperationException("Timeout.") : ValueTask.FromResult(true), INTERVAL, time,
+                                                                               missesUntilDeparted: 1));
         await reader.NextAsync();
         Assert.IsTrue(reader.IsPending);
 
@@ -85,6 +87,52 @@ public class StaticWatcherTest
 
         Assert.AreEqual(a.Id, (await reader.NextAsync<DeviceEvent<TestDescriptor>.Departed>()).Id);
     }
+
+    [TestMethod]
+    public async Task ADeviceDepartsAfterTheSetNumberOfFailedProbes()
+    {
+        FakeTimeProvider time = new();
+        TestDescriptor a = new("a");
+        Probe probe = new() { ["a"] = true };
+        await using WatchReader reader = new(new StaticWatcher<TestDescriptor>([a], probe.Run, INTERVAL, time));
+        await reader.NextAsync();
+
+        // One failed probe is not enough
+        probe["a"] = false;
+        int calls = probe.Calls;
+        await reader.AdvanceUntilAsync(time, INTERVAL, () => probe.Calls > calls);
+        Assert.IsTrue(reader.IsPending);
+
+        Assert.AreEqual(a.Id, (await reader.NextAsync<DeviceEvent<TestDescriptor>.Departed>(time, INTERVAL)).Id);
+    }
+
+    [TestMethod]
+    public async Task TheFailedProbesOutliveAFreshSnapshot()
+    {
+        FakeTimeProvider time = new();
+        TestDescriptor a = new("a");
+        TestDescriptor b = new("b");
+        Probe probe = new() { ["a"] = true, ["b"] = false };
+        await using StaticWatcher<TestDescriptor> watcher = new([a, b], probe.Run, INTERVAL, time);
+
+        CollectionAssert.AreEqual(new[] { a }, (await FirstSnapshotAsync()).ToArray());
+
+        // A device that was reported stays in it, one that never passed does not show up
+        probe["a"] = false;
+        CollectionAssert.AreEqual(new[] { a }, (await FirstSnapshotAsync()).ToArray());
+        Assert.IsEmpty(await FirstSnapshotAsync());
+
+        async Task<ImmutableArray<TestDescriptor>> FirstSnapshotAsync()
+        {
+            await using IAsyncEnumerator<DeviceEvent<TestDescriptor>> enumerator = watcher.WatchAsync(CancellationToken.None).GetAsyncEnumerator();
+            Assert.IsTrue(await enumerator.MoveNextAsync());
+            return Assert.IsInstanceOfType<DeviceEvent<TestDescriptor>.Snapshot>(enumerator.Current).Present;
+        }
+    }
+
+    [TestMethod]
+    public void MissesUntilDepartedMustBePositive()
+        => Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => new StaticWatcher<TestDescriptor>([], (_, _) => ValueTask.FromResult(true), INTERVAL, missesUntilDeparted: 0));
 
     [TestMethod]
     public async Task DisposeEndsTheEnumeration()

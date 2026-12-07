@@ -10,7 +10,7 @@ PhilipsHueCredentials credentials = await PhilipsHueBridge.RegisterAsync("192.16
 ```
 
 The keys stay valid until the application is removed in the Hue app or the bridge is reset, so store them with the address.  
-The colors go to an entertainment area, which is created in the Hue app. If the bridge has more than one, set its name or id in the definition. `PhilipsHueBridge.GetEntertainmentConfigurationsAsync` lists them.
+The colors go to an entertainment area, which is created in the Hue app. If the bridge has more than one, set its name or id in the definition, otherwise the first by name is used and a warning is logged. `PhilipsHueBridge.GetEntertainmentConfigurationsAsync` lists them.
 
 ```csharp
 PhilipsHueDeviceProviderOptions options = new()

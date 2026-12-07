@@ -36,7 +36,7 @@ public sealed class PhilipsHueBridgeDefinition(string address, string applicatio
     /// Gets the id or the name of the entertainment configuration, an entertainment area in the Hue app.
     /// </summary>
     /// <remarks>
-    /// If <c>null</c> the bridge needs to have exactly one. See <see cref="PhilipsHueBridge.GetEntertainmentConfigurationsAsync"/>.
+    /// If <c>null</c> the first by name is used, with a warning if the bridge has more than one. See <see cref="PhilipsHueBridge.GetEntertainmentConfigurationsAsync"/>.
     /// </remarks>
     public string? EntertainmentConfiguration { get; } = entertainmentConfiguration;
 

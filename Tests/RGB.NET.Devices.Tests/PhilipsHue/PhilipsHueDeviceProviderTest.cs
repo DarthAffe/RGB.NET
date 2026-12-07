@@ -263,9 +263,19 @@ public class PhilipsHueDeviceProviderTest
             Assert.AreEqual((TestPhilipsHue.OTHER_CONFIGURATION_ID, "Desk"), (info.EntertainmentConfigurationId, info.Model), selection);
         }
 
-        // With two configurations, none, an unknown or an ambiguous one nothing is loaded
+        // Without a selection the first by name is used, the id decides between equal names
         bridge.Configurations.Add(new TestEntertainmentConfiguration("0c2d4f6a-8b1c-4e3d-a5f7-9e0b2c4d6f8a", "desk", new TestChannel(0, 0, 0)));
-        foreach (string selection in new[] { null, "Kitchen", "Desk" })
+        {
+            TestLogger logger = new();
+            await using PhilipsHueDeviceProvider provider = new(Options(new FakeTimeProvider(), Definition(bridge, null)), logger);
+            PhilipsHueRGBDeviceInfo info = (PhilipsHueRGBDeviceInfo)(await provider.StartAsync()).Devices.Single().DeviceInfo;
+
+            Assert.AreEqual("0c2d4f6a-8b1c-4e3d-a5f7-9e0b2c4d6f8a", info.EntertainmentConfigurationId);
+            Assert.AreEqual(1, logger.Count(20006));
+        }
+
+        // An unknown or an ambiguous one loads nothing
+        foreach (string selection in new[] { "Kitchen", "Desk" })
         {
             TestLogger logger = new();
             await using PhilipsHueDeviceProvider provider = new(Options(new FakeTimeProvider(), Definition(bridge, selection)), logger);
@@ -539,6 +549,9 @@ public class PhilipsHueDeviceProviderTest
         PhilipsHueCredentials credentials = await PhilipsHueBridge.RegisterWithRootsAsync(bridge.Address, "RGB.NET", "Desktop", TestHueCertificates.Roots, default);
 
         Assert.AreEqual(new PhilipsHueCredentials(bridge.ApplicationKey, bridge.ClientKey), credentials);
+
+        // The keys do not end up in logs
+        Assert.AreEqual("PhilipsHueCredentials { ApplicationKey = ***, ClientKey = *** }", credentials.ToString());
         Assert.AreEqual(new TestHueRequest("POST", "/api", """{"devicetype":"RGB.NET#Desktop","generateclientkey":true}"""), bridge.Requests.Last());
 
         foreach ((string application, string device) in new[] { ("", "Desktop"), ("RGB.NET", " "), ("RGB#NET", "Desktop"), (new string('a', 21), "Desktop"), ("RGB.NET", new string('a', 20)) })

@@ -1,6 +1,7 @@
 ﻿using System.Linq;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Wooting.Native;
 
 namespace RGB.NET.Devices.Wooting;
 
@@ -38,6 +39,24 @@ public sealed class WootingRGBDevice : RGBDevice<WootingRGBDeviceInfo, int>
     #endregion
 
     #region Methods
+
+    /// <summary>
+    /// Reads the index of the profile that is active on the device.
+    /// </summary>
+    /// <remarks>
+    /// It asks the device through the Wooting-SDK on the calling thread, in turn with the writes of the provider.
+    /// Devices of the <see cref="WootingGrpcDeviceProvider"/> do not support it.
+    /// </remarks>
+    /// <param name="profile">The index of the profile, 0 is the digital profile. -1 if it could not be read.</param>
+    /// <returns><c>true</c> if the profile was read; <c>false</c> if the device is not connected, the SDK does not support it or the device did not answer.</returns>
+    public bool TryGetActiveProfile(out int profile)
+    {
+        if ((Queue is WootingNativeUpdateQueue queue) && (ConnectionState == DeviceConnectionState.Connected))
+            return queue.TryGetProfile(out profile);
+
+        profile = -1;
+        return false;
+    }
 
     private static WootingRGBDeviceInfo CreateDeviceInfo(WootingDeviceDescriptor descriptor, string deviceName)
         => descriptor.DeviceType == RGBDeviceType.Keypad ? new WootingKeypadRGBDeviceInfo(descriptor, deviceName) : new WootingKeyboardRGBDeviceInfo(descriptor, deviceName);

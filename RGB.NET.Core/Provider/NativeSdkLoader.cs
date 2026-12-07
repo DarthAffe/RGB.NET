@@ -28,7 +28,8 @@ public static class NativeSdkLoader
     /// </remarks>
     /// <param name="candidates">The default paths of the library.</param>
     /// <param name="searchPaths">
-    /// Additional paths probed before the candidates. Each one is either the path of the library or a directory containing one of the files named by the candidates.
+    /// Additional paths probed before the candidates. Each one is either the path of the library or a directory.
+    /// A directory is probed with the relative paths of the candidates first, like "x64/CUESDK.dll", and with their file names after that.
     /// Relative paths are relative to <see cref="AppContext.BaseDirectory"/>, environment variables are expanded.
     /// </param>
     /// <returns>The loaded library.</returns>
@@ -84,10 +85,21 @@ public static class NativeSdkLoader
 
                 string fullPath = GetFullPath(searchPath);
                 if (File.Exists(fullPath))
+                {
                     Add(fullPath);
-                else
-                    foreach (string candidate in candidatePaths)
-                        Add(Path.Combine(fullPath, Path.GetFileName(Environment.ExpandEnvironmentVariables(candidate))));
+                    continue;
+                }
+
+                // A copy of the SDK folder keeps its sub folders like x64/, a folder with just the library does not
+                foreach (string candidate in candidatePaths)
+                {
+                    string expanded = Environment.ExpandEnvironmentVariables(candidate);
+                    if (!Path.IsPathRooted(expanded))
+                        Add(Path.GetFullPath(expanded, fullPath));
+                }
+
+                foreach (string candidate in candidatePaths)
+                    Add(Path.Combine(fullPath, Path.GetFileName(Environment.ExpandEnvironmentVariables(candidate))));
             }
 
         foreach (string candidate in candidatePaths)

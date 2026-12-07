@@ -22,4 +22,7 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 20005, Level = LogLevel.Warning, Message = "Provider '{Provider}' cannot stop streaming to the Philips Hue bridge at '{Address}'. The bridge ends it a few seconds after the last colors.")]
     public static partial void StopFailed(this ILogger logger, Exception exception, string provider, string address);
+
+    [LoggerMessage(EventId = 20006, Level = LogLevel.Warning, Message = "Provider '{Provider}' streams to the entertainment configuration '{Configuration}' of the Philips Hue bridge at '{Address}', the first by name of {Configurations}. Set the one to stream to in the definition.")]
+    public static partial void ConfigurationChosen(this ILogger logger, string provider, string address, string configuration, string configurations);
 }

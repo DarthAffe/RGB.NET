@@ -18,7 +18,7 @@ public class WootingDeviceProviderTest
     #region Helper
 
     private static WootingSdkDevice Device(byte index, string model = "Wooting Two HE", WootingDeviceType type = WootingDeviceType.Keyboard, WootingLayoutType layout = WootingLayoutType.ISO)
-        => new(index, model, type, layout);
+        => new(index, model, type, layout, true);
 
     private static unsafe WootingSdkDevice FromNative(byte connected, byte ledIndexMax, string model = "Wooting 60HE")
     {
@@ -31,6 +31,7 @@ public class WootingDeviceProviderTest
                                           model = modelPtr,
                                           ledIndexMax = ledIndexMax,
                                           deviceType = WootingDeviceType.KeyboardSixtyPercent,
+                                          v2Interface = 1,
                                           layout = WootingLayoutType.ANSI
                                       };
 
@@ -94,7 +95,7 @@ public class WootingDeviceProviderTest
     {
         WootingSdkDevice device = FromNative(1, 80);
 
-        Assert.AreEqual(new WootingSdkDevice(3, "Wooting 60HE", WootingDeviceType.KeyboardSixtyPercent, WootingLayoutType.ANSI), device);
+        Assert.AreEqual(new WootingSdkDevice(3, "Wooting 60HE", WootingDeviceType.KeyboardSixtyPercent, WootingLayoutType.ANSI, true), device);
     }
 
     [TestMethod]
@@ -224,6 +225,33 @@ public class WootingDeviceProviderTest
 
         Assert.AreEqual(ProviderState.Ready, fixture.Provider.State);
         Assert.IsEmpty(secondStates);
+    }
+
+    [TestMethod]
+    public async Task TheActiveProfileIsRead()
+    {
+        await using WootingFixture fixture = new();
+        fixture.Sdk.SetProfile(WootingFixture.DEVICE_ID, 2, true);
+        fixture.Sdk.Plug("KB2", "Wooting 60HE", WootingDeviceType.KeyboardSixtyPercent, WootingLayoutType.ANSI);
+        fixture.Sdk.SetProfile("KB2", 3, false);
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        WootingRGBDevice first = (WootingRGBDevice)fixture.Provider.Devices.Single(x => x.DeviceInfo.Model == "Wooting Two HE");
+        WootingRGBDevice second = (WootingRGBDevice)fixture.Provider.Devices.Single(x => x.DeviceInfo.Model == "Wooting 60HE");
+
+        // The v2 interface has it one byte later
+        Assert.IsTrue(first.TryGetActiveProfile(out int profile));
+        Assert.AreEqual(2, profile);
+        Assert.IsTrue(second.TryGetActiveProfile(out profile));
+        Assert.AreEqual(3, profile);
+
+        fixture.Sdk.Unplug(WootingFixture.DEVICE_ID);
+        first.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, first.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => first.ConnectionState == DeviceConnectionState.Disconnected, "the first keyboard is disconnected");
+
+        Assert.IsFalse(first.TryGetActiveProfile(out profile));
+        Assert.AreEqual(-1, profile);
     }
 
     [TestMethod]

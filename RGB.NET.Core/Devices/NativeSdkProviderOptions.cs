@@ -15,7 +15,7 @@ public class NativeSdkProviderOptions : RGBDeviceProviderOptions
     /// Gets or sets the paths probed for the native library before the default locations of the provider.
     /// </summary>
     /// <remarks>
-    /// Each one is either the path of the library or a directory containing it.
+    /// Each one is either the path of the library or a directory containing it, directly or in the sub folder of the default location like "x64".
     /// Relative paths are relative to the application directory.
     /// </remarks>
     /// <seealso cref="NativeSdkLoader.Load"/>

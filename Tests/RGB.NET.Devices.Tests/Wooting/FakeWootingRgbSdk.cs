@@ -20,6 +20,7 @@ internal sealed unsafe class FakeWootingRgbSdk : NativeFake
     private readonly delegate* unmanaged[Cdecl]<void> _reset;
     private readonly delegate* unmanaged[Cdecl]<byte*, byte*, int, int, void> _plug;
     private readonly delegate* unmanaged[Cdecl]<byte*, void> _unplug;
+    private readonly delegate* unmanaged[Cdecl]<byte*, int, int, void> _setProfile;
     private readonly delegate* unmanaged[Cdecl]<void> _clearColors;
     private readonly delegate* unmanaged[Cdecl]<byte*, byte*, int, int> _getColors;
     private readonly delegate* unmanaged[Cdecl]<byte*, int> _isReset;
@@ -40,6 +41,7 @@ internal sealed unsafe class FakeWootingRgbSdk : NativeFake
         _reset = (delegate* unmanaged[Cdecl]<void>)GetExport("Fake_Reset");
         _plug = (delegate* unmanaged[Cdecl]<byte*, byte*, int, int, void>)GetExport("Fake_Plug");
         _unplug = (delegate* unmanaged[Cdecl]<byte*, void>)GetExport("Fake_Unplug");
+        _setProfile = (delegate* unmanaged[Cdecl]<byte*, int, int, void>)GetExport("Fake_SetProfile");
         _clearColors = (delegate* unmanaged[Cdecl]<void>)GetExport("Fake_ClearColors");
         _getColors = (delegate* unmanaged[Cdecl]<byte*, byte*, int, int>)GetExport("Fake_GetColors");
         _isReset = (delegate* unmanaged[Cdecl]<byte*, int>)GetExport("Fake_IsReset");
@@ -73,6 +75,15 @@ internal sealed unsafe class FakeWootingRgbSdk : NativeFake
     {
         fixed (byte* idPtr = Utf8(id))
             _unplug(idPtr);
+    }
+
+    /// <summary>
+    /// Sets the active profile of the specified keyboard and whether it uses the v2 interface, which the SDK reads when it finds the keyboard.
+    /// </summary>
+    public void SetProfile(string id, int profile, bool v2Interface)
+    {
+        fixed (byte* idPtr = Utf8(id))
+            _setProfile(idPtr, profile, v2Interface ? 1 : 0);
     }
 
     /// <summary>

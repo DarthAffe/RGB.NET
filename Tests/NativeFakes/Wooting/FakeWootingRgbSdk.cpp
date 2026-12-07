@@ -24,6 +24,7 @@ namespace
         WOOTING_USB_META meta = {};
         bool isPlugged = true;
         bool isReset = false;
+        uint8_t profile = 0;
         std::vector<uint8_t> buffer = std::vector<uint8_t>(BUFFER_SIZE);
         std::vector<uint8_t> shown = std::vector<uint8_t>(BUFFER_SIZE);
     };
@@ -146,6 +147,19 @@ bool wooting_rgb_reset_rgb(void)
     return true;
 }
 
+// Only answers the request for the active profile, at the position the interface of the keyboard uses
+int wooting_usb_send_feature_with_response(uint8_t *buff, size_t len, uint8_t commandId, uint8_t, uint8_t, uint8_t, uint8_t)
+{
+    std::lock_guard<std::recursive_mutex> lock(_lock);
+
+    Device *device = Selected();
+    if ((device == nullptr) || !device->isPlugged || (buff == nullptr) || (len < 6) || (commandId != 11)) return -1;
+
+    std::memset(buff, 0, len);
+    buff[device->meta.v2_interface ? 5 : 4] = device->profile;
+    return static_cast<int>(len);
+}
+
 bool wooting_rgb_close(void)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -199,6 +213,18 @@ FAKE_EXPORT void Fake_Unplug(const char *id)
     Device *device = Find(id);
     if (device != nullptr)
         device->isPlugged = false;
+}
+
+// Sets the active profile of the keyboard and whether it uses the v2 interface, which is read when the SDK finds it
+FAKE_EXPORT void Fake_SetProfile(const char *id, int profile, int v2Interface)
+{
+    std::lock_guard<std::recursive_mutex> lock(_lock);
+
+    Device *device = Find(id);
+    if (device == nullptr) return;
+
+    device->profile = static_cast<uint8_t>(profile);
+    device->meta.v2_interface = v2Interface != 0;
 }
 
 // Turns all LEDs off, like hardware that lost its colors

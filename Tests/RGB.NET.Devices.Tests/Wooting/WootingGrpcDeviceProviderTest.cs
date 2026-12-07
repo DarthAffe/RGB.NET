@@ -112,6 +112,9 @@ public class WootingGrpcDeviceProviderTest
 
         IRGBDevice keyboard = result.Devices.Single(x => x.Id.HardwareKey == "serial:SERIAL1");
         Assert.IsInstanceOfType<WootingRGBDevice>(keyboard);
+
+        // The service does not tell the profile
+        Assert.IsFalse(((WootingRGBDevice)keyboard).TryGetActiveProfile(out _));
         Assert.AreEqual(RGBDeviceType.Keyboard, keyboard.DeviceInfo.DeviceType);
         Assert.AreEqual("Wooting Two HE", keyboard.DeviceInfo.DeviceName);
         Assert.AreEqual("Wooting Two HE", keyboard.DeviceInfo.Model);

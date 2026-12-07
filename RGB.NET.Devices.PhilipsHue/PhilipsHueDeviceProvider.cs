@@ -54,6 +54,7 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
     private readonly HashSet<string> _startFailures = new(StringComparer.Ordinal);
     private readonly HashSet<string> _otherStreamers = new(StringComparer.Ordinal);
     private readonly HashSet<string> _streamLosses = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _chosenConfigurations = new(StringComparer.Ordinal);
 
     private volatile HttpClient? _client;
     private CancellationTokenSource? _session;
@@ -210,7 +211,7 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
             Task<List<PhilipsHueEntertainmentConfigurationResource>> configurations = PhilipsHueAPI.GetEntertainmentConfigurationsAsync(client, baseAddress, definition.ApplicationKey, cancellationToken);
             await Task.WhenAll(bridgeId, configurations).ConfigureAwait(false);
 
-            (string configurationId, PhilipsHueEntertainmentConfigurationResource configuration) = SelectConfiguration(await configurations.ConfigureAwait(false), definition.EntertainmentConfiguration);
+            (string configurationId, PhilipsHueEntertainmentConfigurationResource configuration) = SelectConfiguration(definition, await configurations.ConfigureAwait(false));
             IPAddress address = await PhilipsHueAPI.ResolveAsync(baseAddress, cancellationToken).ConfigureAwait(false);
 
             PhilipsHueDeviceDescriptor descriptor = new(Name, definition, clientKey, await bridgeId.ConfigureAwait(false), configurationId, configuration, baseAddress, address);
@@ -234,21 +235,38 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
         }
     }
 
-    private static (string Id, PhilipsHueEntertainmentConfigurationResource Configuration) SelectConfiguration(List<PhilipsHueEntertainmentConfigurationResource> configurations, string? selection)
+    private (string Id, PhilipsHueEntertainmentConfigurationResource Configuration) SelectConfiguration(PhilipsHueBridgeDefinition definition, List<PhilipsHueEntertainmentConfigurationResource> configurations)
     {
         List<(string Id, PhilipsHueEntertainmentConfigurationResource Configuration)> valid = [];
         foreach (PhilipsHueEntertainmentConfigurationResource configuration in configurations)
             if (PhilipsHueDeviceDescriptor.NormalizeConfigurationId(configuration.Id) is { } id)
                 valid.Add((id, configuration));
 
+        string? selection = definition.EntertainmentConfiguration;
         if (selection == null)
-            return valid.Count switch
+        {
+            if (valid.Count == 0) throw new InvalidDataException("The bridge has no entertainment configuration. Create an entertainment area in the Hue app.");
+
+            // Sorted, so every poll picks the same one
+            valid.Sort((x, y) =>
             {
-                1 => valid[0],
-                0 => throw new InvalidDataException("The bridge has no entertainment configuration. Create an entertainment area in the Hue app."),
-                _ => throw new InvalidDataException($"The bridge has {valid.Count} entertainment configurations ({string.Join(", ", valid.Select(x => $"'{PhilipsHueDeviceDescriptor.GetName(x.Configuration)}'"))}). "
-                                                  + "Set the one to stream to in the definition.")
-            };
+                int byName = StringComparer.OrdinalIgnoreCase.Compare(PhilipsHueDeviceDescriptor.GetName(x.Configuration), PhilipsHueDeviceDescriptor.GetName(y.Configuration));
+                return byName != 0 ? byName : StringComparer.Ordinal.Compare(x.Id, y.Id);
+            });
+
+            if (valid.Count > 1)
+            {
+                bool isNew;
+                lock (_lock)
+                    isNew = _chosenConfigurations.Add(definition.Address);
+
+                if (isNew)
+                    Logger.ConfigurationChosen(Name, definition.Address, PhilipsHueDeviceDescriptor.GetName(valid[0].Configuration),
+                                               string.Join(", ", valid.Select(x => $"'{PhilipsHueDeviceDescriptor.GetName(x.Configuration)}'")));
+            }
+
+            return valid[0];
+        }
 
         string? selectedId = PhilipsHueDeviceDescriptor.NormalizeConfigurationId(selection);
         if ((selectedId != null) && (valid.FirstOrDefault(x => x.Id == selectedId) is { Configuration: not null } byId)) return byId;

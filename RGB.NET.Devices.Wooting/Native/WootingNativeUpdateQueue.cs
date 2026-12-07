@@ -59,6 +59,17 @@ internal sealed class WootingNativeUpdateQueue : UpdateQueue<int>
         _sdk.Reset(binding.DeviceIndex, binding.Session);
     }
 
+    /// <summary>
+    /// Reads the index of the profile that is active on the device, if its index is from the current session.
+    /// </summary>
+    /// <param name="profile">The index of the profile.</param>
+    /// <returns><c>true</c> if the profile was read; otherwise, <c>false</c>.</returns>
+    internal bool TryGetProfile(out int profile)
+    {
+        Binding binding = _binding;
+        return _sdk.TryGetProfile(binding.DeviceIndex, binding.Session, out profile);
+    }
+
     /// <inheritdoc />
     protected override UpdateResult Update(in UpdateBatch<int> batch)
     {

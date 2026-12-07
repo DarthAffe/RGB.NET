@@ -44,6 +44,12 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
     /// <inheritdoc />
     protected override bool FreeLibraryOnStop => false;
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The Razer-SDK keeps one session per process.
+    /// </remarks>
+    protected override bool IsExclusivePerProcess => true;
+
     #endregion
 
     #region Constructors
