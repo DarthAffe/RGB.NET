@@ -69,8 +69,8 @@ public class NoiseTextureTest
         texture.Sample(new Rectangle(0.25f, 0, 0.5f, 0.5f));
 
         // The center (0.5, 0.25), the second octave at twice the frequency
-        Assert.AreEqual((2f, 0.5f), noise.Locations[0]);
-        Assert.AreEqual((4f, 1f), noise.Locations[1]);
+        Assert.AreEqual((2.0, 0.5), noise.Locations[0]);
+        Assert.AreEqual((4.0, 1.0), noise.Locations[1]);
     }
 
     [TestMethod]
@@ -83,8 +83,33 @@ public class NoiseTextureTest
         texture.Advance(Frame(1, 0.5));
         texture.Sample(new Rectangle(0, 0, 0, 0));
 
-        (float x, float y) = noise.Locations[1];
-        Assert.AreEqual(1, MathF.Sqrt((x * x) + (y * y)), 1E-5f);
+        (double x, double y) = noise.Locations[1];
+        Assert.AreEqual(1, Math.Sqrt((x * x) + (y * y)), 1E-5);
+    }
+
+    [TestMethod]
+    public void TheNoiseKeepsMovingSmoothlyAfterSevenDays()
+    {
+        ConstantNoise noise = new(0.5f);
+        NoiseTexture texture = new(new RainbowGradient(), noise) { Scale = new Scale(1), Octaves = 1 };
+
+        texture.Advance(Frame(1, TimeSpan.FromDays(7).TotalSeconds));
+        for (int frame = 2; frame <= 4; frame++)
+        {
+            texture.Sample(new Rectangle(0.5f, 0.5f, 0, 0));
+            ((ITexture)texture).Sample([new Rectangle(0.5f, 0.5f, 0, 0)], new Color[1]);
+            texture.Advance(Frame(frame, 1.0 / 60));
+        }
+
+        // Every frame moves it by the same small step, a float position would freeze or jump
+        for (int i = 2; i < noise.Locations.Count; i += 2)
+        {
+            (double x, double y) = noise.Locations[i];
+            (double previousX, double previousY) = noise.Locations[i - 2];
+            double step = Math.Sqrt(((x - previousX) * (x - previousX)) + ((y - previousY) * (y - previousY)));
+            Assert.AreEqual(0.35 / 60, step, 1E-5, $"frame {i / 2}");
+            Assert.AreEqual(noise.Locations[i], noise.Locations[i + 1], $"frame {i / 2}");
+        }
     }
 
     [TestMethod]
@@ -100,8 +125,8 @@ public class NoiseTextureTest
         texture.Advance(Frame(2, 0.5));
         texture.Sample(new Rectangle(0, 0, 0, 0));
 
-        (float x, float y) = noise.Locations[0];
-        Assert.AreEqual(0.35f * 0.5f, MathF.Sqrt((x * x) + (y * y)), 1E-5f);
+        (double x, double y) = noise.Locations[0];
+        Assert.AreEqual(0.35 * 0.5, Math.Sqrt((x * x) + (y * y)), 1E-5);
         Assert.AreEqual(noise.Locations[0], noise.Locations[1]);
     }
 

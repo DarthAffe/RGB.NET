@@ -38,7 +38,8 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
     #region Properties & Fields
 
     private long _lastAdvancedFrame;
-    private float _position;
+
+    private double _position;
 
     /// <summary>
     /// Gets the gradient the noise is drawn with.
@@ -151,7 +152,7 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
         if (time.FrameNumber == _lastAdvancedFrame) return;
         _lastAdvancedFrame = time.FrameNumber;
 
-        _position += (float)time.Delta.TotalSeconds * Speed;
+        _position += time.Delta.TotalSeconds * Speed;
         Gradient.Advance(time);
     }
 
@@ -161,7 +162,7 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
         INoise noise = Noise;
         Scale scale = Scale;
         int octaves = Octaves;
-        float position = _position;
+        double position = _position;
 
         Point center = normalizedArea.Center;
         float x = center.X * scale.Horizontal;
@@ -173,7 +174,9 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
         float amplitude = 0.5f;
         for (int octave = 0; octave < octaves; octave++)
         {
-            sum += noise.GetValue((x * frequency) + (DRIFT_X[octave] * position), (y * frequency) + (DRIFT_Y[octave] * position)) * amplitude;
+            (int cellX, float driftX) = Split(DRIFT_X[octave] * position);
+            (int cellY, float driftY) = Split(DRIFT_Y[octave] * position);
+            sum += noise.GetValue(cellX, cellY, (x * frequency) + driftX, (y * frequency) + driftY) * amplitude;
             amplitudeSum += amplitude;
             frequency *= 2;
             amplitude *= 0.5f;
@@ -194,7 +197,7 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
         Scale scale = Scale;
         int octaves = Octaves;
         float contrast = Contrast;
-        float position = _position;
+        double position = _position;
         IGradient gradient = Gradient;
 
         Span<float> x = stackalloc float[CHUNK_SIZE];
@@ -220,9 +223,11 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
             float amplitude = 0.5f;
             for (int octave = 0; octave < octaves; octave++)
             {
-                MultiplyAdd(x[..count], frequency, DRIFT_X[octave] * position, octaveX);
-                MultiplyAdd(y[..count], frequency, DRIFT_Y[octave] * position, octaveY);
-                noise.GetValues(octaveX[..count], octaveY[..count], values);
+                (int cellX, float driftX) = Split(DRIFT_X[octave] * position);
+                (int cellY, float driftY) = Split(DRIFT_Y[octave] * position);
+                MultiplyAdd(x[..count], frequency, driftX, octaveX);
+                MultiplyAdd(y[..count], frequency, driftY, octaveY);
+                noise.GetValues(cellX, cellY, octaveX[..count], octaveY[..count], values);
                 AddMultiplied(values[..count], amplitude, sums);
 
                 amplitudeSum += amplitude;
@@ -233,6 +238,12 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
             GetOffsets(sums[..count], amplitudeSum, contrast);
             gradient.GetColors(sums[..count], results.Slice(start, count));
         }
+    }
+
+    private static (int Cell, float Fraction) Split(double value)
+    {
+        double floor = Math.Floor(value);
+        return (unchecked((int)(long)floor), (float)(value - floor));
     }
 
     private static float GetOffset(float sum, float amplitudeSum, float contrast) => 0.5f + (((sum / amplitudeSum) - 0.5f) * contrast);

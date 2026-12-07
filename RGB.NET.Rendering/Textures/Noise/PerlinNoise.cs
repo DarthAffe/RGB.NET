@@ -55,21 +55,21 @@ public sealed class PerlinNoise : INoise
     #region Methods
 
     /// <inheritdoc />
-    public float GetValue(float x, float y)
+    public float GetValue(int cellX, int cellY, float x, float y)
     {
         float floorX = MathF.Floor(x);
         float floorY = MathF.Floor(y);
-        int cellX = (int)floorX;
-        int cellY = (int)floorY;
+        int gridX = unchecked(cellX + (int)floorX);
+        int gridY = unchecked(cellY + (int)floorY);
         float tx = x - floorX;
         float ty = y - floorY;
         float sx = Fade(tx);
         float sy = Fade(ty);
 
-        float topLeft = GetCornerValue(cellX, cellY, tx, ty);
-        float topRight = GetCornerValue(cellX + 1, cellY, tx - 1, ty);
-        float bottomLeft = GetCornerValue(cellX, cellY + 1, tx, ty - 1);
-        float bottomRight = GetCornerValue(cellX + 1, cellY + 1, tx - 1, ty - 1);
+        float topLeft = GetCornerValue(gridX, gridY, tx, ty);
+        float topRight = GetCornerValue(gridX + 1, gridY, tx - 1, ty);
+        float bottomLeft = GetCornerValue(gridX, gridY + 1, tx, ty - 1);
+        float bottomRight = GetCornerValue(gridX + 1, gridY + 1, tx - 1, ty - 1);
 
         float top = topLeft + ((topRight - topLeft) * sx);
         float bottom = bottomLeft + ((bottomRight - bottomLeft) * sx);
@@ -77,28 +77,30 @@ public sealed class PerlinNoise : INoise
     }
 
     /// <inheritdoc />
-    public void GetValues(ReadOnlySpan<float> x, ReadOnlySpan<float> y, Span<float> results)
+    public void GetValues(int cellX, int cellY, ReadOnlySpan<float> x, ReadOnlySpan<float> y, Span<float> results)
     {
         NoiseHash.ThrowIfTooShort(x, y, results);
 
         int i = 0;
         if (Vector256.IsHardwareAccelerated)
         {
+            Vector256<int> cellXVector = Vector256.Create(cellX);
+            Vector256<int> cellYVector = Vector256.Create(cellY);
             Vector256<int> seedTerm = Vector256.Create(_seedTerm);
             for (; (i + Vector256<float>.Count) <= x.Length; i += Vector256<float>.Count)
-                GetValue(Vector256.Create(x[i..]), Vector256.Create(y[i..]), seedTerm).CopyTo(results[i..]);
+                GetValue(cellXVector, cellYVector, Vector256.Create(x[i..]), Vector256.Create(y[i..]), seedTerm).CopyTo(results[i..]);
         }
 
         for (; i < x.Length; i++)
-            results[i] = GetValue(x[i], y[i]);
+            results[i] = GetValue(cellX, cellY, x[i], y[i]);
     }
 
-    private static Vector256<float> GetValue(Vector256<float> x, Vector256<float> y, Vector256<int> seedTerm)
+    private static Vector256<float> GetValue(Vector256<int> cellX, Vector256<int> cellY, Vector256<float> x, Vector256<float> y, Vector256<int> seedTerm)
     {
         Vector256<float> floorX = Vector256.Floor(x);
         Vector256<float> floorY = Vector256.Floor(y);
-        Vector256<int> cellX = Vector256.ConvertToInt32(floorX);
-        Vector256<int> cellY = Vector256.ConvertToInt32(floorY);
+        Vector256<int> gridX = cellX + Vector256.ConvertToInt32(floorX);
+        Vector256<int> gridY = cellY + Vector256.ConvertToInt32(floorY);
         Vector256<float> tx = x - floorX;
         Vector256<float> ty = y - floorY;
         Vector256<float> sx = Fade(tx);
@@ -107,10 +109,10 @@ public sealed class PerlinNoise : INoise
         Vector256<int> one = Vector256<int>.One;
         Vector256<float> txLeft = tx - Vector256<float>.One;
         Vector256<float> tyUp = ty - Vector256<float>.One;
-        Vector256<float> topLeft = GetCornerValue(cellX, cellY, tx, ty, seedTerm);
-        Vector256<float> topRight = GetCornerValue(cellX + one, cellY, txLeft, ty, seedTerm);
-        Vector256<float> bottomLeft = GetCornerValue(cellX, cellY + one, tx, tyUp, seedTerm);
-        Vector256<float> bottomRight = GetCornerValue(cellX + one, cellY + one, txLeft, tyUp, seedTerm);
+        Vector256<float> topLeft = GetCornerValue(gridX, gridY, tx, ty, seedTerm);
+        Vector256<float> topRight = GetCornerValue(gridX + one, gridY, txLeft, ty, seedTerm);
+        Vector256<float> bottomLeft = GetCornerValue(gridX, gridY + one, tx, tyUp, seedTerm);
+        Vector256<float> bottomRight = GetCornerValue(gridX + one, gridY + one, txLeft, tyUp, seedTerm);
 
         Vector256<float> top = topLeft + ((topRight - topLeft) * sx);
         Vector256<float> bottom = bottomLeft + ((bottomRight - bottomLeft) * sx);

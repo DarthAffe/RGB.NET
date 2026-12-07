@@ -159,15 +159,19 @@ public readonly record struct Rectangle(Point Location, Size Size)
     /// </summary>
     /// <remarks>
     /// [0, 0] is the top-left corner of the reference and [1, 1] the bottom-right corner.
+    /// If the reference has no width or height, the rectangle covers [0..1] on that axis, so its center is 0.5.
     /// </remarks>
     /// <param name="reference">The reference used for normalization.</param>
     /// <returns>The normalized rectangle.</returns>
     public Rectangle NormalizeTo(Rectangle reference)
     {
-        float x = (Location.X - reference.Location.X) / reference.Size.Width;
-        float y = (Location.Y - reference.Location.Y) / reference.Size.Height;
-        return new Rectangle(new Point(x, y), Size / reference.Size);
+        (float x, float width) = Normalize(Location.X, Size.Width, reference.Location.X, reference.Size.Width);
+        (float y, float height) = Normalize(Location.Y, Size.Height, reference.Location.Y, reference.Size.Height);
+        return new Rectangle(x, y, width, height);
     }
+
+    private static (float Position, float Extent) Normalize(float position, float extent, float referencePosition, float referenceExtent)
+        => referenceExtent == 0 ? (0, 1) : ((position - referencePosition) / referenceExtent, extent / referenceExtent);
 
     /// <summary>
     /// Converts the <see cref="Location"/>- and <see cref="Size"/>-position of this <see cref="Rectangle"/> to a human-readable string.

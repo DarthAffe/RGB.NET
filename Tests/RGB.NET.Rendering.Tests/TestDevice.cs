@@ -28,9 +28,9 @@ internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
     { }
 
     /// <summary>
-    /// Creates a device with the specified number of LEDs in a row, 10x10 each, starting at Keyboard_Escape.
+    /// Creates a device with the specified number of LEDs in a row, 10 wide and 10 high unless set, starting at Keyboard_Escape.
     /// </summary>
-    public static TestDevice CreateRow(int ledCount, string hardwareKey = "test")
+    public static TestDevice CreateRow(int ledCount, string hardwareKey = "test", float ledHeight = 10)
     {
         DeviceUpdateLoop loop = new("Test");
         loop.StopAsync();
@@ -39,7 +39,7 @@ internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
         device.ConfigureLeds(leds =>
         {
             for (int i = 0; i < ledCount; i++)
-                leds.Add(LedId.Keyboard_Escape + i, new Point(i * 10, 0), new Size(10, 10));
+                leds.Add(LedId.Keyboard_Escape + i, new Point(i * 10, 0), new Size(10, ledHeight));
         });
         return device;
     }

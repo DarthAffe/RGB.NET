@@ -88,6 +88,14 @@ public class RectangleTest
     }
 
     [TestMethod]
+    public void NormalizeToAZeroExtentCoversTheWholeAxis()
+    {
+        Assert.AreEqual(new Rectangle(0.25f, 0, 0.25f, 1), new Rectangle(15, 20, 5, 0).NormalizeTo(new Rectangle(10, 20, 20, 0)));
+        Assert.AreEqual(new Rectangle(0, 0.5f, 1, 0.5f), new Rectangle(10, 30, 0, 10).NormalizeTo(new Rectangle(10, 20, 0, 20)));
+        Assert.AreEqual(new Rectangle(0, 0, 1, 1), new Rectangle(3, 4, 0, 0).NormalizeTo(new Rectangle(3, 4, 0, 0)));
+    }
+
+    [TestMethod]
     public void ToStringTest()
         => Assert.AreEqual("[Location: [X: 1, Y: 2], Size: [Width: 3, Height: 4]]", new Rectangle(1, 2, 3, 4).ToString());
 

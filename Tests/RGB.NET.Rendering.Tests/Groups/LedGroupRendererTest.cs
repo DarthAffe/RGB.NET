@@ -221,6 +221,30 @@ public class LedGroupRendererTest
     }
 
     [TestMethod]
+    [DataRow(RenderMode.Relative)]
+    [DataRow(RenderMode.Absolute)]
+    public void LedsWithoutHeightAreNormalizedToTheWholeHeight(RenderMode mode)
+    {
+        RGBSurface surface = new();
+        TestDevice device = TestDevice.CreateRow(3, ledHeight: 0);
+        surface.Attach(device);
+        RecordingBrush brush = new(RED) { Mode = mode };
+        ListLedGroup group = new(surface, device.Leds) { Brush = brush };
+
+        Render(surface);
+        CollectionAssert.AreEqual(new[] { new Rectangle(0, 0, 1 / 3.0f, 1), new Rectangle(1 / 3.0f, 0, 1 / 3.0f, 1), new Rectangle(2 / 3.0f, 0, 1 / 3.0f, 1) }, brush.NormalizedRectangles);
+
+        NoiseTexture texture = new(new LinearGradient(new GradientStop(0, RED), new GradientStop(1, BLUE)), new PerlinNoise());
+        group.Brush = new TextureBrush(texture) { Mode = mode };
+        Render(surface);
+        for (int i = 0; i < 3; i++)
+        {
+            Assert.AreEqual(texture.Sample(new Rectangle(i / 3.0f, 0, 1 / 3.0f, 1)), device.Leds[i].Color);
+            Assert.IsFalse(float.IsNaN(device.Leds[i].Color.R), $"LED {i}");
+        }
+    }
+
+    [TestMethod]
     public void RelativeModeRendersInGroupBounds()
     {
         (RGBSurface surface, TestDevice device) = CreateSurface();
