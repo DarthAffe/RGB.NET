@@ -314,6 +314,30 @@ public static class PropertyEdits
     }
 
     /// <summary>
+    /// Sets the USB ids of the devices the layout fits.
+    /// </summary>
+    /// <param name="document">The layout.</param>
+    /// <param name="text">The USB ids like 1532:0257, separated by commas or spaces.</param>
+    /// <returns>The reason the USB ids cannot be set, <c>null</c> if they were.</returns>
+    public static string? SetUsbIds(LayoutDocument document, string text)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(text);
+
+        List<UsbId> usbIds = [];
+        foreach (string value in text.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            if (!UsbId.TryParse(value, out UsbId usbId))
+                return $"'{value}' is no USB id. Use the vendor and product id with 4 hex digits each, like 1532:0257.";
+
+            if (!usbIds.Contains(usbId))
+                usbIds.Add(usbId);
+        }
+
+        return document.ChangeDevice(device => device.UsbIds = [.. usbIds]);
+    }
+
+    /// <summary>
     /// Sets the width or the height of the layout.
     /// </summary>
     /// <param name="document">The layout.</param>

@@ -47,6 +47,11 @@ public sealed class DeviceDraft
     public ImmutableArray<string> Models { get; set; } = [];
 
     /// <summary>
+    /// Gets or sets the USB ids of the devices the layout fits.
+    /// </summary>
+    public ImmutableArray<UsbId> UsbIds { get; set; } = [];
+
+    /// <summary>
     /// Gets or sets the device type.
     /// </summary>
     public RGBDeviceType Type { get; set; }
@@ -123,6 +128,7 @@ public sealed class DeviceDraft
             Vendor = layout.Vendor,
             Model = layout.Model,
             Models = layout.Models,
+            UsbIds = layout.UsbIds,
             Type = layout.Type,
             Shape = layout.Shape,
             ShapeData = layout.ShapeData,
@@ -151,6 +157,7 @@ public sealed class DeviceDraft
             Vendor = Vendor,
             Model = Model,
             Models = Models,
+            UsbIds = UsbIds,
             Type = Type,
             Shape = Shape,
             ShapeData = ShapeData,

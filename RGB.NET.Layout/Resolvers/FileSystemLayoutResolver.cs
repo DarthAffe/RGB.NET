@@ -17,9 +17,11 @@ namespace RGB.NET.Layout;
 /// Represents a resolver loading layouts from files named after the device.
 /// </summary>
 /// <remarks>
-/// If the file name of the pattern has no extension, "{Model}.json" is used and "{Model}.xml" if there is no JSON file.
+/// If the device has a <see cref="IRGBDeviceInfo.UsbId"/>, a JSON layout in the directory of the pattern that lists it in <see cref="DeviceLayout.UsbIds"/> is used first.
+/// Then the file of the pattern: if its file name has no extension, "{Model}.json" is used and "{Model}.xml" if there is no JSON file.
 /// Without a file for the model, the JSON layouts in the same directory are searched for one that lists the model in
-/// <see cref="DeviceLayout.Model"/> or <see cref="DeviceLayout.Models"/>, the first by file name wins.
+/// <see cref="DeviceLayout.Model"/> or <see cref="DeviceLayout.Models"/>.
+/// Of several JSON layouts that fit, the first by file name wins.
 /// <para>
 /// Loaded files are cached until they change. Files that cannot be loaded are logged once per change and resolve to <c>null</c>.
 /// Layouts in the deprecated XML format are logged once per file.
@@ -105,11 +107,19 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
     {
         ArgumentNullException.ThrowIfNull(device);
 
-        string? path = GetPath(device.DeviceInfo);
+        IRGBDeviceInfo deviceInfo = device.DeviceInfo;
+        string? path = GetPath(deviceInfo);
         if (path == null) return null;
 
         lock (_lock)
         {
+            // The USB id tells variants of a model apart, the model name often does not
+            if (deviceInfo.UsbId is UsbId usbId)
+            {
+                DeviceLayout? byUsbId = Find(Path.GetDirectoryName(path), x => x.UsbIds.Contains(usbId));
+                if (byUsbId != null) return byUsbId;
+            }
+
             // The first existing file is used, even if it cannot be loaded
             foreach (string candidate in _hasExtension ? [path] : EXTENSIONS.Select(x => path + x))
             {
@@ -117,20 +127,22 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
                 if (file.Exists) return Load(file);
             }
 
-            return Pattern.Contains(MODEL, StringComparison.Ordinal) ? FindByModel(Path.GetDirectoryName(path), device.DeviceInfo.Model) : null;
+            string model = deviceInfo.Model;
+            return Pattern.Contains(MODEL, StringComparison.Ordinal)
+                       ? Find(Path.GetDirectoryName(path), x => string.Equals(x.Model, model, StringComparison.OrdinalIgnoreCase) || x.Models.Contains(model, StringComparer.OrdinalIgnoreCase))
+                       : null;
         }
     }
 
-    private DeviceLayout? FindByModel(string? directory, string model)
+    private DeviceLayout? Find(string? directory, Func<DeviceLayout, bool> predicate)
     {
         if ((directory == null) || !Directory.Exists(directory)) return null;
 
-        // Only JSON layouts can list other models, the files are cached like the others so only changed ones are loaded again
+        // Only JSON layouts can list other models and USB ids, the files are cached like the others so only changed ones are loaded again
         foreach (FileInfo file in new DirectoryInfo(directory).EnumerateFiles("*.json", JSON_FILES).OrderBy(x => x.Name, StringComparer.Ordinal))
         {
             DeviceLayout? layout = Load(file);
-            if ((layout != null)
-             && (string.Equals(layout.Model, model, StringComparison.OrdinalIgnoreCase) || layout.Models.Contains(model, StringComparer.OrdinalIgnoreCase)))
+            if ((layout != null) && predicate(layout))
                 return layout;
         }
 

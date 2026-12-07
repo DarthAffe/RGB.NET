@@ -188,6 +188,10 @@ public class LayoutCommandsTest
 
         string invalid = Write("Invalid.xml", INVALID_XML);
         Assert.AreEqual((1, "", $"{invalid}(1,10): error: 'wide' is not a valid value for 'Width'.\n"), Run("inspect", invalid));
+
+        // The USB ids are a note, the table stays the same
+        string withUsbIds = Write("UsbIds.json", """{ "format": 2, "usbIds": [ "1532:0257" ], "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0 } ] }""");
+        Assert.AreEqual((0, "id\tx\ty\tw\th\tshape\nKeyboard_A\t0\t0\t19.05\t19.05\tRectangle\n", "The layout fits the USB id 1532:0257.\n"), Run("inspect", withUsbIds));
     }
 
     [TestMethod]

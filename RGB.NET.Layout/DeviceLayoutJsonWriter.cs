@@ -83,6 +83,9 @@ internal sealed class DeviceLayoutJsonWriter
         if (!layout.Models.IsEmpty)
             device.Add("models", CreateStrings(layout.Models));
 
+        if (!layout.UsbIds.IsEmpty)
+            device.Add("usbIds", CreateStrings(layout.UsbIds.Select(x => x.ToString())));
+
         RGBDeviceType[] types = DEVICE_TYPES.Where(x => layout.Type.HasFlag(x)).ToArray();
         if (types.Length > 0)
             device.Add("type", types.Length == 1 ? JsonText.String(types[0].ToString()) : CreateStrings(types.Select(x => x.ToString())));
@@ -421,6 +424,8 @@ internal sealed class DeviceLayoutJsonWriter
 
         foreach (string model in layout.Models)
             Check(!string.IsNullOrWhiteSpace(model), "The model names cannot be empty.");
+
+        Check(layout.UsbIds.Distinct().Count() == layout.UsbIds.Length, "The USB ids cannot be listed more than once.");
 
         CheckLeds(layout.Leds, "the layout");
 

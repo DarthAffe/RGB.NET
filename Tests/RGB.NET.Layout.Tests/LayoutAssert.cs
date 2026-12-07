@@ -19,6 +19,7 @@ internal static class LayoutAssert
         Assert.AreEqual(expected.Vendor, actual.Vendor);
         Assert.AreEqual(expected.Model, actual.Model);
         CollectionAssert.AreEqual(expected.Models, actual.Models);
+        CollectionAssert.AreEqual(expected.UsbIds, actual.UsbIds);
         Assert.AreEqual(expected.Type, actual.Type);
         Assert.AreEqual(expected.Shape, actual.Shape);
         Assert.AreEqual(expected.ShapeData, actual.ShapeData);

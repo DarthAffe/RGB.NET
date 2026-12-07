@@ -43,22 +43,23 @@ public class LayoutResolverTest
         return path;
     }
 
-    private string WriteJsonLayout(string relativePath, string name, string model = null, string[] models = null, DateTime? lastWriteTime = null)
+    private string WriteJsonLayout(string relativePath, string name, string model = null, string[] models = null, DateTime? lastWriteTime = null, string[] usbIds = null)
     {
         string path = Path.Combine(_root, relativePath);
         Directory.CreateDirectory(Path.GetDirectoryName(path));
 
         string modelProperty = model != null ? $", \"model\": \"{model}\"" : "";
         string modelsProperty = models != null ? $", \"models\": [ {string.Join(", ", models.Select(x => $"\"{x}\""))} ]" : "";
-        File.WriteAllText(path, $"{{ \"format\": 2, \"name\": \"{name}\"{modelProperty}{modelsProperty} }}");
+        string usbIdsProperty = usbIds != null ? $", \"usbIds\": [ {string.Join(", ", usbIds.Select(x => $"\"{x}\""))} ]" : "";
+        File.WriteAllText(path, $"{{ \"format\": 2, \"name\": \"{name}\"{modelProperty}{modelsProperty}{usbIdsProperty} }}");
         if (lastWriteTime != null)
             File.SetLastWriteTimeUtc(path, lastWriteTime.Value);
 
         return path;
     }
 
-    private static TestDevice CreateDevice(string manufacturer = "Test", RGBDeviceType type = RGBDeviceType.Keyboard, string model = "Test", string hardwareKey = "test")
-        => TestDevice.Create(new TestDeviceInfo { Manufacturer = manufacturer, DeviceType = type, Model = model }, hardwareKey);
+    private static TestDevice CreateDevice(string manufacturer = "Test", RGBDeviceType type = RGBDeviceType.Keyboard, string model = "Test", string hardwareKey = "test", UsbId? usbId = null)
+        => TestDevice.Create(new TestDeviceInfo { Manufacturer = manufacturer, DeviceType = type, Model = model, UsbId = usbId }, hardwareKey);
 
     #endregion
 
@@ -160,6 +161,36 @@ public class LayoutResolverTest
 
         File.Delete(Path.Combine(_root, "Test", "Keyboard", "Model 1.json"));
         Assert.AreEqual("A", resolver.Resolve(CreateDevice(model: "Model 1"))?.Name);
+    }
+
+    [TestMethod]
+    public void UsbIdBeforeModelFileBeforeAliasTest()
+    {
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "Model 1.json"), "Direct");
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "Alias.json"), "Alias", models: ["Model 1"]);
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "Variant B.json"), "Variant B", usbIds: ["1234:0002", "1234:0003"]);
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "Variant A.json"), "Variant A", usbIds: ["1234:0003"]);
+        WriteJsonLayout(Path.Combine("Test", "Mouse", "Mouse.json"), "Mouse", usbIds: ["1234:0004"]);
+        FileSystemLayoutResolver resolver = new(_root);
+
+        // The USB id wins over the file of the model, the first by name wins
+        Assert.AreEqual("Variant B", resolver.Resolve(CreateDevice(model: "Model 1", usbId: new UsbId(0x1234, 0x0002)))?.Name);
+        Assert.AreEqual("Variant A", resolver.Resolve(CreateDevice(model: "Model 1", usbId: new UsbId(0x1234, 0x0003)))?.Name);
+
+        // Another USB id, or none, gets the file of the model
+        Assert.AreEqual("Direct", resolver.Resolve(CreateDevice(model: "Model 1", usbId: new UsbId(0x1234, 0x0001)))?.Name);
+        Assert.AreEqual("Direct", resolver.Resolve(CreateDevice(model: "Model 1"))?.Name);
+
+        // Only the directory of the device is searched
+        Assert.AreEqual("Direct", resolver.Resolve(CreateDevice(model: "Model 1", usbId: new UsbId(0x1234, 0x0004)))?.Name);
+
+        // The USB id wins over an alias too
+        File.Delete(Path.Combine(_root, "Test", "Keyboard", "Model 1.json"));
+        Assert.AreEqual("Alias", resolver.Resolve(CreateDevice(model: "Model 1", usbId: new UsbId(0x1234, 0x0001)))?.Name);
+        Assert.AreEqual("Variant B", resolver.Resolve(CreateDevice(model: "Model 1", usbId: new UsbId(0x1234, 0x0002)))?.Name);
+
+        // Without the model in the pattern the directory is searched for the USB id as well
+        Assert.AreEqual("Variant A", new FileSystemLayoutResolver(_root, "{Manufacturer}/{DeviceType}/Missing").Resolve(CreateDevice(usbId: new UsbId(0x1234, 0x0003)))?.Name);
     }
 
     [TestMethod]

@@ -144,7 +144,7 @@ internal static class LayoutCommands
         Argument<string> file = new("file") { Description = "The layout file." };
         Option<string?> variant = new("--variant") { Description = $"Applies the variant for a physical keyboard layout: {KEYBOARD_LAYOUTS}." };
 
-        Command command = new("inspect", "Lists the LEDs of a layout with their resolved position, size and shape in mm as tab-separated values.") { file, variant };
+        Command command = new("inspect", "Lists the LEDs of a layout with their resolved position, size and shape in mm as tab-separated values. Notes like the USB ids of the layout are written to stderr.") { file, variant };
         command.SetAction(result => Inspect(result.GetValue(file)!, result.GetValue(variant), result.InvocationConfiguration.Output, result.InvocationConfiguration.Error));
         return command;
     }
@@ -166,6 +166,10 @@ internal static class LayoutCommands
 
         if ((type != KeyboardLayoutType.Unknown) && !layout.Variants.ContainsKey(type))
             error.WriteLine($"The layout has no variant for {type}, the LEDs of the layout are listed.");
+
+        string? usbIds = LayoutInspector.DescribeUsbIds(layout);
+        if (usbIds != null)
+            error.WriteLine(usbIds);
 
         output.Write(LayoutInspector.ToTable(layout.GetVariant(type)));
         return 0;

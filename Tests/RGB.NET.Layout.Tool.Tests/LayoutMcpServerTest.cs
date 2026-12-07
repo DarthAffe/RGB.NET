@@ -179,6 +179,9 @@ public class LayoutMcpServerTest
         Assert.StartsWith("The layout has no variant for JIS, the LEDs of the layout are listed.\n", await CallText("inspect", ("text", VALID), ("variant", "JIS")));
         Assert.AreEqual("'Q' is not a keyboard layout. Valid layouts are: ANSI, ISO, JIS, ABNT, KS.", await CallError("inspect", ("text", VALID), ("variant", "Q")));
         Assert.StartsWith("text(1,", await CallError("inspect", ("text", INVALID)));
+
+        Assert.AreEqual("The layout fits the USB id 1532:0257.\nid\tx\ty\tw\th\tshape\n",
+                        await CallText("inspect", ("text", """{ "format": 2, "usbIds": [ "1532:0257" ] }""")));
     }
 
     [TestMethod]

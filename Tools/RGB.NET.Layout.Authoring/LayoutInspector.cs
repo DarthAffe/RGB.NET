@@ -38,6 +38,18 @@ public static class LayoutInspector
         return builder.ToString();
     }
 
+    /// <summary>
+    /// Describes the USB ids the layout fits.
+    /// </summary>
+    /// <param name="layout">The layout to describe.</param>
+    /// <returns>A sentence like "The layout fits the USB ids 1532:0257, 1532:0258.", <c>null</c> if the layout lists none.</returns>
+    public static string? DescribeUsbIds(DeviceLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+
+        return layout.UsbIds.IsEmpty ? null : $"The layout fits the USB {(layout.UsbIds.Length == 1 ? "id" : "ids")} {string.Join(", ", layout.UsbIds)}.";
+    }
+
     // "-0" would only confuse
     private static string Format(float value)
     {

@@ -50,6 +50,21 @@
       },
       "description": "Other models this layout fits, for example the wireless version of a mouse."
     },
+    "usbIds": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9A-Fa-f]{4}:[0-9A-Fa-f]{4}$"
+      },
+      "description": "The USB ids of the devices this layout fits, as \"VVVV:PPPP\" with the vendor and product id in hex. A layout listing the USB id of a device is preferred over the one named after its model.",
+      "examples": [
+        [
+          "1532:0257",
+          "1532:0258"
+        ]
+      ]
+    },
     "type": {
       "description": "The type of the device, or several types for a combined device.",
       "oneOf": [

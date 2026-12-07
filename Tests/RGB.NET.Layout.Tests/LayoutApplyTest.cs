@@ -362,6 +362,7 @@ public class LayoutApplyTest
             Vendor = "RGB.NET",
             Model = "Test",
             Models = ["Test 2"],
+            UsbIds = [new UsbId(0x1234, 0x0001)],
             Type = RGBDeviceType.Keyboard,
             Shape = Shape.Custom,
             ShapeData = "M 0,0 L 1,1 Z",

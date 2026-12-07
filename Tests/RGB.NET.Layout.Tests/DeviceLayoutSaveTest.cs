@@ -45,6 +45,7 @@ public class DeviceLayoutSaveTest
         Vendor = "RGB.NET",
         Model = "Test Device",
         Models = ["Test Device Wireless", "Test Device Mini"],
+        UsbIds = [new UsbId(0x1532, 0x0257), new UsbId(0x046D, 0xC33C)],
         Type = RGBDeviceType.Keyboard | RGBDeviceType.LedStripe,
         Shape = Shape.Custom,
         ShapeData = "M 0,0 L 1,0 L 1,1 Z",
@@ -205,6 +206,7 @@ public class DeviceLayoutSaveTest
                               "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
                               "format": 2,
                               "name": "Test",
+                              "usbIds": [ "1532:0257", "1532:0258" ],
                               "type": [ "Keyboard", "Mousepad" ],
                               "w": 150,
                               "h": 60,
@@ -372,6 +374,7 @@ public class DeviceLayoutSaveTest
     [DataRow(10, "The model names cannot be empty.")]
     [DataRow(11, "There cannot be a variant for 'Unknown' keyboards.")]
     [DataRow(12, "The LED 'Led2' is in the variant 'ISO' more than once.")]
+    [DataRow(13, "The USB ids cannot be listed more than once.")]
     public void InvalidLayoutTest(int index, string expectedMessage)
     {
         LedLayout led = new() { Id = "Led1", Width = 1, Height = 1 };
@@ -390,6 +393,7 @@ public class DeviceLayoutSaveTest
             9 => new DeviceLayout { Leds = [new LedLayout { Id = "Led1", Images = ImmutableDictionary<string, string>.Empty.Add("DE", "") }] },
             10 => new DeviceLayout { Models = [""] },
             11 => new DeviceLayout { Variants = noVariants.Add(KeyboardLayoutType.Unknown, new LayoutVariant { RemovedLeds = ["Led1"] }) },
+            13 => new DeviceLayout { UsbIds = [new UsbId(1, 2), new UsbId(1, 2)] },
             _ => new DeviceLayout { Variants = noVariants.Add(KeyboardLayoutType.ISO, new LayoutVariant { Leds = [new LedLayout { Id = "Led2" }, new LedLayout { Id = "Led2" }] }) }
         };
 

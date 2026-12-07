@@ -128,6 +128,7 @@ public class DeviceLayoutJsonLoadTest
         Assert.IsEmpty(layout.Images);
         Assert.IsNull(layout.CustomData);
         Assert.IsTrue(layout.Models.IsEmpty);
+        Assert.IsTrue(layout.UsbIds.IsEmpty);
         Assert.IsTrue(layout.Leds.IsEmpty);
         Assert.IsEmpty(layout.Variants);
     }
@@ -539,11 +540,37 @@ public class DeviceLayoutJsonLoadTest
     }
 
     [TestMethod]
+    public void UsbIdsTest()
+    {
+        DeviceLayout layout = Load("""{ "format": 2, "usbIds": [ "1532:0257", "046d:c33c" ] }""");
+
+        CollectionAssert.AreEqual(new[] { new UsbId(0x1532, 0x0257), new UsbId(0x046D, 0xC33C) }, layout.UsbIds.ToArray());
+    }
+
+    [TestMethod]
+    public void DuplicateUsbIdTest()
+    {
+        LayoutError error = LoadError("""
+                                      {
+                                        "format": 2,
+                                        "usbIds": [ "1532:025a", "1532:025A" ]
+                                      }
+                                      """);
+
+        Assert.AreEqual("The USB id '1532:025A' is listed more than once.", error.Message);
+        Assert.AreEqual((3, 28), (error.Line, error.Position));
+    }
+
+    [TestMethod]
     [DataRow("""{ "format": 2, "name": 5 }""", "'name' has to be a string.")]
     [DataRow("""{ "format": 2, "name": null }""", "'name' has to be a string.")]
     [DataRow("""{ "format": 2, "image": " " }""", "'image' cannot be empty.")]
     [DataRow("""{ "format": 2, "models": "A" }""", "'models' has to be an array of model names.")]
     [DataRow("""{ "format": 2, "models": [ "" ] }""", "'models' cannot be empty.")]
+    [DataRow("""{ "format": 2, "usbIds": "1532:0257" }""", "'usbIds' has to be an array of USB ids like \"1532:0257\".")]
+    [DataRow("""{ "format": 2, "usbIds": [ 5 ] }""", "'usbIds' has to be a string.")]
+    [DataRow("""{ "format": 2, "usbIds": [ "1532:257" ] }""", "'1532:257' in 'usbIds' is not a USB id. Use the vendor and product id with 4 hexadecimal digits each, like \"1532:0257\".")]
+    [DataRow("""{ "format": 2, "usbIds": [ "0x1532:0257" ] }""", "'0x1532:0257' in 'usbIds' is not a USB id.")]
     [DataRow("""{ "format": 2, "type": "Keybaord" }""", "'Keybaord' is not a device type. Valid types are: Keyboard, Mouse, Headset, Mousepad, LedStripe, LedMatrix, Mainboard, GraphicsCard, DRAM, HeadsetStand, Keypad, Fan, Speaker, Cooler, Monitor, LedController, GameController, Chassis, Furniture, Wearable, Art, Unknown. Did you mean 'Keyboard'?")]
     [DataRow("""{ "format": 2, "type": "All" }""", "'All' is not a device type.")]
     [DataRow("""{ "format": 2, "type": [] }""", "'type' cannot be empty.")]

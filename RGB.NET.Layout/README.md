@@ -13,6 +13,8 @@ FileSystemLayoutResolver resolver = new("Layouts");
 await surface.AddProviderAsync(provider, options => options.UseLayouts(resolver));
 ```
 
+If the device has a USB id (Razer, Logitech, SteelSeries, PlayStation, PicoPi and Dynamic Lighting), a JSON layout in the same directory that lists it in `usbIds` comes first.
+This tells variants with the same model name apart.
 If there is no file for the model, a JSON layout in the same directory that lists the model in `models` is used, so one file can serve several models.
 Layouts in the deprecated XML format are logged once (event 4001) and can be converted with `rgbnet-layout convert`.
 
@@ -51,6 +53,7 @@ Layouts are JSON files, comments and trailing commas are allowed:
   "type": "Keyboard",
   "vendor": "My Vendor",
   "model": "My Keyboard",
+  "usbIds": [ "1234:5678" ],
   "w": 440,
   "h": 150,
   "leds": [
@@ -70,6 +73,7 @@ Layouts are JSON files, comments and trailing commas are allowed:
 - LEDs are single LEDs at a position or groups: rows, columns, grids and rings, listed by id or numbered with `first` and `count`.
 - The shape of the device and its LEDs is `Rectangle`, `Circle` or an SVG path.
 - `image` and `images` of the device and its LEDs are for apps, `data` holds any JSON for apps. It is available as a `JsonElement` in `layout.CustomData`.
+- `usbIds` lists the USB vendor and product ids of the devices the layout fits, as `"VVVV:PPPP"` in hex.
 - `variants` change the LEDs for keyboards with a specific physical layout, one file covers ANSI and ISO.
 - Loading is strict: typos are errors with a suggestion. LED ids this version doesn't know are skipped, so newer layouts keep loading.
 - LED ids ignore the case. `LedIdNames.TryGet` reads them the same way for other files.

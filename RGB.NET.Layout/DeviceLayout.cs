@@ -69,6 +69,18 @@ public sealed class DeviceLayout
     } = [];
 
     /// <summary>
+    /// Gets the USB ids of the devices this layout fits.
+    /// </summary>
+    /// <remarks>
+    /// They are more specific than the model names, a resolver prefers a layout listing the USB id of the device.
+    /// </remarks>
+    public ImmutableArray<UsbId> UsbIds
+    {
+        get;
+        init => field = value.IsDefault ? [] : value;
+    } = [];
+
+    /// <summary>
     /// Gets the <see cref="RGBDeviceType"/> of the device.
     /// </summary>
     public RGBDeviceType Type { get; init; }
@@ -193,6 +205,7 @@ public sealed class DeviceLayout
             Vendor = Vendor,
             Model = Model,
             Models = Models,
+            UsbIds = UsbIds,
             Type = Type,
             Shape = Shape,
             ShapeData = ShapeData,

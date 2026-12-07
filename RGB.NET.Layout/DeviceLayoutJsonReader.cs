@@ -33,6 +33,7 @@ internal sealed class DeviceLayoutJsonReader
     private const string VENDOR = "vendor";
     private const string MODEL = "model";
     private const string MODELS = "models";
+    private const string USB_IDS = "usbIds";
     private const string TYPE = "type";
     private const string UNIT = "unit";
     private const string SHAPE = "shape";
@@ -76,7 +77,7 @@ internal sealed class DeviceLayoutJsonReader
 
     private static readonly JsonReaderOptions OPTIONS = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    private static readonly string[] DEVICE_PROPERTIES = [SCHEMA, FORMAT_NAME, NAME, DESCRIPTION, AUTHOR, VENDOR, MODEL, MODELS, TYPE, W, H, UNIT, SHAPE, IMAGE, IMAGES, DATA, LEDS, VARIANTS];
+    private static readonly string[] DEVICE_PROPERTIES = [SCHEMA, FORMAT_NAME, NAME, DESCRIPTION, AUTHOR, VENDOR, MODEL, MODELS, USB_IDS, TYPE, W, H, UNIT, SHAPE, IMAGE, IMAGES, DATA, LEDS, VARIANTS];
     private static readonly string[] ENTRY_PROPERTIES = [ID, ROW, COLUMN, GRID, RING, X, Y, W, H, SHAPE, IMAGE, IMAGES, DATA, LEDS, FIRST, COUNT, GAP];
     private static readonly string[] ITEM_PROPERTIES = [ID, GAP, W, H, SHAPE, IMAGE, IMAGES, DATA];
     private static readonly string[] VARIANT_PROPERTIES = [LEDS, REMOVE];
@@ -222,6 +223,7 @@ internal sealed class DeviceLayoutJsonReader
                 case VENDOR: device.Vendor = ReadString(ref reader, name); break;
                 case MODEL: device.Model = ReadString(ref reader, name); break;
                 case MODELS: device.Models = ReadModels(ref reader); break;
+                case USB_IDS: device.UsbIds = ReadUsbIds(ref reader); break;
                 case TYPE: device.Type = ReadDeviceType(ref reader); break;
                 case W: device.Width = ReadLength(ref reader, name, false); break;
                 case H: device.Height = ReadLength(ref reader, name, false); break;
@@ -624,6 +626,25 @@ internal sealed class DeviceLayoutJsonReader
         return models.ToImmutable();
     }
 
+    private ImmutableArray<UsbId> ReadUsbIds(ref Utf8JsonReader reader)
+    {
+        if (reader.TokenType != JsonTokenType.StartArray) throw CreateError($"'{USB_IDS}' has to be an array of USB ids like \"1532:0257\".", reader.TokenStartIndex);
+
+        ImmutableArray<UsbId>.Builder usbIds = ImmutableArray.CreateBuilder<UsbId>();
+        while (Next(ref reader) != JsonTokenType.EndArray)
+        {
+            string text = ReadString(ref reader, USB_IDS);
+            if (!UsbId.TryParse(text, out UsbId usbId))
+                throw CreateError($"'{text}' in '{USB_IDS}' is not a USB id. Use the vendor and product id with 4 hexadecimal digits each, like \"1532:0257\".", reader.TokenStartIndex);
+            if (usbIds.Contains(usbId))
+                throw CreateError($"The USB id '{usbId}' is listed more than once.", reader.TokenStartIndex);
+
+            usbIds.Add(usbId);
+        }
+
+        return usbIds.ToImmutable();
+    }
+
     private RGBDeviceType ReadDeviceType(ref Utf8JsonReader reader)
     {
         if (reader.TokenType == JsonTokenType.String) return ReadDeviceTypeName(ref reader);
@@ -837,6 +858,7 @@ internal sealed class DeviceLayoutJsonReader
             Vendor = device.Vendor,
             Model = device.Model,
             Models = device.Models,
+            UsbIds = device.UsbIds,
             Type = device.Type,
             Shape = device.Shape.Shape,
             ShapeData = device.Shape.Data,
@@ -1123,6 +1145,7 @@ internal sealed class DeviceLayoutJsonReader
         public string? Vendor { get; set; }
         public string? Model { get; set; }
         public ImmutableArray<string> Models { get; set; } = [];
+        public ImmutableArray<UsbId> UsbIds { get; set; } = [];
         public RGBDeviceType Type { get; set; }
         public Length? Width { get; set; }
         public Length? Height { get; set; }

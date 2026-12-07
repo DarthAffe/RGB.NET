@@ -49,6 +49,7 @@ do the same and take the layout as a file or as text. `render` returns the image
 - Keep `"format": 2` and the `$schema` line, editors use the schema for completion.
 - The file is named after the model, `Model.json`, `new` and `convert` name it like that.
   Apps using the default file-system resolver look for `<Manufacturer>/<DeviceType>/<Model>.json`, with the values RGB.NET reports for the device.
+  Models sold in variants under the same name are told apart by `usbIds`, a layout in that directory listing the USB id of the device comes first.
 
 ## References
 - [references/format.md](references/format.md) (`rgbnet-layout guide format`): the layout format with all properties.

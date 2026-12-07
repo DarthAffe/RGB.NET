@@ -30,6 +30,8 @@
             </div>
             <PropertyField Label="Other models" Value="@(device.Models.IsEmpty ? null : string.Join(", ", device.Models))" Placeholder="none" Disabled="!canEdit"
                            Commit="text => PropertyEdits.SetModels(Document, text)" OnChanged="OnChanged" Title="Other models the layout fits, separated by commas" />
+            <PropertyField Label="USB ids" Value="@(device.UsbIds.IsEmpty ? null : string.Join(", ", device.UsbIds))" Placeholder="none" Disabled="!canEdit"
+                           Commit="text => PropertyEdits.SetUsbIds(Document, text)" OnChanged="OnChanged" Title="The USB ids of the devices the layout fits, like 1532:0257, separated by commas. They win over the model name" />
             <div class="prop-grid">
                 <PropertyField Label="w" IsInline="true" Value="@(device.Width > 0 ? LengthText.Format(device.Width, device.Unit.Width) : null)" Placeholder="none" Disabled="!canEdit"
                                Commit="text => PropertyEdits.SetSize(Document, false, text)" OnChanged="OnChanged" Title="The width of the device in mm, like 440, or in units, like 23u" />
@@ -80,6 +82,11 @@
                 {
                     <dt>Also</dt>
                     <dd>@string.Join(", ", device.Models)</dd>
+                }
+                @if (!device.UsbIds.IsEmpty)
+                {
+                    <dt>USB ids</dt>
+                    <dd class="mono">@string.Join(", ", device.UsbIds)</dd>
                 }
                 <dt>Type</dt>
                 <dd>@(device.Type == RGBDeviceType.None ? "–" : device.Type.ToString())</dd>

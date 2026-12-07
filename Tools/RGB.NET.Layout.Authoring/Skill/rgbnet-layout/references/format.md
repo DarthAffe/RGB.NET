@@ -36,6 +36,7 @@ A layout is a JSON file. Comments (`//` and `/* */`) and trailing commas are all
 | `vendor` | The vendor of the device. |
 | `model` | The model as RGB.NET reports it. Layout files are named after it. |
 | `models` | Other models the layout fits, like `[ "K1 Wireless" ]`. The file-system resolver finds the layout for them too. |
+| `usbIds` | The USB ids of the devices the layout fits, vendor and product id with 4 hex digits each, like `[ "1532:0257" ]`. The file-system resolver prefers a layout listing the USB id of a device over the file of its model. Only some providers know the USB id. |
 | `type` | The device type, or an array of types for a combined device: `Keyboard`, `Mouse`, `Headset`, `Mousepad`, `LedStripe`, `LedMatrix`, `Mainboard`, `GraphicsCard`, `DRAM`, `HeadsetStand`, `Keypad`, `Fan`, `Speaker`, `Cooler`, `Monitor`, `LedController`, `GameController`, `Chassis`, `Furniture`, `Wearable`, `Art` or `Unknown`. |
 | `w`, `h` | The size of the device. Without them the layout doesn't change the size of the device. |
 | `unit` | The size of `"1u"` in mm, a number or `[width, height]`. Defaults to 19.05. |

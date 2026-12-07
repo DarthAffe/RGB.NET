@@ -10,6 +10,7 @@ internal sealed class TestDeviceInfo : IKeyboardDeviceInfo
     public string Manufacturer { get; init; } = "Test";
     public string Model { get; init; } = "Test";
     public KeyboardLayoutType Layout { get; init; }
+    public UsbId? UsbId { get; init; }
 }
 
 internal sealed class TestQueue(DeviceUpdateLoop loop) : UpdateQueue<int>(loop)

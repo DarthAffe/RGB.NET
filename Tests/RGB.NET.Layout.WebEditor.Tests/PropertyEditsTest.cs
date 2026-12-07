@@ -118,6 +118,13 @@ public class PropertyEditsTest
         Assert.IsNull(PropertyEdits.SetModels(document, "K1 Pro, K1 Wireless, k1 pro"));
         CollectionAssert.AreEqual(new[] { "K1 Pro", "K1 Wireless" }, document.Layout!.Models.ToArray());
 
+        Assert.IsNull(PropertyEdits.SetUsbIds(document, "1532:0257, 1532:0258 1532:025a;1532:0257"));
+        CollectionAssert.AreEqual(new[] { new UsbId(0x1532, 0x0257), new UsbId(0x1532, 0x0258), new UsbId(0x1532, 0x025A) }, document.Layout!.UsbIds.ToArray());
+        Assert.AreEqual("'1532:257' is no USB id. Use the vendor and product id with 4 hex digits each, like 1532:0257.", PropertyEdits.SetUsbIds(document, "1532:0258, 1532:257"));
+        Assert.HasCount(3, document.Layout!.UsbIds);
+        Assert.IsNull(PropertyEdits.SetUsbIds(document, ""));
+        Assert.IsTrue(document.Layout!.UsbIds.IsEmpty);
+
         Assert.IsNull(PropertyEdits.SetSize(document, false, "23u"));
         Assert.AreEqual(Snapping.Units(23, UNIT), document.Layout!.Width);
         Assert.IsNull(PropertyEdits.SetSize(document, false, ""));

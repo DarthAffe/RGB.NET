@@ -63,7 +63,7 @@ internal static class LayoutMcpTools
 
     [McpServerTool(Name = "inspect", Title = "List the LEDs of a layout", ReadOnly = true, Idempotent = true, OpenWorld = false)]
     [Description("Lists the LEDs of a layout with their resolved position, size and shape in mm as tab-separated values: id, x, y, w, h and shape. "
-               + "Use it to compare numbers instead of adding up positions and widths.")]
+               + "Notes like the USB ids of the layout are written before the table. Use it to compare numbers instead of adding up positions and widths.")]
     public static string Inspect([Description(FILE)] string? file = null,
                                  [Description(TEXT)] string? text = null,
                                  [Description(VARIANT)] string? variant = null)
@@ -71,8 +71,15 @@ internal static class LayoutMcpTools
         KeyboardLayoutType type = ParseVariant(variant);
         DeviceLayout layout = LoadLayout(CheckLayout(file, text));
 
-        string table = LayoutInspector.ToTable(layout.GetVariant(type));
-        return HasVariant(layout, type) ? table : $"The layout has no variant for {type}, the LEDs of the layout are listed.\n{table}";
+        StringBuilder builder = new();
+        if (!HasVariant(layout, type))
+            builder.Append($"The layout has no variant for {type}, the LEDs of the layout are listed.\n");
+
+        string? usbIds = LayoutInspector.DescribeUsbIds(layout);
+        if (usbIds != null)
+            builder.Append(usbIds).Append('\n');
+
+        return builder.Append(LayoutInspector.ToTable(layout.GetVariant(type))).ToString();
     }
 
     [McpServerTool(Name = "render", Title = "Draw a layout", ReadOnly = true, Idempotent = true, OpenWorld = false)]

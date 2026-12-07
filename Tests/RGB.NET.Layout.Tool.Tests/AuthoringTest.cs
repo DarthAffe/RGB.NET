@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Layout.Authoring;
@@ -82,6 +83,25 @@ public class AuthoringTest
         };
 
         Assert.AreEqual("id\tx\ty\tw\th\tshape\nKeyboard_A\t0\t1.235\t19.05\t19.05\tRectangle\nFan1\t100\t-5\t8\t8\tCircle\n", LayoutInspector.ToTable(layout));
+    }
+
+    [TestMethod]
+    public void DescribeUsbIdsTest()
+    {
+        Assert.IsNull(LayoutInspector.DescribeUsbIds(new DeviceLayout()));
+        Assert.AreEqual("The layout fits the USB id 1532:0257.", LayoutInspector.DescribeUsbIds(new DeviceLayout { UsbIds = [new UsbId(0x1532, 0x0257)] }));
+        Assert.AreEqual("The layout fits the USB ids 1532:0257, 046D:C33C.", LayoutInspector.DescribeUsbIds(new DeviceLayout { UsbIds = [new UsbId(0x1532, 0x0257), new UsbId(0x046D, 0xC33C)] }));
+    }
+
+    [TestMethod]
+    public void CheckReportsInvalidUsbIdsTest()
+    {
+        LayoutCheckResult result = LayoutChecker.Check(Encoding.UTF8.GetBytes("""{ "format": 2, "usbIds": [ "1532:0257", "1532:257" ] }"""), "text");
+
+        Assert.IsNull(result.Layout);
+        LayoutProblem problem = result.Problems.Single();
+        Assert.AreEqual((LayoutProblemSeverity.Error, 1, 41), (problem.Severity, problem.Line, problem.Position));
+        Assert.StartsWith("'1532:257' in 'usbIds' is not a USB id.", problem.Message);
     }
 
     [TestMethod]
