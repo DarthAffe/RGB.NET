@@ -501,6 +501,48 @@ public class DeviceLayoutJsonLoadTest
     }
 
     [TestMethod]
+    public void InvalidUtf8Test()
+    {
+        // A file saved as Latin-1, 0xFC is 'ü'
+        byte[] json = [.. "{\n  \"format\": 2,\n  \"name\": \"F"u8, 0xFC, .. "r\"\n}"u8];
+        LayoutError error = Assert.ThrowsExactly<LayoutException>(() => DeviceLayoutSerializer.Load(new MemoryStream(json), "test.json")).Error;
+
+        Assert.AreEqual((3, 13), (error.Line, error.Position));
+        Assert.Contains("UTF-8", error.Message);
+    }
+
+    [TestMethod]
+    [DataRow("""{ "format": 2, "name": "\uD800" }""", 1, 24)]
+    [DataRow("""{ "format": 2, "unit": 20, "leds": [ { "id": "Led1", "x": "\uDC00u" } ] }""", 1, 59)]
+    [DataRow("""{ "format": 2, "images": { "\uD83D": "a.png" } }""", 1, 28)]
+    [DataRow("""{ "format": 2, "type": [ "\uD800" ] }""", 1, 26)]
+    public void InvalidEscapeTest(string json, int line, int position)
+    {
+        LayoutError error = LoadError(json);
+
+        Assert.AreEqual((line, position), (error.Line, error.Position));
+        Assert.Contains("\\u", error.Message);
+    }
+
+    [TestMethod]
+    public void TryLoadInvalidTextTest()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.json");
+        try
+        {
+            File.WriteAllBytes(path, [.. "{ \"format\": 2, \"name\": \""u8, 0xFC, .. "\" }"u8]);
+
+            Assert.IsFalse(DeviceLayoutSerializer.TryLoad(path, out DeviceLayout layout, out LayoutError error));
+            Assert.IsNull(layout);
+            Assert.AreEqual(path, error.Source);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [TestMethod]
     public void PositionCountsCharactersTest()
     {
         LayoutError error = LoadError("""{ "format": 2, "name": "ÄÖÜ", "nme": "" }""");

@@ -109,7 +109,7 @@ public class LayoutGuideTest
     [TestMethod]
     public void FormatCoversSchemaTest()
     {
-        using JsonDocument schema = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DeviceLayout.schema.json")));
+        using JsonDocument schema = JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DeviceLayout.v2.schema.json")));
         JsonElement definitions = schema.RootElement.GetProperty("$defs");
         string format = GetText("format");
 

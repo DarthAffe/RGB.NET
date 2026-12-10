@@ -1,5 +1,6 @@
 ﻿using System;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Xml.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -278,6 +279,22 @@ public class DeviceLayoutLoadTest
         Assert.AreEqual("device.png", (string)customData.Element("Image"));
         Assert.AreEqual(3, (int)customData.Element("Count"));
         Assert.AreEqual("test", (string)((XElement)layout.Leds[0].CustomData)?.Attribute("Note"));
+    }
+
+    [TestMethod]
+    public void DeepCustomDataTest()
+    {
+        static string Nested(int depth) => string.Concat(Enumerable.Repeat("<A>", depth)) + string.Concat(Enumerable.Repeat("</A>", depth));
+
+        // Saved as JSON the deepest data still has to be readable
+        DeviceLayout layout = Load($"<Device><Leds><Led Id=\"Led1\"><CustomData>{Nested(16)}</CustomData></Led></Leds></Device>");
+        using MemoryStream stream = new();
+        DeviceLayoutSerializer.Save(layout, stream);
+        Assert.HasCount(1, DeviceLayoutSerializer.Load(new MemoryStream(stream.ToArray()), "test.json").Leds);
+
+        LayoutError error = LoadError($"<Device>\n  <CustomData>{Nested(1_000)}</CustomData>\n</Device>");
+        Assert.AreEqual((2, 4), (error.Line, error.Position));
+        Assert.AreEqual("'CustomData' is nested deeper than 16 elements.", error.Message);
     }
 
     [TestMethod]

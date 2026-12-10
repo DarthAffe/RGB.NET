@@ -26,7 +26,7 @@ public static class LayoutSchema
 
     private static string Load()
     {
-        using Stream stream = typeof(LayoutSchema).Assembly.GetManifestResourceStream("DeviceLayout.schema.json")
+        using Stream stream = typeof(LayoutSchema).Assembly.GetManifestResourceStream("DeviceLayout.v2.schema.json")
                            ?? throw new InvalidOperationException("The schema is not embedded.");
         using StreamReader reader = new(stream);
         return reader.ReadToEnd();

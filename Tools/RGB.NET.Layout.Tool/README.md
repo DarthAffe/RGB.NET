@@ -17,7 +17,7 @@ dotnet tool install -g RGB.NET.Layout.Tool
   the device, its image, the LEDs by shape and their ids. LEDs with problems are red and the problems are listed like by `check`.
   `--image` draws a photo of the device from above instead of its image, to compare the LEDs with it.
 - `rgbnet-layout ids [filter] [--all]` lists the LED ids a layout can use.
-- `rgbnet-layout schema [-o file]` writes the JSON schema of the layout format.
+- `rgbnet-layout schema [-o file] [--force]` writes the JSON schema of the layout format.
 - `rgbnet-layout convert <files> [-o directory] [--force]` converts layouts of the deprecated XML format to JSON.
   Images in the custom data become images of the layout and files like `K95-ANSI.xml` and `K95-ISO.xml` are merged into one layout with variants.
 - `rgbnet-layout convert --from kle <files> [--model K1] [--vendor Name] [--map legends.json] [-o directory] [--force]` converts keyboards from

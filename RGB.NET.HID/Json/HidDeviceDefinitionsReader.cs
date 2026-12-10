@@ -1,9 +1,11 @@
 ﻿using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.Json;
+using System.Text.Unicode;
 using RGB.NET.Core;
 
 namespace RGB.NET.HID;
@@ -94,6 +96,10 @@ internal sealed class HidDeviceDefinitionsReader
 
     private (Id? vendorId, List<Device> devices) ReadFile()
     {
+        // The reader only checks the text it decodes, so a file in another encoding would fail somewhere later
+        int invalidOffset = FindInvalidUtf8(_json.Span);
+        if (invalidOffset >= 0) throw CreateError("The definitions are not saved as UTF-8.", invalidOffset);
+
         try
         {
             Utf8JsonReader reader = new(_json.Span, OPTIONS);
@@ -239,11 +245,35 @@ internal sealed class HidDeviceDefinitionsReader
     }
 
     // Numbers and bools keep their text as written
-    private static string GetText(ref Utf8JsonReader reader) => reader.TokenType == JsonTokenType.String ? reader.GetString()! : Encoding.UTF8.GetString(reader.ValueSpan);
+    private string GetText(ref Utf8JsonReader reader) => reader.TokenType == JsonTokenType.String ? GetString(ref reader) : Encoding.UTF8.GetString(reader.ValueSpan);
+
+    // The reader does not check escapes until the text is decoded, like a lone "\uD800"
+    private string GetString(ref Utf8JsonReader reader)
+    {
+        try
+        {
+            return reader.GetString()!;
+        }
+        catch (InvalidOperationException)
+        {
+            throw CreateError("The text contains an invalid \\u escape.", reader.TokenStartIndex);
+        }
+    }
+
+    private static int FindInvalidUtf8(ReadOnlySpan<byte> json)
+    {
+        if (Utf8.IsValid(json)) return -1;
+
+        int offset = 0;
+        while (Rune.DecodeFromUtf8(json[offset..], out _, out int consumed) == OperationStatus.Done)
+            offset += consumed;
+
+        return offset;
+    }
 
     private (string name, long offset) ReadName(ref Utf8JsonReader reader, HashSet<string> names)
     {
-        string name = reader.GetString()!;
+        string name = GetString(ref reader);
         if (!names.Add(name)) throw CreateError($"The property '{name}' is defined more than once.", reader.TokenStartIndex);
 
         return (name, reader.TokenStartIndex);
@@ -254,7 +284,7 @@ internal sealed class HidDeviceDefinitionsReader
         long offset = reader.TokenStartIndex;
         string? text = reader.TokenType switch
         {
-            JsonTokenType.String => reader.GetString(),
+            JsonTokenType.String => GetString(ref reader),
             JsonTokenType.Number => Encoding.UTF8.GetString(reader.ValueSpan),
             _ => null
         };
@@ -282,7 +312,7 @@ internal sealed class HidDeviceDefinitionsReader
     {
         if (reader.TokenType != JsonTokenType.String) throw CreateError($"'{name}' has to be a string.", reader.TokenStartIndex);
 
-        return reader.GetString()!;
+        return GetString(ref reader);
     }
 
     private JsonTokenType Next(ref Utf8JsonReader reader)
@@ -303,8 +333,13 @@ internal sealed class HidDeviceDefinitionsReader
     {
         if (type == JsonTokenType.Number) return int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out value);
 
-        if ((type == JsonTokenType.String) && (text.Length > 2) && text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-            return int.TryParse(text.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out value);
+        // Parsed unsigned, "0xFFFFFFFF" would be -1 as an int
+        if ((type == JsonTokenType.String) && (text.Length > 2) && text.StartsWith("0x", StringComparison.OrdinalIgnoreCase)
+         && uint.TryParse(text.AsSpan(2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out uint hex) && (hex <= int.MaxValue))
+        {
+            value = (int)hex;
+            return true;
+        }
 
         value = 0;
         return false;

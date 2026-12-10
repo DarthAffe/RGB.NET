@@ -47,7 +47,7 @@ Invalid files throw a `LayoutException` that contains the file, line and positio
 Layouts are JSON files, comments and trailing commas are allowed:
 ```jsonc
 {
-  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
   "format": 2,
   "name": "My Keyboard",
   "type": "Keyboard",
@@ -79,7 +79,7 @@ Layouts are JSON files, comments and trailing commas are allowed:
 - LED ids ignore the case. `LedIdNames.TryGet` reads them the same way for other files.
 
 The format is described in [format.md](https://github.com/DarthAffe/RGB.NET/blob/master/Tools/RGB.NET.Layout.Authoring/Skill/rgbnet-layout/references/format.md)
-and by the schema [DeviceLayout.schema.json](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.schema.json), editors use it for completion.
+and by the schema [DeviceLayout.v2.schema.json](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.v2.schema.json), editors use it for completion.
 
 ## Creating Layouts
 The [layout editor](https://darthaffe.github.io/RGB.NET/) creates and edits layouts in the browser: it opens JSON and XML layouts and KLE keyboards,

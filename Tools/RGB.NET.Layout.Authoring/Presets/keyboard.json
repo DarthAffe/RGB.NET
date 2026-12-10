@@ -3,7 +3,7 @@
 // To fit a keyboard: set 'w' and 'h' to the measured size, move the rows to where the keys are,
 // remove the keys it does not have and add its other LEDs like media keys or a logo (rgbnet-layout ids).
 {
-  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
   "format": 2,
   "name": "Full-size keyboard",
   "description": "Full-size keyboard with 104 keys (ANSI) and the ISO variant with 105 keys.",

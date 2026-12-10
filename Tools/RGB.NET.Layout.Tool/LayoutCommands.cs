@@ -182,7 +182,7 @@ internal static class LayoutCommands
     private static Command CreateRender()
     {
         Argument<string> file = new("file") { Description = "The layout file." };
-        Option<string?> output = new("--output", "-o") { Description = "The .png or .svg file to write. Next to the layout file as .png if not set." };
+        Option<string?> output = new("--output", "-o") { Description = "The .png or .svg file to write. Next to the layout file as .render.png if not set." };
         Option<string?> variant = new("--variant") { Description = $"Applies the variant for a physical keyboard layout: {KEYBOARD_LAYOUTS}." };
         Option<float?> scale = new("--scale") { Description = "The pixels per mm. Chosen from the size of the layout if not set." };
         Option<bool> noLabels = new("--no-labels") { Description = "Draws the LEDs without their ids." };
@@ -215,7 +215,7 @@ internal static class LayoutCommands
             return 1;
         }
 
-        outputPath ??= Path.ChangeExtension(path, null) + (type == KeyboardLayoutType.Unknown ? ".png" : $"-{type}.png");
+        outputPath ??= Path.ChangeExtension(path, null) + (type == KeyboardLayoutType.Unknown ? ".render.png" : $"-{type}.render.png");
         LayoutImageFormat? format = Path.GetExtension(outputPath).ToLowerInvariant() switch
         {
             ".png" => LayoutImageFormat.Png,
@@ -246,6 +246,13 @@ internal static class LayoutCommands
             (checkResult.Layout == null ? error : output).WriteLine(problem);
 
         if (checkResult.Layout is not { } layout) return 1;
+
+        // An image the layout uses is never replaced by its rendering
+        if (IsImageOf(layout, path, deviceImage, outputPath))
+        {
+            error.WriteLine($"{outputPath}: error: The layout uses this file as an image. Choose another output with -o.");
+            return 1;
+        }
 
         if ((type != KeyboardLayoutType.Unknown) && !layout.Variants.ContainsKey(type))
         {
@@ -287,6 +294,21 @@ internal static class LayoutCommands
         return 0;
     }
 
+    private static bool IsImageOf(DeviceLayout layout, string path, string? deviceImage, string outputPath)
+    {
+        StringComparer comparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        string output = Path.GetFullPath(outputPath);
+        if ((deviceImage != null) && comparer.Equals(Path.GetFullPath(deviceImage), output)) return true;
+
+        string directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
+        IEnumerable<string> images = [.. Images(layout.Image, layout.Images),
+                                      .. layout.Leds.Concat(layout.Variants.Values.SelectMany(x => x.Leds)).SelectMany(x => Images(x.Image, x.Images))];
+        return images.Any(x => comparer.Equals(Path.GetFullPath(Path.Combine(directory, x)), output));
+
+        static IEnumerable<string> Images(string? image, ImmutableDictionary<string, string> images)
+            => image == null ? images.Values : images.Values.Prepend(image);
+    }
+
     #endregion
 
     #region Ids
@@ -313,15 +335,19 @@ internal static class LayoutCommands
     private static Command CreateSchema()
     {
         Option<string?> file = new("--output", "-o") { Description = "The file to write the schema to instead of the output." };
+        Option<bool> force = new("--force") { Description = "Overwrites an existing file." };
 
-        Command command = new("schema", "Writes the JSON schema of the layout format.") { file };
+        Command command = new("schema", "Writes the JSON schema of the layout format.") { file, force };
         command.SetAction(result =>
         {
             string? path = result.GetValue(file);
             if (path == null)
+            {
                 result.InvocationConfiguration.Output.Write(LayoutSchema.Text);
-            else
-                File.WriteAllText(path, LayoutSchema.Text);
+                return 0;
+            }
+
+            return Write(path, result.GetValue(force), x => File.WriteAllText(x, LayoutSchema.Text), result.InvocationConfiguration.Error) ? 0 : 1;
         });
         return command;
     }

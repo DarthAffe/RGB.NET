@@ -144,6 +144,30 @@ public class HidDeviceDefinitionsLoaderTest
     }
 
     [TestMethod]
+    public void InvalidUtf8IsAnError()
+    {
+        // A file saved as Latin-1, 0xFC is 'ü'
+        byte[] json = [.. "{ \"vendorId\": 1,\n  \"devices\": [ { \"productId\": 1, \"model\": \"F"u8, 0xFC, .. "r\" } ] }"u8];
+        HidDefinitionError error = Assert.ThrowsExactly<HidDefinitionException>(() => Load(json)).Error;
+
+        Assert.AreEqual((2, 45), (error.Line, error.Position));
+        Assert.Contains("UTF-8", error.Message);
+    }
+
+    [TestMethod]
+    [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Keyboard", "model": "\uD800", "mapping": "Keyboard", "endpoint": "Wired" } ] }""", 78)]
+    [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "\uD800": 1 } ] }""", 49)]
+    [DataRow("""{ "vendorId": "\uDC00", "devices": [] }""", 15)]
+    [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Keyboard", "model": "Test", "mapping": "\uD800", "endpoint": "Wired" } ] }""", 97)]
+    public void InvalidEscapesAreAnError(string json, int position)
+    {
+        HidDefinitionError error = LoadError(json);
+
+        Assert.AreEqual((1, position), (error.Line, error.Position));
+        Assert.Contains("\\u", error.Message);
+    }
+
+    [TestMethod]
     // The file
     [DataRow("""{ "vendorId": 1, "devices": [] } x""", "x", "is invalid after a single JSON value")]
     [DataRow("""[]""", "", "The definitions have to be an object.")]
@@ -190,6 +214,7 @@ public class HidDeviceDefinitionsLoaderTest
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "mapping": "Mouse", "endpoint": "Wireless" } ] }""", "\"Wireless\"", "'Wireless' is not a valid value of 'endpoint'. Valid values are: Wired, Dongle.")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1, "type": "Mouse", "model": "Test", "mapping": "Mouse", "endpoint": "1" } ] }""", "\"1\"", "'1' is not a valid value of 'endpoint'.")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1,""" + DEVICE + """, "zones": "many" } ] }""", "\"many\"", "'zones' has to be an integer or a hex string like \"0x1F\".")]
+    [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1,""" + DEVICE + """, "zones": "0x80000000" } ] }""", "\"0x80000000\"", "'zones' has to be an integer or a hex string like \"0x1F\".")]
     [DataRow("""{ "vendorId": 1, "devices": [ { "productId": 1,""" + DEVICE + """, "zones": 0 } ] }""", "0 }", "A device has at least one zone.")]
     public void ErrorsHaveTheirLocation(string json, string marker, string message)
     {

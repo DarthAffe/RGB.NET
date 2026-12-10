@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "$id": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
   "title": "RGB.NET device layout",
   "description": "The size of a device and the position, size and shape of its LEDs. Lengths are a number in mm or a string in units like \"1.5u\" (see 'unit'). Positions are relative to the top left corner of the device, x grows to the right and y down. Comments and trailing commas are allowed.",
   "type": "object",

@@ -20,6 +20,9 @@ internal sealed class DeviceLayoutXmlReader
     // The size of a unit if the layout does not define it
     internal const float DEFAULT_UNIT_SIZE = 19.0f;
 
+    // Saved as JSON every level can become an object and an array, the JSON reader stops at 64
+    private const int MAX_DATA_DEPTH = 16;
+
     #endregion
 
     #region Properties & Fields
@@ -274,7 +277,22 @@ internal sealed class DeviceLayoutXmlReader
         return shape;
     }
 
-    private XElement ReadCustomData() => (XElement)XNode.ReadFrom(_reader);
+    private XElement ReadCustomData()
+    {
+        (int line, int position) = CurrentPosition;
+        XElement data = (XElement)XNode.ReadFrom(_reader);
+
+        Stack<(XElement Element, int Depth)> elements = new([(data, 0)]);
+        while (elements.TryPop(out (XElement Element, int Depth) entry))
+        {
+            if (entry.Depth > MAX_DATA_DEPTH) throw Error($"'CustomData' is nested deeper than {MAX_DATA_DEPTH} elements.", line, position);
+
+            foreach (XElement child in entry.Element.Elements())
+                elements.Push((child, entry.Depth + 1));
+        }
+
+        return data;
+    }
 
     private bool StartChildren()
     {

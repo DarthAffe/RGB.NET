@@ -78,6 +78,16 @@ public class LegacyLayoutConverterTest
     }
 
     [TestMethod]
+    public void UsbIdsAreKeptTest()
+    {
+        DeviceLayout layout = new() { UsbIds = [new UsbId(0x1234, 0x5678)], CustomData = XElement.Parse("<CustomData><DeviceImage>Device.png</DeviceImage></CustomData>") };
+
+        DeviceLayout converted = LegacyLayoutConverter.Convert(layout);
+        Assert.AreEqual("Device.png", converted.Image);
+        CollectionAssert.AreEqual(new[] { new UsbId(0x1234, 0x5678) }, converted.UsbIds.ToArray());
+    }
+
+    [TestMethod]
     public void LedImagesTest()
     {
         // The image without a name is the default

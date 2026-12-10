@@ -203,7 +203,7 @@ public class DeviceLayoutSaveTest
         // Written by the writer, so it stays the same
         const string JSON = """
                             {
-                              "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+                              "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
                               "format": 2,
                               "name": "Test",
                               "usbIds": [ "1532:0257", "1532:0258" ],

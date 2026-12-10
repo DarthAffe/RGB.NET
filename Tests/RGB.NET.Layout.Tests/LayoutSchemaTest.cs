@@ -16,7 +16,7 @@ public class LayoutSchemaTest
 
     private static readonly JsonDocumentOptions JSONC = new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
 
-    private static readonly string SCHEMA_TEXT = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DeviceLayout.schema.json"));
+    private static readonly string SCHEMA_TEXT = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DeviceLayout.v2.schema.json"));
     private static readonly JsonElement SCHEMA_JSON = JsonDocument.Parse(SCHEMA_TEXT).RootElement;
     private static readonly JsonSchema SCHEMA = JsonSchema.FromText(SCHEMA_TEXT);
     private static readonly JsonSchema LED_ID_SCHEMA = JsonSchema.FromText(Definition("ledId").GetRawText());

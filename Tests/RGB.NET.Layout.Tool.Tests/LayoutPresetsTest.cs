@@ -15,7 +15,7 @@ public class LayoutPresetsTest
 {
     #region Constants
 
-    private static readonly JsonSchema SCHEMA = JsonSchema.FromText(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DeviceLayout.schema.json")));
+    private static readonly JsonSchema SCHEMA = JsonSchema.FromText(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DeviceLayout.v2.schema.json")));
 
     #endregion
 

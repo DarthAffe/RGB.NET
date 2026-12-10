@@ -1,6 +1,6 @@
 ﻿// Hand-written keyboard layout for the layout tests
 {
-  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
   "format": 2,
   "name": "Test Keyboard",
   "description": "Hand-written keyboard layout for the layout tests",

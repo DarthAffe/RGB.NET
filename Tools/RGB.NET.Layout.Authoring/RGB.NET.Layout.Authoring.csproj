@@ -18,7 +18,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="..\..\RGB.NET.Layout\DeviceLayout.schema.json" Link="DeviceLayout.schema.json" LogicalName="DeviceLayout.schema.json" />
+    <EmbeddedResource Include="..\..\RGB.NET.Layout\DeviceLayout.v2.schema.json" Link="DeviceLayout.v2.schema.json" LogicalName="DeviceLayout.v2.schema.json" />
     <EmbeddedResource Include="Presets\*.json" LogicalName="Presets.%(Filename).json" />
     <EmbeddedResource Include="Skill\**\*.md" LogicalName="Skill.%(Filename)%(Extension)" />
   </ItemGroup>

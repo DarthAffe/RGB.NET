@@ -200,11 +200,11 @@ public class LayoutCommandsTest
         string path = Write("Valid.json", VALID);
 
         // Next to the layout, 19.05 mm and the margin
-        string png = Path.Combine(_root, "Valid.png");
+        string png = Path.Combine(_root, "Valid.render.png");
         Assert.AreEqual((0, $"Rendered 1 LED to {png}, 71 x 71 px at 2 px per mm.\n", ""), Run("render", path, "--scale", "2"));
         Assert.IsTrue(File.Exists(png));
 
-        string variant = Path.Combine(_root, "Valid-ISO.png");
+        string variant = Path.Combine(_root, "Valid-ISO.render.png");
         Assert.AreEqual((0, $"Rendered 1 LED to {variant}, 81 x 71 px at 2 px per mm.\n", ""), Run("render", path, "--scale", "2", "--variant", "iso"));
         Assert.IsTrue(File.Exists(variant));
 
@@ -260,12 +260,37 @@ public class LayoutCommandsTest
         // Nothing is written if the layout cannot be loaded or the image would be too large
         string invalid = Write("Invalid.xml", INVALID_XML);
         Assert.AreEqual((1, "", $"{invalid}(1,10): error: 'wide' is not a valid value for 'Width'.\n"), Run("render", invalid));
-        Assert.IsFalse(File.Exists(Path.Combine(_root, "Invalid.png")));
+        Assert.IsFalse(File.Exists(Path.Combine(_root, "Invalid.render.png")));
 
         (int code, _, string error) = Run("render", path, "--scale", "1000");
         Assert.AreEqual(1, code);
-        Assert.StartsWith($"{Path.Combine(_root, "Valid.png")}: error: The image would be 19082 x 19082 px", error);
-        Assert.IsFalse(File.Exists(Path.Combine(_root, "Valid.png")));
+        Assert.StartsWith($"{Path.Combine(_root, "Valid.render.png")}: error: The image would be 19082 x 19082 px", error);
+        Assert.IsFalse(File.Exists(Path.Combine(_root, "Valid.render.png")));
+    }
+
+    [TestMethod]
+    public void RenderDoesNotReplaceImagesTest()
+    {
+        string path = Write("Model.json", """
+                                          { "format": 2, "image": "Model.png", "images": { "White": "White.png" }, "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0, "image": "Keys/A.png" } ],
+                                            "variants": { "ISO": { "leds": [ { "id": "Keyboard_B", "x": 20, "y": 0, "images": { "DE": "Keys/B.png" } } ] } } }
+                                          """);
+        string photo = Write("Photo.png", "photo");
+
+        foreach (string image in (string[])["Model.png", "white.PNG", Path.Combine("Keys", "A.png"), Path.Combine("Keys", "B.png")])
+        {
+            string output = Path.Combine(_root, image);
+            if (OperatingSystem.IsLinux() && (image == "white.PNG")) continue;
+
+            // The missing images are warnings of the check
+            (int code, _, string error) = Run("render", path, "-o", output);
+            Assert.AreEqual((1, $"{output}: error: The layout uses this file as an image. Choose another output with -o.\n"), (code, error));
+            Assert.IsFalse(File.Exists(output));
+        }
+
+        (int photoCode, _, string photoError) = Run("render", path, "-o", photo, "--image", photo);
+        Assert.AreEqual((1, $"{photo}: error: The layout uses this file as an image. Choose another output with -o.\n"), (photoCode, photoError));
+        Assert.AreEqual("photo", File.ReadAllText(photo));
     }
 
     [TestMethod]
@@ -325,6 +350,15 @@ public class LayoutCommandsTest
         string path = Path.Combine(_root, "schema.json");
         Assert.AreEqual(0, Run("schema", "-o", path).Code);
         Assert.AreEqual(LayoutSchema.Text, File.ReadAllText(path));
+
+        File.WriteAllText(path, "old");
+        Assert.AreEqual((1, "", $"{path}: error: The file exists already. Use --force to overwrite it.\n"), Run("schema", "-o", path));
+        Assert.AreEqual("old", File.ReadAllText(path));
+        Assert.AreEqual(0, Run("schema", "-o", path, "--force").Code);
+        Assert.AreEqual(LayoutSchema.Text, File.ReadAllText(path));
+
+        // Nothing escapes, the error is written
+        Assert.AreEqual(1, Run("schema", "-o", _root, "--force").Code);
     }
 
     [TestMethod]

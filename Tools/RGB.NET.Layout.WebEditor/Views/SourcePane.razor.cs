@@ -17,7 +17,7 @@ public partial class SourcePane : IAsyncDisposable
     #region Constants
 
     // Like the "$schema" of layouts, Monaco only uses it as a name
-    private const string SCHEMA_URI = "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json";
+    private const string SCHEMA_URI = "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json";
 
     #endregion
 

@@ -30,7 +30,7 @@ do the same and take the layout as a file or as text. `render` returns the image
    - `rgbnet-layout convert Model.xml` converts a layout of the deprecated XML format.
 3. **Edit the layout** with the format in [references/format.md](references/format.md).
 4. **Check it:** `rgbnet-layout check Model.json` until there are no errors. Fix the warnings unless they are intended. It checks the variants too.
-5. **Look at it:** `rgbnet-layout render Model.json` writes `Model.png`, open the image and compare it with the device or photo.
+5. **Look at it:** `rgbnet-layout render Model.json` writes `Model.render.png`, open the image and compare it with the device or photo.
    Are the LEDs where they are on the device, is something overlapping, missing or the wrong size? LEDs with problems are red.
    `--variant ISO` draws a variant of a keyboard, `--image photo.png` draws a photo of the device from above under the LEDs to see whether they sit where they light up.
 6. **Compare numbers:** `rgbnet-layout inspect Model.json` lists every LED with x, y, w and h in mm.

@@ -5,7 +5,7 @@ A layout is a JSON file. Comments (`//` and `/* */`) and trailing commas are all
 
 ```jsonc
 {
-  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
   "format": 2,
   "name": "Vendor K1",
   "type": "Keyboard",

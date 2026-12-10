@@ -54,12 +54,20 @@ internal sealed class KleFormatException(string message, int line, int position)
 /// </summary>
 internal ref struct KleReader
 {
+    #region Constants
+
+    // KLE data is only three levels deep, a deeper file is broken and would overflow the stack at some point
+    private const int MAX_DEPTH = 64;
+
+    #endregion
+
     #region Properties & Fields
 
     private readonly ReadOnlySpan<char> _text;
     private int _index;
     private int _line;
     private int _lineStart;
+    private int _depth;
 
     #endregion
 
@@ -107,6 +115,8 @@ internal ref struct KleReader
         if (_index >= _text.Length) throw new KleFormatException("Expected a value, the file ends.", line, position);
 
         char c = _text[_index];
+        if (((c == '[') || (c == '{')) && (++_depth > MAX_DEPTH)) throw new KleFormatException($"The values are nested deeper than {MAX_DEPTH} levels.", line, position);
+
         switch (c)
         {
             case '[':
@@ -115,11 +125,11 @@ internal ref struct KleReader
                 while (true)
                 {
                     SkipWhitespace();
-                    if (TryRead(']')) return new KleArray(items.ToImmutable(), line, position);
+                    if (TryRead(']')) return EndArray(items, line, position);
 
                     items.Add(ReadValue());
                     SkipWhitespace();
-                    if (TryRead(']')) return new KleArray(items.ToImmutable(), line, position);
+                    if (TryRead(']')) return EndArray(items, line, position);
 
                     Expect(',');
                 }
@@ -130,7 +140,7 @@ internal ref struct KleReader
                 while (true)
                 {
                     SkipWhitespace();
-                    if (TryRead('}')) return new KleObject(properties.ToImmutable(), line, position);
+                    if (TryRead('}')) return EndObject(properties, line, position);
 
                     string name = ReadName();
                     SkipWhitespace();
@@ -138,7 +148,7 @@ internal ref struct KleReader
                     SkipWhitespace();
                     properties.Add(new KeyValuePair<string, KleValue>(name, ReadValue()));
                     SkipWhitespace();
-                    if (TryRead('}')) return new KleObject(properties.ToImmutable(), line, position);
+                    if (TryRead('}')) return EndObject(properties, line, position);
 
                     Expect(',');
                 }
@@ -159,6 +169,18 @@ internal ref struct KleReader
                     _ => throw new KleFormatException(word.Length == 0 ? $"Unexpected '{c}'." : $"Unexpected '{word}'.", line, position)
                 };
         }
+    }
+
+    private KleArray EndArray(ImmutableArray<KleValue>.Builder items, int line, int position)
+    {
+        _depth--;
+        return new KleArray(items.ToImmutable(), line, position);
+    }
+
+    private KleObject EndObject(ImmutableArray<KeyValuePair<string, KleValue>>.Builder properties, int line, int position)
+    {
+        _depth--;
+        return new KleObject(properties.ToImmutable(), line, position);
     }
 
     // Quoted like JSON or a plain identifier like in the raw data

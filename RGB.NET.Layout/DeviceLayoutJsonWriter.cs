@@ -25,7 +25,7 @@ internal sealed class DeviceLayoutJsonWriter
     /// <summary>
     /// The URL of the schema written as '$schema'.
     /// </summary>
-    internal const string SCHEMA_URL = "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json";
+    internal const string SCHEMA_URL = "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json";
 
     // "1.25u", more decimals are written in mm
     private const string UNITS_FORMAT = "0.##";

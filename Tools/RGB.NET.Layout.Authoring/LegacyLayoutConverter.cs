@@ -339,6 +339,7 @@ public static class LegacyLayoutConverter
             Vendor = layout.Vendor,
             Model = layout.Model,
             Models = layout.Models,
+            UsbIds = layout.UsbIds,
             Type = layout.Type,
             Shape = layout.Shape,
             ShapeData = layout.ShapeData,

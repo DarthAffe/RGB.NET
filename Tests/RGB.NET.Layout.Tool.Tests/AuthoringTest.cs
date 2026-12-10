@@ -107,7 +107,7 @@ public class AuthoringTest
     [TestMethod]
     public void SchemaTest()
     {
-        Assert.AreEqual(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DeviceLayout.schema.json")), LayoutSchema.Text);
+        Assert.AreEqual(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DeviceLayout.v2.schema.json")), LayoutSchema.Text);
     }
 
     #endregion

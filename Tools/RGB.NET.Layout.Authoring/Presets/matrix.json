@@ -2,7 +2,7 @@
 // Lengths without unit are mm. To fit a matrix: set 'columns', 'rows' and 'pitch' (the distance from one LED to the next)
 // and the 'order' the LEDs are wired in: "Rows", "Columns", "SnakeRows" or "SnakeColumns".
 {
-  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
   "format": 2,
   "name": "LED matrix",
   "description": "LED matrix with 8 x 8 LEDs, 10 mm apart.",

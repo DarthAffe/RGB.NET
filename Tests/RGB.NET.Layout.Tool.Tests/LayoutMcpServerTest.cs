@@ -123,6 +123,10 @@ public class LayoutMcpServerTest
         {
             ToolAnnotations annotations = tool.ProtocolTool.Annotations;
             Assert.AreEqual(tool.Name is not ("new" or "convert"), annotations.ReadOnlyHint, tool.Name);
+
+            // Writing with force replaces files
+            if (annotations.ReadOnlyHint == false)
+                Assert.AreEqual((true, false), (annotations.DestructiveHint, annotations.IdempotentHint), tool.Name);
             Assert.IsFalse(annotations.OpenWorldHint, tool.Name);
             Assert.IsFalse(string.IsNullOrWhiteSpace(tool.Description), tool.Name);
         }

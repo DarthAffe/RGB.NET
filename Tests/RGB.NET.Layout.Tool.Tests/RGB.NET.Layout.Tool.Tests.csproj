@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\..\RGB.NET.Layout\DeviceLayout.schema.json" Link="DeviceLayout.schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\RGB.NET.Layout\DeviceLayout.v2.schema.json" Link="DeviceLayout.v2.schema.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Kle\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

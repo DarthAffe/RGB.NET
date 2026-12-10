@@ -2,7 +2,7 @@
 // Lengths without unit are mm. Set 'type' to the type of the device and use the LED ids of that type (rgbnet-layout ids),
 // like Mainboard1 for a mainboard. Single LEDs need 'x' and 'y', groups place their LEDs: 'row', 'column', 'grid' and 'ring'.
 {
-  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
   "format": 2,
   "name": "Device",
   "description": "Device with a single LED and a row of three LEDs.",

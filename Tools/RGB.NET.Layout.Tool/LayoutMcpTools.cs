@@ -160,7 +160,7 @@ internal static class LayoutMcpTools
         return ids.Count == 0 ? $"No LED id contains '{filter}'." : string.Join('\n', ids);
     }
 
-    [McpServerTool(Name = "new", Title = "Create a layout from a preset", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "new", Title = "Create a layout from a preset", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Creates a layout from a preset like a keyboard, mouse or LED strip. Without a preset the presets are listed. "
                + "Returns the layout, or writes it to output. The comments in it describe how to fit it to the device.")]
     public static string New([Description("The preset, like keyboard, keyboard-tkl, mouse or strip. The presets are listed if not set.")] string? preset = null,
@@ -191,7 +191,7 @@ internal static class LayoutMcpTools
         return $"Created {path} from the preset {layoutPreset.Name}. Fit it to the device as its comments describe, then look at it with check and render.";
     }
 
-    [McpServerTool(Name = "convert", Title = "Convert a layout", ReadOnly = false, Destructive = false, Idempotent = true, OpenWorld = false)]
+    [McpServerTool(Name = "convert", Title = "Convert a layout", ReadOnly = false, Destructive = true, Idempotent = false, OpenWorld = false)]
     [Description("Converts layouts of the deprecated XML format or keyboards from keyboard-layout-editor.com (KLE) to JSON. Returns the layouts, or writes them to output. "
                + "XML: Images in the custom data become images of the layout and files for different physical layouts like \"K95-ANSI.xml\" and \"K95-ISO.xml\" "
                + "are merged into one layout with variants. KLE: The downloaded JSON or the raw data, legends become LED ids, a legend can be a LED id as well.")]

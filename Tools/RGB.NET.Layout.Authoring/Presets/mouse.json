@@ -2,7 +2,7 @@
 // Lengths without unit are mm. To fit a mouse: set 'w' and 'h' to the measured size and place the LEDs where they are,
 // measured from the top left corner of the device, a photo from above helps. The order of the ids is the order the device reports them.
 {
-  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.schema.json",
+  "$schema": "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json",
   "format": 2,
   "name": "Mouse",
   "description": "Mouse with LEDs at the scroll wheel, the logo and four on the left side.",

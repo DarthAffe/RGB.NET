@@ -1,10 +1,13 @@
 ﻿using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
+using System.Text.Unicode;
 using RGB.NET.Core;
 
 namespace RGB.NET.Layout;
@@ -124,6 +127,7 @@ internal sealed class DeviceLayoutJsonReader
     private readonly ReadOnlyMemory<byte> _json;
     private readonly string? _source;
     private readonly LayoutLocations? _locations;
+    private int[]? _lineStarts;
 
     #endregion
 
@@ -154,6 +158,10 @@ internal sealed class DeviceLayoutJsonReader
     private DeviceLayout Read()
     {
         if (_json.Span.IndexOfAnyExcept(" \t\r\n"u8) < 0) throw CreateError("The layout is empty.", 0);
+
+        // The reader only checks the text it decodes, so a file in another encoding would fail somewhere later
+        int invalidOffset = FindInvalidUtf8(_json.Span);
+        if (invalidOffset >= 0) throw CreateError("The layout is not saved as UTF-8.", invalidOffset);
 
         DeviceData device;
         try
@@ -285,7 +293,7 @@ internal sealed class DeviceLayoutJsonReader
                     entry.CountOffset = reader.TokenStartIndex;
                     break;
                 default:
-                    if (!ReadLedProperty(ref reader, name, entry.Led, true))
+                    if (!ReadLedProperty(ref reader, name, entry.Led))
                         throw UnknownProperty(name, nameOffset, "a LED entry", ENTRY_PROPERTIES);
                     break;
             }
@@ -527,7 +535,7 @@ internal sealed class DeviceLayoutJsonReader
             (string name, long nameOffset) = ReadName(ref reader, names);
             Next(ref reader);
 
-            if (!ReadLedProperty(ref reader, name, item, false))
+            if (!ReadLedProperty(ref reader, name, item))
                 throw UnknownProperty(name, nameOffset, "a LED of a group", ITEM_PROPERTIES);
         }
 
@@ -537,7 +545,7 @@ internal sealed class DeviceLayoutJsonReader
     }
 
     // Reads the properties single LEDs and the LEDs of groups share
-    private bool ReadLedProperty(ref Utf8JsonReader reader, string name, LedData led, bool isEntry)
+    private bool ReadLedProperty(ref Utf8JsonReader reader, string name, LedData led)
     {
         switch (name)
         {
@@ -666,7 +674,7 @@ internal sealed class DeviceLayoutJsonReader
 
     private RGBDeviceType ReadDeviceTypeName(ref Utf8JsonReader reader)
     {
-        string text = reader.GetString()!;
+        string text = GetString(ref reader);
         if (DEVICE_TYPES.Contains(text) && TryParseEnum(text, out RGBDeviceType type)) return type;
 
         throw CreateError($"'{text}' is not a device type. Valid types are: {string.Join(", ", DEVICE_TYPES)}.{NameSuggestions.GetHint(text, DEVICE_TYPES)}", reader.TokenStartIndex);
@@ -716,7 +724,7 @@ internal sealed class DeviceLayoutJsonReader
         }
         else if (reader.TokenType == JsonTokenType.String)
         {
-            string text = reader.GetString()!;
+            string text = GetString(ref reader);
             if (!TryParseUnits(text, out value))
                 throw CreateError($"'{text}' is not a valid value for '{name}'. {LENGTH_HINT}", offset);
 
@@ -779,7 +787,7 @@ internal sealed class DeviceLayoutJsonReader
 
     private (string name, long offset) ReadName(ref Utf8JsonReader reader, HashSet<string> names)
     {
-        string name = reader.GetString()!;
+        string name = GetString(ref reader);
         if (!names.Add(name)) throw CreateError($"The property '{name}' is defined more than once.", reader.TokenStartIndex);
 
         return (name, reader.TokenStartIndex);
@@ -789,7 +797,31 @@ internal sealed class DeviceLayoutJsonReader
     {
         if (reader.TokenType != JsonTokenType.String) throw CreateError($"'{name}' has to be a string.", reader.TokenStartIndex);
 
-        return reader.GetString()!;
+        return GetString(ref reader);
+    }
+
+    // The reader does not check escapes until the text is decoded, like a lone "\uD800"
+    private string GetString(ref Utf8JsonReader reader)
+    {
+        try
+        {
+            return reader.GetString()!;
+        }
+        catch (InvalidOperationException)
+        {
+            throw CreateError("The text contains an invalid \\u escape.", reader.TokenStartIndex);
+        }
+    }
+
+    private static int FindInvalidUtf8(ReadOnlySpan<byte> json)
+    {
+        if (Utf8.IsValid(json)) return -1;
+
+        int offset = 0;
+        while (Rune.DecodeFromUtf8(json[offset..], out _, out int consumed) == OperationStatus.Done)
+            offset += consumed;
+
+        return offset;
     }
 
     private string ReadText(ref Utf8JsonReader reader, string name)
@@ -1086,23 +1118,33 @@ internal sealed class DeviceLayoutJsonReader
     private (int line, int position) GetLocation(long offset)
     {
         ReadOnlySpan<byte> json = _json.Span;
-        offset = Math.Clamp(offset, 0, json.Length);
+        int end = (int)Math.Clamp(offset, 0, json.Length);
 
-        int line = 1;
-        int lineStart = 0;
-        for (int i = 0; i < offset; i++)
-            if (json[i] == '\n')
-            {
-                line++;
-                lineStart = i + 1;
-            }
+        // Built once, the locations of every LED are looked up
+        _lineStarts ??= GetLineStarts(json);
+        int index = Array.BinarySearch(_lineStarts, end);
+        int line = index >= 0 ? index : (~index - 1);
 
         int position = 1;
-        for (int i = lineStart; i < offset; i++)
+        for (int i = _lineStarts[line]; i < end; i++)
             if ((json[i] & 0xC0) != 0x80)
                 position++;
 
-        return (line, position);
+        return (line + 1, position);
+    }
+
+    private static int[] GetLineStarts(ReadOnlySpan<byte> json)
+    {
+        List<int> lineStarts = [0];
+        for (int i = json.IndexOf((byte)'\n'); i >= 0;)
+        {
+            lineStarts.Add(i + 1);
+
+            int next = json[(i + 1)..].IndexOf((byte)'\n');
+            i = next < 0 ? -1 : (i + 1 + next);
+        }
+
+        return [.. lineStarts];
     }
 
     private long GetOffset(long line, long bytePositionInLine)

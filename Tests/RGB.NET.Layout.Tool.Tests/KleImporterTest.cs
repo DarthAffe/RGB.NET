@@ -226,6 +226,18 @@ public class KleImporterTest
     }
 
     [TestMethod]
+    public void DeepNestingTest()
+    {
+        // Would overflow the stack without a limit
+        Assert.AreEqual("test.json(1,65): error: The values are nested deeper than 64 levels.", Import(new string('[', 200_000)).Problems.Single().ToString());
+        Assert.AreEqual("test.json(1,193): error: The values are nested deeper than 64 levels.", Import(string.Concat(Enumerable.Repeat("{a:", 100_000))).Problems.Single().ToString());
+
+        // Closed levels count no more
+        KleImportResult result = Import("[[" + string.Concat(Enumerable.Repeat("""{"w": 1}, """, 100)) + "\"Q\"]]");
+        Assert.IsFalse(result.HasErrors, string.Join("\n", result.Problems));
+    }
+
+    [TestMethod]
     public void IsKleTest()
     {
         Assert.IsTrue(KleImporter.IsKle(Fixture("ANSI-104.json")));

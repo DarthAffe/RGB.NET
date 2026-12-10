@@ -194,6 +194,23 @@ public class LayoutResolverTest
     }
 
     [TestMethod]
+    public void BrokenTextDoesNotStopTheSearchTest()
+    {
+        // Saved as Latin-1, and a lone surrogate
+        string directory = Path.Combine(_root, "Test", "Keyboard");
+        Directory.CreateDirectory(directory);
+        File.WriteAllBytes(Path.Combine(directory, "A.json"), [.. "{ \"format\": 2, \"name\": \"F"u8, 0xFC, .. "r\" }"u8]);
+        File.WriteAllText(Path.Combine(directory, "B.json"), """{ "format": 2, "name": "\uD800" }""");
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "C.json"), "Found", usbIds: ["1234:5678"]);
+
+        TestLogger logger = new();
+        FileSystemLayoutResolver resolver = new(_root, loggerFactory: logger);
+
+        Assert.AreEqual("Found", resolver.Resolve(CreateDevice(model: "Model 1", usbId: new UsbId(0x1234, 0x5678)))?.Name);
+        Assert.AreEqual(2, logger.Count(4000));
+    }
+
+    [TestMethod]
     public void ModelAliasCacheTest()
     {
         string path = WriteJsonLayout(Path.Combine("Test", "Keyboard", "Other.json"), "First", models: ["Model 1"], lastWriteTime: new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));

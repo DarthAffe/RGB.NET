@@ -30,6 +30,9 @@ internal static class NameSuggestions
         {
             if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase)) return candidate;
 
+            // Every missing or extra character is an edit, so most candidates are too far off without comparing them
+            if (Math.Abs(name.Length - candidate.Length) > maxDistance) continue;
+
             int distance = GetDistance(name, candidate);
             if ((distance <= maxDistance) && (distance < bestDistance))
             {
@@ -56,25 +59,38 @@ internal static class NameSuggestions
     // Optimal string alignment distance, ignoring the case
     private static int GetDistance(string a, string b)
     {
-        int[,] distances = new int[a.Length + 1, b.Length + 1];
-        for (int i = 0; i <= a.Length; i++) distances[i, 0] = i;
-        for (int j = 0; j <= b.Length; j++) distances[0, j] = j;
+        // Three rows are enough, a swap looks two rows back
+        int length = b.Length + 1;
+        Span<int> rows = length <= 128 ? stackalloc int[length * 3] : new int[length * 3];
+        Span<int> beforePrevious = rows[..length];
+        Span<int> previous = rows.Slice(length, length);
+        Span<int> current = rows[(length * 2)..];
+
+        for (int j = 0; j < length; j++) previous[j] = j;
 
         for (int i = 1; i <= a.Length; i++)
+        {
+            current[0] = i;
             for (int j = 1; j <= b.Length; j++)
             {
                 int cost = char.ToUpperInvariant(a[i - 1]) == char.ToUpperInvariant(b[j - 1]) ? 0 : 1;
-                int distance = Math.Min(Math.Min(distances[i - 1, j] + 1, distances[i, j - 1] + 1), distances[i - 1, j - 1] + cost);
+                int distance = Math.Min(Math.Min(previous[j] + 1, current[j - 1] + 1), previous[j - 1] + cost);
 
                 if ((i > 1) && (j > 1)
                  && (char.ToUpperInvariant(a[i - 1]) == char.ToUpperInvariant(b[j - 2]))
                  && (char.ToUpperInvariant(a[i - 2]) == char.ToUpperInvariant(b[j - 1])))
-                    distance = Math.Min(distance, distances[i - 2, j - 2] + 1);
+                    distance = Math.Min(distance, beforePrevious[j - 2] + 1);
 
-                distances[i, j] = distance;
+                current[j] = distance;
             }
 
-        return distances[a.Length, b.Length];
+            Span<int> reused = beforePrevious;
+            beforePrevious = previous;
+            previous = current;
+            current = reused;
+        }
+
+        return previous[b.Length];
     }
 
     #endregion

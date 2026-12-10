@@ -20,7 +20,7 @@
   <ItemGroup>
     <None Update="Layouts\**\*.xml" CopyToOutputDirectory="PreserveNewest" />
     <None Update="Layouts\**\*.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\..\RGB.NET.Layout\DeviceLayout.schema.json" Link="DeviceLayout.schema.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\RGB.NET.Layout\DeviceLayout.v2.schema.json" Link="DeviceLayout.v2.schema.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
