@@ -62,7 +62,15 @@ public abstract class UpdateQueue
     /// <summary>
     /// Gets or sets the minimum time between two writes, <c>null</c> if only the limit of the loop applies.
     /// </summary>
-    internal TimeSpan? MinUpdateInterval { get; set; }
+    internal TimeSpan? MinUpdateInterval
+    {
+        get;
+        set
+        {
+            field = value;
+            Loop.Wake();
+        }
+    }
 
     /// <summary>
     /// Gets a bool indicating whether the queue is not written at the moment.
@@ -137,7 +145,7 @@ public abstract class UpdateQueue
     /// <param name="output">The output colors the queue was configured with.</param>
     /// <param name="flush">A value indicating whether all LEDs need to be sent.</param>
     /// <param name="overBlack">A value indicating whether translucent colors are composited over black or over transparent. Flushes follow the last commit.</param>
-    /// <returns>The number of slots that are sent because of this commit, not counting the flush.</returns>
+    /// <returns>The number of slots whose output changed because of this commit, not counting the flush.</returns>
     internal abstract int Commit(ReadOnlySpan<Color> colors, Color[] output, bool flush, bool overBlack = true);
 
     /// <summary>

@@ -39,6 +39,18 @@ internal sealed class WorkerThread
     public bool IsRunning => _current != null;
 
     /// <summary>
+    /// Gets a bool indicating whether the thread is disposed.
+    /// </summary>
+    public bool IsDisposed
+    {
+        get
+        {
+            lock (_lock)
+                return _isDisposed;
+        }
+    }
+
+    /// <summary>
     /// Gets or sets the time dispose waits for the thread to stop.
     /// </summary>
     public TimeSpan StopTimeout { get; set; } = TimeSpan.FromSeconds(5);

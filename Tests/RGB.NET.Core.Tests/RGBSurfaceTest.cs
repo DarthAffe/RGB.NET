@@ -573,6 +573,20 @@ public class RGBSurfaceTest
         Assert.AreNotSame(trigger, surface.StartUpdating());
     }
 
+    [TestMethod]
+    public void ADisposedOwnedTimerIsReplaced()
+    {
+        using RGBSurface surface = new(new SurfaceOptions { TimeProvider = new FakeTimeProvider() });
+        TimerUpdateTrigger trigger = surface.StartUpdating();
+
+        trigger.Dispose();
+        TimerUpdateTrigger replacement = surface.StartUpdating();
+
+        Assert.AreNotSame(trigger, replacement);
+        Assert.IsTrue(replacement.IsRunning);
+        CollectionAssert.AreEqual(new IUpdateTrigger[] { replacement }, surface.UpdateTriggers.ToArray());
+    }
+
     #endregion
 
     #region Devices & Layout

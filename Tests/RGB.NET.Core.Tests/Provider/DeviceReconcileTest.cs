@@ -188,6 +188,30 @@ public class DeviceReconcileTest
     }
 
     [TestMethod]
+    public async Task ChangesOfDevicesCreatedInTheSameBatchAreNotRaised()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a");
+        ConcurrentQueue<DevicesChangedEventArgs> changes = Record(provider);
+        ConcurrentQueue<DeviceConnectionChangedEventArgs> states = new();
+        provider.DeviceConnectionChanged += (_, args) => states.Enqueue(args);
+
+        // Created and departed, and created and replaced, in one batch
+        provider.ChannelWatcher.Arrive(new TestDescriptor("b"));
+        provider.ChannelWatcher.Depart(new TestDescriptor("b").Id);
+        provider.ChannelWatcher.Arrive(new TestDescriptor("c") { LedSignature = LedSetSignature.From(LedId.Keyboard_A) });
+        provider.ChannelWatcher.Arrive(new TestDescriptor("c") { LedSignature = LedSetSignature.From(LedId.Keyboard_B) });
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => !changes.IsEmpty);
+
+        DevicesChangedEventArgs args = changes.Single();
+        Assert.HasCount(2, args.Added);
+        Assert.IsEmpty(args.Removed);
+        Assert.IsEmpty(states);
+        Assert.AreEqual(DeviceConnectionState.Disconnected, args.Added.Single(x => x.Id.HardwareKey == "b").ConnectionState);
+        Assert.AreEqual(2, provider.Calls.Count(x => x == "create c"));
+    }
+
+    [TestMethod]
     public async Task DeviceWithOtherLedsIsReplaced()
     {
         FakeTimeProvider time = new();
@@ -363,6 +387,30 @@ public class DeviceReconcileTest
     }
 
     [TestMethod]
+    public async Task AClockSetBackDoesNotKeepAFailingDeviceAway()
+    {
+        FakeTimeProvider time = new();
+        SetBackClock clock = new(time);
+        await using TestDeviceProvider provider = new(new RGBDeviceProviderOptions { TimeProvider = clock }) { Present = [new("a")], Rebind = (_, _) => true };
+        await provider.StartAsync();
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        ConcurrentQueue<DateTimeOffset> disconnects = new();
+        device.ConnectionChanged += (_, args) => { if (args.NewState == DeviceConnectionState.Disconnected) disconnects.Enqueue(time.GetUtcNow()); };
+
+        device.TestQueue.Result = UpdateResult.Retry;
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        device.Commit(false);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => !disconnects.IsEmpty);
+        device.TestQueue.Result = UpdateResult.Ok;
+
+        clock.Offset = TimeSpan.FromMinutes(-10);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => device.ConnectionState == DeviceConnectionState.Connected);
+
+        // The delay of 1 s, plus the debounce of the snapshot
+        Assert.IsLessThan(TimeSpan.FromSeconds(2), time.GetUtcNow() - disconnects.Single());
+    }
+
+    [TestMethod]
     public async Task ASuccessfulWriteStartsTheReconnectDelayOver()
     {
         FakeTimeProvider time = new();
@@ -528,4 +576,18 @@ public class DeviceReconcileTest
     }
 
     #endregion
+
+    /// <summary>
+    /// A clock whose wall time can be set back, the monotonic time and the timers keep running.
+    /// </summary>
+    private sealed class SetBackClock(FakeTimeProvider time) : TimeProvider
+    {
+        public TimeSpan Offset { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => time.GetUtcNow() + Offset;
+        public override long GetTimestamp() => time.GetTimestamp();
+        public override long TimestampFrequency => time.TimestampFrequency;
+        public override TimeZoneInfo LocalTimeZone => time.LocalTimeZone;
+        public override ITimer CreateTimer(TimerCallback callback, object state, TimeSpan dueTime, TimeSpan period) => time.CreateTimer(callback, state, dueTime, period);
+    }
 }

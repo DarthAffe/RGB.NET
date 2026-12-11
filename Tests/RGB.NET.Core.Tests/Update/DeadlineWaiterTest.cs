@@ -34,6 +34,18 @@ public class DeadlineWaiterTest
     }
 
     [TestMethod]
+    public void TheTimerIsCreatedByTheFirstTimeout()
+    {
+        using DeadlineWaiter waiter = new(TimeProvider.System);
+        waiter.Arm(Timeout.InfiniteTimeSpan);
+        Assert.IsFalse(waiter.IsHighResolution);
+
+        waiter.Arm(TimeSpan.FromMilliseconds(1));
+        Assert.AreEqual(OperatingSystem.IsWindows(), waiter.IsHighResolution);
+        Assert.IsTrue(Task.Run(waiter.Wait).Wait(TIMEOUT));
+    }
+
+    [TestMethod]
     public void WakeBeforeWaitIsKept()
     {
         using DeadlineWaiter waiter = new(TimeProvider.System);

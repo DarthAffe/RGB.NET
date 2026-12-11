@@ -582,6 +582,30 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ASessionLossReportedWhileConnectingReconnects()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time)) { Present = [new("a")] };
+        ConcurrentQueue<ProviderState> states = new();
+        provider.StateChanged += (_, args) => states.Enqueue(args.NewState);
+        provider.Connect = _ =>
+        {
+            // Like an SDK whose service closes right after the handshake and reports it only once
+            if (provider.ConnectCount == 1)
+                provider.LoseSession(new IOException("Service closed."));
+
+            return ValueTask.CompletedTask;
+        };
+
+        // Unavailable, or lost if the snapshot came first
+        await provider.StartAsync();
+        await TestTime.WaitUntilAsync(() => states.Any(x => x is ProviderState.Unavailable or ProviderState.Lost));
+        await TestTime.AdvanceUntilAsync(time, STEP, () => (provider.ConnectCount == 2) && (provider.State == ProviderState.Ready) && (provider.Devices.Length == 1));
+
+        Assert.Contains("disconnect", provider.Calls);
+    }
+
+    [TestMethod]
     public async Task SessionLostWriteResultReconnects()
     {
         await using TestDeviceProvider provider = new(Options(new FakeTimeProvider())) { Present = [new("a")] };
@@ -614,6 +638,21 @@ public class RGBDeviceProviderTest
         fail = false;
         await TestTime.AdvanceUntilAsync(time, STEP, () => provider.Devices.Length == 1);
         Assert.AreEqual(ProviderState.Ready, provider.State);
+    }
+
+    [TestMethod]
+    public async Task AWatcherFailingAgainBeforeTheSnapshotIsAnErrorOnlyOnce()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        await using TestDeviceProvider provider = new(Options(time), logger) { Present = [new("a")] };
+        provider.Watcher = () => provider.ConnectCount <= 3 ? throw new InvalidOperationException("No devices.") : null;
+
+        await provider.StartAsync();
+        await TestTime.AdvanceUntilAsync(time, STEP, () => provider.Devices.Length == 1);
+
+        Assert.AreEqual(1, logger.Count(2020));
+        Assert.AreEqual(2, logger.Count(2022));
     }
 
     [TestMethod]
@@ -691,7 +730,8 @@ public class RGBDeviceProviderTest
 
         // All of them are in the exception
         ArgumentException exception = Assert.ThrowsExactly<ArgumentException>(() => new TestDeviceProvider(options));
-        Assert.AreEqual("Invalid provider options: Watch cannot be null. StartTimeout needs to be positive or infinite. SessionRetry.Multiplier needs to be at least 1.", exception.Message);
+        Assert.AreEqual("options", exception.ParamName);
+        Assert.StartsWith("Invalid provider options: Watch cannot be null. StartTimeout needs to be positive or infinite. SessionRetry.Multiplier needs to be at least 1.", exception.Message);
     }
 
     [TestMethod]

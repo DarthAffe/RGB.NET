@@ -33,7 +33,7 @@ public sealed class ProviderAttachOptions
     /// </summary>
     /// <remarks>
     /// Use it to apply a saved layout and position. The device is not visible on the surface yet and does not show up at (0, 0) first.
-    /// It runs once per device on the thread reporting it, for the devices of one provider one at a time. If it throws, the exception is logged and the device is attached anyway.
+    /// It runs once per device on the thread reporting it, for the devices of one provider one at a time. If one of its actions throws, the exception is logged, the other actions still run and the device is attached anyway.
     /// </remarks>
     public Action<IRGBDevice>? DeviceAdding { get; set; }
 

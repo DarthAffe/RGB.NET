@@ -38,6 +38,9 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private readonly Lock _lock = new();
     private readonly SemaphoreSlim _lifecycleLock = new(1, 1);
 
+    // The SDK hooks of the session and of the control hand-over run one after another
+    private readonly SemaphoreSlim _sessionLock = new(1, 1);
+
     private readonly ILoggerFactory _loggerFactory;
     private readonly Dictionary<int, DeviceUpdateLoop> _updateLoops = [];
 
@@ -169,7 +172,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         IReadOnlyList<OptionsProblem> problems = copy.GetProblems();
 
         string[] invalid = [.. problems.Where(x => x.Definition == null).Select(x => x.Message)];
-        if (invalid.Length > 0) throw new ArgumentException($"Invalid provider options: {string.Join(" ", invalid)}");
+        if (invalid.Length > 0) throw new ArgumentException($"Invalid provider options: {string.Join(" ", invalid)}", nameof(options));
 
         if (problems.Count > 0)
             copy.RemoveDefinitions(problems.Select(x => x.Definition!).ToHashSet(ReferenceEqualityComparer.Instance));
@@ -195,6 +198,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// An exception means the session is not available and the start is retried as set by <see cref="RGBDeviceProviderOptions.SessionRetry"/>. The provider has to clean up a failed connect itself,
     /// <see cref="DisconnectSessionAsync"/> is only called after a successful one.
     /// If <see cref="IsExclusivePerProcess"/> is <c>true</c> no other provider of this type is connected while it runs.
+    /// It never runs at the same time as <see cref="DisconnectSessionAsync"/>, <see cref="ReleaseControlCoreAsync"/> or <see cref="ResumeControlCoreAsync"/>.
     /// </remarks>
     /// <param name="cancellationToken">
     /// The token of the stop. It cancels the connect and stays valid until <see cref="DisconnectSessionAsync"/> is done, so the session can keep it
@@ -208,6 +212,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     /// <remarks>
     /// It is called after the session was lost and when the provider stops, after all devices are disposed.
+    /// It never runs at the same time as <see cref="ConnectSessionAsync"/>, <see cref="ReleaseControlCoreAsync"/> or <see cref="ResumeControlCoreAsync"/>.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the disconnect.</param>
     /// <returns>A task that completes when the session is disconnected.</returns>
@@ -248,7 +253,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// Hands the control over the devices to another application.
     /// </summary>
     /// <remarks>
-    /// Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>.
+    /// Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>, while the session is connected.
+    /// It never runs at the same time as <see cref="ConnectSessionAsync"/>, <see cref="DisconnectSessionAsync"/> or <see cref="ResumeControlCoreAsync"/>.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>A task that completes when the control is released.</returns>
@@ -258,7 +264,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// Takes back the control over the devices.
     /// </summary>
     /// <remarks>
-    /// Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>.
+    /// Only called if <see cref="SupportsControlHandoff"/> is <c>true</c>, while the session that released the control is connected.
+    /// It never runs at the same time as <see cref="ConnectSessionAsync"/>, <see cref="DisconnectSessionAsync"/> or <see cref="ReleaseControlCoreAsync"/>.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>A task that completes when the control is taken back.</returns>
@@ -335,7 +342,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     /// <remarks>
     /// The provider disconnects and connects again.
-    /// It is safe to call from any thread and never blocks.
+    /// It is safe to call from any thread and never blocks. A loss reported while <see cref="ConnectSessionAsync"/> runs ends the session right after the connect,
+    /// before the devices were found it counts as <see cref="ProviderState.Unavailable"/>.
     /// </remarks>
     /// <param name="reason">The exception that caused the loss, if there is one.</param>
     protected void ReportSessionLost(Exception? reason = null)
@@ -468,7 +476,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     await ReapplyControlReleaseAsync(stopToken).ConfigureAwait(false);
                     SetState(ProviderState.Ready);
 
-                    (Exception? reason, bool hasSnapshot) = await WatchSessionAsync(stopToken).ConfigureAwait(false);
+                    (Exception? reason, bool hasSnapshot) = await WatchSessionAsync(connectFailures, stopToken).ConfigureAwait(false);
                     if (hasSnapshot)
                     {
                         // Paused first, so no write uses the SDK while it is disconnected
@@ -477,9 +485,17 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                             await sessionLost.Handled.Task.WaitAsync(stopToken).ConfigureAwait(false);
                     }
 
-                    // A stop leaves the waiting to the teardown
+                    // A stop leaves the waiting and the disconnect to the teardown
                     await WaitForWritesAsync(GetUpdateLoops()).WaitAsync(stopToken).ConfigureAwait(false);
-                    await DisconnectAsync().ConfigureAwait(false);
+                    await _sessionLock.WaitAsync(stopToken).ConfigureAwait(false);
+                    try
+                    {
+                        await DisconnectAsync().ConfigureAwait(false);
+                    }
+                    finally
+                    {
+                        _sessionLock.Release();
+                    }
 
                     if (hasSnapshot)
                     {
@@ -520,11 +536,16 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private async Task<ProviderProblem?> ConnectAsync(int previousFailures, CancellationToken stopToken)
     {
+        await _sessionLock.WaitAsync(stopToken).ConfigureAwait(false);
         try
         {
             // Before the SDK is loaded, another provider might be using it
             if (IsExclusivePerProcess && !ExclusiveSessions.TryAcquire(this, out object owner))
                 throw new RGBDeviceException(GetExclusiveSessionMessage(owner)) { Kind = ProviderProblemKind.ServiceUnavailable };
+
+            // Before the connect, the SDK might report the loss right away
+            lock (_lock)
+                _sessionEnded = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
             OnConnecting();
             await ConnectSessionAsync(stopToken).ConfigureAwait(false);
@@ -550,7 +571,14 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         finally
         {
             if (!_isSessionConnected)
+            {
+                lock (_lock)
+                    _sessionEnded = null;
+
                 ExclusiveSessions.Release(this);
+            }
+
+            _sessionLock.Release();
         }
     }
 
@@ -574,15 +602,16 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         CompleteStart();
     }
 
-    private async Task<(Exception? reason, bool hasSnapshot)> WatchSessionAsync(CancellationToken stopToken)
+    private async Task<(Exception? reason, bool hasSnapshot)> WatchSessionAsync(int previousFailures, CancellationToken stopToken)
     {
-        TaskCompletionSource<Exception?> sessionEnded = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        // Created by the connect
+        TaskCompletionSource<Exception?> sessionEnded;
         lock (_lock)
-            _sessionEnded = sessionEnded;
+            sessionEnded = _sessionEnded!;
 
         using CancellationTokenSource sessionCts = CancellationTokenSource.CreateLinkedTokenSource(stopToken);
         StrongBox<bool> hasSnapshot = new();
-        Task watch = WatchAsync(sessionEnded, hasSnapshot, sessionCts.Token);
+        Task watch = WatchAsync(sessionEnded, hasSnapshot, previousFailures, sessionCts.Token);
 
         Exception? reason;
         using (stopToken.Register(() => sessionEnded.TrySetResult(null)))
@@ -598,7 +627,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         return (reason, hasSnapshot.Value);
     }
 
-    private async Task WatchAsync(TaskCompletionSource<Exception?> sessionEnded, StrongBox<bool> hasSnapshot, CancellationToken cancellationToken)
+    private async Task WatchAsync(TaskCompletionSource<Exception?> sessionEnded, StrongBox<bool> hasSnapshot, int previousFailures, CancellationToken cancellationToken)
     {
         IDeviceWatcher<TDescriptor>? watcher = null;
         try
@@ -641,7 +670,12 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex)
         {
-            Logger.WatcherFailed(ex, Name);
+            // A watcher failing before its first snapshot is retried like a failed connect
+            if (hasSnapshot.Value || (previousFailures == 0))
+                Logger.WatcherFailed(ex, Name);
+            else
+                Logger.WatcherFailedAgain(ex, Name, previousFailures + 1);
+
             sessionEnded.TrySetResult(ex);
         }
         finally
@@ -849,18 +883,21 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         RetryOptions retry = Options.Watch.ReconnectRetry;
         if (!retry.Enabled)
         {
-            delay.Due = DateTimeOffset.MaxValue;
+            delay.Wait = Timeout.InfiniteTimeSpan;
             return;
         }
 
         TimeSpan wait = retry.GetDelay(delay.Disconnects++);
-        delay.Due = Options.TimeProvider.GetUtcNow() + wait;
+        delay.Start = Options.TimeProvider.GetTimestamp();
+        delay.Wait = wait;
         delay.Timer = Options.TimeProvider.CreateTimer(_ => RequestSnapshot(), null, wait, Timeout.InfiniteTimeSpan);
         Logger.DeviceReconnectDelayed(Name, id, wait, delay.Disconnects);
     }
 
+    // Monotonic like the timer, a clock change does not keep the device away
     private bool IsReconnectDelayed(DeviceId id)
-        => _reconnectDelays.TryGetValue(id, out ReconnectDelay? delay) && (Options.TimeProvider.GetUtcNow() < delay.Due);
+        => _reconnectDelays.TryGetValue(id, out ReconnectDelay? delay)
+        && ((delay.Wait == Timeout.InfiniteTimeSpan) || (Options.TimeProvider.GetElapsedTime(delay.Start) < delay.Wait));
 
     private void RemoveReconnectDelay(DeviceId id)
     {
@@ -997,6 +1034,9 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private void PublishDevices(Changes changes)
     {
+        // Consumers get them with their current state, their earlier changes are not raised
+        changes.Unannounced.UnionWith(changes.Added);
+
         // Created and replaced in the same batch, it was never visible
         foreach (RGBDevice device in changes.Added.Intersect(changes.Removed).ToArray())
         {
@@ -1016,6 +1056,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         foreach (DeviceConnectionChangedEventArgs args in changes.ConnectionChanges)
         {
+            if (changes.Unannounced.Contains(args.Device.Implementation)) continue;
+
             args.Device.Implementation.RaiseConnectionChanged(args, ex => Logger.ProviderEventHandlerFailed(ex, Name, nameof(IRGBDevice.ConnectionChanged)));
             RaiseEvent(DeviceConnectionChanged, args, nameof(DeviceConnectionChanged));
         }
@@ -1247,8 +1289,21 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 {
                     // The suspended devices are not written anymore once the running passes ended
                     await WaitForWritesAsync(GetUpdateLoops()).WaitAsync(cancellationToken).ConfigureAwait(false);
-                    await ReleaseControlCoreAsync(cancellationToken).ConfigureAwait(false);
-                    _isSessionReleased = true;
+
+                    await _sessionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    try
+                    {
+                        // Checked again, the session might have been lost in the meantime
+                        if (_isSessionConnected && !_isSessionReleased)
+                        {
+                            await ReleaseControlCoreAsync(cancellationToken).ConfigureAwait(false);
+                            _isSessionReleased = true;
+                        }
+                    }
+                    finally
+                    {
+                        _sessionLock.Release();
+                    }
                 }
             }
             catch
@@ -1283,10 +1338,18 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             if (isReleased)
             {
                 // A session that connected after the release might not have handed over the control yet
-                if (_isSessionConnected && _isSessionReleased)
+                await _sessionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
                 {
-                    await ResumeControlCoreAsync(cancellationToken).ConfigureAwait(false);
-                    _isSessionReleased = false;
+                    if (_isSessionConnected && _isSessionReleased)
+                    {
+                        await ResumeControlCoreAsync(cancellationToken).ConfigureAwait(false);
+                        _isSessionReleased = false;
+                    }
+                }
+                finally
+                {
+                    _sessionLock.Release();
                 }
 
                 SetControlReleased(false);
@@ -1371,10 +1434,21 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             lock (_reconcileLock)
                 isReleased = _isControlReleased;
 
-            if (!isReleased || _isSessionReleased) return;
+            if (!isReleased) return;
 
-            await ReleaseControlCoreAsync(stopToken).ConfigureAwait(false);
-            _isSessionReleased = true;
+            await _sessionLock.WaitAsync(stopToken).ConfigureAwait(false);
+            try
+            {
+                if (_isSessionConnected && !_isSessionReleased)
+                {
+                    await ReleaseControlCoreAsync(stopToken).ConfigureAwait(false);
+                    _isSessionReleased = true;
+                }
+            }
+            finally
+            {
+                _sessionLock.Release();
+            }
         }
         catch (OperationCanceledException) when (stopToken.IsCancellationRequested)
         {
@@ -1575,7 +1649,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private sealed class ReconnectDelay
     {
         public int Disconnects { get; set; }
-        public DateTimeOffset Due { get; set; }
+        public long Start { get; set; }
+        public TimeSpan Wait { get; set; }
         public ITimer? Timer { get; set; }
     }
 
@@ -1588,6 +1663,9 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         public List<RGBDevice> Removed { get; } = [];
         public List<RGBDevice> Disposals { get; } = [];
         public List<DeviceConnectionChangedEventArgs> ConnectionChanges { get; } = [];
+
+        // Created in this batch, not known to the consumers before it
+        public HashSet<RGBDevice> Unannounced { get; } = [];
 
         public void AddConnectionChange(DeviceConnectionChangedEventArgs? args)
         {

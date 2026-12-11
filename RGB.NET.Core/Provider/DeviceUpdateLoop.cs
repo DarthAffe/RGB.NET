@@ -309,7 +309,10 @@ public sealed class DeviceUpdateLoop
             StartThread();
     }
 
-    private void Wake() => _worker.Waiter.Wake();
+    /// <summary>
+    /// Wakes the loop up to check its deadlines again.
+    /// </summary>
+    internal void Wake() => _worker.Waiter.Wake();
 
     private void StartThread()
     {

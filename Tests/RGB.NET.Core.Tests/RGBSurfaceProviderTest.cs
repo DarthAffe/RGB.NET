@@ -164,6 +164,60 @@ public class RGBSurfaceProviderTest
     }
 
     [TestMethod]
+    public async Task AFailingDeviceAddingActionDoesNotSkipTheOthers()
+    {
+        TestLogger logger = new();
+        await using RGBSurface surface = new(loggerFactory: logger);
+        await using TestDeviceProvider provider = Create(new FakeTimeProvider(), "a");
+
+        await surface.AddProviderAsync(provider, options =>
+        {
+            options.DeviceAdding += _ => throw new InvalidOperationException("Broken layout.");
+            options.DeviceAdding += device => device.Location = new Point(100, 50);
+        });
+
+        Assert.AreEqual(new Point(100, 50), surface.Devices.Single().Location);
+        Assert.AreEqual(1, logger.Count(1011));
+    }
+
+    [TestMethod]
+    public async Task ADeviceRemovedWhileItIsAddedIsNotAttached()
+    {
+        FakeTimeProvider time = new();
+        await using RGBSurface surface = new();
+        await using TestDeviceProvider provider = new(new RGBDeviceProviderOptions { TimeProvider = time })
+        {
+            Present = [new TestDescriptor("a") { LedSignature = LedSetSignature.From(LedId.Keyboard_A) }]
+        };
+        await provider.StartAsync();
+        IRGBDevice device = provider.Devices.Single();
+        using ManualResetEventSlim adding = new();
+        using ManualResetEventSlim release = new();
+
+        // Started before, so the add attaches the device itself
+        Task add = Task.Run(() => surface.AddProviderAsync(provider, options => options.DeviceAdding = x =>
+        {
+            if (x != device) return;
+
+            adding.Set();
+            release.Wait(TestTime.TIMEOUT);
+        }));
+        Assert.IsTrue(adding.Wait(TestTime.TIMEOUT));
+
+        // Replaced while its layout is applied
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a") { LedSignature = LedSetSignature.From(LedId.Keyboard_B) });
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => device.ConnectionState == DeviceConnectionState.Removed);
+        release.Set();
+        await add;
+        await TestTime.WaitUntilAsync(() => !surface.Devices.IsEmpty);
+
+        IRGBDevice replacement = surface.Devices.Single();
+        Assert.AreNotSame(device, replacement);
+        Assert.AreSame(provider.Devices.Single(), replacement);
+        Assert.IsNull(device.Surface);
+    }
+
+    [TestMethod]
     public async Task RemovedProviderLeavesTheSurface()
     {
         FakeTimeProvider time = new();

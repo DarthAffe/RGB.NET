@@ -93,11 +93,16 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         }
     }
 
+    private object? _layoutMetadata;
     /// <inheritdoc />
     /// <remarks>
     /// Inside <see cref="ConfigureLeds"/> set it with <see cref="LedCollection.Builder.SetMetadata(object)"/>, so a failed configuration keeps the old one.
     /// </remarks>
-    public object? LayoutMetadata { get; set; }
+    public object? LayoutMetadata
+    {
+        get => _layoutMetadata;
+        set => SetProperty(ref _layoutMetadata, value);
+    }
 
     /// <inheritdoc />
     public Point Location
@@ -249,6 +254,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
 
         LedsChangedEventArgs? args;
         LedCollection leds;
+        bool isMetadataChanged = false;
         lock (LayoutLock)
         {
             // The lock is reentrant, an inner call would be overwritten by the outer one
@@ -288,8 +294,11 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
                 else
                     ApplySize(GetLedBounds(leds), false);
 
-                if (builder.IsMetadataSet)
-                    LayoutMetadata = builder.Metadata;
+                if (builder.IsMetadataSet && RequiresUpdate(ref _layoutMetadata, builder.Metadata))
+                {
+                    _layoutMetadata = builder.Metadata;
+                    isMetadataChanged = true;
+                }
 
                 // After the size, it can move them
                 if (args != null)
@@ -308,8 +317,16 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
         foreach (Led led in leds)
             led.RaiseGeometryChanged();
 
+        // ReSharper disable ExplicitCallerInfoArgument
+        if (isMetadataChanged)
+            OnPropertyChanged(nameof(LayoutMetadata));
+
         if (args != null)
+        {
+            OnPropertyChanged(nameof(Leds));
             LedsChanged?.Invoke(this, args);
+        }
+        // ReSharper restore ExplicitCallerInfoArgument
 
         Surface?.OnDeviceLayoutApplied();
     }
@@ -497,15 +514,28 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// <param name="onHandlerFailed">Called for every handler that throws. If <c>null</c> the exception is not caught.</param>
     internal void RaiseConnectionChanged(DeviceConnectionChangedEventArgs args, Action<Exception>? onHandlerFailed = null)
     {
-        EventHandler<DeviceConnectionChangedEventArgs>? handler = ConnectionChanged;
-        if (handler == null) return;
-
         using ProviderEventScope.Scope scope = ProviderEventScope.Enter();
+
+        EventHandler<DeviceConnectionChangedEventArgs>? handler = ConnectionChanged;
         if (onHandlerFailed == null)
         {
-            handler(this, args);
+            // ReSharper disable once ExplicitCallerInfoArgument
+            OnPropertyChanged(nameof(ConnectionState));
+            handler?.Invoke(this, args);
             return;
         }
+
+        try
+        {
+            // ReSharper disable once ExplicitCallerInfoArgument
+            OnPropertyChanged(nameof(ConnectionState));
+        }
+        catch (Exception ex)
+        {
+            onHandlerFailed(ex);
+        }
+
+        if (handler == null) return;
 
         foreach (EventHandler<DeviceConnectionChangedEventArgs> invocation in Delegate.EnumerateInvocationList(handler))
         {

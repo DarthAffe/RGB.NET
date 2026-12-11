@@ -367,7 +367,7 @@ public class RGBDeviceTest
 
         Assert.AreEqual(new Size(50, 50), device.Size);
         Assert.IsNull(device.LayoutMetadata);
-        CollectionAssert.AreEquivalent(new[] { nameof(IRGBDevice.Size), nameof(IRGBDevice.ActualSize), nameof(IRGBDevice.Boundary) }, properties);
+        CollectionAssert.AreEquivalent(new[] { nameof(IRGBDevice.Size), nameof(IRGBDevice.ActualSize), nameof(IRGBDevice.Boundary), nameof(IRGBDevice.LayoutMetadata) }, properties);
 
         // Set like the property, it doesn't follow the LEDs anymore
         device.ConfigureLeds(leds => leds.Add(LedId.Keyboard_A, new Point(100, 0), new Size(10, 10)));
@@ -660,6 +660,22 @@ public class RGBDeviceTest
 
         Assert.AreEqual(TimeSpan.FromMilliseconds(50), device.TestQueue.MinUpdateInterval);
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => device.MinUpdateInterval = TimeSpan.FromMilliseconds(-1));
+    }
+
+    [TestMethod]
+    public void ConnectionStateLedsAndMetadataRaisePropertyChanged()
+    {
+        TestDevice device = TestDevice.CreateRow(1);
+        List<string> properties = [];
+        device.PropertyChanged += (_, args) => properties.Add(args.PropertyName);
+
+        device.SetConnectionState(DeviceConnectionState.Disconnected, ConnectionChangeReason.Departed);
+        device.ConfigureLeds(leds => leds.Add(LedId.Keyboard_B, new Point(10, 0), new Size(10, 10)));
+        device.LayoutMetadata = "metadata";
+        device.LayoutMetadata = "metadata";
+
+        CollectionAssert.IsSubsetOf(new[] { nameof(IRGBDevice.ConnectionState), nameof(IRGBDevice.Leds), nameof(IRGBDevice.LayoutMetadata) }, properties);
+        Assert.AreEqual(1, properties.Count(x => x == nameof(IRGBDevice.LayoutMetadata)));
     }
 
     [TestMethod]

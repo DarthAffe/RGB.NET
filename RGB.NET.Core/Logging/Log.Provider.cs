@@ -44,6 +44,9 @@ internal static partial class Log
     [LoggerMessage(EventId = 2020, Level = LogLevel.Error, Message = "The device watcher of provider '{Provider}' failed.")]
     public static partial void WatcherFailed(this ILogger logger, Exception exception, string provider);
 
+    [LoggerMessage(EventId = 2022, Level = LogLevel.Debug, Message = "The device watcher of provider '{Provider}' still fails before its first snapshot ({Failures} failures in a row).")]
+    public static partial void WatcherFailedAgain(this ILogger logger, Exception exception, string provider, int failures);
+
     [LoggerMessage(EventId = 2021, Level = LogLevel.Warning, Message = "The device watcher of provider '{Provider}' failed to dispose.")]
     public static partial void WatcherDisposeFailed(this ILogger logger, Exception exception, string provider);
 

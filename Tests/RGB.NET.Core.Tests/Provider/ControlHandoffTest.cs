@@ -205,6 +205,26 @@ public class ControlHandoffTest
     }
 
     [TestMethod]
+    public async Task ALostSessionIsNotDisconnectedWhileTheControlIsResumed()
+    {
+        await using TestDeviceProvider provider = await StartAsync(new FakeTimeProvider(), "a");
+        await provider.ReleaseControlAsync();
+        TaskCompletionSource resumed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        provider.OnResume = () => new ValueTask(resumed.Task);
+
+        Task resume = provider.ResumeControlAsync();
+        await TestTime.WaitUntilAsync(() => provider.Calls.Contains("resume"));
+        provider.LoseSession();
+        await TestTime.WaitUntilAsync(() => provider.Devices.Single().ConnectionState == DeviceConnectionState.Disconnected);
+        await Task.Delay(50);
+        Assert.DoesNotContain("disconnect", provider.Calls);
+
+        resumed.SetResult();
+        await resume;
+        await TestTime.WaitUntilAsync(() => provider.Calls.Contains("disconnect"));
+    }
+
+    [TestMethod]
     public async Task HandoffNeedsAStartedProvider()
     {
         await using TestDeviceProvider provider = new(new RGBDeviceProviderOptions { TimeProvider = new FakeTimeProvider() }) { SupportsHandoff = true, Present = [new("a")] };

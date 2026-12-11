@@ -27,8 +27,11 @@ internal sealed partial class DeadlineWaiter : IDisposable
     private readonly AutoResetEvent _wake = new(false);
 
     private readonly ITimer? _timer;
-    private readonly NativeWaitHandle? _waitableTimer;
-    private readonly WaitHandle[]? _waitHandles;
+
+    // Created by the first timeout, a waiter that is only woken does not need one
+    private bool _tryWaitableTimer;
+    private NativeWaitHandle? _waitableTimer;
+    private WaitHandle[]? _waitHandles;
 
     private TimeSpan _timeout = Timeout.InfiniteTimeSpan;
 
@@ -38,6 +41,9 @@ internal sealed partial class DeadlineWaiter : IDisposable
     /// <summary>
     /// Gets a bool indicating whether a high resolution waitable timer is used.
     /// </summary>
+    /// <remarks>
+    /// It is created by the first <see cref="Arm"/> with a timeout.
+    /// </remarks>
     public bool IsHighResolution => _waitableTimer != null;
 
     #endregion
@@ -52,18 +58,8 @@ internal sealed partial class DeadlineWaiter : IDisposable
     {
         if (timeProvider != TimeProvider.System)
             _timer = timeProvider.CreateTimer(static state => ((AutoResetEvent)state!).Set(), _wake, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        else if (OperatingSystem.IsWindows())
-        {
-            // The high resolution flag needs Windows 10 1803, older versions use the regular wait
-            SafeWaitHandle handle = CreateWaitableTimerEx(0, 0, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
-            if (handle.IsInvalid)
-                handle.Dispose();
-            else
-            {
-                _waitableTimer = new NativeWaitHandle(handle);
-                _waitHandles = [_waitableTimer, _wake];
-            }
-        }
+        else
+            _tryWaitableTimer = OperatingSystem.IsWindows();
     }
 
     #endregion
@@ -79,6 +75,9 @@ internal sealed partial class DeadlineWaiter : IDisposable
     /// <param name="timeout">The positive timeout, or <see cref="Timeout.InfiniteTimeSpan"/> to wait only for <see cref="Wake"/>.</param>
     public void Arm(TimeSpan timeout)
     {
+        if (_tryWaitableTimer && (timeout != Timeout.InfiniteTimeSpan))
+            CreateWaitableTimer();
+
         if (_timer != null)
             _timer.Change(timeout, Timeout.InfiniteTimeSpan);
         else if (_waitableTimer != null)
@@ -94,6 +93,21 @@ internal sealed partial class DeadlineWaiter : IDisposable
         }
         else
             _timeout = timeout;
+    }
+
+    private void CreateWaitableTimer()
+    {
+        _tryWaitableTimer = false;
+
+        // The high resolution flag needs Windows 10 1803, older versions use the regular wait
+        SafeWaitHandle handle = CreateWaitableTimerEx(0, 0, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+        if (handle.IsInvalid)
+            handle.Dispose();
+        else
+        {
+            _waitableTimer = new NativeWaitHandle(handle);
+            _waitHandles = [_waitableTimer, _wake];
+        }
     }
 
     /// <summary>

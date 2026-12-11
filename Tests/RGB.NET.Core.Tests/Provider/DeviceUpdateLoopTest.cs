@@ -269,6 +269,25 @@ public class DeviceUpdateLoopTest
     }
 
     [TestMethod]
+    public void AShorterQueueIntervalWakesTheLoop()
+    {
+        FakeTimeProvider time = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time));
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop) { MinUpdateInterval = TimeSpan.FromSeconds(10) };
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+
+        queue.CommitAndSignal();
+        Assert.AreEqual(TimeSpan.FromSeconds(10), probe.NextWait());
+
+        queue.MinUpdateInterval = null;
+        Assert.IsFalse(queue.NextWrite());
+    }
+
+    [TestMethod]
     [DataRow(100, null, 100)]
     [DataRow(100, 50, 100)]
     [DataRow(100, 200, 200)]

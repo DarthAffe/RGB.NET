@@ -330,7 +330,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Attaches the specified device to this surface.
     /// </summary>
     /// <param name="device">The device to attach.</param>
-    /// <exception cref="InvalidOperationException">Thrown if the device is already attached to a surface.</exception>
+    /// <exception cref="InvalidOperationException">Thrown if the device is already attached to a surface or was removed by its provider.</exception>
     public void Attach(IRGBDevice device)
     {
         ArgumentNullException.ThrowIfNull(device);
@@ -339,6 +339,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         lock (_collectionLock)
         {
             ObjectDisposedException.ThrowIf(_isDisposed, this);
+            if (device.ConnectionState == DeviceConnectionState.Removed) throw new InvalidOperationException($"The device '{device.Id}' was removed by its provider.");
             if (!device.Implementation.TrySetSurface(null, this)) throw new InvalidOperationException($"The device '{device.Id}' is already attached to a surface.");
 
             Devices = Devices.Add(device);
@@ -602,14 +603,19 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
                     continue;
                 }
 
-                try
-                {
-                    options.DeviceAdding?.Invoke(device);
-                }
-                catch (Exception ex)
-                {
-                    _logger.DeviceAddingFailed(ex, device.Id);
-                }
+                // One failing callback does not skip the others
+                if (options.DeviceAdding != null)
+                    foreach (Action<IRGBDevice> deviceAdding in Delegate.EnumerateInvocationList(options.DeviceAdding))
+                    {
+                        try
+                        {
+                            deviceAdding(device);
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.DeviceAddingFailed(ex, device.Id);
+                        }
+                    }
 
                 attach.Add(device);
             }
@@ -621,8 +627,9 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
             {
                 if (_isDisposed || !attachment.IsActive) return;
 
+                // Checked again, the provider might have removed it while the callbacks ran. It sets the state before it detaches.
                 foreach (IRGBDevice device in attach)
-                    if (device.Implementation.TrySetSurface(null, this))
+                    if ((device.ConnectionState != DeviceConnectionState.Removed) && device.Implementation.TrySetSurface(null, this))
                         attached.Add(device);
 
                 if (attached.Count == 0) return;
@@ -833,7 +840,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Starts updating this surface with a timer owned by the surface.
     /// </summary>
     /// <remarks>
-    /// If the timer already exists, only its rate is changed.
+    /// If the timer already exists, only its rate is changed. A timer that was disposed is replaced.
     /// The timer is disposed together with the surface or when it is removed with <see cref="RemoveUpdateTrigger"/>.
     /// </remarks>
     /// <param name="updatesPerSecond">The number of frames per second.</param>
@@ -846,6 +853,13 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
         lock (_collectionLock)
         {
             ObjectDisposedException.ThrowIf(_isDisposed, this);
+
+            if (_ownedTrigger is { IsDisposed: true })
+            {
+                UpdateTriggers = UpdateTriggers.Remove(_ownedTrigger);
+                _ownedTrigger.UpdateRequested -= OnUpdateRequested;
+                _ownedTrigger = null;
+            }
 
             if (_ownedTrigger != null)
                 _ownedTrigger.Interval = interval;

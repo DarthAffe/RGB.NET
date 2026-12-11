@@ -63,6 +63,11 @@ public sealed class TimerUpdateTrigger : IUpdateTrigger
     internal bool IsHighResolution => _worker.Waiter.IsHighResolution;
 
     /// <summary>
+    /// Gets a bool indicating whether the trigger is disposed.
+    /// </summary>
+    internal bool IsDisposed => _worker.IsDisposed;
+
+    /// <summary>
     /// Gets or sets the time dispose waits for the thread to stop.
     /// </summary>
     internal TimeSpan StopTimeout
