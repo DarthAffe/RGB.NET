@@ -234,7 +234,9 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
     {
         try
         {
-            await client.ClaimAsync(handle, cancellationToken).ConfigureAwait(false);
+            // Claims wait for each other, one that was released or replaced in the meantime is not sent anymore
+            if (!await client.ClaimAsync(handle, () => IsClaimWanted(client, binding, handle, generation), cancellationToken).ConfigureAwait(false))
+                return;
         }
         catch (DynamicLightingProxyException ex) when (ex.Code == "unknownDevice")
         {
@@ -264,10 +266,18 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         await client.ReleaseAsync(handle, CancellationToken.None).ConfigureAwait(false);
     }
 
+    private bool IsClaimWanted(ProxyClient client, DynamicLightingBinding binding, int handle, int generation)
+    {
+        lock (_lock)
+            return !_isControlReleased && (client == _client) && (binding.Handle == handle) && (binding.ClaimGeneration == generation);
+    }
+
     /// <inheritdoc />
     /// <remarks>
     /// The proxy gives the devices back to Windows, which shows its own effect on them, or to another app that claims them.
-    /// The token is not passed on to the proxy, a release that stopped halfway would leave devices without a claim. The requests time out after <see cref="DynamicLightingDeviceProviderOptions.RequestTimeout"/>.
+    /// The token is not passed on to the proxy, a release that stopped halfway would leave devices without a claim.
+    /// The requests are sent one after another, so the release waits for a claim the proxy is answering, up to <see cref="DynamicLightingDeviceProviderOptions.ClaimTimeout"/>.
+    /// Claims that were not sent yet are dropped.
     /// </remarks>
     protected override async ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
     {

@@ -37,52 +37,6 @@ internal abstract class FirmwareTransport : IDisposable
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a transport carrying the frames as they are.
-/// </summary>
-/// <remarks>
-/// It is used for serial ports and bulk endpoints.
-/// </remarks>
-internal sealed class StreamFirmwareTransport : FirmwareTransport
-{
-    #region Properties & Fields
-
-    private readonly Stream _stream;
-
-    #endregion
-
-    #region Constructors
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="StreamFirmwareTransport"/> class.
-    /// </summary>
-    /// <param name="stream">The open stream, its timeouts bound the reads and writes. It is owned by the transport.</param>
-    internal StreamFirmwareTransport(Stream stream)
-    {
-        this._stream = stream;
-    }
-
-    #endregion
-
-    #region Methods
-
-    /// <inheritdoc />
-    internal override void Write(ReadOnlySpan<byte> data) => _stream.Write(data);
-
-    /// <inheritdoc />
-    internal override int Read(Span<byte> buffer)
-    {
-        int read = _stream.Read(buffer);
-        return read > 0 ? read : throw new EndOfStreamException("The connection to the firmware was closed.");
-    }
-
-    /// <inheritdoc />
-    public override void Dispose() => _stream.Dispose();
-
-    #endregion
-}
-
-/// <inheritdoc />
-/// <summary>
 /// Represents a transport carrying the stream in HID reports: the number of bytes, then the bytes.
 /// </summary>
 /// <remarks>

@@ -31,7 +31,7 @@ public sealed class PlayStationDeviceProvider : RGBDeviceProvider<PlayStationDev
     // A lightbar does not need more, faster takes bandwidth from the inputs over bluetooth
     private static readonly TimeSpan MIN_UPDATE_INTERVAL = TimeSpan.FromSeconds(1.0 / 30.0);
 
-    // The bluetooth reports are 78 bytes, the USB ones 32 (DualShock 4) and 64 (DualSense)
+    // The bluetooth reports are 78 bytes, the USB ones 32 (DualShock 4) and up to 64 (DualSense, written with 63)
     private const int BLUETOOTH_REPORT_LENGTH = 78;
 
     #endregion

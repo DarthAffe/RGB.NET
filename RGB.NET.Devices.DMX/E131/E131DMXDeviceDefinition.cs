@@ -85,9 +85,10 @@ public sealed class E131DMXDeviceDefinition(string hostname)
     /// </remarks>
     /// <param name="id">The id of the LED.</param>
     /// <param name="channels">The channels of the LED from 0 to 511, channel 0 being the first DMX channel, and the functions getting their value from the color of the LED.</param>
-    /// <exception cref="ArgumentException">No channel is specified, a channel is outside of the universe or a function is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">The id is <see cref="LedId.Invalid"/>, no channel is specified, a channel is outside of the universe or a function is <c>null</c>.</exception>
     public void AddLed(LedId id, params ReadOnlySpan<(int channel, Func<Color, byte> getValue)> channels)
     {
+        if (id == LedId.Invalid) throw new ArgumentException($"A LED cannot have the id {nameof(LedId.Invalid)}.", nameof(id));
         if (channels.IsEmpty) throw new ArgumentException("A LED needs at least one channel.", nameof(channels));
 
         ImmutableArray<E131Channel>.Builder mappings = ImmutableArray.CreateBuilder<E131Channel>(channels.Length);
@@ -117,7 +118,7 @@ public sealed class E131DMXDeviceDefinition(string hostname)
     /// <param name="redChannel">The channel of red from 0 to 511, channel 0 being the first DMX channel.</param>
     /// <param name="greenChannel">The channel of green from 0 to 511.</param>
     /// <param name="blueChannel">The channel of blue from 0 to 511.</param>
-    /// <exception cref="ArgumentException">A channel is outside of the universe.</exception>
+    /// <exception cref="ArgumentException">The id is <see cref="LedId.Invalid"/> or a channel is outside of the universe.</exception>
     public void AddLed(LedId id, int redChannel, int greenChannel, int blueChannel)
         => AddLed(id, (redChannel, RED), (greenChannel, GREEN), (blueChannel, BLUE));
 
@@ -133,6 +134,14 @@ public sealed class E131DMXDeviceDefinition(string hostname)
         if (Manufacturer == null) return Invalid(nameof(Manufacturer), $"The {nameof(Manufacturer)} of the device at '{Hostname}' cannot be null.");
         if (Model == null) return Invalid(nameof(Model), $"The {nameof(Model)} of the device at '{Hostname}' cannot be null.");
         if (_leds.Count == 0) return Invalid(nameof(Leds), $"The device '{Model}' at '{Hostname}' has no LEDs.");
+
+        // A channel has one value, only one of the LEDs would show
+        HashSet<int> channels = [];
+        foreach (E131Led led in _leds)
+            foreach (E131Channel channel in led.Channels)
+                if (!channels.Add(channel.Channel))
+                    return Invalid(nameof(Leds), $"The device '{Model}' at '{Hostname}' uses the channel {channel.Channel} twice.");
+
         return null;
     }
 

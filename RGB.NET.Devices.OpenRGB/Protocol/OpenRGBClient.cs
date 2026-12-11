@@ -203,6 +203,12 @@ internal sealed class OpenRGBClient : IAsyncDisposable
 
                 throw new TimeoutException($"The OpenRGB server did not answer the request {command} within {_requestTimeout}.", ex);
             }
+            catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
+            {
+                // The reply is still on its way, like after a timeout
+                Close(ex);
+                throw;
+            }
             finally
             {
                 _pending = null;

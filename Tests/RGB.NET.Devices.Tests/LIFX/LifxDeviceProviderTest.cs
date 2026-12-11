@@ -274,6 +274,37 @@ public class LifxDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task TilesWiderThanASet64AreNotLoadedAsMatrix()
+    {
+        using TestLifx lifx = new() { Kind = TestLifxKind.Matrix, Tiles = [new TestTile(100, 2)] };
+        await using LifxDeviceProvider provider = new(Options(new FakeTimeProvider(), lifx));
+
+        IRGBDevice device = (await provider.StartAsync()).Devices.Single();
+
+        Assert.AreEqual(LifxZoneLayout.SingleZone, ((LifxRGBDeviceInfo)device.DeviceInfo).ZoneLayout);
+    }
+
+    [TestMethod]
+    public async Task ADeviceThatOnlyAnswersItsLabelIsLoadedWithItsZonesLater()
+    {
+        using TestLifx lifx = new() { Kind = TestLifxKind.ExtendedStrip, ZoneCount = 10, AnswersOnlyTheLabel = true };
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        await using LifxDeviceProvider provider = new(Options(time, lifx), logger);
+
+        // Without an answer to the zones it is not known what it is
+        ProviderStartResult result = await provider.StartAsync();
+        Assert.IsEmpty(result.Devices);
+        Assert.AreEqual(1, logger.Count(17000));
+
+        lifx.AnswersOnlyTheLabel = false;
+        await WaitUntilAsync(() => provider.Devices.Any(), time, POLL_INTERVAL);
+
+        Assert.AreEqual(LifxZoneLayout.ExtendedLinear, ((LifxRGBDeviceInfo)provider.Devices.Single().DeviceInfo).ZoneLayout);
+        Assert.AreEqual(10, provider.Devices.Single().Leds.Count);
+    }
+
+    [TestMethod]
     public async Task TheDefinitionOverridesTheNames()
     {
         using TestLifx lifx = new();

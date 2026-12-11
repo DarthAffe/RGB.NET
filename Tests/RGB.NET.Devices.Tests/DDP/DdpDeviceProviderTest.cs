@@ -129,6 +129,21 @@ public class DdpDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ADefinitionListedTwiceIsLoadedOnce()
+    {
+        using TestDdpReceiver receiver = new();
+        DdpDeviceDefinition definition = Definition(receiver, 3);
+        DdpDeviceProviderOptions options = Options(new FakeTimeProvider(), definition, definition);
+        Assert.IsEmpty(options.GetProblems());
+
+        await using DdpDeviceProvider provider = new(options);
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.HasCount(1, result.Devices);
+        Assert.IsEmpty(result.Problems);
+    }
+
+    [TestMethod]
     public async Task UnresolvedReceiversAreSkipped()
     {
         using TestDdpReceiver receiver = new();

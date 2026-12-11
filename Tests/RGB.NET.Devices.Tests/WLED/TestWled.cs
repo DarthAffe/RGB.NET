@@ -63,6 +63,11 @@ internal sealed class TestWled : IAsyncDisposable
     /// </summary>
     public string Version { get; set; } = "0.15.0";
 
+    /// <summary>
+    /// Gets or sets the number of characters of a field added to the info, for a host that answers with more than WLED.
+    /// </summary>
+    public int Padding { get; set; }
+
     private int _requestCount;
     /// <summary>
     /// Gets the number of info requests.
@@ -154,7 +159,7 @@ internal sealed class TestWled : IAsyncDisposable
     /// Gets the answer of the info endpoint, with some of the fields the provider does not read.
     /// </summary>
     private string GetInfo()
-        => $$$"""{"ver":"{{{Version}}}","vid":2412100,"leds":{"count":{{{LedCount}}},"pwr":0,"fps":0,"maxseg":32,"seglc":[1]},"str":false,"name":"{{{Name}}}","udpport":21324,"live":false,"brand":"WLED","product":"FOSS","mac":"{{{MacAddress}}}","ip":"127.0.0.1","wifi":{"rssi":-50}}""";
+        => $$$"""{"ver":"{{{Version}}}","vid":2412100,"leds":{"count":{{{LedCount}}},"pwr":0,"fps":0,"maxseg":32,"seglc":[1]},"str":false,"name":"{{{Name}}}","udpport":21324,"live":false,"brand":"WLED","product":"FOSS","mac":"{{{MacAddress}}}","ip":"127.0.0.1","wifi":{"rssi":-50},"pad":"{{{new string('x', Padding)}}}"}""";
 
     /// <summary>
     /// Waits for the next DDP packet, sent to any of the devices of the test.

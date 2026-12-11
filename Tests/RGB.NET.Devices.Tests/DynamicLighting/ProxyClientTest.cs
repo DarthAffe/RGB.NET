@@ -30,7 +30,7 @@ public class ProxyClientTest
         Handler handler = new();
         await using ProxyClient client = await ProxyClient.ConnectAsync(proxy.PipeName, "Test", TimeSpan.FromSeconds(1), WAIT_TIMEOUT, WAIT_TIMEOUT,
                                                                         TimeProvider.System, handler, CancellationToken.None);
-        await client.ClaimAsync(handle, CancellationToken.None);
+        await client.ClaimAsync(handle, () => true, CancellationToken.None);
 
         using CancellationTokenSource cancellation = new();
         Task release = client.ReleaseAsync(handle, cancellation.Token);
@@ -42,7 +42,7 @@ public class ProxyClientTest
 
         // The late reply has no request to be taken for
         answer.SetResult();
-        await Assert.ThrowsAsync<IOException>(() => client.ClaimAsync(handle, CancellationToken.None));
+        await Assert.ThrowsAsync<IOException>(() => client.ClaimAsync(handle, () => true, CancellationToken.None));
     }
 
     #endregion

@@ -413,6 +413,39 @@ public class DynamicLightingDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ClaimsThatWaitForTheirTurnAreDroppedByARelease()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        await proxy.PlugAsync(Keyboard());
+        await proxy.PlugAsync(Keyboard("PAD"));
+        TaskCompletionSource answer = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        proxy.Answering = type => type == "claim" ? answer.Task : Task.CompletedTask;
+        DynamicLightingDeviceProviderOptions options = Options(proxy);
+        options.ClaimTimeout = Timeout.InfiniteTimeSpan;
+        await using DynamicLightingDeviceProvider provider = new(options);
+
+        int claimed;
+        try
+        {
+            await provider.StartAsync();
+
+            // The second claim waits for the answer to the first one
+            claimed = (int)JsonNode.Parse(await proxy.WaitForAsync(x => (string)JsonNode.Parse(x)!["type"] == "claim"))!["device"];
+            await provider.ReleaseControlAsync().WaitAsync(WAIT_TIMEOUT);
+        }
+        finally
+        {
+            answer.TrySetResult();
+        }
+
+        await proxy.WaitForAsync(x => IsRequest(x, "release", claimed));
+        await WaitUntilAsync(() => proxy.GetOwner(claimed) == null);
+        await Task.Delay(200);
+
+        Assert.AreEqual(1, proxy.Received.Count(x => (string)JsonNode.Parse(x.Line)!["type"] == "claim"));
+    }
+
+    [TestMethod]
     public async Task ADeviceReboundWhileItsClaimIsAnsweredUsesTheNewHandle()
     {
         await using TestDynamicLightingProxy proxy = new();
@@ -584,7 +617,7 @@ public class DynamicLightingDeviceProviderTest
         int handle = await proxy.PlugAsync(Keyboard());
         await using ProxyClient client = await ProxyClient.ConnectAsync(proxy.PipeName, "Test", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2),
                                                                         TimeSpan.FromSeconds(2), TimeProvider.System, new NullHandler(), CancellationToken.None);
-        await client.ClaimAsync(handle, CancellationToken.None);
+        await client.ClaimAsync(handle, () => true, CancellationToken.None);
 
         byte[] rgb = new byte[9];
         byte[] line = new byte[ProxyProtocol.GetColorsLength(3)];

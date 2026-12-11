@@ -30,6 +30,7 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
     private readonly Dictionary<string, PicoPiBoard> _boards = [];
     private readonly List<PicoPiBoard> _boardsByGroup = [];
     private readonly HashSet<string> _outdated = [];
+    private readonly HashSet<(string DevicePath, int Channel)> _tooManyLeds = [];
 
     #endregion
 
@@ -77,12 +78,29 @@ public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProvide
             identity = client.Identify();
         }
 
+        // The ids end at 2048 LEDs like for the WS281X controllers, the SETs and the turn off only cover those
+        identity = identity with { Channels = [.. identity.Channels.Select((channel, index) => CapLeds(device, index + 1, channel))] };
+
         PicoPiConnection connection = new(device, identity, GetBoard(PicoPiConnection.GetBoardId(device, identity)), Options.UpdateMode, Logger, Name);
 
         // The ids number the channels from 1, like v1 did
         return [.. identity.Channels.Select((channel, index) => (channel, index))
                        .Where(x => x.channel.LedCount > 0)
                        .Select(x => new PicoPiDeviceDescriptor(Name, definition, connection, x.index + 1, x.channel.LedCount, x.channel.Pin))];
+    }
+
+    private FirmwareChannel CapLeds(HidDevice device, int channel, FirmwareChannel firmwareChannel)
+    {
+        if (firmwareChannel.LedCount <= LedMappings.MAX_LEDS_PER_CHANNEL) return firmwareChannel;
+
+        bool isNew;
+        lock (_boardsLock)
+            isNew = _tooManyLeds.Add((device.DevicePath, channel));
+
+        if (isNew)
+            Logger.TooManyLeds(Name, device.DevicePath, channel, firmwareChannel.LedCount, LedMappings.MAX_LEDS_PER_CHANNEL);
+
+        return firmwareChannel with { LedCount = LedMappings.MAX_LEDS_PER_CHANNEL };
     }
 
     private void ReportOutdated(HidDevice device, int protocolVersion)

@@ -122,7 +122,7 @@ internal sealed class ProxyClient : IAsyncDisposable
             reader.Start();
             client._isReading = true;
 
-            ProxyMessage welcome = await client.RequestAsync(ProxyProtocol.CreateHello(clientName), "hello", "welcome", requestTimeout, cancellationToken).ConfigureAwait(false);
+            ProxyMessage welcome = (await client.RequestAsync(ProxyProtocol.CreateHello(clientName), "hello", "welcome", requestTimeout, null, cancellationToken).ConfigureAwait(false))!;
             if (welcome.Type != "welcome") throw CreateException(welcome);
 
             client.ProxyVersion = welcome.Proxy;
@@ -161,14 +161,20 @@ internal sealed class ProxyClient : IAsyncDisposable
     /// </summary>
     /// <remarks>
     /// The proxy answers once Windows handed the device over. That can take seconds.
+    /// Requests are sent one after another, so the claim can wait for the ones before it. It is only sent if it is still wanted then.
     /// </remarks>
     /// <param name="device">The handle of the device.</param>
+    /// <param name="isWanted">Asked right before the claim is sent whether it is still wanted.</param>
     /// <param name="cancellationToken">The token to cancel the request. Once it is sent, canceling it closes the connection.</param>
+    /// <returns><c>true</c> if the device was claimed; <c>false</c> if the claim was not wanted anymore and not sent.</returns>
     /// <exception cref="DynamicLightingProxyException">The device is unknown or another client claimed it.</exception>
-    public async Task ClaimAsync(int device, CancellationToken cancellationToken)
+    public async Task<bool> ClaimAsync(int device, Func<bool> isWanted, CancellationToken cancellationToken)
     {
-        ProxyMessage reply = await RequestAsync(ProxyProtocol.CreateClaim(device), "claim", "claimed", _claimTimeout, cancellationToken).ConfigureAwait(false);
+        ProxyMessage? reply = await RequestAsync(ProxyProtocol.CreateClaim(device), "claim", "claimed", _claimTimeout, isWanted, cancellationToken).ConfigureAwait(false);
+        if (reply == null) return false;
         if (reply.Type != "claimed") throw CreateException(reply);
+
+        return true;
     }
 
     /// <summary>
@@ -181,15 +187,18 @@ internal sealed class ProxyClient : IAsyncDisposable
     /// <param name="cancellationToken">The token to cancel the request. Once it is sent, canceling it closes the connection.</param>
     public async Task ReleaseAsync(int device, CancellationToken cancellationToken)
     {
-        ProxyMessage reply = await RequestAsync(ProxyProtocol.CreateRelease(device), "release", "released", _requestTimeout, cancellationToken).ConfigureAwait(false);
+        ProxyMessage reply = (await RequestAsync(ProxyProtocol.CreateRelease(device), "release", "released", _requestTimeout, null, cancellationToken).ConfigureAwait(false))!;
         if ((reply.Type != "released") && (reply.Code is not ("unknownDevice" or "notClaimed"))) throw CreateException(reply);
     }
 
-    private async Task<ProxyMessage> RequestAsync(byte[] line, string request, string replyType, TimeSpan timeout, CancellationToken cancellationToken)
+    // Returns null if the request is not wanted anymore once it is its turn
+    private async Task<ProxyMessage?> RequestAsync(byte[] line, string request, string replyType, TimeSpan timeout, Func<bool>? isWanted, CancellationToken cancellationToken)
     {
         await _requestLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            if ((isWanted != null) && !isWanted()) return null;
+
             PendingRequest pending = new(replyType);
             _pending = pending;
 

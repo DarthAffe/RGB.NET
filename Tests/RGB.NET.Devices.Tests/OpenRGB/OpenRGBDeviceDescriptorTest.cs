@@ -183,5 +183,15 @@ public class OpenRGBDeviceDescriptorTest
         Assert.ThrowsExactly<InvalidDataException>(() => Describe(controller with { LedNames = ["LED 0"] }));
     }
 
+    [TestMethod]
+    public void ZoneCountsThatOverflowTogetherAreRejected()
+    {
+        // Summed up they wrap to -2, the matrix keeps the old code from looping over them
+        TestController controller = new(6, "Vendor Mouse", "Vendor", "", "HID: /dev/hidraw2", ["Direct"], 0,
+                                        [new TestZone("Body", int.MaxValue, [0]), new TestZone("Logo", int.MaxValue)], []);
+
+        Assert.ThrowsExactly<InvalidDataException>(() => Describe(controller));
+    }
+
     #endregion
 }

@@ -33,6 +33,9 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
     // Shorter than the realtime timeout of WLED, DDP has no timeout of its own
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
 
+    // The info of WLED is a few KiB, a host at the address that sends more is not one
+    private const int MAX_RESPONSE_SIZE = 256 * 1024;
+
     #endregion
 
     #region Properties & Fields
@@ -75,7 +78,7 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        HttpClient client = new() { Timeout = Options.RequestTimeout };
+        HttpClient client = new() { Timeout = Options.RequestTimeout, MaxResponseContentBufferSize = MAX_RESPONSE_SIZE };
 
         Interlocked.Exchange(ref _client, client)?.Dispose();
         return ValueTask.CompletedTask;

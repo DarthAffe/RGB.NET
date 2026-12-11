@@ -233,6 +233,19 @@ public class WledDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task AnInfoLargerThanWledSendsIsNotRead()
+    {
+        await using TestWled wled = new() { Padding = 1024 * 1024 };
+        TestLogger logger = new();
+        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), wled), logger);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.IsEmpty(result.Devices);
+        Assert.AreEqual(1, logger.Count(8000));
+    }
+
+    [TestMethod]
     public async Task TheColorsAreSentAsOneDdpPacket()
     {
         await using TestWled wled = new();

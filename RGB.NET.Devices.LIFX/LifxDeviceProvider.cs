@@ -263,8 +263,9 @@ public sealed class LifxDeviceProvider : RGBDeviceProvider<LifxDeviceProviderOpt
 
         await Task.WhenAll(version, chain, extended, linear).ConfigureAwait(false);
 
-        LifxReply? versionReply = await version.ConfigureAwait(false);
-        int productId = ((versionReply?.Header.Type == LifxMessageType.StateVersion) && LifxMessages.TryReadProductId(versionReply.Payload, out int id)) ? id : 0;
+        // Every device answers it, without an answer the others are lost as well and it would be kept as a single zone
+        LifxReply versionReply = await version.ConfigureAwait(false) ?? throw NoAnswer();
+        int productId = ((versionReply.Header.Type == LifxMessageType.StateVersion) && LifxMessages.TryReadProductId(versionReply.Payload, out int id)) ? id : 0;
 
         LifxReply? chainReply = await chain.ConfigureAwait(false);
         if ((chainReply?.Header.Type == LifxMessageType.StateDeviceChain) && LifxMessages.TryReadDeviceChain(chainReply.Payload, out ImmutableArray<LifxTile> tiles))

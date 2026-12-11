@@ -71,7 +71,7 @@ internal sealed class TestPico : ScriptedHidDevice, IDisposable
     private void Boot()
     {
         _bootedChannels = _channels;
-        _firmware.Boot([.. _bootedChannels.Select(x => x.ledCount)], [.. _bootedChannels.Select(x => x.pin)], MAX_LEDS, _id);
+        _firmware.Boot([.. _bootedChannels.Select(x => x.ledCount)], [.. _bootedChannels.Select(x => x.pin)], _bootedChannels.Select(x => x.ledCount).Append(MAX_LEDS).Max(), _id);
         _seenShows = 0;
     }
 

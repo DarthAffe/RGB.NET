@@ -139,11 +139,13 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
         bool hasSegments = false;
         foreach (OpenRGBZoneData zone in data.Zones)
         {
+            // Checked per zone, the sum of the counts could overflow
+            if (zone.LedCount > (data.LedNames.Length - zoneLedCount))
+                throw new InvalidDataException($"The zones of the controller '{data.Name}' have more LEDs than the controller ({data.LedNames.Length}).");
+
             zoneLedCount += zone.LedCount;
             hasSegments |= !zone.Segments.IsEmpty;
         }
-
-        if (zoneLedCount > data.LedNames.Length) throw new InvalidDataException($"The zones of the controller '{data.Name}' have {zoneLedCount} LEDs, but the controller only {data.LedNames.Length}.");
 
         return zoneLedCount == 0 ? [] : DescribeLeds(provider, serverKey, controllerKey, data, hasSegments || ((perZoneDeviceTypes & GetDeviceType(data.Type)) != 0));
     }

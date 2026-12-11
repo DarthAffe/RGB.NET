@@ -19,6 +19,7 @@ public class PicoPiDeviceProviderTest
     private const string PATH = @"\\?\hid#vid_1209&pid_2812#pico";
     private const string ID = "E6605838833A2B2F";
     private const int OUTDATED_FIRMWARE = 13000;
+    private const int TOO_MANY_LEDS = 13002;
 
     private static readonly byte[] ID_BYTES = Convert.FromHexString(ID);
     private static readonly TimeSpan DEBOUNCE = TimeSpan.FromSeconds(1);
@@ -260,6 +261,31 @@ public class PicoPiDeviceProviderTest
         Assert.IsEmpty(provider.Devices);
         Assert.AreEqual(1, logger.Count(OUTDATED_FIRMWARE));
         Assert.AreEqual(0, pico.OpenStreams);
+    }
+
+    [TestMethod]
+    public async Task ChannelsAreCappedAtTheLedIds()
+    {
+        using TestHidDeviceList devices = new();
+        using TestPico pico = new(PATH, ID_BYTES, (2100, 2), (3, 3));
+        devices.Add(pico);
+        TestLogger logger = new();
+        FakeTimeProvider time = new();
+        await using PicoPiDeviceProvider provider = new(Options(time), logger);
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        IRGBDevice[] loaded = [.. provider.Devices.OrderBy(x => ((PicoPiRGBDeviceInfo)x.DeviceInfo).Channel)];
+        Assert.AreEqual(LedMappings.MAX_LEDS_PER_CHANNEL, ((PicoPiRGBDeviceInfo)loaded[0].DeviceInfo).LedCount);
+        Assert.AreEqual(1, logger.Count(TOO_MANY_LEDS));
+
+        // The LEDs after the ids stay black
+        loaded[0].Submit([.. Enumerable.Repeat(Rgb(1, 0, 0), loaded[0].Leds.Count)]);
+        loaded[1].Submit([Rgb(0, 0, 1), Rgb(0, 0, 1), Rgb(0, 0, 1)]);
+        surface.Update();
+
+        byte[] red = [.. Enumerable.Repeat<byte[]>([255, 0, 0], LedMappings.MAX_LEDS_PER_CHANNEL).SelectMany(x => x), .. new byte[(2100 - LedMappings.MAX_LEDS_PER_CHANNEL) * 3]];
+        await WaitUntilAsync(() => LastShowIs(pico, red, [0, 0, 255, 0, 0, 255, 0, 0, 255]), time, TimeSpan.Zero);
     }
 
     [TestMethod]

@@ -155,6 +155,37 @@ public class DMXDeviceProviderTest
 
         CollectionAssert.AreEqual(new[] { LedId.Custom1, LedId.Custom2 }, definition.Leds.Select(x => x.Id).ToArray());
         Assert.AreEqual(511, definition.Leds[0].Channels.Single().Channel);
+
+        Assert.ThrowsExactly<ArgumentException>(() => definition.AddLed(LedId.Invalid, 6, 7, 8));
+        Assert.ThrowsExactly<ArgumentException>(() => definition.AddLed(LedId.Invalid, (6, _ => 1)));
+    }
+
+    [TestMethod]
+    public void AChannelUsedTwiceByADeviceIsAProblem()
+    {
+        E131DMXDeviceDefinition definition = new(ADDRESS);
+        definition.AddLed(LedId.Custom1, 0, 1, 2);
+        definition.AddLed(LedId.Custom2, 2, 3, 4);
+
+        OptionsProblem problem = new DMXDeviceProviderOptions { DeviceDefinitions = [definition] }.GetProblems().Single();
+        Assert.AreSame(definition, problem.Definition);
+        Assert.AreEqual(nameof(E131DMXDeviceDefinition.Leds), problem.Property);
+        StringAssert.Contains(problem.Message, "channel 2 twice");
+    }
+
+    [TestMethod]
+    public async Task ADefinitionListedTwiceIsLoadedOnce()
+    {
+        using TestE131Receiver receiver = new();
+        E131DMXDeviceDefinition definition = Definition(receiver, 0);
+        DMXDeviceProviderOptions options = Options(new FakeTimeProvider(), definition, definition);
+        Assert.IsEmpty(options.GetProblems());
+
+        await using DMXDeviceProvider provider = new(options);
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.HasCount(1, result.Devices);
+        Assert.IsEmpty(result.Problems);
     }
 
     [TestMethod]

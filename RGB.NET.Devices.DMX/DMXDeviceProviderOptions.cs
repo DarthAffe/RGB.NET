@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using RGB.NET.Core;
 using RGB.NET.Devices.DMX.E131;
@@ -18,7 +19,7 @@ public sealed class DMXDeviceProviderOptions : RGBDeviceProviderOptions
     /// Gets or sets the devices the provider loads.
     /// </summary>
     /// <remarks>
-    /// DMX-devices are not discovered, every device needs a definition.
+    /// DMX-devices are not discovered, every device needs a definition. A definition listed more than once is loaded once.
     /// The host names are resolved again every <see cref="DeviceWatchOptions.PollInterval"/>, so a receiver whose address changed is found again.
     /// </remarks>
     public List<E131DMXDeviceDefinition> DeviceDefinitions { get; set; } = [];
@@ -44,7 +45,7 @@ public sealed class DMXDeviceProviderOptions : RGBDeviceProviderOptions
     protected override RGBDeviceProviderOptions Clone()
     {
         DMXDeviceProviderOptions clone = (DMXDeviceProviderOptions)base.Clone();
-        clone.DeviceDefinitions = DeviceDefinitions == null ? null! : [.. DeviceDefinitions];
+        clone.DeviceDefinitions = DeviceDefinitions == null ? null! : [.. DeviceDefinitions.Distinct<E131DMXDeviceDefinition>(ReferenceEqualityComparer.Instance)];
         return clone;
     }
 
@@ -65,6 +66,7 @@ public sealed class DMXDeviceProviderOptions : RGBDeviceProviderOptions
 
         // The devices of a universe are sent in one packet, a channel used twice would show only one of them
         Dictionary<(string Hostname, int Port, int Universe), HashSet<int>> usedChannels = [];
+        HashSet<object> listed = new(ReferenceEqualityComparer.Instance);
         foreach (E131DMXDeviceDefinition definition in DeviceDefinitions)
         {
             if (definition == null)
@@ -72,6 +74,9 @@ public sealed class DMXDeviceProviderOptions : RGBDeviceProviderOptions
                 problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot contain null."));
                 continue;
             }
+
+            // Listed twice it is still one device, the copy of the provider has it once
+            if (!listed.Add(definition)) continue;
 
             if (definition.GetProblem() is { } problem)
             {

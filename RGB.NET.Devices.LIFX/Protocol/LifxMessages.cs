@@ -278,7 +278,7 @@ internal static class LifxMessages
     /// </summary>
     /// <param name="payload">The payload.</param>
     /// <param name="tiles">The tiles in the order of the chain.</param>
-    /// <returns><c>true</c> if the message describes at least one tile with zones; otherwise, <c>false</c>.</returns>
+    /// <returns><c>true</c> if the message describes at least one tile with zones and none wider than a Set64 message; otherwise, <c>false</c>.</returns>
     internal static bool TryReadDeviceChain(ReadOnlySpan<byte> payload, out ImmutableArray<LifxTile> tiles)
     {
         tiles = [];
@@ -292,7 +292,8 @@ internal static class LifxMessages
         for (int i = 0; i < count; i++)
         {
             LifxTile tile = LifxTile.Read(payload.Slice(STATE_DEVICE_CHAIN_TILES_OFFSET + (i * TILE_SIZE), TILE_SIZE));
-            if ((tile.Width == 0) || (tile.Height == 0)) return false;
+            // A row has to fit into one Set64
+            if ((tile.Width == 0) || (tile.Height == 0) || (tile.Width > SET64_ZONES)) return false;
 
             builder.Add(tile);
         }

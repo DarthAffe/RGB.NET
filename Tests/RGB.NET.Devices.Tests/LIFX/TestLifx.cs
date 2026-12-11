@@ -98,6 +98,11 @@ internal sealed class TestLifx : IDisposable
     /// </summary>
     public bool AnswersUnhandled { get; set; }
 
+    /// <summary>
+    /// Gets or sets a value indicating whether only the label is answered, like a device that misses the requests after it.
+    /// </summary>
+    public bool AnswersOnlyTheLabel { get; set; }
+
     private int _requestCount;
     /// <summary>
     /// Gets the number of requests the device answered.
@@ -168,6 +173,8 @@ internal sealed class TestLifx : IDisposable
     private byte[] Answer(byte[] request)
     {
         ushort type = GetType(request);
+        if (AnswersOnlyTheLabel && (type != 23)) return null;
+
         return type switch
         {
             2 => CreateAnswer(request, 3, 5, payload =>

@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using RGB.NET.Core;
 
 namespace RGB.NET.Devices.DDP;
@@ -15,7 +16,7 @@ public sealed class DdpDeviceProviderOptions : RGBDeviceProviderOptions
     /// Gets or sets the devices the provider loads.
     /// </summary>
     /// <remarks>
-    /// DDP-devices are not discovered, every device needs a definition.
+    /// DDP-devices are not discovered, every device needs a definition. A definition listed more than once is loaded once.
     /// The host names are resolved again every <see cref="DeviceWatchOptions.PollInterval"/>, so a receiver whose address changed is found again.
     /// </remarks>
     public List<DdpDeviceDefinition> DeviceDefinitions { get; set; } = [];
@@ -28,7 +29,7 @@ public sealed class DdpDeviceProviderOptions : RGBDeviceProviderOptions
     protected override RGBDeviceProviderOptions Clone()
     {
         DdpDeviceProviderOptions clone = (DdpDeviceProviderOptions)base.Clone();
-        clone.DeviceDefinitions = DeviceDefinitions == null ? null! : [.. DeviceDefinitions];
+        clone.DeviceDefinitions = DeviceDefinitions == null ? null! : [.. DeviceDefinitions.Distinct<DdpDeviceDefinition>(ReferenceEqualityComparer.Instance)];
         return clone;
     }
 
@@ -45,6 +46,7 @@ public sealed class DdpDeviceProviderOptions : RGBDeviceProviderOptions
 
         // LEDs of a receiver written by two devices would show only one of them
         Dictionary<(string Hostname, int Port), List<(int Start, int End)>> usedLeds = [];
+        HashSet<object> listed = new(ReferenceEqualityComparer.Instance);
         foreach (DdpDeviceDefinition definition in DeviceDefinitions)
         {
             if (definition == null)
@@ -52,6 +54,9 @@ public sealed class DdpDeviceProviderOptions : RGBDeviceProviderOptions
                 problems.Add(new OptionsProblem(null, nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot contain null."));
                 continue;
             }
+
+            // Listed twice it is still one device, the copy of the provider has it once
+            if (!listed.Add(definition)) continue;
 
             if (definition.GetProblem() is { } problem)
             {
