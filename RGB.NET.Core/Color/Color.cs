@@ -181,7 +181,8 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// <returns>The interpolated color.</returns>
     public static Color Lerp(in Color from, in Color to, float t)
     {
-        if (t <= 0) return from;
+        // NaN fails every comparison, negated it is taken as 0
+        if (!(t > 0)) return from;
         if (t >= 1) return to;
 
         float fromWeight = from.A * (1.0f - t);
