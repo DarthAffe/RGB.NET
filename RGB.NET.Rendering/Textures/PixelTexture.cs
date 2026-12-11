@@ -13,7 +13,7 @@ namespace RGB.NET.Rendering;
 /// Use <see cref="ImageTexture"/> for pixels in one of the HPPH color formats.
 /// </remarks>
 /// <typeparam name="T">The type of the pixels.</typeparam>
-public abstract class PixelTexture<T> : ITexture
+public abstract class PixelTexture<T> : AbstractBindable, ITexture
     where T : unmanaged
 {
     #region Properties & Fields
@@ -40,7 +40,7 @@ public abstract class PixelTexture<T> : ITexture
         set
         {
             ArgumentNullException.ThrowIfNull(value);
-            field = value;
+            SetProperty(ref field, value);
         }
     }
 

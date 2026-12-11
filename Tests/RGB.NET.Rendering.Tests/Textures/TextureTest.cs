@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using HPPH;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
@@ -182,6 +183,39 @@ public class TextureTest
         Assert.AreEqual(Color.Transparent, texture.Sample(new Rectangle(0, 0, 1, 1)));
         Assert.AreEqual(Color.Transparent, results[0]);
         Assert.AreEqual(RED, results[1]);
+    }
+
+    [TestMethod]
+    public void ImageTextureNotifiesImageAndSizeChanges()
+    {
+        IImage image = Image<ColorRGB>.Create([new ColorRGB(255, 0, 0), new ColorRGB(0, 0, 255)], 2, 1);
+        ImageTexture texture = new(image);
+        List<string> changes = [];
+        texture.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+
+        texture.Image = image;
+        Assert.IsEmpty(changes);
+
+        texture.Image = Image<ColorRGB>.Create([new ColorRGB(0, 255, 0), new ColorRGB(0, 0, 255)], 2, 1);
+        CollectionAssert.AreEqual(new[] { nameof(ImageTexture.Image) }, changes);
+
+        changes.Clear();
+        texture.Image = Image<ColorRGB>.Create([new ColorRGB(0, 255, 0)], 1, 1);
+        CollectionAssert.AreEqual(new[] { nameof(ImageTexture.Image), nameof(ImageTexture.Size) }, changes);
+    }
+
+    [TestMethod]
+    public void PixelTextureNotifiesSamplerChanges()
+    {
+        PixelTexture texture = CreateColorTexture();
+        List<string> changes = [];
+        texture.PropertyChanged += (_, args) => changes.Add(args.PropertyName);
+
+        texture.Sampler = texture.Sampler;
+        Assert.IsEmpty(changes);
+
+        texture.Sampler = new AverageColorSampler();
+        CollectionAssert.AreEqual(new[] { nameof(PixelTexture.Sampler) }, changes);
     }
 
     [TestMethod]

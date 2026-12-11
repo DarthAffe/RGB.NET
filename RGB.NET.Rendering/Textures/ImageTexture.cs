@@ -14,7 +14,7 @@ namespace RGB.NET.Rendering;
 /// Every HPPH color format works, for example <see cref="ColorRGB"/> or <see cref="ColorBGRA"/>.
 /// Raw pixel data can be drawn without copying it by wrapping it with <see cref="Image{T}.Wrap"/>.
 /// </remarks>
-public sealed class ImageTexture : ITexture
+public sealed class ImageTexture : AbstractBindable, ITexture
 {
     #region Properties & Fields
 
@@ -27,7 +27,15 @@ public sealed class ImageTexture : ITexture
         set
         {
             ArgumentNullException.ThrowIfNull(value);
+
+            // Compared by reference, a new frame of a capture is a new image anyway
+            IImage? oldImage = field;
+            if (ReferenceEquals(oldImage, value)) return;
+
             field = value;
+            OnPropertyChanged();
+            if ((oldImage?.Width != value.Width) || (oldImage.Height != value.Height))
+                OnPropertyChanged(nameof(Size));
         }
     }
 
