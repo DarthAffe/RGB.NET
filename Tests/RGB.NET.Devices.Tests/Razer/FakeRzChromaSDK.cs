@@ -12,6 +12,7 @@ internal sealed unsafe class FakeRzChromaSDK : NativeFake
 
     private readonly delegate* unmanaged[Cdecl]<void> _reset;
     private readonly delegate* unmanaged[Cdecl]<int, void> _setRunning;
+    private readonly delegate* unmanaged[Cdecl]<RazerError, void> _setInitResult;
     private readonly delegate* unmanaged[Cdecl]<void> _clearShown;
     private readonly delegate* unmanaged[Cdecl]<int, uint*, int, int> _getShown;
     private readonly delegate* unmanaged[Cdecl]<int> _isInitialized;
@@ -21,6 +22,11 @@ internal sealed unsafe class FakeRzChromaSDK : NativeFake
     /// Sets a value indicating whether the Chroma service runs. The clients and their effects end with it.
     /// </summary>
     public bool IsRunning { set => _setRunning(value ? 1 : 0); }
+
+    /// <summary>
+    /// Sets the result of the initialization. Anything but <see cref="RazerError.Success"/> lets it fail.
+    /// </summary>
+    public RazerError InitResult { set => _setInitResult(value); }
 
     /// <summary>
     /// Gets a value indicating whether the provider is initialized.
@@ -41,6 +47,7 @@ internal sealed unsafe class FakeRzChromaSDK : NativeFake
     {
         _reset = (delegate* unmanaged[Cdecl]<void>)GetExport("Fake_Reset");
         _setRunning = (delegate* unmanaged[Cdecl]<int, void>)GetExport("Fake_SetRunning");
+        _setInitResult = (delegate* unmanaged[Cdecl]<RazerError, void>)GetExport("Fake_SetInitResult");
         _clearShown = (delegate* unmanaged[Cdecl]<void>)GetExport("Fake_ClearShown");
         _getShown = (delegate* unmanaged[Cdecl]<int, uint*, int, int>)GetExport("Fake_GetShown");
         _isInitialized = (delegate* unmanaged[Cdecl]<int>)GetExport("Fake_IsInitialized");

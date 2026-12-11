@@ -79,8 +79,12 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
         sdk.UnInit();
 
         RazerError error = sdk.Init();
-        if ((error != RazerError.Success) && Enum.IsDefined(error)) //HACK DarthAffe 08.02.2018: The x86-SDK seems to have a problem here ...
-            throw new RazerException(error, "Failed to initialize the Razer-SDK.");
+        if (error != RazerError.Success)
+        {
+            //HACK DarthAffe 08.02.2018: The x86-SDK seems to have a problem here ...
+            if (Enum.IsDefined(error)) throw new RazerException(error, "Failed to initialize the Razer-SDK.");
+            Logger.UnknownInitResultIgnored(Name, (int)error);
+        }
 
         _sdk = sdk;
         return ValueTask.CompletedTask;

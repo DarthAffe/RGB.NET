@@ -22,6 +22,14 @@ public class RazerDeviceProviderTest
     private static RazerDeviceDescriptor Descriptor(RazerEndpointType endpoint, LedMapping<int> mapping, string model = "Test")
         => new("Razer", RGBDeviceType.Unknown, model, new RazerDeviceData(mapping, endpoint));
 
+    private static RazerDeviceProviderOptions Options(FakeRzChromaSDK sdk)
+        => new()
+           {
+               LibrarySearchPaths = { sdk.Path },
+               Detection = HidDetectionModes.None,
+               Watch = { Debounce = TimeSpan.Zero }
+           };
+
     private static async Task<ImmutableArray<RazerDeviceDescriptor>> GetFirstSnapshotAsync(IDeviceWatcher<RazerDeviceDescriptor> watcher)
     {
         await foreach (DeviceEvent<RazerDeviceDescriptor> deviceEvent in watcher.WatchAsync(CancellationToken.None))
@@ -154,6 +162,33 @@ public class RazerDeviceProviderTest
         await fixture.WaitUntilAsync(() => fixture.HasShown(device, 0x00FF0000), "the next colors are received");
 
         Assert.AreEqual(1, fixture.Sdk.EffectCount);
+    }
+
+    [TestMethod]
+    [DataRow(RazerError.DllNotFound)]
+    [DataRow(RazerError.DllInvalidSignature)]
+    public async Task AKnownInitErrorFailsTheStart(RazerError error)
+    {
+        using FakeRzChromaSDK sdk = new() { InitResult = error };
+        await using RazerDeviceProvider provider = new(Options(sdk));
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreNotEqual(ProviderState.Ready, result.State);
+        Assert.IsFalse(sdk.IsInitialized);
+    }
+
+    [TestMethod]
+    public async Task AnUnknownInitResultIsIgnoredAndLogged()
+    {
+        using FakeRzChromaSDK sdk = new() { InitResult = (RazerError)12345 };
+        TestLogger logger = new();
+        await using RazerDeviceProvider provider = new(Options(sdk), logger);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.AreEqual(1, logger.Count(21000));
     }
 
     [TestMethod]

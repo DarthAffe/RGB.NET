@@ -22,10 +22,15 @@ internal static class LightspeedReceiver
     private const byte RECEIVER_INDEX = 0xFF;
     private const byte SET_REGISTER = 0x80;
     private const byte GET_REGISTER = 0x81;
+    private const byte ERROR = 0x8F;
+    private const byte DEVICE_CONNECTION = 0x41;
     private const byte NOTIFICATIONS_REGISTER = 0x00;
     private const byte CONNECTION_STATE_REGISTER = 0x02;
 
     private const int REPORT_BUFFER_LENGTH = 64;
+
+    // Other reports read while waiting for an answer, before the receiver counts as not answering
+    private const int MAX_OTHER_REPORTS = 32;
 
     #endregion
 
@@ -98,24 +103,51 @@ internal static class LightspeedReceiver
         int deviceCount = report[5];
         if (deviceCount == 0) return [];
 
-        // The receiver reports every connected device as if it was just connected
+        // The receiver reports every connected device as if it was just connected, the answer to the request can come before or between them
         Write(stream, SET_REGISTER, CONNECTION_STATE_REGISTER, data0: 0x02);
 
+        bool answered = false;
+        HashSet<byte> deviceIndices = [];
         List<int> productIds = [];
-        for (int i = 0; i <= deviceCount; i++)
+        for (int otherReports = 0; !answered || (productIds.Count < deviceCount);)
         {
             Read(stream, report);
-            if (report[1] != RECEIVER_INDEX)
-                productIds.Add((report[6] << 8) | report[5]);
+            if (IsAnswer(report, SET_REGISTER, CONNECTION_STATE_REGISTER))
+                answered = true;
+            else if ((report[0] == SHORT_MESSAGE) && (report[1] != RECEIVER_INDEX) && (report[2] == DEVICE_CONNECTION))
+            {
+                if (deviceIndices.Add(report[1]))
+                    productIds.Add((report[6] << 8) | report[5]);
+            }
+            else if (++otherReports > MAX_OTHER_REPORTS)
+                throw new IOException("The receiver did not report its devices.");
         }
 
         return productIds;
     }
 
+    // Devices and other programs send reports as well, so everything but the answer is skipped
     private static void Request(Stream stream, byte[] report, byte subId, byte register, byte data0 = 0, byte data1 = 0)
     {
         Write(stream, subId, register, data0, data1);
-        Read(stream, report);
+
+        for (int otherReports = 0; ; otherReports++)
+        {
+            if (otherReports > MAX_OTHER_REPORTS) throw new IOException("The receiver did not answer.");
+
+            Read(stream, report);
+            if (IsAnswer(report, subId, register)) return;
+        }
+    }
+
+    /// <exception cref="IOException">The receiver rejected the request.</exception>
+    private static bool IsAnswer(byte[] report, byte subId, byte register)
+    {
+        if ((report[0] != SHORT_MESSAGE) || (report[1] != RECEIVER_INDEX)) return false;
+        if ((report[2] == ERROR) && (report[3] == subId) && (report[4] == register))
+            throw new IOException($"The receiver rejected the request 0x{subId:X2} for the register 0x{register:X2} (error 0x{report[5]:X2}).");
+
+        return (report[2] == subId) && (report[3] == register);
     }
 
     private static void Write(Stream stream, byte subId, byte register, byte data0 = 0, byte data1 = 0)

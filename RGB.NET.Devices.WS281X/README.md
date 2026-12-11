@@ -29,7 +29,8 @@ Up to 2048 LEDs per channel are supported, as far as the RAM of the Arduino allo
 
 The sketch and the provider talk with protocol v2. An Arduino running the sketch of an older version is reported in the log and not used, flash the sketch that comes with your version of RGB.NET.
 
-The sketch uses 500000 baud, `ArduinoWS281XDeviceDefinition` does as well. If you change it in the sketch, pass the same rate to the definition. Boards with native USB, like the Leonardo or Pro Micro, ignore the baud rate.
+The sketch uses 500000 baud, `ArduinoWS281XDeviceDefinition` does as well. If you change it in the sketch, pass the same rate to the definition. Boards with native USB, like the Leonardo or Pro Micro, ignore the baud rate.  
+Boards like the Uno or Nano restart when RGB.NET opens their port, so they take a moment to answer.
 
 # Required SDK
 This provider does not require an additional SDK.

@@ -41,6 +41,7 @@ namespace
     std::recursive_mutex _lock;
     bool _isRunning = true;
     bool _isInitialized = false;
+    RZRESULT _initResult = RZRESULT_SUCCESS;
     unsigned long _nextEffectId = 0;
     std::vector<Effect> _effects;
     std::vector<RZCOLOR> _shown[Endpoint_Count];
@@ -95,6 +96,7 @@ FAKE_EXPORT RZRESULT Init()
     std::lock_guard<std::recursive_mutex> lock(_lock);
     if (!_isRunning) return RZRESULT_SERVICE_NOT_ACTIVE;
     if (_isInitialized) return RZRESULT_ALREADY_INITIALIZED;
+    if (_initResult != RZRESULT_SUCCESS) return _initResult;
 
     _isInitialized = true;
     return RZRESULT_SUCCESS;
@@ -183,6 +185,7 @@ FAKE_EXPORT void Fake_Reset()
     std::lock_guard<std::recursive_mutex> lock(_lock);
     _isRunning = true;
     _isInitialized = false;
+    _initResult = RZRESULT_SUCCESS;
     _nextEffectId = 0;
     _effects.clear();
     for (std::vector<RZCOLOR> &shown : _shown)
@@ -199,6 +202,13 @@ FAKE_EXPORT void Fake_SetRunning(int isRunning)
         _isInitialized = false;
         _effects.clear();
     }
+}
+
+// Lets Init fail with the specified result, RZRESULT_SUCCESS lets it work again
+FAKE_EXPORT void Fake_SetInitResult(RZRESULT result)
+{
+    std::lock_guard<std::recursive_mutex> lock(_lock);
+    _initResult = result;
 }
 
 // Turns all LEDs off, like hardware that lost its colors

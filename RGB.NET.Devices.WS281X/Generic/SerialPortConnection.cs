@@ -46,7 +46,9 @@ internal sealed class SerialPortConnection : ISerialConnection
         SerialPort serialPort = new(port, baudRate)
                                 {
                                     ReadTimeout = (int)timeout.TotalMilliseconds,
-                                    WriteTimeout = (int)timeout.TotalMilliseconds
+                                    WriteTimeout = (int)timeout.TotalMilliseconds,
+                                    // Boards with native USB (Leonardo, Pro Micro) only send while DTR is set, Uno and Nano reset on it like on every other open
+                                    DtrEnable = true
                                 };
 
         try

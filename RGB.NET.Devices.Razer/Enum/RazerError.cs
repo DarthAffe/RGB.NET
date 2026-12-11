@@ -86,6 +86,16 @@ public enum RazerError
     NoMoreItems = 259,
 
     /// <summary>
+    /// Razer-SDK: DLL not found.
+    /// </summary>
+    DllNotFound = 6023,
+
+    /// <summary>
+    /// Razer-SDK: Invalid signature.
+    /// </summary>
+    DllInvalidSignature = 6033,
+
+    /// <summary>
     /// Razer-SDK: General failure.
     /// </summary>
     Failed = unchecked(-2147467259)
