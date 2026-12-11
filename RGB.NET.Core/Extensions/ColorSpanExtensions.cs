@@ -142,7 +142,7 @@ public static class ColorSpanExtensions
             for (; i <= (colors.Length - 2); i += 2)
             {
                 ref float color = ref Unsafe.Add(ref data, i * 4);
-                Vector256.Min(Vector256.Max(Vector256.LoadUnsafe(ref color) * factors256, Vector256<float>.Zero), Vector256<float>.One).StoreUnsafe(ref color);
+                Vector256.Min(Vector256.MaxNumber(Vector256.LoadUnsafe(ref color) * factors256, Vector256<float>.Zero), Vector256<float>.One).StoreUnsafe(ref color);
             }
         }
 
@@ -150,7 +150,7 @@ public static class ColorSpanExtensions
         for (; i < colors.Length; i++)
         {
             ref float color = ref Unsafe.Add(ref data, i * 4);
-            Vector128.Min(Vector128.Max(Vector128.LoadUnsafe(ref color) * factors, Vector128<float>.Zero), Vector128<float>.One).StoreUnsafe(ref color);
+            Vector128.Min(Vector128.MaxNumber(Vector128.LoadUnsafe(ref color) * factors, Vector128<float>.Zero), Vector128<float>.One).StoreUnsafe(ref color);
         }
     }
 

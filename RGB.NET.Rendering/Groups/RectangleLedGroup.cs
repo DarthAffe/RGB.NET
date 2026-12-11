@@ -28,6 +28,9 @@ public sealed class RectangleLedGroup : LedGroup
     /// <summary>
     /// Gets or sets the part of a LED that needs to be inside the <see cref="Rectangle"/>, from 0 to 1.
     /// </summary>
+    /// <remarks>
+    /// 0 takes every LED that overlaps the rectangle at all.
+    /// </remarks>
     public float MinOverlap
     {
         get;
@@ -56,8 +59,12 @@ public sealed class RectangleLedGroup : LedGroup
 
             ImmutableArray<Led>.Builder leds = ImmutableArray.CreateBuilder<Led>();
             foreach (Led led in surface.Leds)
-                if (led.AbsoluteBoundary.CalculateIntersectPercentage(rectangle) >= minOverlap)
+            {
+                // LEDs outside of the rectangle are 0 too, but never overlap
+                float overlap = led.AbsoluteBoundary.CalculateIntersectPercentage(rectangle);
+                if ((overlap > 0) && (overlap >= minOverlap))
                     leds.Add(led);
+            }
 
             cache = new LedCache(surface, layoutVersion, rectangle, minOverlap, leds.DrainToImmutable());
             _cache = cache;

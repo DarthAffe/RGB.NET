@@ -16,6 +16,7 @@ namespace RGB.NET.Rendering;
 /// </summary>
 /// <remarks>
 /// The stops are copied to a sorted snapshot on every change, on the thread making it, so the gradient can be rendered while the stops are edited.
+/// The colors between two stops are interpolated with <see cref="Color.Lerp"/>, so a stop with <see cref="Color.Transparent"/> fades out without getting darker.
 /// </remarks>
 public sealed class LinearGradient : Gradient
 {

@@ -83,6 +83,7 @@ public abstract class LedGroup : AbstractBindable
     /// </summary>
     /// <remarks>
     /// It is a snapshot that is replaced on every change. LEDs of devices that are not attached to the <see cref="Surface"/> are skipped when the group is drawn.
+    /// Implementations should return the same array as long as nothing changed, the renderer only recalculates its data for this group if it gets a different one.
     /// </remarks>
     public abstract ImmutableArray<Led> Leds { get; }
 

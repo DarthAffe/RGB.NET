@@ -14,28 +14,30 @@ public sealed class RainbowGradient : Gradient
 {
     #region Properties & Fields
 
+    private float _startHue;
     /// <summary>
     /// Gets or sets the hue (in degrees) to start from.
     /// </summary>
     public float StartHue
     {
-        get;
+        get => _startHue;
         set
         {
-            if (SetProperty(ref field, value))
+            if (SetProperty(ref _startHue, value))
                 OnGradientChanged();
         }
     }
 
+    private float _endHue;
     /// <summary>
     /// Gets or sets the hue (in degrees) to end with.
     /// </summary>
     public float EndHue
     {
-        get;
+        get => _endHue;
         set
         {
-            if (SetProperty(ref field, value))
+            if (SetProperty(ref _endHue, value))
                 OnGradientChanged();
         }
     }
@@ -80,12 +82,15 @@ public sealed class RainbowGradient : Gradient
     /// <inheritdoc />
     /// <remarks>
     /// One unit moves both hues by one degree.
+    /// Both hues are changed before the events are raised, <see cref="Gradient.GradientChanged"/> is raised once.
     /// </remarks>
     public override void Move(float offset)
     {
         // The hues move the other way, so a positive offset moves the colors to higher offsets
-        float startHue = StartHue - offset;
-        float endHue = EndHue - offset;
+        float oldStartHue = _startHue;
+        float oldEndHue = _endHue;
+        float startHue = oldStartHue - offset;
+        float endHue = oldEndHue - offset;
 
         float min = Math.Min(startHue, endHue);
         if (min > 360)
@@ -103,8 +108,14 @@ public sealed class RainbowGradient : Gradient
             endHue += cycles;
         }
 
-        StartHue = startHue;
-        EndHue = endHue;
+        _startHue = startHue;
+        _endHue = endHue;
+
+        bool isStartChanged = !oldStartHue.Equals(startHue);
+        bool isEndChanged = !oldEndHue.Equals(endHue);
+        if (isStartChanged) OnPropertyChanged(nameof(StartHue));
+        if (isEndChanged) OnPropertyChanged(nameof(EndHue));
+        if (isStartChanged || isEndChanged) OnGradientChanged();
     }
 
     #endregion

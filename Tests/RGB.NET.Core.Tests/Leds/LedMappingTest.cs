@@ -138,11 +138,12 @@ public class LedMappingTest
         for (int i = 0; i < 64; i++)
             mapping.Add(LedId.Keyboard_Custom64 - i, i);
 
-        // Setting moves the entry to the end, removing doesn't change the order of the others
+        // Setting a mapped led id keeps its position, a new one is added at the end, removing doesn't change the order of the others
         mapping[LedId.Keyboard_Custom64] = 64;
+        mapping[LedId.Keyboard_Escape] = 100;
         mapping.Remove(1);
 
-        (LedId, int)[] expected = [.. Enumerable.Range(2, 62).Select(i => (LedId.Keyboard_Custom64 - i, i)), (LedId.Keyboard_Custom64, 64)];
+        (LedId, int)[] expected = [(LedId.Keyboard_Custom64, 64), .. Enumerable.Range(2, 62).Select(i => (LedId.Keyboard_Custom64 - i, i)), (LedId.Keyboard_Escape, 100)];
 
         CollectionAssert.AreEqual(expected, mapping.ToArray());
         CollectionAssert.AreEqual(expected.Select(x => x.Item1).ToArray(), mapping.LedIds.ToArray());

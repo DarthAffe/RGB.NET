@@ -47,4 +47,13 @@ public class FloatExtensionsTest
     [DataRow(float.PositiveInfinity)]
     [DataRow(float.NegativeInfinity)]
     public void WrapNonFiniteIsNaN(float value) => Assert.IsTrue(float.IsNaN(value.Wrap(0, 360)));
+
+    [TestMethod]
+    [DataRow(-1f, 0f)]
+    [DataRow(0.5f, 0.5f)]
+    [DataRow(2f, 1f)]
+    [DataRow(float.NaN, 0f)]
+    [DataRow(float.NegativeInfinity, 0f)]
+    [DataRow(float.PositiveInfinity, 1f)]
+    public void ClampTest(float value, float expected) => Assert.AreEqual(expected, value.Clamp(0, 1));
 }

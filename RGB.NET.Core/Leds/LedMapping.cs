@@ -68,6 +68,7 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     /// </summary>
     /// <remarks>
     /// Setting replaces the previous entries of both the led id and the custom identifier.
+    /// A led id that is already mapped keeps its position, a new one is added at the end.
     /// </remarks>
     /// <param name="ledId">The led id to get the mapped identifier.</param>
     /// <returns>The mapped identifier.</returns>
@@ -78,12 +79,13 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
         {
             ThrowIfFrozen();
 
-            if (_mapping.Remove(ledId, out T? oldMapping))
+            if (_mapping.TryGetValue(ledId, out T? oldMapping))
                 _reverseMapping.Remove(oldMapping);
             if (_reverseMapping.Remove(value, out LedId oldLedId))
                 _mapping.Remove(oldLedId);
 
-            _mapping.Add(ledId, value);
+            // Replacing the value keeps the position in the ordered dictionary
+            _mapping[ledId] = value;
             _reverseMapping.Add(value, ledId);
         }
     }
@@ -93,6 +95,7 @@ public sealed class LedMapping<T> : IEnumerable<(LedId ledId, T mapping)>
     /// </summary>
     /// <remarks>
     /// Setting replaces the previous entries of both the led id and the custom identifier.
+    /// A led id that is already mapped keeps its position, a new one is added at the end.
     /// </remarks>
     /// <param name="mapping">The custom identifier to get the mapped led id.</param>
     /// <returns>The led id.</returns>

@@ -34,12 +34,13 @@ internal static class FloatExtensions
     /// <param name="value">The value to clamp.</param>
     /// <param name="min">The lower value of the range the value is clamped to.</param>
     /// <param name="max">The higher value of the range the value is clamped to.</param>
-    /// <returns>The clamped value.</returns>
+    /// <returns>The clamped value. NaN returns min.</returns>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float Clamp(this float value, float min, float max)
     {
         // ReSharper disable ConvertIfStatementToReturnStatement - I'm not sure why, but inlining this statement reduces performance by ~10%
-        if (value < min) return min;
+        // Negated, so NaN fails the check and returns min
+        if (!(value >= min)) return min;
         if (value > max) return max;
         return value;
         // ReSharper restore ConvertIfStatementToReturnStatement

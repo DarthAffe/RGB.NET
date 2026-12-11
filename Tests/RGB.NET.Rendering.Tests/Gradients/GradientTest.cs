@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
@@ -135,6 +136,30 @@ public class GradientTest
         gradient.Move(-920);
         Assert.AreEqual(80, gradient.StartHue);
         Assert.AreEqual(440, gradient.EndHue);
+    }
+
+    [TestMethod]
+    public void RainbowGradientMoveChangesBothHuesBeforeTheEvents()
+    {
+        RainbowGradient gradient = new();
+        List<string> properties = [];
+        List<(float startHue, float endHue)> seen = [];
+        int changes = 0;
+        gradient.PropertyChanged += (_, args) =>
+        {
+            properties.Add(args.PropertyName);
+            seen.Add((gradient.StartHue, gradient.EndHue));
+        };
+        gradient.GradientChanged += (_, _) => changes++;
+
+        gradient.Move(30);
+
+        Assert.AreEqual(1, changes);
+        CollectionAssert.AreEqual(new[] { nameof(RainbowGradient.StartHue), nameof(RainbowGradient.EndHue) }, properties);
+        CollectionAssert.AreEqual(new[] { (-30f, 330f), (-30f, 330f) }, seen);
+
+        gradient.Move(0);
+        Assert.AreEqual(1, changes);
     }
 
     [TestMethod]

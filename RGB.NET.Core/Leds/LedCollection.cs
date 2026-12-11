@@ -89,14 +89,18 @@ public sealed class LedCollection : IReadOnlyList<Led>
     /// Gets all LEDs that are covered by the specified area by at least <paramref name="minOverlap"/>.
     /// </summary>
     /// <param name="area">The area relative to the device.</param>
-    /// <param name="minOverlap">The part of the LED that needs to be inside the area, from 0 to 1.</param>
+    /// <param name="minOverlap">The part of the LED that needs to be inside the area, from 0 to 1. 0 takes every LED that overlaps the area at all.</param>
     /// <returns>The LEDs in slot order.</returns>
     public ImmutableArray<Led> Intersecting(in Rectangle area, float minOverlap = 0.5f)
     {
         ImmutableArray<Led>.Builder leds = ImmutableArray.CreateBuilder<Led>();
         foreach (Led led in _leds)
-            if (led.Boundary.CalculateIntersectPercentage(area) >= minOverlap)
+        {
+            // LEDs outside of the area are 0 too, but never overlap
+            float overlap = led.Boundary.CalculateIntersectPercentage(area);
+            if ((overlap > 0) && (overlap >= minOverlap))
                 leds.Add(led);
+        }
 
         return leds.DrainToImmutable();
     }

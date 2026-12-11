@@ -68,7 +68,9 @@ public class LedCollectionTest
 
         CollectionAssert.AreEqual(new[] { 0, 1 }, device.Leds.Intersecting(area).Select(x => x.Index).ToArray());
         CollectionAssert.AreEqual(new[] { 1 }, device.Leds.Intersecting(area, 0.9f).Select(x => x.Index).ToArray());
+        CollectionAssert.AreEqual(new[] { 0, 1 }, device.Leds.Intersecting(area, 0).Select(x => x.Index).ToArray());
         Assert.IsEmpty(device.Leds.Intersecting(new Rectangle(100, 100, 10, 10)));
+        Assert.IsEmpty(device.Leds.Intersecting(new Rectangle(100, 100, 10, 10), 0));
     }
 
     [TestMethod]

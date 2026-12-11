@@ -87,6 +87,10 @@ public class LedGroupTest
 
         group.MinOverlap = 0.6f;
         CollectionAssert.AreEqual(new[] { device.Leds[0] }, group.Leds);
+
+        // 0 is any overlap, not every LED
+        group.MinOverlap = 0;
+        CollectionAssert.AreEqual(new[] { device.Leds[0], device.Leds[1] }, group.Leds);
     }
 
     [TestMethod]

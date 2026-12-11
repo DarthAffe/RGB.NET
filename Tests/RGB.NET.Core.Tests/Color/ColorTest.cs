@@ -298,6 +298,25 @@ public class ColorTest
         Assert.AreEqual(0, color.WithAlpha(-1).A);
     }
 
+    [TestMethod]
+    public void WithComponentNaNIsZero()
+    {
+        Core.Color color = new(1f, 1, 1, 1);
+
+        Assert.AreEqual(new Core.Color(0f, 1, 1, 1), color.WithAlpha(float.NaN));
+        Assert.AreEqual(new Core.Color(1f, 0, 1, 1), color.WithRed(float.NaN));
+        Assert.AreEqual(new Core.Color(1f, 1, 0, 1), color.WithGreen(float.NaN));
+        Assert.AreEqual(new Core.Color(1f, 1, 1, 0), color.WithBlue(float.NaN));
+    }
+
+    [TestMethod]
+    public void FromHsvNaNIsZero()
+    {
+        Assert.AreEqual(new Core.Color(1f, 1, 1, 1), Core.Color.FromHsv(0, float.NaN, 1));
+        Assert.AreEqual(new Core.Color(1f, 0, 0, 0), Core.Color.FromHsv(0, 1, float.NaN));
+        Assert.AreEqual(new Core.Color(0f, 1, 0, 0), Core.Color.FromHsv(0, 1, 1, float.NaN));
+    }
+
     #endregion
 
     #region Blending
@@ -316,6 +335,15 @@ public class ColorTest
     {
         Core.Color background = Core.Color.FromRgb(255, 0, 0);
         Core.Color foreground = Core.Color.FromArgb(0, 0, 255, 0);
+
+        Assert.AreEqual(background, Core.Color.Blend(background, foreground));
+    }
+
+    [TestMethod]
+    public void BlendNaNAlphaKeepsTheBackground()
+    {
+        Core.Color background = Core.Color.FromRgb(0, 0, 255);
+        Core.Color foreground = Core.Color.FromRgb(255, 0, 0).WithAlpha(float.NaN);
 
         Assert.AreEqual(background, Core.Color.Blend(background, foreground));
     }
@@ -370,7 +398,28 @@ public class ColorTest
 
         Assert.AreEqual(from, Core.Color.Lerp(from, to, 0));
         Assert.AreEqual(to, Core.Color.Lerp(from, to, 1));
-        ColorAssert.AreClose(new Core.Color(0.5f, 0.5f, 0.4f, 0.5f), Core.Color.Lerp(from, to, 0.5f));
+
+        // Premultiplied: the transparent end adds no color
+        ColorAssert.AreClose(new Core.Color(0.5f, 0, 0.2f, 1), Core.Color.Lerp(from, to, 0.5f));
+    }
+
+    [TestMethod]
+    public void LerpSameAlphaTest()
+    {
+        Core.Color from = new(0.5f, 0, 0.2f, 1);
+        Core.Color to = new(0.5f, 1, 0.6f, 0);
+
+        ColorAssert.AreClose(new Core.Color(0.5f, 0.25f, 0.3f, 0.75f), Core.Color.Lerp(from, to, 0.25f));
+    }
+
+    [TestMethod]
+    public void LerpToTransparentTest()
+    {
+        Core.Color red = new(1f, 1, 0, 0);
+
+        ColorAssert.AreClose(new Core.Color(0.5f, 1, 0, 0), Core.Color.Lerp(red, Core.Color.Transparent, 0.5f));
+        ColorAssert.AreClose(new Core.Color(0.25f, 1, 0, 0), Core.Color.Lerp(Core.Color.Transparent, red, 0.25f));
+        Assert.AreEqual(Core.Color.Transparent, Core.Color.Lerp(Core.Color.Transparent, red.WithAlpha(0), 0.5f));
     }
 
     [TestMethod]
@@ -381,6 +430,7 @@ public class ColorTest
 
         Assert.AreEqual(from, Core.Color.Lerp(from, to, -1));
         Assert.AreEqual(to, Core.Color.Lerp(from, to, 2));
+        Assert.AreEqual(from, Core.Color.Lerp(from, to, float.NaN));
     }
 
     #endregion

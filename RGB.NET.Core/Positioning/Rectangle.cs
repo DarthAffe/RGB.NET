@@ -26,8 +26,7 @@ public readonly record struct Rectangle(Point Location, Size Size)
     public Point Center => new(Location.X + (Size.Width / 2.0f), Location.Y + (Size.Height / 2.0f));
 
     /// <summary>
-    /// Gets a bool indicating whether both, the width and the height of the rectangle is greater than zero.
-    /// <c>True</c> if the rectangle has a width or a height of zero; otherwise, <c>false</c>.
+    /// Gets a bool indicating whether the width or the height of the rectangle is (almost) zero.
     /// </summary>
     [JsonIgnore]
     public bool IsEmpty => (Size.Width <= FloatExtensions.TOLERANCE) || (Size.Height <= FloatExtensions.TOLERANCE);

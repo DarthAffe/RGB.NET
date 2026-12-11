@@ -201,7 +201,8 @@ public class ColorSpanExtensionsTest
     [TestMethod]
     public void MultiplyTest()
     {
-        foreach (float factor in (float[])[0, 0.5f, 1, 2, -1])
+        // NaN and infinity times 0 have to end up as 0 like in the constructor
+        foreach (float factor in (float[])[0, 0.5f, 1, 2, -1, float.NaN, float.PositiveInfinity])
         {
             Core.Color[] colors = CreateColors(17);
             Core.Color[] expected = Array.ConvertAll(colors, c => new Core.Color(c.A, c.R * factor, c.G * factor, c.B * factor));
@@ -215,7 +216,7 @@ public class ColorSpanExtensionsTest
     [TestMethod]
     public void MultiplyAlphaTest()
     {
-        foreach (float factor in (float[])[0, 0.5f, 1, 2, -1])
+        foreach (float factor in (float[])[0, 0.5f, 1, 2, -1, float.NaN, float.PositiveInfinity])
         {
             Core.Color[] colors = CreateColors(17);
             Core.Color[] expected = Array.ConvertAll(colors, c => new Core.Color(c.A * factor, c.R, c.G, c.B));

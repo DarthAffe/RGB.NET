@@ -170,14 +170,27 @@ public readonly struct Color : IEquatable<Color>, ISpanFormattable, IUtf8SpanFor
     /// <summary>
     /// Linearly interpolates between two colors.
     /// </summary>
+    /// <remarks>
+    /// The colors are interpolated premultiplied with their alpha.
+    /// A fade to <see cref="Transparent"/> therefore only fades out and does not get darker.
+    /// If both colors have the same alpha, this is the same as interpolating every component.
+    /// </remarks>
     /// <param name="from">The color at <paramref name="t"/> = 0.</param>
     /// <param name="to">The color at <paramref name="t"/> = 1.</param>
-    /// <param name="t">The interpolation factor. It is clamped to [0..1].</param>
+    /// <param name="t">The interpolation factor. It is clamped to [0..1], NaN is taken as 0.</param>
     /// <returns>The interpolated color.</returns>
     public static Color Lerp(in Color from, in Color to, float t)
     {
-        t = t.Clamp(0, 1);
-        return FromVector128((from.AsVector128() * (1.0f - t)) + (to.AsVector128() * t));
+        if (t <= 0) return from;
+        if (t >= 1) return to;
+
+        float fromWeight = from.A * (1.0f - t);
+        float toWeight = to.A * t;
+        float alpha = fromWeight + toWeight;
+        if (alpha <= 0) return TRANSPARENT;
+
+        Vector128<float> premultiplied = (from.AsVector128() * fromWeight) + (to.AsVector128() * toWeight);
+        return FromVector128((premultiplied * (1.0f / alpha)).WithElement(0, alpha));
     }
 
     /// <summary>
