@@ -410,7 +410,7 @@ public class RgbNetHostingTest
         IServiceProvider callbackServices = null;
 
         ServiceCollection services = new();
-        services.AddRgbNet(rgb => rgb.AddProvider<DebugDeviceProvider, DebugProviderOptions>()
+        services.AddRgbNet(rgb => rgb.AddProvider<DebugDeviceProvider, DebugDeviceProviderOptions>()
                                      .ConfigureAttach(x => x.DeviceAdding += device => calls.Enqueue($"attach {device.Id.HardwareKey}"))
                                      .OnDeviceAdding((serviceProvider, device) =>
                                      {
@@ -445,7 +445,7 @@ public class RgbNetHostingTest
         CountingContext context = new();
 
         ServiceCollection services = new();
-        services.AddRgbNet(rgb => rgb.AddProvider<DebugDeviceProvider, DebugProviderOptions>()
+        services.AddRgbNet(rgb => rgb.AddProvider<DebugDeviceProvider, DebugDeviceProviderOptions>()
                                      .ConfigureSurface(x => x.EventContext = context)
                                      .UseManualUpdates());
 

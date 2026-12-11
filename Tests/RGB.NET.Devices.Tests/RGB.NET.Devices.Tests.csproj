@@ -36,6 +36,8 @@
     <ProjectReference Include="..\..\RGB.NET.Devices.Corsair\RGB.NET.Devices.Corsair.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.Corsair_Legacy\RGB.NET.Devices.Corsair_Legacy.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.DDP\RGB.NET.Devices.DDP.csproj" />
+    <!-- Only referenced for the ProviderDependencyTest -->
+    <ProjectReference Include="..\..\RGB.NET.Devices.Debug\RGB.NET.Devices.Debug.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.DMX\RGB.NET.Devices.DMX.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.DynamicLighting\RGB.NET.Devices.DynamicLighting.csproj" />
     <ProjectReference Include="..\..\RGB.NET.Devices.LIFX\RGB.NET.Devices.LIFX.csproj" />

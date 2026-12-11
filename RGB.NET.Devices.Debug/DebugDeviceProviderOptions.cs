@@ -6,7 +6,7 @@ namespace RGB.NET.Devices.Debug;
 /// <summary>
 /// Represents the options of the <see cref="DebugDeviceProvider"/>.
 /// </summary>
-public sealed class DebugProviderOptions : RGBDeviceProviderOptions
+public sealed class DebugDeviceProviderOptions : RGBDeviceProviderOptions
 {
     #region Constants
 

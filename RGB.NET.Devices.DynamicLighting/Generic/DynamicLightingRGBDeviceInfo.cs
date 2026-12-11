@@ -6,7 +6,7 @@ namespace RGB.NET.Devices.DynamicLighting;
 /// <summary>
 /// Represents the information for a Dynamic-Lighting-<see cref="IRGBDevice" />.
 /// </summary>
-public sealed class DynamicLightingDeviceInfo : IRGBDeviceInfo
+public sealed class DynamicLightingRGBDeviceInfo : IRGBDeviceInfo
 {
     #region Properties & Fields
 
@@ -48,11 +48,11 @@ public sealed class DynamicLightingDeviceInfo : IRGBDeviceInfo
     #region Constructors
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="DynamicLightingDeviceInfo"/> class.
+    /// Initializes a new instance of the <see cref="DynamicLightingRGBDeviceInfo"/> class.
     /// </summary>
     /// <param name="descriptor">The description of the device.</param>
     /// <param name="deviceName">The unique name of the device.</param>
-    internal DynamicLightingDeviceInfo(DynamicLightingDeviceDescriptor descriptor, string deviceName)
+    internal DynamicLightingRGBDeviceInfo(DynamicLightingDeviceDescriptor descriptor, string deviceName)
     {
         this.DeviceType = descriptor.DeviceType;
         this.DeviceName = deviceName;

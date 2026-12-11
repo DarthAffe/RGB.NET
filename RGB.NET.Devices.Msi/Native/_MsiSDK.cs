@@ -5,7 +5,6 @@ using System;
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using RGB.NET.Core.Provider;
-using RGB.NET.Devices.Msi.Exceptions;
 
 namespace RGB.NET.Devices.Msi.Native;
 

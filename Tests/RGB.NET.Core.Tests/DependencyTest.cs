@@ -8,7 +8,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace RGB.NET.Core.Tests;
 
 /// <summary>
-/// Checks the dependency rules between the RGB.NET packages by reading the references of the built assemblies.
+/// Checks the dependency rules between the RGB.NET packages by reading the references of the built assemblies. The rules of the providers are checked by the ProviderDependencyTest in RGB.NET.Devices.Tests.
 /// </summary>
 [TestClass]
 public class DependencyTest
@@ -20,8 +20,6 @@ public class DependencyTest
     private const string LAYOUT = "RGB.NET.Layout";
     private const string HID = "RGB.NET.HID";
     private const string HOSTING = "RGB.NET.Hosting";
-    private const string DEBUG = "RGB.NET.Devices.Debug";
-    private const string PROVIDER_PREFIX = "RGB.NET.Devices.";
 
     // Core takes an ILoggerFactory everywhere, every package may log
     private const string LOGGING = "Microsoft.Extensions.Logging.Abstractions";
@@ -45,9 +43,6 @@ public class DependencyTest
         [HOSTING] = [CORE, LOGGING, .. HOSTING_EXTENSIONS],
     };
 
-    // Providers can use any vendor library, but of RGB.NET only these
-    private static readonly string[] PROVIDER_REFERENCES = [CORE, HID];
-
     private static readonly string FRAMEWORK_DIRECTORY = Path.GetDirectoryName(typeof(object).Assembly.Location)!;
 
     #endregion
@@ -65,8 +60,6 @@ public class DependencyTest
                     .Select(Path.GetFileNameWithoutExtension)
                     .Where(x => !x!.EndsWith(".Tests", StringComparison.Ordinal))
                     .Select(x => x!);
-
-    private static IEnumerable<string> GetProviders() => GetRGBNETAssemblies().Where(x => x.StartsWith(PROVIDER_PREFIX, StringComparison.Ordinal));
 
     #endregion
 
@@ -86,32 +79,9 @@ public class DependencyTest
     }
 
     [TestMethod]
-    public void ProvidersReferenceOnlyCoreAndHID()
-    {
-        string[] providers = [.. GetProviders()];
-        Assert.IsNotEmpty(providers, "No provider is referenced by the test project.");
-
-        foreach (string provider in providers)
-        {
-            // The Debug provider builds its devices from layouts
-            string[] allowed = provider == DEBUG ? [.. PROVIDER_REFERENCES, LAYOUT] : PROVIDER_REFERENCES;
-            string[] forbidden = [.. GetReferences(provider).Where(x => x.StartsWith("RGB.NET.", StringComparison.Ordinal)).Except(allowed)];
-
-            Assert.IsEmpty(forbidden, $"{provider} references {string.Join(", ", forbidden)}");
-        }
-    }
-
-    [TestMethod]
-    public void ProvidersReferenceCore()
-    {
-        foreach (string provider in GetProviders())
-            Assert.Contains(CORE, GetReferences(provider), $"{provider} does not reference {CORE}");
-    }
-
-    [TestMethod]
     public void EveryAssemblyHasARule()
     {
-        string[] unknown = [.. GetRGBNETAssemblies().Where(x => !PACKAGE_REFERENCES.ContainsKey(x) && !x.StartsWith(PROVIDER_PREFIX, StringComparison.Ordinal))];
+        string[] unknown = [.. GetRGBNETAssemblies().Where(x => !PACKAGE_REFERENCES.ContainsKey(x))];
 
         Assert.IsEmpty(unknown, $"There is no dependency rule for {string.Join(", ", unknown)}");
     }

@@ -4,7 +4,7 @@
 using RGB.NET.Core;
 using RGB.NET.Devices.Msi.Native;
 
-namespace RGB.NET.Devices.Msi.Exceptions;
+namespace RGB.NET.Devices.Msi;
 
 /// <inheritdoc />
 /// <summary>

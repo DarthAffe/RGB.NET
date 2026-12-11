@@ -4,6 +4,7 @@
     <Summary>PicoPi-Device-Implementations of RGB.NET, a C# (.NET) library for accessing various RGB-peripherals</Summary>
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
+    <DefineConstants>$(DefineConstants);RGBNET_PICOPI</DefineConstants>
   </PropertyGroup>
 
   <!-- The protocol of the firmware is shared with RGB.NET.Devices.WS281X, it gets its own namespace here -->
@@ -23,11 +24,4 @@
   <ItemGroup>
     <InternalsVisibleTo Include="RGB.NET.Devices.Tests" />
   </ItemGroup>
-
-  <!-- Added right before the compiler runs, Directory.Build.targets sets the constants after the project -->
-  <Target Name="DefineProtocolNamespace" BeforeTargets="CoreCompile">
-    <PropertyGroup>
-      <DefineConstants>$(DefineConstants);RGBNET_PICOPI</DefineConstants>
-    </PropertyGroup>
-  </Target>
 </Project>

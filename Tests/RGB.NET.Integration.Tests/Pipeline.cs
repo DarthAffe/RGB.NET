@@ -40,9 +40,9 @@ internal sealed class Pipeline : IAsyncDisposable
 
     #region Constructors
 
-    public Pipeline(Action<DebugProviderOptions> configure = null, SurfaceOptions surfaceOptions = null)
+    public Pipeline(Action<DebugDeviceProviderOptions> configure = null, SurfaceOptions surfaceOptions = null)
     {
-        DebugProviderOptions options = new() { TimeProvider = Time, RecordWrites = true };
+        DebugDeviceProviderOptions options = new() { TimeProvider = Time, RecordWrites = true };
         configure?.Invoke(options);
 
         surfaceOptions ??= new SurfaceOptions();

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Xml.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
 namespace RGB.NET.Devices.Tests;
@@ -16,7 +17,10 @@ public class ProviderDependencyTest
     #region Constants
 
     private const string CORE = "RGB.NET.Core";
+    private const string LAYOUT = "RGB.NET.Layout";
+    private const string DEBUG = "RGB.NET.Devices.Debug";
     private const string PROVIDER_PREFIX = "RGB.NET.Devices.";
+    private const string SOLUTION = "RGB.NET.slnx";
 
     // Providers can use any vendor library, but of RGB.NET only these
     private static readonly string[] PROVIDER_REFERENCES = [CORE, "RGB.NET.HID"];
@@ -39,9 +43,36 @@ public class ProviderDependencyTest
                     .Where(x => !x!.EndsWith(".Tests", StringComparison.Ordinal))
                     .Select(x => x!);
 
+    // Every provider project of the solution, without the tests
+    private static IEnumerable<string> GetSolutionProviders()
+    {
+        DirectoryInfo directory = new(AppContext.BaseDirectory);
+        while ((directory != null) && !File.Exists(Path.Combine(directory.FullName, SOLUTION)))
+            directory = directory.Parent;
+
+        Assert.IsNotNull(directory, $"{SOLUTION} was not found above the test output.");
+
+        return XDocument.Load(Path.Combine(directory.FullName, SOLUTION))
+                        .Descendants("Project")
+                        .Select(x => (string)x.Attribute("Path")!)
+                        .Where(x => !x.StartsWith("Tests/", StringComparison.Ordinal))
+                        .Select(Path.GetFileNameWithoutExtension)
+                        .Where(x => x!.StartsWith(PROVIDER_PREFIX, StringComparison.Ordinal))
+                        // RGB.NET.Devices.Corsair_Legacy builds RGB.NET.Devices.CorsairLegacy
+                        .Select(x => x!.Replace("_", string.Empty, StringComparison.Ordinal));
+    }
+
     #endregion
 
     #region Tests
+
+    [TestMethod]
+    public void EveryProviderOfTheSolutionIsChecked()
+    {
+        string[] missing = [.. GetSolutionProviders().Except(GetProviders())];
+
+        Assert.IsEmpty(missing, $"The test project does not reference {string.Join(", ", missing)}");
+    }
 
     [TestMethod]
     public void ProvidersReferenceOnlyCoreAndHID()
@@ -51,7 +82,9 @@ public class ProviderDependencyTest
 
         foreach (string provider in providers)
         {
-            string[] forbidden = [.. GetReferences(provider).Where(x => x.StartsWith("RGB.NET.", StringComparison.Ordinal)).Except(PROVIDER_REFERENCES)];
+            // The Debug provider builds its devices from layouts
+            string[] allowed = provider == DEBUG ? [.. PROVIDER_REFERENCES, LAYOUT] : PROVIDER_REFERENCES;
+            string[] forbidden = [.. GetReferences(provider).Where(x => x.StartsWith("RGB.NET.", StringComparison.Ordinal)).Except(allowed)];
 
             Assert.IsEmpty(forbidden, $"{provider} references {string.Join(", ", forbidden)}");
         }

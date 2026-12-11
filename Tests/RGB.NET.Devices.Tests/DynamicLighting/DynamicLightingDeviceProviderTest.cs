@@ -92,7 +92,7 @@ public class DynamicLightingDeviceProviderTest
 
         IRGBDevice keyboardDevice = result.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Keyboard);
         Assert.AreEqual("Dynamic Lighting Test Keyboard", keyboardDevice.DeviceInfo.DeviceName);
-        Assert.AreEqual("keyboard", ((DynamicLightingDeviceInfo)keyboardDevice.DeviceInfo).Kind);
+        Assert.AreEqual("keyboard", ((DynamicLightingRGBDeviceInfo)keyboardDevice.DeviceInfo).Kind);
         CollectionAssert.AreEqual(new[] { LedId.Keyboard_A, LedId.Keyboard_B, LedId.Keyboard_Custom1 }, keyboardDevice.Leds.Select(x => x.Id).ToArray());
         Assert.AreEqual(TimeSpan.FromMilliseconds(10), keyboardDevice.MinUpdateInterval);
 

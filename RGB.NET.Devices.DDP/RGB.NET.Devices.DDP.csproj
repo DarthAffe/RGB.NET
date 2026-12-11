@@ -4,6 +4,7 @@
     <Summary>DDP-Device-Implementations of RGB.NET, a C# (.NET) library for accessing various RGB-peripherals</Summary>
     <IsAotCompatible>true</IsAotCompatible>
     <IsTrimmable>true</IsTrimmable>
+    <DefineConstants>$(DefineConstants);RGBNET_DDP</DefineConstants>
   </PropertyGroup>
 
   <!-- The DDP frame is shared with RGB.NET.Devices.WLED, it gets the namespace of this project here -->
@@ -22,11 +23,4 @@
   <ItemGroup>
     <InternalsVisibleTo Include="RGB.NET.Devices.Tests" />
   </ItemGroup>
-
-  <!-- Added right before the compiler runs, Directory.Build.targets sets the constants after the project -->
-  <Target Name="DefineDdpNamespace" BeforeTargets="CoreCompile">
-    <PropertyGroup>
-      <DefineConstants>$(DefineConstants);RGBNET_DDP</DefineConstants>
-    </PropertyGroup>
-  </Target>
 </Project>

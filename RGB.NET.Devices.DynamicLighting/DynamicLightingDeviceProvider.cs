@@ -154,7 +154,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         DynamicLightingBinding binding = Bind(descriptor);
 
         DynamicLightingUpdateQueue queue = new(GetUpdateLoop(), binding, descriptor.LampCount);
-        DynamicLightingDevice device = new(descriptor, GetDeviceName(descriptor), queue);
+        DynamicLightingRGBDevice device = new(descriptor, GetDeviceName(descriptor), queue);
 
         if (descriptor.MinUpdateInterval > TimeSpan.Zero)
             device.MinUpdateInterval = descriptor.MinUpdateInterval;
@@ -174,7 +174,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
     protected override bool TryRebind(RGBDevice device, DynamicLightingDeviceDescriptor descriptor)
     {
         // Windows names a new device generically until it read its strings
-        if ((device is not DynamicLightingDevice dynamicLightingDevice) || (dynamicLightingDevice.DeviceInfo.Model != descriptor.Model)) return false;
+        if ((device is not DynamicLightingRGBDevice dynamicLightingDevice) || (dynamicLightingDevice.DeviceInfo.Model != descriptor.Model)) return false;
 
         ProxyClient client = _client ?? throw new InvalidOperationException("The Dynamic Lighting proxy is not connected.");
         DynamicLightingBinding binding = Bind(descriptor);
@@ -327,7 +327,7 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
 
             foreach (IRGBDevice device in Devices)
             {
-                if ((device.ConnectionState != DeviceConnectionState.Suspended) || (device is not DynamicLightingDevice dynamicLightingDevice)
+                if ((device.ConnectionState != DeviceConnectionState.Suspended) || (device is not DynamicLightingRGBDevice dynamicLightingDevice)
                  || (GetBinding(device.Id) is not { Claim: null } binding)) continue;
 
                 (int handle, int generation) = BeginClaim(binding);

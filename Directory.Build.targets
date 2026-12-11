@@ -3,15 +3,4 @@
     <!-- CA1707: LedIds and SDK-enums use underscores; CA1051: Color exposes its channels as fields; CA1711: UpdateQueues are no queues -->
     <NoWarn>$(NoWarn);CA1707;CA1051;CA1711</NoWarn>
   </PropertyGroup>
-
-  <PropertyGroup Condition="'$(Configuration)'=='Debug'">
-    <DefineConstants>TRACE;DEBUG</DefineConstants>
-    <DebugSymbols>true</DebugSymbols>
-    <Optimize>false</Optimize>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
-    <Optimize>true</Optimize>
-    <DefineConstants>RELEASE</DefineConstants>
-  </PropertyGroup>
 </Project>

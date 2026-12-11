@@ -163,7 +163,7 @@ public class DebugDeviceProviderTest
     public async Task FailedWritesDisconnectTheDeviceWithoutWatching()
     {
         FakeTimeProvider time = new();
-        DebugProviderOptions options = new() { TimeProvider = time };
+        DebugDeviceProviderOptions options = new() { TimeProvider = time };
         options.Watch.Enabled = false;
         await using RGBSurface surface = new();
         await using DebugDeviceProvider provider = new(options);
@@ -256,18 +256,18 @@ public class DebugDeviceProviderTest
     [TestMethod]
     public void TheNameIsTheProviderPartOfTheIds()
     {
-        using DebugDeviceProvider provider = new(new DebugProviderOptions { Name = "Second" });
+        using DebugDeviceProvider provider = new(new DebugDeviceProviderOptions { Name = "Second" });
 
         Assert.AreEqual("Second", provider.Name);
         Assert.AreEqual(new DeviceId("Second", "keyboard"), provider.SimulateArrive(Keyboard(), "keyboard"));
-        Assert.ThrowsExactly<ArgumentException>(() => new DebugDeviceProvider(new DebugProviderOptions { Name = "a:b" }));
+        Assert.ThrowsExactly<ArgumentException>(() => new DebugDeviceProvider(new DebugDeviceProviderOptions { Name = "a:b" }));
     }
 
     [TestMethod]
     public async Task WritesAreOnlyRecordedIfWanted()
     {
         await using RGBSurface surface = new();
-        await using DebugDeviceProvider provider = new(new DebugProviderOptions { TimeProvider = new FakeTimeProvider() });
+        await using DebugDeviceProvider provider = new(new DebugDeviceProviderOptions { TimeProvider = new FakeTimeProvider() });
         DeviceId id = provider.SimulateArrive(Keyboard(), "keyboard");
         await surface.AddProviderAsync(provider);
         IRGBDevice device = surface.Devices.Single();
@@ -288,7 +288,7 @@ public class DebugDeviceProviderTest
     public async Task ControlHandoffFollowsTheOptions()
     {
         await using DebugDeviceProvider withoutHandoff = Create(new FakeTimeProvider());
-        await using DebugDeviceProvider provider = new(new DebugProviderOptions { TimeProvider = new FakeTimeProvider(), SupportsControlHandoff = true });
+        await using DebugDeviceProvider provider = new(new DebugDeviceProviderOptions { TimeProvider = new FakeTimeProvider(), SupportsControlHandoff = true });
         provider.SimulateArrive(Keyboard(), "keyboard");
         await provider.StartAsync();
 
@@ -313,7 +313,7 @@ public class DebugDeviceProviderTest
 
     #region Methods
 
-    private static DebugDeviceProvider Create(FakeTimeProvider time) => new(new DebugProviderOptions { TimeProvider = time, RecordWrites = true });
+    private static DebugDeviceProvider Create(FakeTimeProvider time) => new(new DebugDeviceProviderOptions { TimeProvider = time, RecordWrites = true });
 
     private static DeviceLayout Keyboard()
         => new()

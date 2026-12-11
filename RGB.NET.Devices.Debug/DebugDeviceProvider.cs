@@ -22,7 +22,7 @@ namespace RGB.NET.Devices.Debug;
 /// Simulated devices go through the watcher like real hardware, so arriving, departing and returning devices are reconciled the same way.
 /// Writes to a device can be recorded and made to fail.
 /// </remarks>
-public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions, DebugDeviceDescriptor>
+public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugDeviceProviderOptions, DebugDeviceDescriptor>
 {
     #region Properties & Fields
 
@@ -45,8 +45,8 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     /// </summary>
     /// <param name="options">The options of the provider.</param>
     /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
-    public DebugDeviceProvider(DebugProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
-        : base(options?.Name ?? DebugProviderOptions.DEFAULT_NAME, options ?? new DebugProviderOptions(), loggerFactory)
+    public DebugDeviceProvider(DebugDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
+        : base(options?.Name ?? DebugDeviceProviderOptions.DEFAULT_NAME, options ?? new DebugDeviceProviderOptions(), loggerFactory)
     { }
 
     #endregion
@@ -151,7 +151,7 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugProviderOptions
     /// Failed writes are not recorded.
     /// </remarks>
     /// <param name="id">The id of the device.</param>
-    /// <returns>The written LEDs. Empty if nothing was written or <see cref="DebugProviderOptions.RecordWrites"/> is off.</returns>
+    /// <returns>The written LEDs. Empty if nothing was written or <see cref="DebugDeviceProviderOptions.RecordWrites"/> is off.</returns>
     public ImmutableArray<RecordedWrite> GetWrites(DeviceId id)
     {
         DebugDeviceState? state;

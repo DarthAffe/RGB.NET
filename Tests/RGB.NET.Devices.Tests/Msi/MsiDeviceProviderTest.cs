@@ -8,7 +8,6 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Msi;
-using RGB.NET.Devices.Msi.Exceptions;
 using RGB.NET.Devices.Msi.Native;
 using RGB.NET.Devices.Tests.Contract;
 

@@ -4,11 +4,11 @@ using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.DynamicLighting;
 
-/// <inheritdoc cref="RGBDevice{DynamicLightingDeviceInfo,Int32}" />
+/// <inheritdoc cref="RGBDevice{DynamicLightingRGBDeviceInfo,Int32}" />
 /// <summary>
 /// Represents a Dynamic Lighting device (a HID LampArray), controlled through the proxy.
 /// </summary>
-public sealed class DynamicLightingDevice : RGBDevice<DynamicLightingDeviceInfo, int>
+public sealed class DynamicLightingRGBDevice : RGBDevice<DynamicLightingRGBDeviceInfo, int>
 {
     #region Properties & Fields
 
@@ -24,8 +24,8 @@ public sealed class DynamicLightingDevice : RGBDevice<DynamicLightingDeviceInfo,
 
     #region Constructors
 
-    internal DynamicLightingDevice(DynamicLightingDeviceDescriptor descriptor, string deviceName, DynamicLightingUpdateQueue queue)
-        : base(descriptor.Id, new DynamicLightingDeviceInfo(descriptor, deviceName), queue)
+    internal DynamicLightingRGBDevice(DynamicLightingDeviceDescriptor descriptor, string deviceName, DynamicLightingUpdateQueue queue)
+        : base(descriptor.Id, new DynamicLightingRGBDeviceInfo(descriptor, deviceName), queue)
     {
         this._leds = descriptor.Leds;
         this._ledMapping = descriptor.LedMapping;
