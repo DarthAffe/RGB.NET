@@ -152,14 +152,48 @@ public class TextureTest
     }
 
     [TestMethod]
+    public void ImageTextureSpanSampleMatchesSingleSamples()
+    {
+        Random random = new(1872);
+        ColorBGRA[] pixels = new ColorBGRA[17 * 9];
+        for (int i = 0; i < pixels.Length; i++)
+            pixels[i] = new ColorBGRA((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256));
+
+        ImageTexture texture = new(Image<ColorBGRA>.Create(pixels, 17, 9));
+        Rectangle[] areas = [new(0, 0, 1, 1), new(0.1f, 0.2f, 0.3f, 0.4f), new(0.5f, 0.5f, 0.5f, 0.5f), new(0.99f, 0.99f, 0.01f, 0.01f)];
+        Color[] results = new Color[5];
+
+        texture.Sample(areas, results);
+
+        for (int i = 0; i < areas.Length; i++)
+            Assert.AreEqual(texture.Sample(areas[i]), results[i]);
+        Assert.AreEqual(default, results[4]);
+        Assert.ThrowsExactly<ArgumentException>(() => texture.Sample(areas, new Color[3]));
+    }
+
+    [TestMethod]
+    public void EmptyImageTextureIsTransparent()
+    {
+        ImageTexture texture = new(Image<ColorRGB>.Create([], 0, 0));
+        Color[] results = [RED, RED];
+
+        texture.Sample([new Rectangle(0, 0, 1, 1)], results);
+
+        Assert.AreEqual(Color.Transparent, texture.Sample(new Rectangle(0, 0, 1, 1)));
+        Assert.AreEqual(Color.Transparent, results[0]);
+        Assert.AreEqual(RED, results[1]);
+    }
+
+    [TestMethod]
     public void DefaultSpanSampleLoops()
     {
-        ITexture texture = new ImageTexture(Image<ColorRGB>.Create([new ColorRGB(255, 0, 0), new ColorRGB(0, 0, 255)], 2, 1));
+        ITexture texture = new HalfTexture();
         Color[] results = new Color[2];
 
         texture.Sample([new Rectangle(0, 0, 0.5f, 1), new Rectangle(0.5f, 0, 0.5f, 1)], results);
 
         CollectionAssert.AreEqual(new[] { RED, BLUE }, results);
+        Assert.ThrowsExactly<ArgumentException>(() => texture.Sample([new Rectangle(0, 0, 1, 1)], []));
     }
 
     private sealed class StridedTexture(int width, int height, int stride, Color[] data) : PixelTexture<Color>(width, height, new AverageColorSampler(), stride)
@@ -167,5 +201,11 @@ public class TextureTest
         protected override ReadOnlySpan<Color> Data => data;
 
         protected override Color GetColor(Color pixel) => pixel;
+    }
+
+    // Only implements the single sample: red on the left half, blue on the right
+    private sealed class HalfTexture : ITexture
+    {
+        public Color Sample(in Rectangle normalizedArea) => normalizedArea.Location.X < 0.5f ? RED : BLUE;
     }
 }

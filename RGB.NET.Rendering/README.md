@@ -39,6 +39,7 @@ The surface is cleared after every commit, so a LED no group draws on is off. Se
 By default a brush is stretched over the LEDs of its group. With `Mode = RenderMode.Absolute` it covers the whole surface, so neighbouring groups continue the same texture.
 
 Available textures are `LinearGradientTexture`, `RadialGradientTexture`, `ConicalGradientTexture`, `NoiseTexture` (with `PerlinNoise` or `ValueNoise`) and `ImageTexture`, which samples an image ([HPPH](https://github.com/DarthAffe/HPPH)).  
+`PixelTexture` draws an array of colors. For your own pixel data derive from `PixelTexture<T>`: it only needs the pixels and how to convert one to a color. How the pixels of an area are combined is decided by an `ISampler<T>`, `PixelTexture` averages them with the `AverageColorSampler` by default.  
 Gradients are either a `LinearGradient` with your own `GradientStop`s or a `RainbowGradient`.
 
 ## Decorators

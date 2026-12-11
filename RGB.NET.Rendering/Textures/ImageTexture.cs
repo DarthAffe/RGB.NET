@@ -73,6 +73,24 @@ public sealed class ImageTexture : ITexture
         return image.Execute<AverageOperation, Color>(new AverageOperation(x, y, width, height));
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The pixels of each area are averaged. <see cref="Image"/> is read once, so all areas are sampled from the same image.
+    /// </remarks>
+    public void Sample(ReadOnlySpan<Rectangle> normalizedAreas, Span<Color> results)
+    {
+        if (results.Length < normalizedAreas.Length) throw new ArgumentException("The results are shorter than the areas.", nameof(results));
+
+        IImage image = Image;
+        if ((image.Width == 0) || (image.Height == 0))
+        {
+            results[..normalizedAreas.Length].Fill(Color.Transparent);
+            return;
+        }
+
+        image.Execute<AverageAllOperation, int>(new AverageAllOperation(normalizedAreas, results));
+    }
+
     #endregion
 
     private readonly struct AverageOperation(int x, int y, int width, int height) : IImageOperation<Color>
@@ -80,5 +98,23 @@ public sealed class ImageTexture : ITexture
         public Color Execute<T>(RefImage<T> image)
             where T : unmanaged, IColor<T>
             => Color.FromColor(image[x, y, width, height].Average());
+    }
+
+    private readonly ref struct AverageAllOperation(ReadOnlySpan<Rectangle> normalizedAreas, Span<Color> results) : IImageOperation<int>
+    {
+        private readonly ReadOnlySpan<Rectangle> _normalizedAreas = normalizedAreas;
+        private readonly Span<Color> _results = results;
+
+        public int Execute<T>(RefImage<T> image)
+            where T : unmanaged, IColor<T>
+        {
+            for (int i = 0; i < _normalizedAreas.Length; i++)
+            {
+                (int x, int y, int width, int height) = TextureRegion.Get(_normalizedAreas[i], image.Width, image.Height);
+                _results[i] = Color.FromColor(image[x, y, width, height].Average());
+            }
+
+            return _normalizedAreas.Length;
+        }
     }
 }
