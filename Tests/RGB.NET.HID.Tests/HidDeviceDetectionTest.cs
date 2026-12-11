@@ -93,13 +93,15 @@ public class HidDeviceDetectionTest
         return await reader.NextSnapshotAsync();
     }
 
-    private async Task<string[]> SnapshotAfterRetryAsync(WatchReader reader)
+    /// <param name="reader">The reader of the watcher.</param>
+    /// <param name="retries">The retries since the last change, every one waits twice as long.</param>
+    private async Task<string[]> SnapshotAfterRetryAsync(WatchReader reader, int retries = 0)
     {
         // Nothing changes, the retry interval passes
         int timers = _time.Timers;
         Assert.IsTrue(reader.IsPending);
         await TestTime.WaitUntilAsync(() => _time.Timers > timers);
-        _time.Advance(RETRY);
+        _time.Advance(RETRY * (1 << retries));
 
         return await reader.NextSnapshotAsync();
     }
@@ -212,8 +214,8 @@ public class HidDeviceDetectionTest
 
         CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await reader.NextSnapshotAsync());
         CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterRetryAsync(reader));
-        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterRetryAsync(reader));
-        CollectionAssert.AreEqual(new[] { "a:lamparray-Keyboard:Test" }, await SnapshotAfterRetryAsync(reader));
+        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterRetryAsync(reader, 1));
+        CollectionAssert.AreEqual(new[] { "a:lamparray-Keyboard:Test" }, await SnapshotAfterRetryAsync(reader, 2));
 
         Assert.AreEqual(4, device.OpenCount);
         Assert.AreEqual(1, LogCount(5003));
@@ -374,7 +376,7 @@ public class HidDeviceDetectionTest
 
         Assert.IsEmpty(await reader.NextSnapshotAsync());
         Assert.IsEmpty(await SnapshotAfterRetryAsync(reader));
-        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterRetryAsync(reader));
+        CollectionAssert.AreEqual(new[] { "a:productid:Test" }, await SnapshotAfterRetryAsync(reader, 1));
         Assert.AreEqual(3, calls);
         Assert.AreEqual(1, LogCount(5004));
     }

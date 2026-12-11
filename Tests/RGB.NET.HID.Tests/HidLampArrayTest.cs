@@ -45,6 +45,19 @@ public class HidLampArrayTest
     }
 
     [TestMethod]
+    public void TheBufferFitsTheLongestFeatureReport()
+    {
+        // Like a LampArray with its update reports, which are longer than the attributes
+        TestHidDevice device = new(0x1234, 0x0001, "a", reportDescriptor: TestLampArray.Descriptor, feature: TestLampArray.Attributes(LampArrayKind.Keyboard, 7),
+                                   maxFeatureReportLength: 100);
+
+        HidLampArrayAttributes attributes = HidLampArray.ReadAttributes(device);
+
+        Assert.AreEqual(LampArrayKind.Keyboard, attributes.Kind);
+        Assert.AreEqual(7, attributes.LampCount);
+    }
+
+    [TestMethod]
     public void UnknownKindsAreKept() => Assert.AreEqual((LampArrayKind)99, HidLampArray.ReadAttributes(TestLampArray.Device(0x1234, 0x0001, "a", (LampArrayKind)99)).Kind);
 
     [TestMethod]

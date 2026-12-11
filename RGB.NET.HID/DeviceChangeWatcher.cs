@@ -32,8 +32,7 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
     private readonly TimeSpan _debounce;
     private readonly TimeProvider _timeProvider;
 
-    // true requests a snapshot, false is a change of the device list
-    private Channel<bool>? _signals;
+    private Signals? _signals;
 
     #endregion
 
@@ -74,17 +73,17 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
     /// </summary>
     /// <remarks>
     /// Use it if the SDK reports that its devices changed.
+    /// A change of the device list waiting for the debounce is still enumerated once the debounce passed, in case the SDK does not see the device yet.
     /// It is safe to call from any thread and never blocks.
     /// Requests while nobody is watching are dropped, since every enumeration starts with a snapshot.
     /// </remarks>
-    public void RequestSnapshot() => Volatile.Read(ref _signals)?.Writer.TryWrite(true);
+    public void RequestSnapshot() => Volatile.Read(ref _signals)?.Request();
 
     /// <inheritdoc />
     protected override async IAsyncEnumerable<DeviceEvent<TDescriptor>> WatchCoreAsync([EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        // One pending signal is enough, every snapshot enumerates everything
-        Channel<bool> signals = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite });
-        EventHandler onChanged = (_, _) => signals.Writer.TryWrite(false);
+        Signals signals = new();
+        EventHandler onChanged = (_, _) => signals.Change();
 
         // Opened and subscribed before the enumeration, so nothing changing meanwhile is lost
         Interlocked.Exchange(ref _signals, signals);
@@ -93,14 +92,22 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
         {
             yield return await EnumerateAsync(cancellationToken).ConfigureAwait(false);
 
+            // Plugging in a device changes the list multiple times, so a change is only enumerated once the list stayed unchanged for the debounce
+            bool isDebouncing = false;
             while (true)
             {
-                bool? signal = await WaitForSignalAsync(signals.Reader, cancellationToken).ConfigureAwait(false);
+                if (await signals.WaitAsync(isDebouncing ? _debounce : _fallbackInterval, _timeProvider, cancellationToken).ConfigureAwait(false))
+                {
+                    // Every change starts the debounce over
+                    if (signals.TakeChange())
+                        isDebouncing = true;
 
-                // Plugging in a device changes the list multiple times, so wait until it is quiet
-                if (signal == false)
-                    do await Task.Delay(_debounce, _timeProvider, cancellationToken).ConfigureAwait(false);
-                    while (signals.Reader.TryRead(out _));
+                    // A request is enumerated right away, a change behind it is still enumerated after the debounce, since the SDK might not see the device yet
+                    if (!signals.TakeRequest())
+                        continue;
+                }
+                else
+                    isDebouncing = false;
 
                 yield return await EnumerateAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -112,29 +119,78 @@ public sealed class DeviceChangeWatcher<TDescriptor> : DeviceWatcher<TDescriptor
         }
     }
 
-    /// <summary>
-    /// Waits for the next signal.
-    /// </summary>
-    /// <returns>The signal; <c>null</c> if the fallback interval passed without one.</returns>
-    private async ValueTask<bool?> WaitForSignalAsync(ChannelReader<bool> signals, CancellationToken cancellationToken)
-    {
-        if (_fallbackInterval == Timeout.InfiniteTimeSpan)
-            return await signals.ReadAsync(cancellationToken).ConfigureAwait(false);
-
-        using CancellationTokenSource fallback = new(_fallbackInterval, _timeProvider);
-        using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, fallback.Token);
-        try
-        {
-            return await signals.ReadAsync(linked.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (fallback.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
-        {
-            return null;
-        }
-    }
-
     private async ValueTask<DeviceEvent<TDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
         => new DeviceEvent<TDescriptor>.Snapshot(await _enumerate(cancellationToken).ConfigureAwait(false));
 
     #endregion
+
+    /// <summary>
+    /// Holds the requests and changes since the watcher took them the last time.
+    /// </summary>
+    /// <remarks>
+    /// The channel only wakes the watcher up, the flags tell what happened, so a request and a change never replace each other.
+    /// </remarks>
+    private sealed class Signals
+    {
+        #region Properties & Fields
+
+        // One pending wake up is enough, every snapshot enumerates everything
+        private readonly Channel<bool> _wakeUp = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { FullMode = BoundedChannelFullMode.DropWrite, SingleReader = true });
+
+        private int _isRequested;
+        private int _isChanged;
+
+        #endregion
+
+        #region Methods
+
+        internal void Request()
+        {
+            Volatile.Write(ref _isRequested, 1);
+            _wakeUp.Writer.TryWrite(true);
+        }
+
+        internal void Change()
+        {
+            Volatile.Write(ref _isChanged, 1);
+            _wakeUp.Writer.TryWrite(true);
+        }
+
+        internal bool TakeRequest() => Interlocked.Exchange(ref _isRequested, 0) == 1;
+
+        internal bool TakeChange() => Interlocked.Exchange(ref _isChanged, 0) == 1;
+
+        /// <summary>
+        /// Waits until a request or change wakes the watcher up.
+        /// </summary>
+        /// <param name="timeout">The time to wait at most; <see cref="Timeout.InfiniteTimeSpan"/> to wait until something happens.</param>
+        /// <param name="timeProvider">The time provider of the timeout.</param>
+        /// <param name="cancellationToken">The token to stop waiting.</param>
+        /// <returns><c>true</c> if the watcher was woken up; <c>false</c> if the timeout passed before.</returns>
+        internal async ValueTask<bool> WaitAsync(TimeSpan timeout, TimeProvider timeProvider, CancellationToken cancellationToken)
+        {
+            if (_wakeUp.Reader.TryRead(out _)) return true;
+            if (timeout == TimeSpan.Zero) return false;
+
+            if (timeout == Timeout.InfiniteTimeSpan)
+            {
+                await _wakeUp.Reader.ReadAsync(cancellationToken).ConfigureAwait(false);
+                return true;
+            }
+
+            using CancellationTokenSource timeoutSource = new(timeout, timeProvider);
+            using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timeoutSource.Token);
+            try
+            {
+                await _wakeUp.Reader.ReadAsync(linked.Token).ConfigureAwait(false);
+                return true;
+            }
+            catch (OperationCanceledException) when (timeoutSource.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                return false;
+            }
+        }
+
+        #endregion
+    }
 }

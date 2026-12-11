@@ -102,15 +102,69 @@ public class DeviceChangeWatcherTest
 
         _present = [new TestDescriptor("a")];
         _deviceList.RaiseChanged();
-        _deviceList.RaiseChanged();
-        _time.Advance(TimeSpan.FromTicks(1));
         await WaitForTimersAsync(2);
+        _time.Advance(DEBOUNCE - TimeSpan.FromTicks(1));
         Assert.IsTrue(reader.IsPending);
 
-        _time.Advance(DEBOUNCE);
+        _time.Advance(TimeSpan.FromTicks(1));
         CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
         Assert.AreEqual(2, _enumerations);
         Assert.AreEqual(2, _time.Timers);
+    }
+
+    [TestMethod]
+    public async Task ARequestDuringTheDebounceIsReportedRightAway()
+    {
+        DeviceChangeWatcher<TestDescriptor> watcher = CreateWatcher();
+        await using WatchReader reader = new(watcher);
+        await reader.NextSnapshotAsync();
+        Assert.IsTrue(reader.IsPending);
+
+        _deviceList.RaiseChanged();
+        await WaitForTimersAsync(1);
+
+        _present = [new TestDescriptor("a")];
+        watcher.RequestSnapshot();
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+
+        // The change is still enumerated after the debounce
+        Assert.IsTrue(reader.IsPending);
+        await WaitForTimersAsync(2);
+        _time.Advance(DEBOUNCE);
+        await reader.NextSnapshotAsync();
+        Assert.AreEqual(3, _enumerations);
+    }
+
+    [TestMethod]
+    public async Task AChangeBehindARequestIsNotLost()
+    {
+        DeviceChangeWatcher<TestDescriptor> watcher = null;
+        bool first = true;
+        watcher = CreateWatcher(enumerate: cancellationToken =>
+        {
+            // Both are pending before the watcher waits for the next one
+            if (first)
+            {
+                first = false;
+                watcher.RequestSnapshot();
+                _deviceList.RaiseChanged();
+            }
+
+            return EnumerateAsync(cancellationToken);
+        });
+        await using WatchReader reader = new(watcher);
+        await reader.NextSnapshotAsync();
+
+        // The request right away, the change after the debounce, since the SDK might not see the device yet
+        await reader.NextSnapshotAsync();
+        Assert.AreEqual(2, _enumerations);
+
+        _present = [new TestDescriptor("a")];
+        Assert.IsTrue(reader.IsPending);
+        await WaitForTimersAsync(1);
+        _time.Advance(DEBOUNCE);
+        CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
+        Assert.AreEqual(3, _enumerations);
     }
 
     [TestMethod]

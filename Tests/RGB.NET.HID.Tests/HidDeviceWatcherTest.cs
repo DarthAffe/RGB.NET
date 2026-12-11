@@ -309,17 +309,59 @@ public class HidDeviceWatcherTest
         {
             Assert.IsTrue(reader.IsPending);
             await WaitForTimersAsync(i);
-            _time.Advance(RETRY);
+            _time.Advance(RETRY * (1 << (i - 1)));
             CollectionAssert.AreEqual(new[] { "b" }, await reader.NextSnapshotAsync());
         }
 
         Assert.IsTrue(reader.IsPending);
         await WaitForTimersAsync(3);
-        _time.Advance(RETRY);
+        _time.Advance(RETRY * 4);
         CollectionAssert.AreEqual(new[] { "a", "b" }, await reader.NextSnapshotAsync());
 
         Assert.AreEqual(4, describes);
         Assert.AreEqual(1, logger.Entries.Count(x => x.EventId == 5000));
+    }
+
+    [TestMethod]
+    public async Task EveryRetryWaitsTwiceAsLongUntilTheListChanges()
+    {
+        TimeSpan max = TimeSpan.FromMinutes(5);
+        int describes = 0;
+        _deviceList.Set(new TestHidDevice(VENDOR, KEYBOARD, "a"));
+        await using WatchReader reader = new(CreateWatcher((_, _) =>
+        {
+            describes++;
+            throw new UnauthorizedAccessException("No access to the device.");
+        }));
+        await reader.NextSnapshotAsync();
+
+        // 2, 4, 8 ... 256 seconds, then 5 minutes
+        TimeSpan delay = RETRY;
+        for (int i = 1; i <= 10; i++)
+        {
+            Assert.IsTrue(reader.IsPending);
+            await WaitForTimersAsync(i);
+            _time.Advance((delay < max ? delay : max) - TimeSpan.FromTicks(1));
+            await Task.Delay(20);
+            Assert.IsTrue(reader.IsPending);
+            Assert.AreEqual(i, describes);
+
+            _time.Advance(TimeSpan.FromTicks(1));
+            await reader.NextSnapshotAsync();
+            delay *= 2;
+        }
+
+        Assert.AreEqual(11, describes);
+
+        // A change starts over with the retry interval
+        await ChangeAsync(reader, 12);
+        await reader.NextSnapshotAsync();
+
+        Assert.IsTrue(reader.IsPending);
+        await WaitForTimersAsync(13);
+        _time.Advance(RETRY);
+        await reader.NextSnapshotAsync();
+        Assert.AreEqual(13, describes);
     }
 
     [TestMethod]

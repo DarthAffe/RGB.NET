@@ -51,6 +51,7 @@ Invalid files throw a `HidDefinitionException` that contains the file, line and 
 The watcher reports every connected device matching a definition and reports again whenever devices are plugged in or out.
 A device is described once while it stays connected, so describing it can open it without other devices plugged in or out causing it again.
 If describing fails, for example while another program holds the device, it's tried again after `DescribeRetryInterval` (2 seconds).
+While it keeps failing, every retry waits twice as long as the one before (up to 5 minutes) until devices are plugged in or out.
 ```csharp
 public sealed record MyDeviceDescriptor(DeviceId Id, string DevicePath, HidDeviceDefinition<MyDeviceData> Definition)
     : DeviceDescriptor(Id, Definition.DeviceType, "My Vendor", Definition.Model);

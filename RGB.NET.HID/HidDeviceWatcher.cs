@@ -25,6 +25,7 @@ namespace RGB.NET.HID;
 /// Defined devices are reported first, so they win if a detected device gets the same id.
 /// A device is described once while it stays connected, it is described again after it was plugged out or when the watcher is watched again.
 /// Devices that could not be described or detected are tried again after <see cref="HidDeviceWatcherOptions{TData}.DescribeRetryInterval"/>, their failure is logged once.
+/// While they keep failing every retry waits twice as long as the one before, up to five minutes, until the device list changes.
 /// Virtual HID-devices created by software, like the Dynamic Lighting devices vendor tools create through the Windows Virtual HID Framework, are never reported.
 /// </remarks>
 /// <typeparam name="TDescriptor">The type of the device descriptor.</typeparam>
@@ -32,6 +33,12 @@ namespace RGB.NET.HID;
 public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescriptor>
     where TDescriptor : DeviceDescriptor
 {
+    #region Constants
+
+    private static readonly TimeSpan MAX_RETRY_DELAY = TimeSpan.FromMinutes(5);
+
+    #endregion
+
     #region Properties & Fields
 
     private readonly IHidDeviceList _deviceList;
@@ -110,14 +117,20 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         {
             yield return CreateSnapshot(described);
 
+            // The retries since the last change, every one waits twice as long, since a failure that stays rarely goes away on its own
+            int retries = 0;
             while (true)
             {
                 // Devices that failed are tried again after the interval, if nothing changes before
-                if (!await WaitForChangeAsync(changed.Reader, described.HasFailures, cancellationToken).ConfigureAwait(false))
+                TimeSpan retryDelay = described.HasFailures ? GetRetryDelay(retries) : Timeout.InfiniteTimeSpan;
+                if (!await WaitForChangeAsync(changed.Reader, retryDelay, cancellationToken).ConfigureAwait(false))
                 {
+                    retries++;
                     yield return CreateSnapshot(described);
                     continue;
                 }
+
+                retries = 0;
 
                 // Plugging in a device changes the list multiple times, so wait until it is quiet
                 do await Task.Delay(_debounce, _timeProvider, cancellationToken).ConfigureAwait(false);
@@ -135,16 +148,19 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
     /// <summary>
     /// Waits for the next change of the device list.
     /// </summary>
-    /// <returns><c>true</c> if the device list changed; <c>false</c> if the retry interval passed before.</returns>
-    private async ValueTask<bool> WaitForChangeAsync(ChannelReader<bool> changed, bool retry, CancellationToken cancellationToken)
+    /// <param name="changed">The channel signaling the changes.</param>
+    /// <param name="retryDelay">The time after which the failed devices are tried again; <see cref="Timeout.InfiniteTimeSpan"/> to only wait for a change.</param>
+    /// <param name="cancellationToken">The token to stop waiting.</param>
+    /// <returns><c>true</c> if the device list changed; <c>false</c> if the retry delay passed before.</returns>
+    private async ValueTask<bool> WaitForChangeAsync(ChannelReader<bool> changed, TimeSpan retryDelay, CancellationToken cancellationToken)
     {
-        if (!retry || (_retryInterval == Timeout.InfiniteTimeSpan))
+        if (retryDelay == Timeout.InfiniteTimeSpan)
         {
             await changed.ReadAsync(cancellationToken).ConfigureAwait(false);
             return true;
         }
 
-        using CancellationTokenSource retryTimeout = new(_retryInterval, _timeProvider);
+        using CancellationTokenSource retryTimeout = new(retryDelay, _timeProvider);
         using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, retryTimeout.Token);
         try
         {
@@ -155,6 +171,23 @@ public sealed class HidDeviceWatcher<TDescriptor, TData> : DeviceWatcher<TDescri
         {
             return false;
         }
+    }
+
+    /// <summary>
+    /// Gets the time to wait before the failed devices are tried again.
+    /// </summary>
+    /// <param name="retries">The number of retries since the last change of the device list.</param>
+    /// <returns>The retry interval doubled for every retry, at most <see cref="MAX_RETRY_DELAY"/> or the retry interval if that is longer.</returns>
+    private TimeSpan GetRetryDelay(int retries)
+    {
+        if (_retryInterval == Timeout.InfiniteTimeSpan) return Timeout.InfiniteTimeSpan;
+
+        TimeSpan max = _retryInterval > MAX_RETRY_DELAY ? _retryInterval : MAX_RETRY_DELAY;
+        TimeSpan delay = _retryInterval;
+        for (int i = 0; (i < retries) && (delay < max); i++)
+            delay *= 2;
+
+        return delay < max ? delay : max;
     }
 
     private DeviceEvent<TDescriptor>.Snapshot CreateSnapshot(DescribedDevices described)

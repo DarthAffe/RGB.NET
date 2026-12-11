@@ -57,7 +57,8 @@ public static class HidLampArray
         Report report = (TryGetDescriptor(device, out ReportDescriptor? descriptor) ? FindAttributesReport(descriptor) : null)
                      ?? throw new NotSupportedException($"The HID-device at '{device.DevicePath}' has no LampArray.");
 
-        byte[] buffer = new byte[report.Length];
+        // Windows wants a buffer as long as the longest feature report, the parser only reads the attributes
+        byte[] buffer = new byte[Math.Max(report.Length, device.GetMaxFeatureReportLength())];
         buffer[0] = report.ReportID;
         using (HidStream stream = device.Open())
             stream.GetFeature(buffer);

@@ -41,6 +41,8 @@ public sealed class HidDeviceWatcherOptions<TData>
     /// Gets the time after which devices that could not be described or detected are tried again, if the device list does not change before.
     /// </summary>
     /// <remarks>
+    /// While they keep failing every retry waits twice as long as the one before, up to five minutes or this interval if it is longer.
+    /// A change of the device list starts over with this interval.
     /// <see cref="Timeout.InfiniteTimeSpan"/> only tries them again after the next change.
     /// </remarks>
     public TimeSpan DescribeRetryInterval { get; init; } = TimeSpan.FromSeconds(2);

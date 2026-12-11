@@ -14,8 +14,10 @@ internal sealed record TestDescriptor(string Key) : DeviceDescriptor(new DeviceI
 
 /// <summary>
 /// A HID-interface. A <c>null</c> product name throws like an interface that does not answer; a feature report lets the interface be opened to read it.
+/// The max feature report length stands for a longer feature report of the interface, like the LampArray update reports.
 /// </summary>
-internal sealed class TestHidDevice(int vendorId, int productId, string path, string productName = "Test", byte[] reportDescriptor = null, byte[] feature = null) : HidDevice
+internal sealed class TestHidDevice(int vendorId, int productId, string path, string productName = "Test", byte[] reportDescriptor = null, byte[] feature = null,
+                                    int maxFeatureReportLength = 0) : HidDevice
 {
 
     private int _openCount;
@@ -36,7 +38,7 @@ internal sealed class TestHidDevice(int vendorId, int productId, string path, st
     public override string GetSerialNumber(GetStringFlags flags) => path;
     public override int GetMaxInputReportLength() => 0;
     public override int GetMaxOutputReportLength() => 0;
-    public override int GetMaxFeatureReportLength() => feature?.Length ?? 0;
+    public override int GetMaxFeatureReportLength() => Math.Max(feature?.Length ?? 0, maxFeatureReportLength);
     public override byte[] GetRawReportDescriptor() => reportDescriptor ?? [];
     public override bool HasImplementationDetail(Guid detail) => false;
 
@@ -52,12 +54,20 @@ internal sealed class TestHidDevice(int vendorId, int productId, string path, st
 /// <summary>
 /// A stream that only answers feature reports with the configured data.
 /// </summary>
+/// <remarks>
+/// Like Windows it fails for a buffer shorter than the longest feature report of the interface.
+/// </remarks>
 internal sealed class TestHidStream(HidDevice device, byte[] feature) : HidStream(device)
 {
     public override int ReadTimeout { get; set; }
     public override int WriteTimeout { get; set; }
 
-    public override void GetFeature(byte[] buffer, int offset, int count) => feature.AsSpan(0, Math.Min(count, feature.Length)).CopyTo(buffer.AsSpan(offset, count));
+    public override void GetFeature(byte[] buffer, int offset, int count)
+    {
+        if (count < Device.GetMaxFeatureReportLength()) throw new IOException("The buffer is shorter than the longest feature report.");
+
+        feature.AsSpan(0, Math.Min(count, feature.Length)).CopyTo(buffer.AsSpan(offset, count));
+    }
     public override void SetFeature(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     public override IAsyncResult BeginRead(byte[] buffer, int offset, int count, AsyncCallback callback, object state) => throw new NotSupportedException();
     public override int EndRead(IAsyncResult asyncResult) => throw new NotSupportedException();
