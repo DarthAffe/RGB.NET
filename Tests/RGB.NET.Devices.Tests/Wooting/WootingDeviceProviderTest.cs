@@ -1,6 +1,8 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -19,6 +21,8 @@ public class WootingDeviceProviderTest
 
     private static WootingSdkDevice Device(byte index, string model = "Wooting Two HE", WootingDeviceType type = WootingDeviceType.Keyboard, WootingLayoutType layout = WootingLayoutType.ISO)
         => new(index, model, type, layout, true);
+
+    private static ImmutableArray<WootingNativeDeviceDescriptor> Describe(params WootingSdkDevice[] devices) => WootingNativeDeviceDescriptor.Describe("Wooting", devices, 1);
 
     private static unsafe WootingSdkDevice FromNative(byte connected, byte ledIndexMax, string model = "Wooting 60HE")
     {
@@ -114,7 +118,7 @@ public class WootingDeviceProviderTest
     [TestMethod]
     public void TheModelAndTheOrderAreTheKey()
     {
-        WootingNativeDeviceDescriptor[] descriptors = [.. WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0), Device(1, "Wooting 60HE", WootingDeviceType.KeyboardSixtyPercent), Device(2)])];
+        WootingNativeDeviceDescriptor[] descriptors = [.. Describe(Device(0), Device(1, "Wooting 60HE", WootingDeviceType.KeyboardSixtyPercent), Device(2))];
 
         CollectionAssert.AreEqual(new[] { "model:Wooting Two HE/0", "model:Wooting 60HE/0", "model:Wooting Two HE/1" }, descriptors.Select(x => x.Id.HardwareKey).ToArray());
         CollectionAssert.AreEqual(new byte[] { 0, 1, 2 }, descriptors.Select(x => x.DeviceIndex).ToArray());
@@ -128,7 +132,7 @@ public class WootingDeviceProviderTest
     [TestMethod]
     public void TheSignatureFollowsTheDeviceType()
     {
-        WootingNativeDeviceDescriptor[] descriptors = [.. WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0), Device(1, layout: WootingLayoutType.ANSI), Device(2, type: WootingDeviceType.KeyboardTKL)])];
+        WootingNativeDeviceDescriptor[] descriptors = [.. Describe(Device(0), Device(1, layout: WootingLayoutType.ANSI), Device(2, type: WootingDeviceType.KeyboardTKL))];
 
         Assert.IsNotNull(descriptors[0].LedSignature);
         Assert.AreEqual(descriptors[0].LedSignature, descriptors[1].LedSignature);
@@ -139,7 +143,7 @@ public class WootingDeviceProviderTest
     [TestMethod]
     public void TheKeypadIsAKeypad()
     {
-        WootingNativeDeviceDescriptor descriptor = WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0, "Wooting UwU RGB", WootingDeviceType.Keypad3Keys)]).Single();
+        WootingNativeDeviceDescriptor descriptor = Describe(Device(0, "Wooting UwU RGB", WootingDeviceType.Keypad3Keys)).Single();
 
         Assert.AreEqual(RGBDeviceType.Keypad, descriptor.DeviceType);
         Assert.AreEqual(17, descriptor.LedMapping!.Count);
@@ -148,7 +152,7 @@ public class WootingDeviceProviderTest
     [TestMethod]
     public void UnknownDeviceTypesHaveNoMapping()
     {
-        WootingNativeDeviceDescriptor descriptor = WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0, "Wooting Future", (WootingDeviceType)42)]).Single();
+        WootingNativeDeviceDescriptor descriptor = Describe(Device(0, "Wooting Future", (WootingDeviceType)42)).Single();
 
         // They are still found, creating them reports that they are not supported
         Assert.AreEqual(RGBDeviceType.Keyboard, descriptor.DeviceType);
@@ -162,7 +166,7 @@ public class WootingDeviceProviderTest
     [DataRow("Wooting", "Wooting")]
     [DataRow("Two HE", "Two HE")]
     public void TheNameDoesNotRepeatTheManufacturer(string model, string expected)
-        => Assert.AreEqual(expected, WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0, model)]).Single().GetShortModel());
+        => Assert.AreEqual(expected, Describe(Device(0, model)).Single().GetShortModel());
 
     [TestMethod]
     [DataRow(WootingLayoutType.ANSI, KeyboardLayoutType.ANSI)]
@@ -178,7 +182,7 @@ public class WootingDeviceProviderTest
     [TestMethod]
     public void TheDeviceInfoDescribesTheDevice()
     {
-        WootingNativeDeviceDescriptor descriptor = WootingNativeDeviceDescriptor.Describe("Wooting", [Device(0, layout: WootingLayoutType.ISO_SPLIT_SPACEBAR)]).Single();
+        WootingNativeDeviceDescriptor descriptor = Describe(Device(0, layout: WootingLayoutType.ISO_SPLIT_SPACEBAR)).Single();
         WootingKeyboardRGBDeviceInfo info = new(descriptor, "Wooting Two HE");
 
         Assert.AreEqual((RGBDeviceType.Keyboard, "Wooting Two HE", "Wooting", "Wooting Two HE", WootingDeviceType.Keyboard),
@@ -252,6 +256,49 @@ public class WootingDeviceProviderTest
 
         Assert.IsFalse(first.TryGetActiveProfile(out profile));
         Assert.AreEqual(-1, profile);
+    }
+
+    [TestMethod]
+    public async Task AnIndexTheSessionDoesNotKnowIsNeverWritten()
+    {
+        await using WootingFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+
+        // Like a queue of a device described in an older session, the SDK would keep the keyboard of the last write selected
+        _WootingSDK sdk = (_WootingSDK)typeof(WootingDeviceProvider).GetField("_sdk", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(fixture.Provider)!;
+        Assert.IsFalse(sdk.Write(1, sdk.Session, new byte[_WootingSDK.COLOR_BUFFER_SIZE]));
+
+        Assert.IsTrue(fixture.HasReceived(device));
+    }
+
+    [TestMethod]
+    public async Task AFailedProfileReadIsLikeAFailedWrite()
+    {
+        const string SECOND_ID = "KB2";
+
+        await using WootingFixture fixture = new();
+        fixture.Sdk.Plug(SECOND_ID, "Wooting 60HE", WootingDeviceType.KeyboardSixtyPercent, WootingLayoutType.ANSI);
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        WootingRGBDevice first = (WootingRGBDevice)fixture.Provider.Devices.Single(x => x.DeviceInfo.Model == "Wooting Two HE");
+        IRGBDevice second = fixture.Provider.Devices.Single(x => x.DeviceInfo.Model == "Wooting 60HE");
+
+        // The failed read closes both in the SDK, they are looked for again right away and not only with the next poll
+        fixture.Sdk.Unplug(WootingFixture.DEVICE_ID);
+        Assert.IsFalse(first.TryGetActiveProfile(out _));
+        for (int i = 0; (i < 500) && (first.ConnectionState != DeviceConnectionState.Disconnected); i++)
+            await Task.Delay(10);
+
+        Assert.AreEqual(DeviceConnectionState.Disconnected, first.ConnectionState);
+
+        // The second one moved to the index of the first
+        Color color = Color.FromRgb(0, 255, 0);
+        second.Submit([.. Enumerable.Repeat(color, second.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasShown(SECOND_ID, second, color), "the second keyboard is written");
     }
 
     [TestMethod]

@@ -36,6 +36,41 @@ public class RazerDeviceProviderTest
     #region Tests
 
     [TestMethod]
+    public async Task AMousepadUsesTheMappingOfItsDefinition()
+    {
+        const int PRODUCT_ID = 0x7FF0;
+
+        using FakeRzChromaSDK sdk = new();
+        using TestHidDeviceList devices = new();
+        devices.Add(new TestHidDevice(RazerDeviceDefinitions.VENDOR_ID, PRODUCT_ID));
+
+        LedMapping<int> mapping = new() { { LedId.Mousepad1, 3 } };
+        HidDeviceDefinitions<RazerDeviceData> definitions = new([new HidDeviceDefinition<RazerDeviceData>(RazerDeviceDefinitions.VENDOR_ID, PRODUCT_ID, RGBDeviceType.Mousepad, "Pad",
+                                                                                                         new RazerDeviceData(mapping, RazerEndpointType.Mousepad))]);
+        await using RazerDeviceProvider provider = new(new RazerDeviceProviderOptions
+                                                       {
+                                                           LibrarySearchPaths = { sdk.Path },
+                                                           DeviceDefinitions = definitions,
+                                                           Detection = HidDetectionModes.None,
+                                                           Watch = { Debounce = TimeSpan.Zero }
+                                                       });
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        IRGBDevice pad = provider.Devices.Single();
+        CollectionAssert.AreEqual(new[] { LedId.Mousepad1 }, pad.Leds.Select(x => x.Id).ToArray());
+
+        pad.Submit([ProviderFixture.COLOR]);
+        surface.Update();
+        for (int i = 0; (i < 500) && (sdk.GetShown(RazerEndpointType.Mousepad) is not { Length: > 3 } shown || (shown[3] != RazerFixture.RED)); i++)
+            await Task.Delay(10);
+
+        uint[] colors = sdk.GetShown(RazerEndpointType.Mousepad);
+        Assert.AreEqual(RazerFixture.RED, colors[3]);
+        Assert.AreEqual(1, colors.Count(x => x != 0));
+    }
+
+    [TestMethod]
     public void DevicesOfAnEndpointShareTheirId()
     {
         Assert.AreEqual(Descriptor(RazerEndpointType.Keyboard, LedMappings.Keyboard, "A").Id, Descriptor(RazerEndpointType.Keyboard, LedMappings.Keyboard, "B").Id);

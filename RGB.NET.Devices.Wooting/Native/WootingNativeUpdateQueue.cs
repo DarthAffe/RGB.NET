@@ -32,12 +32,12 @@ internal sealed class WootingNativeUpdateQueue : UpdateQueue<int>
     /// </summary>
     /// <param name="loop">The loop writing this queue.</param>
     /// <param name="sdk">The SDK used to write the LEDs.</param>
-    /// <param name="deviceIndex">The index of the device in the current session of the SDK.</param>
-    internal WootingNativeUpdateQueue(DeviceUpdateLoop loop, _WootingSDK sdk, byte deviceIndex)
+    /// <param name="descriptor">The description of the device, its index is only written while its session is the current one.</param>
+    internal WootingNativeUpdateQueue(DeviceUpdateLoop loop, _WootingSDK sdk, WootingNativeDeviceDescriptor descriptor)
         : base(loop)
     {
         this._sdk = sdk;
-        this._binding = new Binding(deviceIndex, sdk.Session);
+        this._binding = new Binding(descriptor.DeviceIndex, descriptor.Session);
     }
 
     #endregion
@@ -45,10 +45,13 @@ internal sealed class WootingNativeUpdateQueue : UpdateQueue<int>
     #region Methods
 
     /// <summary>
-    /// Lets the queue write the device with the specified index of the current session.
+    /// Lets the queue write the device of the specified description from now on.
     /// </summary>
-    /// <param name="deviceIndex">The index of the device.</param>
-    internal void Bind(byte deviceIndex) => _binding = new Binding(deviceIndex, _sdk.Session);
+    /// <remarks>
+    /// The session is the one the description is from, not the current one, so a description of an older session is never written to another device.
+    /// </remarks>
+    /// <param name="descriptor">The description of the device.</param>
+    internal void Bind(WootingNativeDeviceDescriptor descriptor) => _binding = new Binding(descriptor.DeviceIndex, descriptor.Session);
 
     /// <summary>
     /// Restores the colors the device had before it was written, if its index is from the current session.

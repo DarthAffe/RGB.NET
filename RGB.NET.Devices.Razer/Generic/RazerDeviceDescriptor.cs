@@ -23,7 +23,7 @@ public sealed record RazerDeviceDescriptor : DeviceDescriptor
     /// Gets the mapping of the LEDs to the matrix locations of the device.
     /// </summary>
     /// <remarks>
-    /// It is only used by keyboards and mice.
+    /// Mousepads, headsets, keypads and ChromaLink devices use all LEDs of their endpoint if it is empty.
     /// </remarks>
     public LedMapping<int> LedMapping { get; }
 

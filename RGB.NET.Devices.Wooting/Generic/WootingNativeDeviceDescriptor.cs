@@ -25,14 +25,20 @@ public sealed record WootingNativeDeviceDescriptor : WootingDeviceDescriptor
     /// </remarks>
     public byte DeviceIndex { get; }
 
+    /// <summary>
+    /// Gets the session of the SDK the <see cref="DeviceIndex"/> is from.
+    /// </summary>
+    internal int Session { get; }
+
     #endregion
 
     #region Constructors
 
-    private WootingNativeDeviceDescriptor(string provider, string hardwareKey, WootingSdkDevice device)
+    private WootingNativeDeviceDescriptor(string provider, string hardwareKey, WootingSdkDevice device, int session)
         : base(new DeviceId(provider, hardwareKey), device.Model, device.DeviceType, device.Layout)
     {
         this.DeviceIndex = device.Index;
+        this.Session = session;
     }
 
     #endregion
@@ -44,8 +50,9 @@ public sealed record WootingNativeDeviceDescriptor : WootingDeviceDescriptor
     /// </summary>
     /// <param name="provider">The name of the provider.</param>
     /// <param name="devices">The devices as reported by the SDK, in the order of their index.</param>
+    /// <param name="session">The session of the SDK the devices are from.</param>
     /// <returns>The descriptions.</returns>
-    internal static ImmutableArray<WootingNativeDeviceDescriptor> Describe(string provider, IEnumerable<WootingSdkDevice> devices)
+    internal static ImmutableArray<WootingNativeDeviceDescriptor> Describe(string provider, IEnumerable<WootingSdkDevice> devices, int session)
     {
         ImmutableArray<WootingNativeDeviceDescriptor>.Builder descriptors = ImmutableArray.CreateBuilder<WootingNativeDeviceDescriptor>();
 
@@ -55,7 +62,7 @@ public sealed record WootingNativeDeviceDescriptor : WootingDeviceDescriptor
             int ordinal = ordinals.GetValueOrDefault(device.Model);
             ordinals[device.Model] = ordinal + 1;
 
-            descriptors.Add(new WootingNativeDeviceDescriptor(provider, $"model:{device.Model}/{ordinal}", device));
+            descriptors.Add(new WootingNativeDeviceDescriptor(provider, $"model:{device.Model}/{ordinal}", device, session));
         }
 
         return descriptors.DrainToImmutable();

@@ -153,7 +153,16 @@ int wooting_usb_send_feature_with_response(uint8_t *buff, size_t len, uint8_t co
     std::lock_guard<std::recursive_mutex> lock(_lock);
 
     Device *device = Selected();
-    if ((device == nullptr) || !device->isPlugged || (buff == nullptr) || (len < 6) || (commandId != 11)) return -1;
+    if (device == nullptr) return -1;
+
+    // Like a write, a keyboard that does not answer closes all of them
+    if (!device->isPlugged)
+    {
+        Disconnect();
+        return -1;
+    }
+
+    if ((buff == nullptr) || (len < 6) || (commandId != 11)) return -1;
 
     std::memset(buff, 0, len);
     buff[device->meta.v2_interface ? 5 : 4] = device->profile;

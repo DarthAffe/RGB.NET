@@ -58,7 +58,8 @@ internal sealed class AsusUpdateQueue : UpdateQueue<AsusLedKey>
     /// <inheritdoc />
     protected override UpdateResult Update(in UpdateBatch<AsusLedKey> batch)
     {
-        if (batch.Changed.IsEmpty) return UpdateResult.Ok;
+        // A heartbeat applies the unchanged colors, a restarted Aura service is only noticed by a failing call
+        if (batch.Changed.IsEmpty && !batch.IsHeartbeat) return UpdateResult.Ok;
 
         Target target = _target;
         try

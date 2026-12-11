@@ -12,25 +12,29 @@ namespace RGB.NET.Devices.Razer;
 /// </summary>
 public sealed class RazerChromaLinkRGBDevice : RazerRGBDevice
 {
+    #region Properties & Fields
+
+    private readonly LedMapping<int> _ledMapping;
+
+    #endregion
+
     #region Constructors
 
     internal RazerChromaLinkRGBDevice(RazerDeviceDescriptor descriptor, string deviceName, RazerUpdateQueue queue)
         : base(descriptor, new RazerRGBDeviceInfo(descriptor, deviceName), queue)
-    { }
+    {
+        this._ledMapping = descriptor.LedMapping;
+    }
 
     #endregion
 
     #region Methods
 
     /// <inheritdoc />
-    protected override void InitializeLeds(LedCollection.Builder leds)
-    {
-        for (int i = 0; i < _Defines.CHROMALINK_MAX_LEDS; i++)
-            leds.Add(LedId.Custom1 + i, new Point(i * 10, 0), new Size(10, 10));
-    }
+    protected override void InitializeLeds(LedCollection.Builder leds) => AddGrid(leds, _ledMapping, LedId.Custom1, 1, _Defines.CHROMALINK_MAX_LEDS, 10);
 
     /// <inheritdoc />
-    protected override bool TryResolveKey(LedId id, out int key) => TryGetIndex(id, LedId.Custom1, _Defines.CHROMALINK_MAX_LEDS, out key);
+    protected override bool TryResolveKey(LedId id, out int key) => TryGetGridIndex(_ledMapping, id, LedId.Custom1, _Defines.CHROMALINK_MAX_LEDS, out key);
 
     #endregion
 }

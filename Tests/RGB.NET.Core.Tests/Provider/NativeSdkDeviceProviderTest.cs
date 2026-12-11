@@ -105,6 +105,25 @@ public class NativeSdkDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task TheLibraryIsLoadedAgainBeforeAReconnectIfTheProviderWantsIt()
+    {
+        FakeTimeProvider time = new();
+        (string path, string export) = TestNativeLibrary.Get();
+        await using TestNativeProvider provider = new(Options(time), new NativeLibraryCandidates(path), export) { Present = [new("a")], ReloadsLibrary = true };
+        await provider.StartAsync();
+        NativeLibraryHandle first = provider.ConnectedLibrary;
+
+        provider.LoseSession();
+        await TestTime.AdvanceUntilAsync(time, STEP, () => (provider.ConnectCount == 2) && (provider.State == ProviderState.Ready));
+
+        // The disconnect still has the old one
+        Assert.Contains("disconnect (loaded)", provider.Calls);
+        Assert.IsTrue(first.IsClosed);
+        Assert.AreNotSame(first, provider.ConnectedLibrary);
+        Assert.IsFalse(provider.ConnectedLibrary.IsClosed);
+    }
+
+    [TestMethod]
     public async Task AMissingLibraryMakesTheProviderUnavailable()
     {
         await using TestNativeProvider provider = new(Options(new FakeTimeProvider()), Missing, "Export");
@@ -178,6 +197,7 @@ public class NativeSdkDeviceProviderTest
         public ImmutableArray<TestDescriptor> Present { get; set; } = [];
         public NativeLibraryCandidates Candidates { get; set; } = candidates;
         public bool FreesLibrary { get; init; } = true;
+        public bool ReloadsLibrary { get; init; }
         public NativeLibraryHandle ConnectedLibrary { get; private set; }
         public nint ConnectedExport { get; private set; }
 
@@ -187,6 +207,8 @@ public class NativeSdkDeviceProviderTest
         protected override NativeLibraryCandidates LibraryCandidates => Candidates;
 
         protected override bool FreeLibraryOnStop => FreesLibrary;
+
+        protected override bool ReloadLibraryOnReconnect => ReloadsLibrary;
 
         protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
         {

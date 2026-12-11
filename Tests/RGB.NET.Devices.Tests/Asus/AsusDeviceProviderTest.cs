@@ -260,6 +260,25 @@ public class AsusDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ARestartOfTheAuraServiceIsNoticedWhileTheColorsDontChange()
+    {
+        await using AsusFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+
+        // Nothing is written after the restart, the heartbeat finds the lost session and the colors are applied again in the new one
+        fixture.Sdk.IsRunning = false;
+        fixture.Sdk.IsRunning = true;
+        fixture.ClearReceived();
+
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received again");
+        Assert.AreEqual(ProviderState.Ready, fixture.Provider.State);
+    }
+
+    [TestMethod]
     public async Task TheKeysOfAKeyboardAreWritten()
     {
         await using AsusFixture fixture = new();

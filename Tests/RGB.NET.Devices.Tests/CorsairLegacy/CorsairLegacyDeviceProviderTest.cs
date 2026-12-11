@@ -448,5 +448,36 @@ public class CorsairLegacyDeviceProviderTest
         Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
     }
 
+    [TestMethod]
+    public async Task ARestartOfCUEIsNoticedWhileTheColorsDontChange()
+    {
+        await using CorsairLegacyFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+
+        // Nothing is written after the restart, the heartbeat finds the lost session and the colors are sent again after the new handshake
+        fixture.Sdk.IsRunning = false;
+        fixture.Sdk.IsRunning = true;
+        fixture.ClearReceived();
+
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received again");
+        Assert.AreEqual(ProviderState.Ready, fixture.Provider.State);
+    }
+
+    [TestMethod]
+    public async Task TheFirstChannelDeviceOfAControllerWithoutLedsStartsAtTheTopLeft()
+    {
+        // All LEDs of the Commander PRO belong to its strip, so the strip starts at led offset 0
+        await using CorsairLegacyFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        IRGBDevice strip = fixture.Provider.Devices.Single();
+        Assert.AreEqual(new Point(0, 0), strip.Leds.First().Location);
+        Assert.AreEqual(new Point(10, 0), strip.Leds.Skip(1).First().Location);
+    }
+
     #endregion
 }

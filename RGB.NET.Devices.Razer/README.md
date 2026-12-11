@@ -29,8 +29,8 @@ RazerDeviceProviderOptions options = new() { DeviceDefinitions = RazerDeviceDefi
 await surface.AddProviderAsync(new RazerDeviceProvider(options));
 ```
 
-`ledMapping` is the name of one of the `LedMappings` (`Keyboard`, `Blade`, `Mouse`, `Mousepad`, `Headset`, `Keypad` or `ChromaLink`)
-or maps the LED ids to the index of the LED in the grid of the endpoint (row * columns + column). `endpoint` is a single `RazerEndpointType`.  
+`ledMapping` is the name of one of the `LedMappings` (`Keyboard`, `Blade`, `BlackWidowV4LowProfileHyperSpeed`, `Mouse`, `Mousepad`, `Headset`, `Keypad` or `ChromaLink`)
+or maps the LED ids to the index of the LED in the grid of the endpoint (row * columns + column). The mappings of mousepads, headsets, keypads and ChromaLink devices are empty, so they use every LED of their endpoint. `endpoint` is a single `RazerEndpointType`.  
 Invalid files throw a `HidDefinitionException` with the line and position of the problem. Definitions can also be added in code:
 
 ```csharp

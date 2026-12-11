@@ -30,6 +30,9 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
     // DarthAffe 02.02.2021: 127 is iCUE
     private const int LAYER_PRIORITY = 128;
 
+    // CUE does not tell about a restart, the flush of a heartbeat notices it while the colors do not change
+    private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(5);
+
     private static readonly NativeLibraryCandidates LIBRARY_CANDIDATES = new NativeLibraryCandidates()
                                                                          .With(OSPlatform.Windows, Architecture.X64, "x64/CUESDK.dll", "x64/CUESDK.x64_2019.dll", "x64/CUESDK.x64_2017.dll", "x64/CUESDK_2019.dll", "x64/CUESDK_2017.dll", "x64/CUESDK_2015.dll", "x64/CUESDK_2013.dll")
                                                                          .With(OSPlatform.Windows, Architecture.X86, "x86/CUESDK.dll", "x86/CUESDK_2019.dll", "x86/CUESDK_2017.dll", "x86/CUESDK_2015.dll", "x86/CUESDK_2013.dll");
@@ -45,6 +48,12 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
 
     /// <inheritdoc />
     protected override bool IsExclusivePerProcess => true;
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The SDK has no disconnect, so it is loaded again before a new handshake, like RGB.NET 3 did.
+    /// </remarks>
+    protected override bool ReloadLibraryOnReconnect => true;
 
     /// <summary>
     /// Gets the protocol details of the last successful handshake with CUE, <c>null</c> if the provider never connected.
@@ -71,10 +80,8 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        // Reused, the functions stay valid as long as the library is loaded
-        _CUESDK? sdk = _sdk;
-        if (sdk?.Library != Library)
-            sdk = new _CUESDK(Library);
+        // The library is loaded again for every session
+        _CUESDK sdk = new(Library);
 
         _CorsairProtocolDetails nativeDetails = sdk.PerformProtocolHandshake();
         CorsairError error = sdk.GetLastError();
@@ -99,7 +106,12 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
     /// <remarks>
     /// The SDK has no disconnect, the connection ends when the library is freed.
     /// </remarks>
-    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
+    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
+    {
+        // The library is freed before the next handshake, nothing may call into it until then
+        _sdk = null;
+        return ValueTask.CompletedTask;
+    }
 
     /// <inheritdoc />
     protected override IDeviceWatcher<CorsairDeviceDescriptor> CreateWatcher() => new EnumerateOnceWatcher<CorsairDeviceDescriptor>(EnumerateAsync);
@@ -131,7 +143,9 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
         string deviceName = GetDeviceName(descriptor);
 
         // The SDK flushes its buffer for all devices at once, so all queues share the loop
-        CorsairUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor);
+        DeviceUpdateLoop loop = GetUpdateLoop();
+        loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
+        CorsairUpdateQueue queue = new(loop, sdk, descriptor);
 
         return new CorsairRGBDevice(descriptor, deviceName, queue);
     }

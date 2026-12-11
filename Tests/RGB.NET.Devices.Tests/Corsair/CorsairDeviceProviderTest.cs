@@ -284,6 +284,31 @@ public class CorsairDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task TheFirstChannelDeviceOfAControllerWithoutLedsStartsAtTheTopLeft()
+    {
+        // The Commander PRO has no LEDs of its own, so its strip starts at led offset 0
+        await using CorsairFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        IRGBDevice strip = fixture.Provider.Devices.Single();
+        Assert.AreEqual(new Point(0, 0), strip.Leds.First().Location);
+        Assert.AreEqual(new Point(10, 0), strip.Leds.Skip(1).First().Location);
+    }
+
+    [TestMethod]
+    public async Task AReleaseEndsWithTheStop()
+    {
+        await using CorsairFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        await fixture.Provider.ReleaseControlAsync();
+
+        await fixture.Provider.StopAsync();
+        Assert.AreEqual(ProviderState.Ready, (await fixture.Provider.StartAsync()).State);
+
+        Assert.IsTrue(fixture.Sdk.IsControlled(CorsairFixture.DEVICE_ID));
+    }
+
+    [TestMethod]
     public async Task ADeviceWhoseControlWasTakenGetsItBack()
     {
         await using CorsairFixture fixture = new();

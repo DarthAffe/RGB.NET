@@ -29,6 +29,9 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
     // The SDK is not installed
     private const int REGDB_E_CLASSNOTREG = unchecked((int)0x80040154);
 
+    // The SDK does not tell about a restarted Aura service, a heartbeat notices it while the colors do not change
+    private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(5);
+
     #endregion
 
     #region Properties & Fields
@@ -122,7 +125,12 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
 
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(AsusDeviceDescriptor descriptor)
-        => new AsusRGBDevice(descriptor, GetDeviceName(descriptor), new AsusUpdateQueue(GetUpdateLoop(), descriptor));
+    {
+        DeviceUpdateLoop loop = GetUpdateLoop();
+        loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
+
+        return new AsusRGBDevice(descriptor, GetDeviceName(descriptor), new AsusUpdateQueue(loop, descriptor));
+    }
 
     /// <inheritdoc />
     /// <remarks>

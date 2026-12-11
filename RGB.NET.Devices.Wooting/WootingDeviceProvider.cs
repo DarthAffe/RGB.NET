@@ -101,14 +101,15 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     private ValueTask<ImmutableArray<WootingNativeDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
         _WootingSDK sdk = _sdk ?? throw new InvalidOperationException("The Wooting-SDK is not loaded.");
-        ImmutableArray<WootingNativeDeviceDescriptor> descriptors = WootingNativeDeviceDescriptor.Describe(Name, sdk.GetDevices());
+        ImmutableArray<WootingSdkDevice> devices = sdk.GetDevices(out int session);
+        ImmutableArray<WootingNativeDeviceDescriptor> descriptors = WootingNativeDeviceDescriptor.Describe(Name, devices, session);
 
         // After a failed write the SDK gives new indexes, the connected devices are not rebound so they take theirs here
         foreach (IRGBDevice device in Devices)
             if (device is WootingRGBDevice { DeviceQueue: WootingNativeUpdateQueue queue })
                 foreach (WootingNativeDeviceDescriptor descriptor in descriptors)
                     if (descriptor.Id == device.Id)
-                        queue.Bind(descriptor.DeviceIndex);
+                        queue.Bind(descriptor);
 
         return ValueTask.FromResult(descriptors);
     }
@@ -122,7 +123,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
                                                     ?? throw new RGBDeviceException($"The Wooting device type {descriptor.WootingDeviceType} of the {descriptor.Model} is not supported.");
 
         string deviceName = GetDeviceName(descriptor with { Model = descriptor.GetShortModel() });
-        WootingNativeUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor.DeviceIndex);
+        WootingNativeUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor);
 
         return new WootingRGBDevice(descriptor, deviceName, ledMapping, queue);
     }
@@ -135,7 +136,7 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
     {
         if (device is not WootingRGBDevice { DeviceQueue: WootingNativeUpdateQueue queue }) return false;
 
-        queue.Bind(descriptor.DeviceIndex);
+        queue.Bind(descriptor);
         return true;
     }
 

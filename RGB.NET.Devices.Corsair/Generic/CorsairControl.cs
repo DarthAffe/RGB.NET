@@ -48,6 +48,7 @@ internal sealed class CorsairControl
     /// </summary>
     /// <remarks>
     /// Nothing is controlled in it yet.
+    /// A release ends with the session like the one of the provider, it releases again right after the connect if it is still released.
     /// </remarks>
     /// <param name="sdk">The connected SDK.</param>
     internal void Connect(_CUESDK sdk)
@@ -55,6 +56,7 @@ internal sealed class CorsairControl
         lock (_lock)
         {
             _sdk = sdk;
+            _isReleased = false;
             _controlled.Clear();
         }
     }

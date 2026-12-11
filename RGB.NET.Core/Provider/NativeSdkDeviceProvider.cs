@@ -45,6 +45,15 @@ public abstract class NativeSdkDeviceProvider<TOptions, TDescriptor> : RGBDevice
     /// </remarks>
     protected virtual bool FreeLibraryOnStop => true;
 
+    /// <summary>
+    /// Gets a bool indicating whether the native library is freed and loaded again before every new session, like after the session was lost.
+    /// </summary>
+    /// <remarks>
+    /// For SDKs without a disconnect that keep the state of the old session until they are freed.
+    /// It is only freed while nothing uses it: the update-loops wait for their writes before the session is disconnected.
+    /// </remarks>
+    protected virtual bool ReloadLibraryOnReconnect => false;
+
     #endregion
 
     #region Constructors
@@ -66,7 +75,15 @@ public abstract class NativeSdkDeviceProvider<TOptions, TDescriptor> : RGBDevice
 
     private protected override void OnConnecting()
     {
-        if (_library != null) return;
+        NativeLibraryHandle? loaded = _library;
+        if (loaded != null)
+        {
+            if (!ReloadLibraryOnReconnect) return;
+
+            _library = null;
+            loaded.Dispose();
+            Logger.NativeLibraryFreed(Name, loaded.Path);
+        }
 
         NativeLibraryHandle library = NativeSdkLoader.Load(LibraryCandidates, Options.LibrarySearchPaths);
         _library = library;

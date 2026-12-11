@@ -47,7 +47,7 @@ internal sealed unsafe class _WootingSDK
     private readonly delegate* unmanaged[Cdecl]<byte*, nuint, byte, byte, byte, byte, byte, int> _sendFeatureWithResponse;
     private readonly byte[] _featureResponse = new byte[FEATURE_RESPONSE_SIZE];
 
-    private readonly Action _onDevicesClosed;
+    private readonly Action _onDevicesChanged;
 
     private bool _isConnected;
     private bool _areDevicesClosed;
@@ -72,12 +72,14 @@ internal sealed unsafe class _WootingSDK
     /// Initializes a new instance of the <see cref="_WootingSDK"/> class.
     /// </summary>
     /// <param name="library">The loaded SDK.</param>
-    /// <param name="onDevicesClosed">Called after a failed write closed all devices, they have to be looked for again with <see cref="GetDevices"/>.</param>
+    /// <param name="onDevicesChanged">
+    /// Called when the devices have to be looked for again with <see cref="GetDevices"/>: after a failed call closed all of them or a write used an index of an older session.
+    /// </param>
     /// <exception cref="EntryPointNotFoundException">A function is missing in the library.</exception>
-    internal _WootingSDK(NativeLibraryHandle library, Action onDevicesClosed)
+    internal _WootingSDK(NativeLibraryHandle library, Action onDevicesChanged)
     {
         this.Library = library;
-        this._onDevicesClosed = onDevicesClosed;
+        this._onDevicesChanged = onDevicesChanged;
 
         _keyboardConnected = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_rgb_kbd_connected");
         _getDeviceCount = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_usb_device_count");
@@ -115,17 +117,19 @@ internal sealed unsafe class _WootingSDK
     /// or after a write failed.
     /// </summary>
     /// <returns>The devices with RGB, the last known ones if the session is not connected.</returns>
-    internal ImmutableArray<WootingSdkDevice> GetDevices()
+    /// <param name="session">The session the indexes of the devices are from.</param>
+    internal ImmutableArray<WootingSdkDevice> GetDevices(out int session)
     {
         lock (_lock)
         {
+            session = _session;
             if (!_isConnected) return _devices;
 
             // The SDK looks for the closed devices again and gives them new indexes
             if (_areDevicesClosed)
             {
                 _areDevicesClosed = false;
-                _session++;
+                session = ++_session;
             }
             if (_keyboardConnected() == 0) return _devices = [];
 
@@ -158,17 +162,21 @@ internal sealed unsafe class _WootingSDK
 
         lock (_lock)
         {
-            if (!_isConnected || _areDevicesClosed || (session != _session)) return false;
+            if (!_isConnected || _areDevicesClosed) return false;
 
-            _selectDevice(deviceIndex);
-            fixed (byte* colorsPtr = colors)
-                if ((_arraySetFull(colorsPtr) != 0) && (_arrayUpdateKeyboard() != 0))
-                    return true;
+            // A device described in an older session is looked for again, selecting its index would write another device or keep the last one selected
+            if ((session == _session) && IsKnown(deviceIndex))
+            {
+                _selectDevice(deviceIndex);
+                fixed (byte* colorsPtr = colors)
+                    if ((_arraySetFull(colorsPtr) != 0) && (_arrayUpdateKeyboard() != 0))
+                        return true;
 
-            _areDevicesClosed = true;
+                _areDevicesClosed = true;
+            }
         }
 
-        _onDevicesClosed();
+        _onDevicesChanged();
         return false;
     }
 
@@ -181,7 +189,7 @@ internal sealed unsafe class _WootingSDK
     {
         lock (_lock)
         {
-            if (!_isConnected || _areDevicesClosed || (session != _session) || (deviceIndex >= _devices.Length)) return;
+            if (!_isConnected || _areDevicesClosed || (session != _session) || !IsKnown(deviceIndex)) return;
 
             _selectDevice(deviceIndex);
             if (_resetRgb() != 0) return;
@@ -189,7 +197,7 @@ internal sealed unsafe class _WootingSDK
             _areDevicesClosed = true;
         }
 
-        _onDevicesClosed();
+        _onDevicesChanged();
     }
 
     /// <summary>
@@ -208,21 +216,34 @@ internal sealed unsafe class _WootingSDK
         {
             if (!_isConnected || _areDevicesClosed || (session != _session)) return false;
 
-            WootingSdkDevice? device = null;
-            foreach (WootingSdkDevice known in _devices)
-                if (known.Index == deviceIndex)
-                    device = known;
-
+            WootingSdkDevice? device = Find(deviceIndex);
             if (device == null) return false;
 
             _selectDevice(deviceIndex);
             fixed (byte* response = _featureResponse)
-                if (_sendFeatureWithResponse(response, FEATURE_RESPONSE_SIZE, GET_CURRENT_KEYBOARD_PROFILE_INDEX, 0, 0, 0, 0) != FEATURE_RESPONSE_SIZE)
-                    return false;
+                if (_sendFeatureWithResponse(response, FEATURE_RESPONSE_SIZE, GET_CURRENT_KEYBOARD_PROFILE_INDEX, 0, 0, 0, 0) == FEATURE_RESPONSE_SIZE)
+                {
+                    profile = _featureResponse[device.V2Interface ? 5 : 4];
+                    return true;
+                }
 
-            profile = _featureResponse[device.V2Interface ? 5 : 4];
-            return true;
+            // Like a failed write the SDK closes all devices
+            _areDevicesClosed = true;
         }
+
+        _onDevicesChanged();
+        return false;
+    }
+
+    private bool IsKnown(byte deviceIndex) => Find(deviceIndex) != null;
+
+    private WootingSdkDevice? Find(byte deviceIndex)
+    {
+        foreach (WootingSdkDevice device in _devices)
+            if (device.Index == deviceIndex)
+                return device;
+
+        return null;
     }
 
     /// <summary>

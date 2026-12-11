@@ -47,8 +47,10 @@ public sealed class CorsairRGBDevice : RGBDevice<CorsairRGBDeviceInfo, CorsairLe
     {
         if (_leds.IsEmpty) return;
 
-        float offsetX = DeviceInfo.LedOffset > 0 ? _leds.Min(x => x.Bounds.Location.X) : 0;
-        float offsetY = DeviceInfo.LedOffset > 0 ? _leds.Min(x => x.Bounds.Location.Y) : 0;
+        // Not by the led offset, the first device of a controller without own LEDs starts at 0
+        bool isChannelDevice = DeviceInfo.ChannelDeviceType != null;
+        float offsetX = isChannelDevice ? _leds.Min(x => x.Bounds.Location.X) : 0;
+        float offsetY = isChannelDevice ? _leds.Min(x => x.Bounds.Location.Y) : 0;
 
         foreach (CorsairLedPosition position in _leds)
             if (_ledMapping.TryGetValue(position.Id, out LedId id) && (leds[id] == null))
