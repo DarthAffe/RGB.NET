@@ -404,7 +404,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// <remarks>
     /// The provider is started if it is not yet.
     /// Removed devices are detached. Disconnected devices stay attached and are written again once they return.
-    /// The surface only stops and disposes the provider if <see cref="ProviderAttachOptions.OwnsProvider"/> is set.
+    /// The surface only stops and disposes the provider if <see cref="ProviderAttachOptions.OwnsProvider"/> is set, which is the default.
     /// </remarks>
     /// <param name="provider">The provider to add.</param>
     /// <param name="configure">The action configuring how the provider is added.</param>
@@ -461,7 +461,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// <remarks>
     /// The provider is started if it is not yet. This blocks until its first enumeration of devices is done.
     /// Removed devices are detached. Disconnected devices stay attached and are written again once they return.
-    /// The surface only stops and disposes the provider if <see cref="ProviderAttachOptions.OwnsProvider"/> is set.
+    /// The surface only stops and disposes the provider if <see cref="ProviderAttachOptions.OwnsProvider"/> is set, which is the default.
     /// </remarks>
     /// <param name="provider">The provider to add.</param>
     /// <param name="configure">The action configuring how the provider is added.</param>

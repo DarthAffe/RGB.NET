@@ -23,9 +23,11 @@ public sealed class RainbowService(RGBSurface surface) : BackgroundService { ...
 A provider is created with `ActivatorUtilities`: its options are passed to the constructor, everything else (like the `ILoggerFactory`) is taken from the container. A provider type can be added more than once, each call adds its own instance with its own name (like `OpenRGBDeviceProviderOptions.Name`), since the surface doesn't take two providers with the same name. They can be resolved as `IEnumerable<IRGBDeviceProvider>`, the provider type itself resolves to the last one added.
 
 ## Start and Stop
-When the host starts, all providers are created first, so invalid options fail the start before a device is touched. Invalid definitions, like a WLED-device with a bad address, don't fail it, they are skipped and logged. Then they are started and attached to the surface concurrently. Each start waits at most for the `StartTimeout` of its provider, a provider that isn't ready by then stays attached and keeps trying in the background, its problems are logged as warnings. After that the timer of the surface is started.
+When the host starts, all providers are created first (if nothing resolved them before), so invalid options fail the start before a device is touched. Invalid definitions, like a WLED-device with a bad address, don't fail it, they are skipped and logged. Then they are started and attached to the surface concurrently. Each start waits at most for the `StartTimeout` of its provider, a provider that isn't ready by then stays attached and keeps trying in the background, its problems are logged as warnings. After that the timer of the surface is started.
 
-When the host stops, the timer is stopped first, then the providers are detached and stopped one after another in reverse order.
+When the host stops, the timer is stopped first, then all providers are detached and stopped concurrently. If the host stops waiting before a provider is stopped, that is logged as a warning and the provider goes on stopping in the background.
+
+The providers belong to the container, the surface never disposes them (`ProviderAttachOptions.OwnsProvider` is always `false` here).
 
 ## Configuration
 Options can be bound to a section of the configuration. The action runs after binding, so it can set values the configuration can't, like filters:
@@ -51,18 +53,18 @@ Every provider has these keys, the provider's own options (like `LibrarySearchPa
 | Key | Value |
 |---|---|
 | `DeviceTypes` | `RGBDeviceType` flags, like `"Keyboard, Mouse"` |
-| `StartTimeout` | time span, `"never"` waits for the session forever |
+| `StartTimeout` | time span, `"-00:00:00.001"` waits for the session forever |
 | `MinUpdateInterval` | time span, without it the provider's default is used |
 | `Watch:Enabled` | `true` or `false` |
 | `Watch:PollInterval`, `Watch:Debounce` | time span |
-| `Watch:FallbackPollInterval` | time span, `"never"` turns the fallback poll off |
-| `Watch:RemoveAfter` | time span, `"never"` (the default) keeps unplugged devices forever |
+| `Watch:FallbackPollInterval` | time span, `"-00:00:00.001"` turns the fallback poll off |
+| `Watch:RemoveAfter` | time span, `"-00:00:00.001"` (the default) keeps unplugged devices forever |
 | `Watch:FailuresUntilDisconnected` | number |
 | `SessionRetry:Enabled`, `Watch:ReconnectRetry:Enabled` | `true` or `false` |
 | `SessionRetry:InitialDelay`, `SessionRetry:MaxDelay`, `Watch:ReconnectRetry:InitialDelay`, `Watch:ReconnectRetry:MaxDelay` | time span |
 | `SessionRetry:Multiplier`, `Watch:ReconnectRetry:Multiplier` | number, at least 1 |
 
-A time span is written as `[d.]hh:mm:ss[.fffffff]`, like `"00:00:05"` for 5 seconds or `"00:00:00.250"` for 250 milliseconds. "never" is `Timeout.InfiniteTimeSpan`, which is written as `"-00:00:00.001"`.
+A time span is written as `[d.]hh:mm:ss[.fffffff]`, like `"00:00:05"` for 5 seconds or `"00:00:00.250"` for 250 milliseconds. `"-00:00:00.001"` is `Timeout.InfiniteTimeSpan`, there is no keyword like `"never"` for it.
 
 Binding uses reflection, so these overloads are marked as not trim- and AOT-safe. Trimmed or AOT-compiled apps set the options in the action instead.
 

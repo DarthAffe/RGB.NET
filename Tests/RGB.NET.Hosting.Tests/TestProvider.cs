@@ -23,6 +23,9 @@ internal sealed class TestProviderOptions : RGBDeviceProviderOptions
 
     // Not bound, it runs when the session connects
     public Func<TestProvider, CancellationToken, Task> Connect { get; set; }
+
+    // Not bound, it runs when the session disconnects
+    public Func<TestProvider, Task> Disconnect { get; set; }
 }
 
 internal sealed record TestDescriptor(DeviceId Id) : DeviceDescriptor(Id, RGBDeviceType.Unknown, "Test", "Test");
@@ -44,10 +47,11 @@ internal sealed class TestProvider(TestProviderOptions options = null, ILoggerFa
             await Options.Connect(this, cancellationToken);
     }
 
-    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
+    protected override async ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
     {
         Log?.Calls.Enqueue($"disconnect {Options.Label}");
-        return ValueTask.CompletedTask;
+        if (Options.Disconnect != null)
+            await Options.Disconnect(this);
     }
 
     protected override IDeviceWatcher<TestDescriptor> CreateWatcher() => new StaticWatcher<TestDescriptor>([]);

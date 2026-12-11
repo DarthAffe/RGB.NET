@@ -9,7 +9,8 @@ await using RGBSurface surface = new();
 
 // Add the providers of your devices - check out the RGB.NET.Devices-packages for more information
 // The provider is started and its devices are attached, devices plugged in later are attached as well
-ProviderStartResult result = await surface.AddProviderAsync(new MyDeviceProvider(), options => options.OwnsProvider = true);
+// The surface owns the provider and disposes it together with itself
+ProviderStartResult result = await surface.AddProviderAsync(new MyDeviceProvider());
 
 // Automatically align devices to not overlap - you can ofc also move them by hand
 surface.AlignDevices();
@@ -23,7 +24,7 @@ A provider that can't connect yet keeps retrying as set by `RGBDeviceProviderOpt
 
 Invalid options throw when the provider is created. An invalid definition of a device or connection, like a DMX-device with a bad host name, only skips that definition. It's logged and every start reports it as `ProviderProblemKind.InvalidConfiguration`, the valid ones are loaded. `RGBDeviceProviderOptions.GetProblems()` checks options up front, for example to show the problems in a settings dialog.
 
-The surface only stops and disposes providers it owns (`ProviderAttachOptions.OwnsProvider`). Which devices are attached can be filtered with `ProviderAttachOptions.Filter`.
+The surface stops and disposes the providers it owns, which are all by default (`ProviderAttachOptions.OwnsProvider`). Set it to `false` for a provider that is used longer than the surface or disposed by someone else. Which devices are attached can be filtered with `ProviderAttachOptions.Filter`.
 
 Instead of the timer the surface can be updated manually with `surface.Update()`, or by any `IUpdateTrigger` added with `surface.AddUpdateTrigger`.
 
@@ -39,8 +40,10 @@ surface.DevicesChanged += (_, e) =>
         Console.WriteLine($"Removed {device.DeviceInfo.DeviceName}");
 };
 
-foreach (IRGBDevice device in surface.Devices)
-    device.ConnectionChanged += (_, e) => Console.WriteLine($"{e.Device.DeviceInfo.DeviceName}: {e.NewState} ({e.Reason})");
+// One handler for all devices of the provider, including the ones plugged in later
+MyDeviceProvider provider = new();
+provider.DeviceConnectionChanged += (_, e) => Console.WriteLine($"{e.Device.DeviceInfo.DeviceName}: {e.NewState} ({e.Reason})");
+await surface.AddProviderAsync(provider);
 ```
 
 ## Rendering

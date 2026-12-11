@@ -5,6 +5,7 @@ using System.Windows.Threading;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using RGB.NET.Core;
 using RGB.NET.Hosting;
 
 namespace RGB.NET.Samples.Wpf;
@@ -63,7 +64,9 @@ internal static class Program
         window.Status = "Starting the providers ...";
         try
         {
+            // Creates the providers, invalid options in appsettings.json fail here
             await host.StartAsync();
+            window.ShowProviders(host.Services.GetServices<IRGBDeviceProvider>());
             window.Status = "Running";
         }
         catch (Exception ex)

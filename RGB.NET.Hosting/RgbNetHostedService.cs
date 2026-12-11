@@ -10,7 +10,7 @@ using RGB.NET.Core;
 namespace RGB.NET.Hosting;
 
 /// <summary>
-/// Starts the providers and the timer of the surface together with the host and stops them in reverse order.
+/// Starts the providers and the timer of the surface together with the host and stops them again.
 /// </summary>
 internal sealed class RgbNetHostedService : IHostedService
 {
@@ -82,27 +82,58 @@ internal sealed class RgbNetHostedService : IHostedService
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
-        if (_trigger != null)
+        TimerUpdateTrigger? trigger = _trigger;
+        _trigger = null;
+        if (trigger != null)
         {
-            _surface.RemoveUpdateTrigger(_trigger);
-            _trigger = null;
+            // Disposed without blocking a thread, removing it afterwards does not wait anymore
+            await trigger.DisposeAsync().ConfigureAwait(false);
+            _surface.RemoveUpdateTrigger(trigger);
         }
 
         ImmutableArray<IRGBDeviceProvider> providers = _providers;
         _providers = [];
 
+        // All are detached first, the surface does not own them, so this does not wait for an SDK
         for (int i = providers.Length - 1; i >= 0; i--)
-            await StopProviderAsync(providers[i], cancellationToken).ConfigureAwait(false);
+            await DetachProviderAsync(providers[i]).ConfigureAwait(false);
+
+        // Stopped together, so a hanging SDK does not hold up the others
+        Task[] stops = new Task[providers.Length];
+        for (int i = 0; i < providers.Length; i++)
+            stops[i] = StopProviderCoreAsync(providers[i], cancellationToken);
+
+        await Task.WhenAll(stops).ConfigureAwait(false);
     }
 
     private async Task StopProviderAsync(IRGBDeviceProvider provider, CancellationToken cancellationToken)
     {
+        await DetachProviderAsync(provider).ConfigureAwait(false);
+        await StopProviderCoreAsync(provider, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task DetachProviderAsync(IRGBDeviceProvider provider)
+    {
         try
         {
-            await _surface.RemoveProviderAsync(provider, cancellationToken).ConfigureAwait(false);
+            await _surface.RemoveProviderAsync(provider).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            _logger.ProviderStopFailed(ex, provider.Name);
+        }
+    }
+
+    private async Task StopProviderCoreAsync(IRGBDeviceProvider provider, CancellationToken cancellationToken)
+    {
+        try
+        {
             await provider.StopAsync(cancellationToken).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            _logger.ProviderStopCanceled(provider.Name);
+        }
         catch (Exception ex)
         {
             _logger.ProviderStopFailed(ex, provider.Name);
@@ -113,6 +144,9 @@ internal sealed class RgbNetHostedService : IHostedService
     {
         foreach (Action<IServiceProvider, ProviderAttachOptions> configure in _configuration.AttachConfigurations)
             configure(_serviceProvider, options);
+
+        // The container disposes the providers
+        options.OwnsProvider = false;
     }
 
     #endregion

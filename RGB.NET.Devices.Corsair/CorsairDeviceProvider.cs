@@ -31,7 +31,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
 
     private static readonly NativeLibraryCandidates LIBRARY_CANDIDATES = new NativeLibraryCandidates()
                                                                          .With(OSPlatform.Windows, Architecture.X64, "x64/iCUESDK.dll", "x64/iCUESDK.x64_2019.dll", "x64/CUESDK.dll", "x64/CUESDK.x64_2019.dll")
-                                                                         .With(OSPlatform.Windows, Architecture.X86, "x86/iCUESDK.dll", "x86/CUESDK_2019.dll");
+                                                                         .With(OSPlatform.Windows, Architecture.X86, "x86/iCUESDK.dll", "x86/iCUESDK_2019.dll", "x86/CUESDK_2019.dll");
 
     #endregion
 

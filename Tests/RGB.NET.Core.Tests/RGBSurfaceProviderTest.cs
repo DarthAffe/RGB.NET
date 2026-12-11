@@ -223,7 +223,7 @@ public class RGBSurfaceProviderTest
         FakeTimeProvider time = new();
         await using RGBSurface surface = new();
         await using TestDeviceProvider provider = Create(time, "a");
-        await surface.AddProviderAsync(provider);
+        await surface.AddProviderAsync(provider, options => options.OwnsProvider = false);
 
         await surface.RemoveProviderAsync(provider);
         provider.ChannelWatcher.Arrive(new TestDescriptor("b"));
@@ -254,8 +254,8 @@ public class RGBSurfaceProviderTest
         RGBSurface surface = new();
         TestDeviceProvider owned = Create(new FakeTimeProvider(), "a");
         await using TestDeviceProvider other = new(new RGBDeviceProviderOptions { TimeProvider = new FakeTimeProvider() }, name: "Other") { Present = [new TestDescriptor("b", Provider: "Other")] };
-        await surface.AddProviderAsync(owned, options => options.OwnsProvider = true);
-        await surface.AddProviderAsync(other);
+        await surface.AddProviderAsync(owned);
+        await surface.AddProviderAsync(other, options => options.OwnsProvider = false);
         IRGBDevice b = other.Devices.Single();
 
         await surface.DisposeAsync();
@@ -264,6 +264,24 @@ public class RGBSurfaceProviderTest
         Assert.AreEqual(ProviderState.Ready, other.State);
         Assert.IsNull(b.Surface);
         Assert.IsEmpty(surface.Providers);
+    }
+
+    [TestMethod]
+    public async Task AProviderAddedWithoutOptionsIsReleasedWithTheSurface()
+    {
+        // Only one exclusive provider can run per process, a leaked one would keep the next one unavailable
+        RGBSurface first = new();
+        TestDeviceProvider leaked = Create(new FakeTimeProvider(), "a");
+        leaked.IsExclusive = true;
+        Assert.AreEqual(ProviderState.Ready, (await first.AddProviderAsync(leaked)).State);
+
+        await first.DisposeAsync();
+
+        await using RGBSurface second = new();
+        await using TestDeviceProvider next = Create(new FakeTimeProvider(), "a");
+        next.IsExclusive = true;
+
+        Assert.AreEqual(ProviderState.Ready, (await second.AddProviderAsync(next)).State);
     }
 
     [TestMethod]

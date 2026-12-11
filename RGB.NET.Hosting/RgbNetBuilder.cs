@@ -138,7 +138,7 @@ public sealed class RgbNetBuilder
     /// <remarks>
     /// Use it to apply layouts with <c>options.UseLayouts(resolver)</c> of RGB.NET.Layout.
     /// The actions run in the order they were added, together with the callbacks of <see cref="OnDeviceAdding"/>.
-    /// The providers belong to the container, so <see cref="ProviderAttachOptions.OwnsProvider"/> should stay <c>false</c>.
+    /// The providers belong to the container, so <see cref="ProviderAttachOptions.OwnsProvider"/> is always set to <c>false</c> after the actions ran.
     /// </remarks>
     /// <param name="configure">The action configuring the options.</param>
     /// <returns>This builder.</returns>

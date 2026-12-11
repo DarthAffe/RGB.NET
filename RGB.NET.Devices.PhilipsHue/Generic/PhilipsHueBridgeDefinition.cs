@@ -6,7 +6,7 @@
 /// <param name="address">The host name or IPv4 address of the bridge, optionally with the port of its API, for example "192.168.0.42".</param>
 /// <param name="applicationKey">The application key, see <see cref="PhilipsHueBridge.RegisterAsync"/>.</param>
 /// <param name="clientKey">The client key, see <see cref="PhilipsHueBridge.RegisterAsync"/>.</param>
-/// <param name="entertainmentConfiguration">The id or the name of the entertainment configuration. If <c>null</c> the bridge needs to have exactly one.</param>
+/// <param name="entertainmentConfiguration">The id or the name of the entertainment configuration. If <c>null</c> the first by name is used, with a warning if the bridge has more than one.</param>
 /// <param name="manufacturer">The manufacturer the device is shown with. If <c>null</c> "Philips Hue" is used.</param>
 /// <param name="model">The model the device is shown with. If <c>null</c> the name of the entertainment configuration is used.</param>
 public sealed class PhilipsHueBridgeDefinition(string address, string applicationKey, string clientKey, string? entertainmentConfiguration = null,

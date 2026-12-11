@@ -25,10 +25,11 @@ internal sealed partial class RainbowService(RGBSurface surface, ILogger<Rainbow
     public Task StartAsync(CancellationToken cancellationToken)
     {
         // The providers are started already, devices found later are reported through DevicesChanged
+        // Subscribed first, a device attached in between can be logged twice, but is never missed
+        surface.DevicesChanged += OnDevicesChanged;
         foreach (IRGBDevice device in surface.Devices)
             LogDeviceAdded(device.DeviceInfo.DeviceName, device.DeviceInfo.DeviceType, device.Leds.Count);
 
-        surface.DevicesChanged += OnDevicesChanged;
         surface.AlignDevices();
 
         RainbowGradient rainbow = new();

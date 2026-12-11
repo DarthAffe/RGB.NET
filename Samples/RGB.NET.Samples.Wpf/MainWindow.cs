@@ -23,7 +23,7 @@ internal sealed class MainWindow : Window
     #region Properties & Fields
 
     private readonly RGBSurface _surface;
-    private readonly ImmutableArray<IRGBDeviceProvider> _providers;
+    private ImmutableArray<IRGBDeviceProvider> _providers = [];
     private readonly RgbSolidColorBrush _brush = new(Color.FromHsv(0, 1, 1));
     private readonly SurfaceLedGroup _group;
 
@@ -48,12 +48,13 @@ internal sealed class MainWindow : Window
     /// <summary>
     /// Initializes a new instance of the <see cref="MainWindow"/> class.
     /// </summary>
+    /// <remarks>
+    /// The providers are not injected, creating them binds their options, which can fail. The host does that when it starts.
+    /// </remarks>
     /// <param name="surface">The surface from the container.</param>
-    /// <param name="providers">The providers from the container. They are not started yet.</param>
-    public MainWindow(RGBSurface surface, IEnumerable<IRGBDeviceProvider> providers)
+    public MainWindow(RGBSurface surface)
     {
         this._surface = surface;
-        this._providers = [.. providers];
 
         Title = "RGB.NET - WPF";
         Width = 900;
@@ -92,12 +93,6 @@ internal sealed class MainWindow : Window
         root.Children.Add(deviceList);
         Content = root;
 
-        foreach (IRGBDeviceProvider provider in _providers)
-        {
-            _providerRows.Add(new ProviderRow(provider, provider.State));
-            provider.StateChanged += OnProviderStateChanged;
-        }
-
         // Raised on the UI thread, the EventContext of the surface is the one of the dispatcher
         _surface.DevicesChanged += OnDevicesChanged;
 
@@ -110,6 +105,20 @@ internal sealed class MainWindow : Window
     #endregion
 
     #region Methods
+
+    /// <summary>
+    /// Lists the specified providers and follows their state.
+    /// </summary>
+    /// <param name="providers">The providers started by the host.</param>
+    public void ShowProviders(IEnumerable<IRGBDeviceProvider> providers)
+    {
+        _providers = [.. providers];
+        foreach (IRGBDeviceProvider provider in _providers)
+        {
+            _providerRows.Add(new ProviderRow(provider, provider.State));
+            provider.StateChanged += OnProviderStateChanged;
+        }
+    }
 
     private void SetHue(float hue)
     {

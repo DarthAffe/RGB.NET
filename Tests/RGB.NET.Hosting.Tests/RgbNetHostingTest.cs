@@ -184,7 +184,88 @@ public class RgbNetHostingTest
         Assert.IsFalse(trigger.IsRunning);
         Assert.IsEmpty(surface.Providers);
         Assert.IsTrue(providers.All(x => x.State == ProviderState.Stopped));
-        CollectionAssert.AreEqual(new[] { "disconnect C", "disconnect B", "disconnect A" }, log.Calls.ToArray());
+
+        // They are stopped concurrently
+        CollectionAssert.AreEquivalent(new[] { "disconnect A", "disconnect B", "disconnect C" }, log.Calls.ToArray());
+    }
+
+    [TestMethod]
+    public async Task AHangingProviderDoesNotHoldUpTheOthersOnStop()
+    {
+        TaskCompletionSource release = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        TestLoggerProvider logger = new();
+        CallLog log = new();
+
+        ServiceCollection services = new();
+        services.AddLogging(x => x.AddProvider(logger));
+        services.AddSingleton(log);
+        services.AddRgbNet(rgb => rgb.AddProvider<TestProvider, TestProviderOptions>(x => x.Label = "A")
+                                     .AddProvider<TestProvider, TestProviderOptions>(x =>
+                                     {
+                                         x.Label = "Hanging";
+                                         x.Disconnect = _ => release.Task;
+                                     })
+                                     .AddProvider<TestProvider, TestProviderOptions>(x => x.Label = "C"));
+
+        await using ServiceProvider serviceProvider = Build(services);
+        IHostedService service = serviceProvider.GetRequiredService<IHostedService>();
+        RGBSurface surface = serviceProvider.GetRequiredService<RGBSurface>();
+        IRGBDeviceProvider[] providers = [.. serviceProvider.GetServices<IRGBDeviceProvider>()];
+
+        await service.StartAsync(CancellationToken.None);
+
+        using CancellationTokenSource timeout = new(WAIT);
+        using CancellationTokenSource cancellation = new();
+        Task stop = service.StopAsync(cancellation.Token);
+
+        // The others are stopped while the hanging one waits for its SDK
+        while (!log.Calls.Contains("disconnect A") || !log.Calls.Contains("disconnect C"))
+            await Task.Delay(10, timeout.Token);
+
+        Assert.IsEmpty(surface.Providers);
+        Assert.IsFalse(stop.IsCompleted);
+
+        // The host gives up waiting, the stop goes on in the background
+        await cancellation.CancelAsync();
+        await stop.WaitAsync(WAIT);
+
+        Assert.AreEqual(ProviderState.Stopped, providers[0].State);
+        Assert.AreEqual(ProviderState.Stopping, providers[1].State);
+        Assert.AreEqual(ProviderState.Stopped, providers[2].State);
+        (int _, LogLevel level, string message) = logger.Entries.Single(x => x.EventId == 15003);
+        Assert.AreEqual(LogLevel.Warning, level);
+        Assert.Contains("'Hanging'", message);
+
+        release.SetResult();
+        while (providers[1].State != ProviderState.Stopped)
+            await Task.Delay(10, timeout.Token);
+    }
+
+    [TestMethod]
+    public async Task TheSurfaceNeverOwnsTheProviders()
+    {
+        List<ProviderAttachOptions> attached = [];
+
+        ServiceCollection services = new();
+        services.AddRgbNet(rgb => rgb.AddProvider<TestProvider, TestProviderOptions>()
+                                     .ConfigureAttach(x =>
+                                     {
+                                         x.OwnsProvider = true;
+                                         attached.Add(x);
+                                     })
+                                     .UseManualUpdates());
+
+        await using ServiceProvider serviceProvider = Build(services);
+        IHostedService service = serviceProvider.GetRequiredService<IHostedService>();
+        TestProvider provider = serviceProvider.GetRequiredService<TestProvider>();
+
+        await service.StartAsync(CancellationToken.None);
+        Assert.IsFalse(attached.Single().OwnsProvider);
+
+        // Removing it from the surface does not dispose it, the container does that
+        await service.StopAsync(CancellationToken.None);
+        Assert.AreEqual(ProviderState.Ready, (await provider.StartAsync()).State);
+        await provider.StopAsync();
     }
 
     [TestMethod]

@@ -41,9 +41,12 @@ public sealed class ProviderAttachOptions
     /// Gets or sets a bool indicating whether the surface owns the provider.
     /// </summary>
     /// <remarks>
+    /// The default is <c>true</c>.
     /// An owned provider is disposed when it is removed or the surface is disposed.
+    /// Set it to <c>false</c> if the provider is used after that, added to more than one surface or disposed by someone else, like a DI container.
+    /// If <see cref="RGBSurface.AddProviderAsync"/> throws, the provider is not added and not owned, the caller still needs to dispose it.
     /// </remarks>
-    public bool OwnsProvider { get; set; }
+    public bool OwnsProvider { get; set; } = true;
 
     #endregion
 }

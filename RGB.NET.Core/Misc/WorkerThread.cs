@@ -173,11 +173,11 @@ internal sealed class WorkerThread
     /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit.
     /// </summary>
     /// <remarks>
-    /// The thread cannot be started again.
+    /// The thread cannot be started again. Only the first call does something.
     /// </remarks>
     public void Dispose()
     {
-        MarkDisposed();
+        if (!MarkDisposed()) return;
 
         if (StopAsync().Wait(StopTimeout))
             Waiter.Dispose();
@@ -189,12 +189,12 @@ internal sealed class WorkerThread
     /// Stops the thread and waits up to <see cref="StopTimeout"/> for it to exit.
     /// </summary>
     /// <remarks>
-    /// The thread cannot be started again.
+    /// The thread cannot be started again. Only the first call does something.
     /// </remarks>
     /// <returns>A task that completes when the thread is disposed.</returns>
     public async ValueTask DisposeAsync()
     {
-        MarkDisposed();
+        if (!MarkDisposed()) return;
 
         try
         {
@@ -207,10 +207,16 @@ internal sealed class WorkerThread
         }
     }
 
-    private void MarkDisposed()
+    // A second dispose would free the waiter while a thread that did not stop in time still uses it
+    private bool MarkDisposed()
     {
         lock (_lock)
+        {
+            if (_isDisposed) return false;
+
             _isDisposed = true;
+            return true;
+        }
     }
 
     #endregion

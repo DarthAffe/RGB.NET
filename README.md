@@ -6,7 +6,7 @@
 [![Discord](https://img.shields.io/discord/366163308941934592?logo=discord&logoColor=white&style=for-the-badge)](https://discord.gg/9kytURv) 
 
 > **IMPORTANT NOTE**   
-This is a library to integrate RGB-devices into your own application. It does not contain any executables!   
+This is a library to integrate RGB-devices into your own application. Apart from the tools to create device layouts it does not contain any executables!   
 If you're looking for a full blown software solution to manage your RGB-devices, take a look at [Artemis](https://artemis-rgb.com/).
 
 ## Getting Started
@@ -20,11 +20,11 @@ await using RGBSurface surface = new();
 
 4. Add the providers for all devices you want to use. For example:
 ```csharp
-ProviderStartResult result = await surface.AddProviderAsync(new CorsairDeviceProvider(), options => options.OwnsProvider = true);
+ProviderStartResult result = await surface.AddProviderAsync(new CorsairDeviceProvider());
 ```
 The provider is started and its devices are attached to the surface. Devices plugged in later are attached as well, unplugged ones are kept and used again once they return.  
 The result tells if the provider is ready and which problems it ran into, like a missing SDK. A provider that can't connect yet keeps retrying in the background.  
-Since the surface owns the provider it disposes it together with itself.
+The surface owns the provider and disposes it together with itself. (Set `options => options.OwnsProvider = false` if the provider is used longer than the surface.)
 > The `CorsairDeviceProvider` used in the examples is Windows only, like most providers using a vendor SDK.  
 > Some providers need definitions of the devices before they can find them. (For example the `WS281XDeviceProvider` needs the serial ports of the controllers.)
 
@@ -38,6 +38,10 @@ Layouts are created with the [layout editor](https://darthaffe.github.io/RGB.NET
 Same goes for the location of the device on the surface. If you don't care about the exact location of the devices you can use:
 ```csharp
 surface.AlignDevices();
+```
+This only places the devices attached at that time. To place devices plugged in later as well, call it again when the devices change, or set the location of a device in `ProviderAttachOptions.DeviceAdding` before it is attached.
+```csharp
+surface.DevicesChanged += (_, _) => surface.AlignDevices();
 ```
 
 The basic setup is now complete and you can start setting up your rendering.
@@ -72,8 +76,8 @@ allLeds.Brush = new TextureBrush(texture);
 ### Full example
 ```csharp
 await using RGBSurface surface = new();
-await surface.AddProviderAsync(new CorsairDeviceProvider(), options => options.OwnsProvider = true);
-surface.AlignDevices();
+surface.DevicesChanged += (_, _) => surface.AlignDevices();
+await surface.AddProviderAsync(new CorsairDeviceProvider());
 
 RainbowGradient rainbow = new();
 rainbow.AddDecorator(new MoveGradientDecorator());
@@ -81,6 +85,10 @@ rainbow.AddDecorator(new MoveGradientDecorator());
 SurfaceLedGroup allLeds = new(surface) { Brush = new TextureBrush(new ConicalGradientTexture(rainbow)) };
 
 surface.StartUpdating(updatesPerSecond: 60);
+
+// The surface and the provider are disposed when the app leaves the scope
+Console.WriteLine("Press enter to exit.");
+Console.ReadLine();
 ```
 
 ### Dependency Injection

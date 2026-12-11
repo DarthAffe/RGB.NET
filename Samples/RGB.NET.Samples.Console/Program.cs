@@ -30,10 +30,26 @@ Console.CancelKeyPress += (_, e) =>
 
 await using RGBSurface surface = new();
 
+// Subscribed before the providers start, so no device is missed
+surface.DevicesChanged += (_, e) =>
+{
+    foreach (IRGBDevice device in e.Removed)
+        WriteDevice('-', device);
+
+    foreach (IRGBDevice device in e.Added)
+        WriteDevice('+', device);
+};
+
 // The providers start concurrently, the surface owns and disposes them
 IRGBDeviceProvider[] providers = [.. names.Select(name => knownProviders[name]())];
-ProviderStartResult[] results = await Task.WhenAll(providers.Select(provider => surface.AddProviderAsync(provider, options => options.OwnsProvider = true)));
 
+// One handler covers all devices of a provider, also the ones plugged in later
+foreach (IRGBDeviceProvider provider in providers)
+    provider.DeviceConnectionChanged += OnConnectionChanged;
+
+ProviderStartResult[] results = await Task.WhenAll(providers.Select(provider => surface.AddProviderAsync(provider)));
+
+Console.WriteLine();
 for (int i = 0; i < providers.Length; i++)
 {
     IRGBDeviceProvider provider = providers[i];
@@ -43,28 +59,6 @@ for (int i = 0; i < providers.Length; i++)
 
     provider.StateChanged += (_, e) => Console.WriteLine($"{provider.Name}: {e.NewState}{(e.Problem != null ? $" ({e.Problem.Message})" : "")}");
 }
-
-Console.WriteLine();
-foreach (IRGBDevice device in surface.Devices)
-{
-    WriteDevice(' ', device);
-    device.ConnectionChanged += OnConnectionChanged;
-}
-
-surface.DevicesChanged += (_, e) =>
-{
-    foreach (IRGBDevice device in e.Removed)
-    {
-        device.ConnectionChanged -= OnConnectionChanged;
-        WriteDevice('-', device);
-    }
-
-    foreach (IRGBDevice device in e.Added)
-    {
-        WriteDevice('+', device);
-        device.ConnectionChanged += OnConnectionChanged;
-    }
-};
 
 SurfaceLedGroup allLeds = new(surface) { Brush = new SolidColorBrush(Color.FromRgb(255, 0, 0)) };
 surface.StartUpdating(updatesPerSecond: 60);
