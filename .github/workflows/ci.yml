@@ -21,6 +21,8 @@ jobs:
   publish:
     needs: build
     runs-on: windows-latest
+    permissions:
+      id-token: write
 
     steps:
     - name: Download Nuget Build Artifact
@@ -28,5 +30,10 @@ jobs:
       with:
         name: RGB.NET-Nugets
         path: nugets
+    - name: Nuget Login
+      uses: NuGet/login@v1
+      id: login
+      with:
+        user: DarthAffe
     - name: Nuget Push
-      run: dotnet nuget push nugets\*.nupkg --skip-duplicate --api-key ${{ secrets.NUGET_TOKEN }} --source https://api.nuget.org/v3/index.json
+      run: dotnet nuget push nugets\*.nupkg --skip-duplicate --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
