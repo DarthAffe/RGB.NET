@@ -813,7 +813,9 @@ public class RGBDeviceProviderTest
 
         await provider.StopAsync();
 
-        int thread = Environment.CurrentManagedThreadId;
+        // The stop might continue on another thread, the provider raises it right after the device on the same thread
+        Assert.HasCount(4, events);
+        int thread = int.Parse(events[0].Split(' ')[^1]);
         CollectionAssert.AreEqual(new[] { $"device a Removed {thread}", $"provider a Removed {thread}", $"device b Removed {thread}", $"provider b Removed {thread}" },
                                   events);
     }

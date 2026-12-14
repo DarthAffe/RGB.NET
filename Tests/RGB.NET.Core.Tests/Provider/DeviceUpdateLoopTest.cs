@@ -841,7 +841,8 @@ public class DeviceUpdateLoopTest
         // Outside of the catch around the pass, without the last resort it would end the process
         queue.CommitAndSignal();
         queue.NextWrite();
-        Assert.IsTrue(SpinWait.SpinUntil(() => !loop.IsRunning, TEST_TIMEOUT));
+        // The thread is marked as stopped before it logs, so a new one can start right away
+        Assert.IsTrue(SpinWait.SpinUntil(() => !loop.IsRunning && (logger.Count(3004) > 0), TEST_TIMEOUT));
         Assert.AreEqual(1, logger.Count(3004));
 
         queue.CommitAndSignal();
