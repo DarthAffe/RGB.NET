@@ -10,34 +10,31 @@ namespace RGB.NET.Devices.Razer;
 /// <summary>
 /// Represents a razer chroma link.
 /// </summary>
-public sealed class RazerChromaLinkRGBDevice : RazerRGBDevice, IUnknownDevice
+public sealed class RazerChromaLinkRGBDevice : RazerRGBDevice
 {
+    #region Properties & Fields
+
+    private readonly LedMapping<int> _ledMapping;
+
+    #endregion
+
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Razer.RazerChromaLinkRGBDevice" /> class.
-    /// </summary>
-    /// <param name="info">The specific information provided by CUE for the chroma link.</param>
-    /// <param name="updateTrigger">The update trigger used to update this device.</param>
-    internal RazerChromaLinkRGBDevice(RazerRGBDeviceInfo info, IDeviceUpdateTrigger updateTrigger)
-        : base(info, new RazerChromaLinkUpdateQueue(updateTrigger))
+    internal RazerChromaLinkRGBDevice(RazerDeviceDescriptor descriptor, string deviceName, RazerUpdateQueue queue)
+        : base(descriptor, new RazerRGBDeviceInfo(descriptor, deviceName), queue)
     {
-        InitializeLayout();
+        this._ledMapping = descriptor.LedMapping;
     }
 
     #endregion
 
     #region Methods
 
-    private void InitializeLayout()
-    {
-        for (int i = 0; i < _Defines.CHROMALINK_MAX_LEDS; i++)
-            AddLed(LedId.Custom1 + i, new Point(i * 10, 0), new Size(10, 10));
-    }
+    /// <inheritdoc />
+    protected override void InitializeLeds(LedCollection.Builder leds) => AddGrid(leds, _ledMapping, LedId.Custom1, 1, _Defines.CHROMALINK_MAX_LEDS, 10);
 
     /// <inheritdoc />
-    protected override object? GetLedCustomData(LedId ledId) => (int)ledId - (int)LedId.Custom1;
+    protected override bool TryResolveKey(LedId id, out int key) => TryGetGridIndex(_ledMapping, id, LedId.Custom1, _Defines.CHROMALINK_MAX_LEDS, out key);
 
     #endregion
 }

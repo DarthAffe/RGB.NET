@@ -1,0 +1,89 @@
+{
+  "vendorId": "0x1038",
+  "devices": [
+    // Mice
+    { "productId": "0x1836", "type": "Mouse", "model": "Aerox 3", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x183A", "type": "Mouse", "model": "Aerox 3 Wireless", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x1858", "type": "Mouse", "model": "Aerox 9 Wireless", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x1702", "type": "Mouse", "model": "Rival 100", "ledMapping": "MouseOneZone", "deviceType": "OneZone" },
+    { "productId": "0x1814", "type": "Mouse", "model": "Rival 105", "ledMapping": "MouseOneZone", "deviceType": "OneZone" },
+    { "productId": "0x1816", "type": "Mouse", "model": "Rival 106", "ledMapping": "MouseOneZone", "deviceType": "OneZone" },
+    { "productId": "0x1729", "type": "Mouse", "model": "Rival 110", "ledMapping": "MouseOneZone", "deviceType": "OneZone" },
+    { "productId": "0x0472", "type": "Mouse", "model": "Rival 150", "ledMapping": "MouseOneZone", "deviceType": "OneZone" },
+    { "productId": "0x1710", "type": "Mouse", "model": "Rival 300", "ledMapping": "MouseTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1720", "type": "Mouse", "model": "Rival 310", "ledMapping": "MouseTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1722", "type": "Mouse", "model": "Sensei 310", "ledMapping": "MouseTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x170E", "type": "Mouse", "model": "Rival 500", "ledMapping": "MouseTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1724", "type": "Mouse", "model": "Rival 600", "ledMapping": "MouseEightZone", "deviceType": "EightZone" },
+    { "productId": "0x1726", "type": "Mouse", "model": "Rival 650", "ledMapping": "MouseEightZone", "deviceType": "EightZone" },
+    { "productId": "0x172B", "type": "Mouse", "model": "Rival 650", "ledMapping": "MouseEightZone", "deviceType": "EightZone" },
+    { "productId": "0x1700", "type": "Mouse", "model": "Rival 700", "ledMapping": "MouseTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1824", "type": "Mouse", "model": "Rival 3 (Old Firmware)", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x184C", "type": "Mouse", "model": "Rival 3", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x1830", "type": "Mouse", "model": "Rival 3 Wireless", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x1832", "type": "Mouse", "model": "Sensei Ten", "ledMapping": "MouseTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1838", "type": "Mouse", "model": "Aerox 3 Wireless", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x183C", "type": "Mouse", "model": "Rival 5", "ledMapping": "MouseTenZone", "deviceType": "TenZone" },
+    { "productId": "0x1854", "type": "Mouse", "model": "Aerox 5 Wireless", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x1852", "type": "Mouse", "model": "Aerox 5 Wireless", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x1850", "type": "Mouse", "model": "Aerox 5 Wired", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x185A", "type": "Mouse", "model": "Aerox 9 Wireless", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x1878", "type": "Mouse", "model": "Aerox 3 CS2 Dragon Lore Edition", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x187A", "type": "Mouse", "model": "Aerox 3 CS2 Dragon Lore Edition", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x185C", "type": "Mouse", "model": "Aerox 5 Destiny 2 Edition", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x185E", "type": "Mouse", "model": "Aerox 5 Destiny 2 Edition", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x1860", "type": "Mouse", "model": "Aerox 5 Diablo IV Edition", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x1862", "type": "Mouse", "model": "Aerox 5 Diablo IV Edition", "ledMapping": "MouseThreeZone", "deviceType": "ThreeZone" },
+    { "productId": "0x1730", "type": "Mouse", "model": "Rival 710", "ledMapping": "MouseTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x172E", "type": "Mouse", "model": "Rival 600 Dota 2 Edition", "ledMapping": "MouseEightZone", "deviceType": "EightZone" },
+    { "productId": "0x1834", "type": "Mouse", "model": "Sensei Ten CS:GO Neon Rider Edition", "ledMapping": "MouseTwoZone", "deviceType": "TwoZone" },
+
+    // Keyboards
+    { "productId": "0x161A", "type": "Keyboard", "model": "Apex 3", "ledMapping": "KeyboardTenZone", "deviceType": "TenZone" },
+    { "productId": "0x161C", "type": "Keyboard", "model": "Apex 5", "ledMapping": "KeyboardMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1612", "type": "Keyboard", "model": "Apex 7", "ledMapping": "KeyboardMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1618", "type": "Keyboard", "model": "Apex 7 TKL", "ledMapping": "KeyboardTklMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x0616", "type": "Keyboard", "model": "Apex M750", "ledMapping": "KeyboardMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1600", "type": "Keyboard", "model": "Apex M800", "ledMapping": "KeyboardMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1610", "type": "Keyboard", "model": "Apex Pro", "ledMapping": "KeyboardMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1614", "type": "Keyboard", "model": "Apex Pro TKL", "ledMapping": "KeyboardTklMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1628", "type": "Keyboard", "model": "Apex Pro TKL 2023", "ledMapping": "KeyboardTklMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1644", "type": "Keyboard", "model": "Apex Pro TKL Wireless Gen3", "ledMapping": "KeyboardTklMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1630", "type": "Keyboard", "model": "Apex Pro TKL", "ledMapping": "KeyboardTklMappingUk", "deviceType": "PerKey" }, // DarthAffe 27.05.2024: This could be a generic wireless connector
+    { "productId": "0x1640", "type": "Keyboard", "model": "Apex Pro 3", "ledMapping": "KeyboardMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x2036", "type": "Keyboard", "model": "MSI Notebook", "ledMapping": "KeyboardNotebookMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x113A", "type": "Keyboard", "model": "MSI GE78HX", "ledMapping": "KeyboardMSIGE78Mapping", "deviceType": "PerKey" },
+    { "productId": "0x1122", "type": "Keyboard", "model": "MSI Notebook", "ledMapping": "KeyboardNotebookMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1622", "type": "Keyboard", "model": "Apex 3 TKL", "ledMapping": "KeyboardTenZone", "deviceType": "TenZone" },
+    { "productId": "0x1620", "type": "Keyboard", "model": "Apex 9 Mini", "ledMapping": "KeyboardTklMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1634", "type": "Keyboard", "model": "Apex 9 TKL", "ledMapping": "KeyboardTklMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1642", "type": "Keyboard", "model": "Apex Pro TKL Gen 3", "ledMapping": "KeyboardTklMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1646", "type": "Keyboard", "model": "Apex Pro TKL Gen 3 Wireless", "ledMapping": "KeyboardTklMappingUk", "deviceType": "PerKey" },
+    { "productId": "0x1632", "type": "Keyboard", "model": "Apex Pro TKL 2023 Wireless", "ledMapping": "KeyboardTklMappingUk", "deviceType": "PerKey" },
+
+    // Headsets
+    { "productId": "0x12AA", "type": "Headset", "model": "Arctis 5", "ledMapping": "HeadsetTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1250", "type": "Headset", "model": "Arctis 5 Game", "ledMapping": "HeadsetTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1251", "type": "Headset", "model": "Arctis 5 Game - Dota 2 edition", "ledMapping": "HeadsetTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x12A8", "type": "Headset", "model": "Arctis 5 Game - PUBG edition", "ledMapping": "HeadsetTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1252", "type": "Headset", "model": "Arctis Pro Game", "ledMapping": "HeadsetTwoZone", "deviceType": "TwoZone" },
+
+    // Mousepads
+    { "productId": "0x1507", "type": "Mousepad", "model": "QCK Prism", "ledMapping": "MousepadTwelveZone", "deviceType": "TwelveZone" },
+    { "productId": "0x150D", "type": "Mousepad", "model": "QCK Prism Cloth", "ledMapping": "MousepadTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1516", "type": "Mousepad", "model": "QCK Prism Cloth 3XL", "ledMapping": "MousepadTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x150A", "type": "Mousepad", "model": "QCK Prism Cloth Medium", "ledMapping": "MousepadTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1518", "type": "Mousepad", "model": "QCK Prism Cloth 4XL", "ledMapping": "MousepadTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x151A", "type": "Mousepad", "model": "QCK Prism Cloth 5XL", "ledMapping": "MousepadTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x151E", "type": "Mousepad", "model": "QCK Prism Cloth XL Destiny Edition", "ledMapping": "MousepadTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1520", "type": "Mousepad", "model": "QCK Prism Cloth XL Destiny 2 Lightfall Edition", "ledMapping": "MousepadTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x1514", "type": "Mousepad", "model": "QCK Prism Cloth XL CS:GO Neon Rider Edition", "ledMapping": "MousepadTwoZone", "deviceType": "TwoZone" },
+    { "productId": "0x151C", "type": "Mousepad", "model": "QCK Prism Cloth XL CS:GO Neo Noir Edition", "ledMapping": "MousepadTwoZone", "deviceType": "TwoZone" },
+
+    // Monitors
+    { "productId": "0x1126", "type": "Monitor", "model": "MGP27C", "ledMapping": "MonitorOnehundredandthreeZone", "deviceType": "OneHundredAndThreeZone" },
+
+    // Speaker
+    { "productId": "0x1A05", "type": "Speaker", "model": "Arena 9", "ledMapping": "SpeakerFourZone", "deviceType": "FourZone" }
+  ]
+}

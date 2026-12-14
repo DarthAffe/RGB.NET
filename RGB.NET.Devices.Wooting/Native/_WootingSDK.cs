@@ -1,124 +1,264 @@
-// ReSharper disable UnusedMethodReturnValue.Global
-// ReSharper disable UnusedMember.Global
+﻿#pragma warning disable IDE1006 // Naming Styles
+// ReSharper disable InconsistentNaming
 
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Runtime.InteropServices;
-using RGB.NET.Core;
+using System.Collections.Immutable;
+using System.Threading;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Wooting.Native;
 
-// ReSharper disable once InconsistentNaming
-internal static class _WootingSDK
+/// <summary>
+/// Represents the functions of a loaded Wooting-SDK.
+/// </summary>
+/// <remarks>
+/// The SDK keeps the selected device in a global, so every call is serialized and a write selects its device first.
+/// It only looks for devices while none is connected, and a single failed write closes all of them. After that nothing is written until
+/// <see cref="GetDevices"/> looked for them again: the SDK would do it on its own and give them new indexes.
+/// </remarks>
+internal sealed unsafe class _WootingSDK
 {
-    #region Library management
-
-    private static nint _handle = 0;
-    internal static object SdkLock = new();
+    #region Constants
 
     /// <summary>
-    /// Reloads the SDK.
+    /// The size of the color buffer taken by <c>wooting_rgb_array_set_full</c>: RGB for every key of the color matrix, row by row.
     /// </summary>
-    internal static void Reload()
+    internal const int COLOR_BUFFER_SIZE = WootingLedMappings.ROWS * WootingLedMappings.COLUMNS * 3;
+
+    private const byte GET_CURRENT_KEYBOARD_PROFILE_INDEX = 11;
+    private const int FEATURE_RESPONSE_SIZE = 256;
+
+    #endregion
+
+    #region Properties & Fields
+
+    private readonly Lock _lock = new();
+
+    private readonly delegate* unmanaged[Cdecl]<byte> _keyboardConnected;
+    private readonly delegate* unmanaged[Cdecl]<byte> _getDeviceCount;
+    private readonly delegate* unmanaged[Cdecl]<byte, byte> _selectDevice;
+    private readonly delegate* unmanaged[Cdecl]<_WootingDeviceInfo*> _getDeviceInfo;
+    private readonly delegate* unmanaged[Cdecl]<byte*, byte> _arraySetFull;
+    private readonly delegate* unmanaged[Cdecl]<byte> _arrayUpdateKeyboard;
+    private readonly delegate* unmanaged[Cdecl]<byte> _resetRgb;
+    private readonly delegate* unmanaged[Cdecl]<byte> _close;
+
+    // Older SDKs might not have it
+    private readonly delegate* unmanaged[Cdecl]<byte*, nuint, byte, byte, byte, byte, byte, int> _sendFeatureWithResponse;
+    private readonly byte[] _featureResponse = new byte[FEATURE_RESPONSE_SIZE];
+
+    private readonly Action _onDevicesChanged;
+
+    private bool _isConnected;
+    private bool _areDevicesClosed;
+    private ImmutableArray<WootingSdkDevice> _devices = [];
+
+    /// <summary>
+    /// Gets the library the functions are loaded from.
+    /// </summary>
+    internal NativeLibraryHandle Library { get; }
+
+    private volatile int _session;
+    /// <summary>
+    /// Gets the number of the current session. The indexes of the devices are only valid in the session they were found in, the SDK gives new ones when it looks for the devices again.
+    /// </summary>
+    internal int Session => _session;
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="_WootingSDK"/> class.
+    /// </summary>
+    /// <param name="library">The loaded SDK.</param>
+    /// <param name="onDevicesChanged">
+    /// Called when the devices have to be looked for again with <see cref="GetDevices"/>: after a failed call closed all of them or a write used an index of an older session.
+    /// </param>
+    /// <exception cref="EntryPointNotFoundException">A function is missing in the library.</exception>
+    internal _WootingSDK(NativeLibraryHandle library, Action onDevicesChanged)
     {
-        UnloadWootingSDK();
-        LoadWootingSDK();
-    }
+        this.Library = library;
+        this._onDevicesChanged = onDevicesChanged;
 
-    private static void LoadWootingSDK()
-    {
-        if (_handle != 0) return;
+        _keyboardConnected = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_rgb_kbd_connected");
+        _getDeviceCount = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_usb_device_count");
+        _selectDevice = (delegate* unmanaged[Cdecl]<byte, byte>)library.GetExport("wooting_usb_select_device");
+        _getDeviceInfo = (delegate* unmanaged[Cdecl]<_WootingDeviceInfo*>)library.GetExport("wooting_rgb_device_info");
+        _arraySetFull = (delegate* unmanaged[Cdecl]<byte*, byte>)library.GetExport("wooting_rgb_array_set_full");
+        _arrayUpdateKeyboard = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_rgb_array_update_keyboard");
+        _resetRgb = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_rgb_reset_rgb");
+        _close = (delegate* unmanaged[Cdecl]<byte>)library.GetExport("wooting_rgb_close");
 
-        List<string> possiblePathList = GetPossibleLibraryPaths().ToList();
-
-        string? dllPath = possiblePathList.FirstOrDefault(File.Exists);
-        if (dllPath == null) throw new RGBDeviceException($"Can't find the Wooting-SDK at one of the expected locations:\r\n '{string.Join("\r\n", possiblePathList.Select(Path.GetFullPath))}'");
-
-        if (!NativeLibrary.TryLoad(dllPath, out _handle))
-#if NET6_0
-            throw new RGBDeviceException($"Wooting LoadLibrary failed with error code {Marshal.GetLastPInvokeError()}");
-#else
-            throw new RGBDeviceException($"Wooting LoadLibrary failed with error code {Marshal.GetLastSystemError()}");
-#endif
-
-        if (!NativeLibrary.TryGetExport(_handle, "wooting_rgb_device_info", out _getDeviceInfoPointer)) throw new RGBDeviceException("Failed to load wooting function 'wooting_rgb_device_info'");
-        if (!NativeLibrary.TryGetExport(_handle, "wooting_rgb_kbd_connected", out _keyboardConnectedPointer)) throw new RGBDeviceException("Failed to load wooting function 'wooting_rgb_kbd_connected'");
-        if (!NativeLibrary.TryGetExport(_handle, "wooting_rgb_reset_rgb", out _resetPointer)) throw new RGBDeviceException("Failed to load wooting function 'wooting_rgb_reset_rgb'");
-        if (!NativeLibrary.TryGetExport(_handle, "wooting_rgb_close", out _closePointer)) throw new RGBDeviceException("Failed to load wooting function 'wooting_rgb_close'");
-        if (!NativeLibrary.TryGetExport(_handle, "wooting_rgb_array_update_keyboard", out _arrayUpdateKeyboardPointer)) throw new RGBDeviceException("Failed to load wooting function 'wooting_rgb_array_update_keyboard'");
-        if (!NativeLibrary.TryGetExport(_handle, "wooting_rgb_array_set_single", out _arraySetSinglePointer)) throw new RGBDeviceException("Failed to load wooting function 'wooting_rgb_array_set_single'");
-        if (!NativeLibrary.TryGetExport(_handle, "wooting_usb_device_count", out _getDeviceCountPointer)) throw new RGBDeviceException("Failed to load wooting function 'wooting_usb_device_count'");
-        if (!NativeLibrary.TryGetExport(_handle, "wooting_usb_select_device", out _selectDevicePointer)) throw new RGBDeviceException("Failed to load wooting function 'wooting_usb_select_device'");
-    }
-
-    private static IEnumerable<string> GetPossibleLibraryPaths()
-    {
-        IEnumerable<string> possibleLibraryPaths;
-
-        if (OperatingSystem.IsWindows())
-            possibleLibraryPaths = Environment.Is64BitProcess ? WootingDeviceProvider.PossibleX64NativePathsWindows : WootingDeviceProvider.PossibleX86NativePathsWindows;
-        else if (OperatingSystem.IsLinux())
-            possibleLibraryPaths = WootingDeviceProvider.PossibleNativePathsLinux;
-        else if (OperatingSystem.IsMacOS())
-            possibleLibraryPaths = WootingDeviceProvider.PossibleNativePathsMacOS;
-        else
-            possibleLibraryPaths = [];
-
-        return possibleLibraryPaths.Select(Environment.ExpandEnvironmentVariables);
-    }
-
-    internal static void UnloadWootingSDK()
-    {
-        if (_handle == 0) return;
-
-        Close();
-
-        _getDeviceInfoPointer = 0;
-        _keyboardConnectedPointer = 0;
-        _resetPointer = 0;
-        _closePointer = 0;
-        _arrayUpdateKeyboardPointer = 0;
-        _arraySetSinglePointer = 0;
-        _getDeviceCountPointer = 0;
-        _selectDevicePointer = 0;
-
-        NativeLibrary.Free(_handle);
-        _handle = 0;
+        if (library.TryGetExport("wooting_usb_send_feature_with_response", out nint sendFeatureWithResponse))
+            _sendFeatureWithResponse = (delegate* unmanaged[Cdecl]<byte*, nuint, byte, byte, byte, byte, byte, int>)sendFeatureWithResponse;
     }
 
     #endregion
 
-    #region SDK-METHODS
+    #region Methods
 
-    #region Pointers
-
-    private static nint _getDeviceInfoPointer;
-    private static nint _keyboardConnectedPointer;
-    private static nint _resetPointer;
-    private static nint _closePointer;
-    private static nint _arrayUpdateKeyboardPointer;
-    private static nint _arraySetSinglePointer;
-    private static nint _getDeviceCountPointer;
-    private static nint _selectDevicePointer;
-
-    #endregion
-
-    internal static unsafe nint GetDeviceInfo() => ((delegate* unmanaged[Cdecl]<nint>)ThrowIfZero(_getDeviceInfoPointer))();
-    internal static unsafe bool KeyboardConnected() => ((delegate* unmanaged[Cdecl]<bool>)ThrowIfZero(_keyboardConnectedPointer))();
-    internal static unsafe bool Reset() => ((delegate* unmanaged[Cdecl]<bool>)ThrowIfZero(_resetPointer))();
-    internal static unsafe bool Close() => ((delegate* unmanaged[Cdecl]<bool>)ThrowIfZero(_closePointer))();
-    internal static unsafe bool ArrayUpdateKeyboard() => ((delegate* unmanaged[Cdecl]<bool>)ThrowIfZero(_arrayUpdateKeyboardPointer))();
-    internal static unsafe bool ArraySetSingle(byte row, byte column, byte red, byte green, byte blue)
-        => ((delegate* unmanaged[Cdecl]<byte, byte, byte, byte, byte, bool>)ThrowIfZero(_arraySetSinglePointer))(row, column, red, green, blue);
-    internal static unsafe byte GetDeviceCount() => ((delegate* unmanaged[Cdecl]<byte>)ThrowIfZero(_getDeviceCountPointer))();
-    internal static unsafe void SelectDevice(byte index) => ((delegate* unmanaged[Cdecl]<byte, void>)ThrowIfZero(_selectDevicePointer))(index);
-
-    private static nint ThrowIfZero(nint ptr)
+    /// <summary>
+    /// Starts a new session. The devices are looked for with the next <see cref="GetDevices"/>.
+    /// </summary>
+    internal void Connect()
     {
-        if (ptr == 0) throw new RGBDeviceException("The Wooting-SDK is not initialized.");
-        return ptr;
+        lock (_lock)
+        {
+            _isConnected = true;
+            _areDevicesClosed = false;
+            _devices = [];
+            _session++;
+        }
+    }
+
+    /// <summary>
+    /// Gets the connected devices. The SDK only looks for devices while none is connected, so devices plugged in later are only found in the next session
+    /// or after a write failed.
+    /// </summary>
+    /// <returns>The devices with RGB, the last known ones if the session is not connected.</returns>
+    /// <param name="session">The session the indexes of the devices are from.</param>
+    internal ImmutableArray<WootingSdkDevice> GetDevices(out int session)
+    {
+        lock (_lock)
+        {
+            session = _session;
+            if (!_isConnected) return _devices;
+
+            // The SDK looks for the closed devices again and gives them new indexes
+            if (_areDevicesClosed)
+            {
+                _areDevicesClosed = false;
+                session = ++_session;
+            }
+            if (_keyboardConnected() == 0) return _devices = [];
+
+            byte count = _getDeviceCount();
+            ImmutableArray<WootingSdkDevice>.Builder devices = ImmutableArray.CreateBuilder<WootingSdkDevice>(count);
+            for (byte i = 0; i < count; i++)
+            {
+                // The result is not used, older SDKs return nothing
+                _selectDevice(i);
+
+                WootingSdkDevice? device = WootingSdkDevice.From(i, _getDeviceInfo());
+                if (device != null)
+                    devices.Add(device);
+            }
+
+            return _devices = devices.DrainToImmutable();
+        }
+    }
+
+    /// <summary>
+    /// Writes the colors of all keys of the specified device.
+    /// </summary>
+    /// <param name="deviceIndex">The index of the device.</param>
+    /// <param name="session">The session the index is from.</param>
+    /// <param name="colors">The colors as described by <see cref="COLOR_BUFFER_SIZE"/>.</param>
+    /// <returns><c>true</c> if the colors were written; <c>false</c> if the write failed or the devices have to be looked for again first.</returns>
+    internal bool Write(byte deviceIndex, int session, ReadOnlySpan<byte> colors)
+    {
+        if (colors.Length != COLOR_BUFFER_SIZE) throw new ArgumentException($"The color buffer needs {COLOR_BUFFER_SIZE} bytes.", nameof(colors));
+
+        lock (_lock)
+        {
+            if (!_isConnected || _areDevicesClosed) return false;
+
+            // A device described in an older session is looked for again, selecting its index would write another device or keep the last one selected
+            if ((session == _session) && IsKnown(deviceIndex))
+            {
+                _selectDevice(deviceIndex);
+                fixed (byte* colorsPtr = colors)
+                    if ((_arraySetFull(colorsPtr) != 0) && (_arrayUpdateKeyboard() != 0))
+                        return true;
+
+                _areDevicesClosed = true;
+            }
+        }
+
+        _onDevicesChanged();
+        return false;
+    }
+
+    /// <summary>
+    /// Restores the colors the specified device had before it was written. Devices of another session or that the SDK does not know are skipped.
+    /// </summary>
+    /// <param name="deviceIndex">The index of the device.</param>
+    /// <param name="session">The session the index is from.</param>
+    internal void Reset(byte deviceIndex, int session)
+    {
+        lock (_lock)
+        {
+            if (!_isConnected || _areDevicesClosed || (session != _session) || !IsKnown(deviceIndex)) return;
+
+            _selectDevice(deviceIndex);
+            if (_resetRgb() != 0) return;
+
+            _areDevicesClosed = true;
+        }
+
+        _onDevicesChanged();
+    }
+
+    /// <summary>
+    /// Reads the index of the profile that is active on the specified device.
+    /// </summary>
+    /// <param name="deviceIndex">The index of the device.</param>
+    /// <param name="session">The session the index is from.</param>
+    /// <param name="profile">The index of the profile, 0 is the digital profile.</param>
+    /// <returns><c>true</c> if the profile was read; <c>false</c> if the SDK does not support it, the device is not connected or did not answer.</returns>
+    internal bool TryGetProfile(byte deviceIndex, int session, out int profile)
+    {
+        profile = -1;
+        if (_sendFeatureWithResponse == null) return false;
+
+        lock (_lock)
+        {
+            if (!_isConnected || _areDevicesClosed || (session != _session)) return false;
+
+            WootingSdkDevice? device = Find(deviceIndex);
+            if (device == null) return false;
+
+            _selectDevice(deviceIndex);
+            fixed (byte* response = _featureResponse)
+                if (_sendFeatureWithResponse(response, FEATURE_RESPONSE_SIZE, GET_CURRENT_KEYBOARD_PROFILE_INDEX, 0, 0, 0, 0) == FEATURE_RESPONSE_SIZE)
+                {
+                    profile = _featureResponse[device.V2Interface ? 5 : 4];
+                    return true;
+                }
+
+            // Like a failed write the SDK closes all devices
+            _areDevicesClosed = true;
+        }
+
+        _onDevicesChanged();
+        return false;
+    }
+
+    private bool IsKnown(byte deviceIndex) => Find(deviceIndex) != null;
+
+    private WootingSdkDevice? Find(byte deviceIndex)
+    {
+        foreach (WootingSdkDevice device in _devices)
+            if (device.Index == deviceIndex)
+                return device;
+
+        return null;
+    }
+
+    /// <summary>
+    /// Restores the colors of all devices and closes them. The session ends.
+    /// </summary>
+    internal void Close()
+    {
+        lock (_lock)
+        {
+            _close();
+
+            _isConnected = false;
+            _areDevicesClosed = false;
+            _devices = [];
+        }
     }
 
     #endregion

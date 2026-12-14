@@ -1,190 +1,222 @@
+﻿// ReSharper disable MemberCanBePrivate.Global
+// ReSharper disable UnusedMember.Global
+
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
-using System.IO;
-using System.Linq;
-using System.Xml;
-using System.Xml.Serialization;
+using System.Collections.Immutable;
 using RGB.NET.Core;
 
 namespace RGB.NET.Layout;
 
 /// <summary>
-/// Represents the serializable layout of a <see cref="IRGBDevice"/>.
+/// Represents the layout of a <see cref="IRGBDevice"/>.
 /// </summary>
-[Serializable]
-[XmlRoot("Device")]
-public class DeviceLayout : IDeviceLayout
+/// <remarks>
+/// Positions and sizes are resolved, so the layout does not depend on the file format it was loaded from.
+/// </remarks>
+public sealed class DeviceLayout
 {
+    #region Constants
+
+    // The size of a standard key
+    internal const float DEFAULT_UNIT_SIZE = 19.05f;
+
+    #endregion
+
     #region Properties & Fields
 
     /// <summary>
-    /// Gets or sets the name of the <see cref="DeviceLayout"/>.
+    /// Gets the file or source name the <see cref="DeviceLayout"/> was loaded from.
     /// </summary>
-    [XmlElement("Name")]
-    public string? Name { get; set; }
+    /// <remarks>
+    /// Relative paths of images are relative to the directory of this file.
+    /// <c>null</c> if the layout was not loaded from a file.
+    /// </remarks>
+    public string? Source { get; init; }
 
     /// <summary>
-    /// Gets or sets the description of the <see cref="DeviceLayout"/>.
+    /// Gets the name of the <see cref="DeviceLayout"/>.
     /// </summary>
-    [XmlElement("Description")]
-    public string? Description { get; set; }
+    public string? Name { get; init; }
 
     /// <summary>
-    /// Gets or sets the author of the <see cref="DeviceLayout"/>.
+    /// Gets the description of the <see cref="DeviceLayout"/>.
     /// </summary>
-    [XmlElement("Author")]
-    public string? Author { get; set; }
+    public string? Description { get; init; }
 
     /// <summary>
-    /// Gets or sets the <see cref="RGBDeviceType"/> of the <see cref="DeviceLayout"/>.
+    /// Gets the author of the <see cref="DeviceLayout"/>.
     /// </summary>
-    [XmlElement("Type")]
-    public RGBDeviceType Type { get; set; }
+    public string? Author { get; init; }
 
     /// <summary>
-    /// Gets or sets the vendor of the <see cref="DeviceLayout"/>.
+    /// Gets the vendor of the device.
     /// </summary>
-    [XmlElement("Vendor")]
-    public string? Vendor { get; set; }
+    public string? Vendor { get; init; }
 
     /// <summary>
-    /// Gets or sets the model of the <see cref="DeviceLayout"/>.
+    /// Gets the model of the device.
     /// </summary>
-    [XmlElement("Model")]
-    public string? Model { get; set; }
+    public string? Model { get; init; }
 
     /// <summary>
-    /// Gets or sets the <see cref="Core.Shape"/> of the <see cref="DeviceLayout"/>.
+    /// Gets other model names of devices this layout fits.
     /// </summary>
-    [XmlElement("Shape")]
-    [DefaultValue(Shape.Rectangle)]
-    public Shape Shape { get; set; } = Shape.Rectangle;
+    public ImmutableArray<string> Models
+    {
+        get;
+        init => field = value.IsDefault ? [] : value;
+    } = [];
 
     /// <summary>
-    /// Gets or sets the width of the <see cref="DeviceLayout"/>.
+    /// Gets the USB ids of the devices this layout fits.
     /// </summary>
-    [XmlElement("Width")]
-    public float Width { get; set; }
+    /// <remarks>
+    /// They are more specific than the model names, a resolver prefers a layout listing the USB id of the device.
+    /// </remarks>
+    public ImmutableArray<UsbId> UsbIds
+    {
+        get;
+        init => field = value.IsDefault ? [] : value;
+    } = [];
 
     /// <summary>
-    /// Gets or sets the height of the <see cref="DeviceLayout"/>.
+    /// Gets the <see cref="RGBDeviceType"/> of the device.
     /// </summary>
-    [XmlElement("Height")]
-    public float Height { get; set; }
+    public RGBDeviceType Type { get; init; }
 
     /// <summary>
-    /// Gets or sets the width of one 'unit' used for the calculation of led positions and sizes.
+    /// Gets the <see cref="Core.Shape"/> of the device.
     /// </summary>
-    [XmlElement("LedUnitWidth")]
-    [DefaultValue(19.0)]
-    public float LedUnitWidth { get; set; } = 19.0f;
+    public Shape Shape { get; init; } = Shape.Rectangle;
 
     /// <summary>
-    /// Gets or sets the height of one 'unit' used for the calculation of led positions and sizes.
+    /// Gets the vector-data of the shape if <see cref="Shape"/> is <see cref="Shape.Custom"/>.
     /// </summary>
-    [XmlElement("LedUnitHeight")]
-    [DefaultValue(19.0)]
-    public float LedUnitHeight { get; set; } = 19.0f;
+    public string? ShapeData { get; init; }
 
     /// <summary>
-    /// Gets or sets the internal list of led layouts.
-    /// Normally you should use <see cref="Leds"/> to access this data.
+    /// Gets the width of the device in mm.
     /// </summary>
-    [XmlArray("Leds")]
-    public List<LedLayout> InternalLeds { get; set; } = [];
+    public float Width { get; init; }
 
     /// <summary>
-    /// Gets or sets a list of <see cref="LedLayout"/> representing all the <see cref="Led"/> of the <see cref="DeviceLayout"/>.
+    /// Gets the height of the device in mm.
     /// </summary>
-    [XmlIgnore]
-    public IEnumerable<ILedLayout> Leds => InternalLeds;
+    public float Height { get; init; }
 
     /// <summary>
-    /// Gets or sets the internal custom data of this layout.
-    /// Normally you should use <see cref="CustomData"/> to access or set this data.
+    /// Gets the size of one unit in mm.
     /// </summary>
-    [XmlElement("CustomData")]
-    public object? InternalCustomData { get; set; }
+    /// <remarks>
+    /// By default it is the size of a standard key (19.05mm). It is used to write sizes in units when the layout is saved.
+    /// </remarks>
+    public Size Unit { get; init; } = new(DEFAULT_UNIT_SIZE, DEFAULT_UNIT_SIZE);
 
-    /// <inheritdoc />
-    [XmlIgnore]
-    public object? CustomData { get; set; }
+    /// <summary>
+    /// Gets the path of the image of the device.
+    /// </summary>
+    /// <remarks>
+    /// A relative path is relative to the directory of the <see cref="Source"/>.
+    /// </remarks>
+    public string? Image { get; init; }
+
+    /// <summary>
+    /// Gets images of the device used instead of <see cref="Image"/>, by a name the app chooses.
+    /// </summary>
+    public ImmutableDictionary<string, string> Images
+    {
+        get;
+        init => field = value ?? ImmutableDictionary<string, string>.Empty;
+    } = ImmutableDictionary<string, string>.Empty;
+
+    /// <summary>
+    /// Gets the layouts of the LEDs in the order they are defined.
+    /// </summary>
+    public ImmutableArray<LedLayout> Leds
+    {
+        get;
+        init => field = value.IsDefault ? [] : value;
+    } = [];
+
+    /// <summary>
+    /// Gets the changes of the LEDs for keyboards with a specific physical layout.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="GetVariant"/> applies them.
+    /// </remarks>
+    public ImmutableDictionary<KeyboardLayoutType, LayoutVariant> Variants
+    {
+        get;
+        init => field = value ?? ImmutableDictionary<KeyboardLayoutType, LayoutVariant>.Empty;
+    } = ImmutableDictionary<KeyboardLayoutType, LayoutVariant>.Empty;
+
+    /// <summary>
+    /// Gets the custom data of the layout.
+    /// </summary>
+    /// <remarks>
+    /// It is up to the app to parse it.
+    /// It is a <see cref="System.Xml.Linq.XElement"/> for layouts loaded from XML and a <see cref="System.Text.Json.JsonElement"/> for layouts loaded from JSON.
+    /// </remarks>
+    public object? CustomData { get; init; }
 
     #endregion
 
     #region Methods
 
     /// <summary>
-    /// Creates a new <see cref="DeviceLayout"/> from the specified xml.
+    /// Gets the layout for a keyboard with the specified physical layout.
     /// </summary>
-    /// <param name="stream">The stream that contains the layout to be loaded.</param>
-    /// <param name="customDeviceDataType">The type of the custom data.</param>
-    /// <param name="customLedDataType">The type of the custom data of the leds.</param>
-    /// <returns>The deserialized <see cref="DeviceLayout"/>.</returns>
-    public static DeviceLayout? Load(Stream stream, Type? customDeviceDataType = null, Type? customLedDataType = null)
+    /// <remarks>
+    /// The LEDs of the variant replace the LEDs with the same id and the others are added at the end.
+    /// The returned layout has no variants. If there is no variant for <paramref name="layoutType"/> this layout is returned.
+    /// </remarks>
+    /// <param name="layoutType">The physical layout of the keyboard.</param>
+    /// <returns>The layout for the keyboard.</returns>
+    public DeviceLayout GetVariant(KeyboardLayoutType layoutType)
     {
-        try
+        if (!Variants.TryGetValue(layoutType, out LayoutVariant? variant)) return this;
+
+        HashSet<string> removed = new(variant.RemovedLeds, StringComparer.OrdinalIgnoreCase);
+        Dictionary<string, LedLayout> replaced = new(StringComparer.OrdinalIgnoreCase);
+        foreach (LedLayout led in variant.Leds)
+            replaced[led.Id] = led;
+
+        ImmutableArray<LedLayout>.Builder leds = ImmutableArray.CreateBuilder<LedLayout>(Leds.Length + variant.Leds.Length);
+        foreach (LedLayout led in Leds)
         {
-            XmlSerializer serializer = new(typeof(DeviceLayout));
-            DeviceLayout? layout = serializer.Deserialize(stream) as DeviceLayout;
-            if (layout != null)
-                layout.CustomData = layout.GetCustomData(layout.InternalCustomData, customDeviceDataType);
-
-            if (layout?.InternalLeds != null)
-            {
-                LedLayout? lastLed = null;
-                foreach (LedLayout led in layout.InternalLeds)
-                {
-                    led.CalculateValues(layout, lastLed);
-                    lastLed = led;
-
-                    led.CustomData = layout.GetCustomData(led.InternalCustomData, customLedDataType);
-                }
-            }
-
-            return layout;
+            if (replaced.Remove(led.Id, out LedLayout? replacement))
+                leds.Add(replacement);
+            else if (!removed.Contains(led.Id))
+                leds.Add(led);
         }
-        catch
+
+        // The LEDs that replaced nothing are added in the order of the variant
+        foreach (LedLayout led in variant.Leds)
+            if (replaced.Remove(led.Id, out LedLayout? added))
+                leds.Add(added);
+
+        return new DeviceLayout
         {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Creates a new <see cref="DeviceLayout"/> from the specified xml.
-    /// </summary>
-    /// <param name="path">The path to the xml file.</param>
-    /// <param name="customDeviceDataType">The type of the custom data.</param>
-    /// <param name="customLedDataType">The type of the custom data of the leds.</param>
-    /// <returns>The deserialized <see cref="DeviceLayout"/>.</returns>
-    public static DeviceLayout? Load(string path, Type? customDeviceDataType = null, Type? customLedDataType = null)
-    {
-        if (!File.Exists(path)) return null;
-
-        using Stream stream = File.OpenRead(path);
-        return Load(stream, customDeviceDataType, customLedDataType);
-    }
-
-    /// <summary>
-    /// Gets the deserialized custom data.
-    /// </summary>
-    /// <param name="customData">The internal custom data node.</param>
-    /// <param name="type">The type of the custom data.</param>
-    /// <returns>The deserialized custom data object.</returns>
-    protected virtual object? GetCustomData(object? customData, Type? type)
-    {
-        XmlNode? node = (customData as XmlNode) ?? (customData as IEnumerable<XmlNode>)?.FirstOrDefault(x => x.ParentNode != null)?.ParentNode; //HACK DarthAffe 16.01.2021: This gives us the CustomData-Node
-        if ((node == null) || (type == null)) return null;
-
-        using MemoryStream ms = new();
-        using StreamWriter writer = new(ms);
-
-        writer.Write(node.OuterXml);
-        writer.Flush();
-        ms.Seek(0, SeekOrigin.Begin);
-
-        return new XmlSerializer(type).Deserialize(ms);
+            Source = Source,
+            Name = Name,
+            Description = Description,
+            Author = Author,
+            Vendor = Vendor,
+            Model = Model,
+            Models = Models,
+            UsbIds = UsbIds,
+            Type = Type,
+            Shape = Shape,
+            ShapeData = ShapeData,
+            Width = Width,
+            Height = Height,
+            Unit = Unit,
+            Image = Image,
+            Images = Images,
+            Leds = leds.ToImmutable(),
+            CustomData = CustomData
+        };
     }
 
     #endregion

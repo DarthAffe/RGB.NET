@@ -1,0 +1,9 @@
+﻿{
+  "format": 2,
+  "leds": [
+    { "id": "Keyboard_Escape", "x": 0, "y": 0 },
+    {
+      "id": "Keyboard_F1", "x": 20, "y": 0, "wdth": 5
+    }
+  ]
+}

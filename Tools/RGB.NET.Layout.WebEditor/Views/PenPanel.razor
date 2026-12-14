@@ -1,0 +1,31 @@
+﻿<section class="inspector-section add-panel">
+    <header class="section-header">
+        <h2>@(Pen.IsOutline ? "Draw the outline" : $"Draw a LED{(Document.Variant == KeyboardLayoutType.Unknown ? null : $" in {Document.Variant}")}")</h2>
+    </header>
+
+    <p class="hint">
+        Click in the view to add corners, drag to add smooth points. Click the first point or press Enter to close the shape.
+        Backspace takes the last point back. @(Pen.IsOutline ? "The size of the device is fitted to the outline, the LEDs stay where they are on it." : "The box of the LED is fitted to the shape.")
+    </p>
+
+    @if (!Pen.IsOutline)
+    {
+        <div class="prop">
+            <label for="pen-id">Id</label>
+            <input id="pen-id" type="text" @bind="Pen.Id" @bind:event="oninput" list="pen-led-ids" spellcheck="false" autocomplete="off" placeholder="Like Mouse1" />
+            <LedIdList Id="pen-led-ids" Text="@Pen.Id" Layout="Document.View" />
+        </div>
+    }
+
+    <p class="hint small">@Status</p>
+
+    @if (Pen.Error != null)
+    {
+        <p class="form-error">@Pen.Error</p>
+    }
+
+    <div class="section-actions">
+        <button type="button" class="btn grow" @onclick="() => OnCancel.InvokeAsync()">Cancel</button>
+        <button type="button" class="btn primary grow" disabled="@(!Pen.IsClosed)" title="@(Pen.IsClosed ? null : "Close the shape first")" @onclick="() => OnAdd.InvokeAsync()">@(Pen.IsOutline ? "Use as outline" : "Add")</button>
+    </div>
+</section>

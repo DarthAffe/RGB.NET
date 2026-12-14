@@ -1,18 +1,15 @@
-﻿// ReSharper disable UnusedMethodReturnValue.Global
-// ReSharper disable UnusedMember.Global
-// ReSharper disable MemberCanBePrivate.Global
-// ReSharper disable NotAccessedField.Global
+﻿// ReSharper disable NotAccessedField.Global
 
 namespace RGB.NET.Devices.CoolerMaster.Native;
 
 // ReSharper disable once InconsistentNaming
-internal struct _CoolerMasterKeyColor
+internal readonly struct _CoolerMasterKeyColor
 {
     #region Properties & Fields
 
-    public byte R;
-    public byte G;
-    public byte B;
+    public readonly byte R;
+    public readonly byte G;
+    public readonly byte B;
 
     #endregion
 

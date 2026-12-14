@@ -2,6 +2,7 @@
 
 namespace RGB.NET.Devices.PicoPi;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents a generic information for a <see cref="PicoPiRGBDevice" />.
 /// </summary>
@@ -16,21 +17,21 @@ public sealed class PicoPiRGBDeviceInfo : IRGBDeviceInfo
     public string DeviceName { get; }
 
     /// <inheritdoc />
-    public string Manufacturer => "RGB.NET";
+    public string Manufacturer { get; }
 
     /// <inheritdoc />
     public string Model { get; }
 
     /// <inheritdoc />
-    public object? LayoutMetadata { get; set; }
+    public UsbId? UsbId { get; }
 
     /// <summary>
-    /// Gets the Id of the device.
+    /// Gets the Id of the board.
     /// </summary>
     public string Id { get; }
 
     /// <summary>
-    /// Gets the version of the device firmware.
+    /// Gets the version of the device firmware, the major version in the high byte (0x0200 is 2.0).
     /// </summary>
     public int Version { get; }
 
@@ -44,20 +45,32 @@ public sealed class PicoPiRGBDeviceInfo : IRGBDeviceInfo
     /// </summary>
     public int LedCount { get; }
 
+    /// <summary>
+    /// Gets the pin this device is using.
+    /// </summary>
+    public int Pin { get; }
+
     #endregion
 
     #region Constructors
 
-    internal PicoPiRGBDeviceInfo(RGBDeviceType deviceType, string model, string id, int version, int channel, int ledCount)
+    /// <summary>
+    /// Internal constructor of managed <see cref="PicoPiRGBDeviceInfo"/>.
+    /// </summary>
+    /// <param name="descriptor">The description of the device.</param>
+    /// <param name="deviceName">The unique name of the device.</param>
+    internal PicoPiRGBDeviceInfo(PicoPiDeviceDescriptor descriptor, string deviceName)
     {
-        this.DeviceType = deviceType;
-        this.Model = model;
-        this.Id = id;
-        this.Version = version;
-        this.Channel = channel;
-        this.LedCount = ledCount;
-
-        DeviceName = DeviceHelper.CreateDeviceName(Manufacturer, $"{Model} {id} (Channel {channel})");
+        this.DeviceType = descriptor.DeviceType;
+        this.DeviceName = deviceName;
+        this.Manufacturer = descriptor.Manufacturer;
+        this.Model = descriptor.Model;
+        this.UsbId = descriptor.UsbId;
+        this.Id = descriptor.BoardId;
+        this.Version = descriptor.Version;
+        this.Channel = descriptor.Channel;
+        this.LedCount = descriptor.LedCount;
+        this.Pin = descriptor.Pin;
     }
 
     #endregion

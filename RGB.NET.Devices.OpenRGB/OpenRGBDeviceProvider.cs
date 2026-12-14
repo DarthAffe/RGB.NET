@@ -1,53 +1,46 @@
-using OpenRGB.NET;
-using RGB.NET.Core;
+﻿// ReSharper disable MemberCanBePrivate.Global
+// ReSharper disable UnusedMember.Global
+
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.IO;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.OpenRGB;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for OpenRGB devices.
+/// Represents a device-provider responsible for the devices of OpenRGB servers.
 /// </summary>
-public sealed class OpenRGBDeviceProvider : AbstractRGBDeviceProvider
+/// <remarks>
+/// The provider connects to every server of <see cref="OpenRGBDeviceProviderOptions.Servers"/> through the OpenRGB SDK protocol.
+/// Changes of the device list of a server are picked up right away. A lost server only disconnects its own devices and is connected again on its own.
+/// The session needs at least one connected server, it is lost once the last one is lost.
+/// </remarks>
+public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProviderOptions, OpenRGBDeviceDescriptor>
 {
     #region Properties & Fields
 
-    // ReSharper disable once InconsistentNaming
-    private static readonly Lock _lock = new();
+    private readonly Lock _lock = new();
+    private readonly SemaphoreSlim _enumerationLock = new(1, 1);
 
-    private readonly List<OpenRgbClient> _clients = [];
+    private readonly ImmutableArray<OpenRGBServer> _servers;
+    private readonly Dictionary<string, OpenRGBServer> _serversByKey = new(StringComparer.Ordinal);
 
-    private static OpenRGBDeviceProvider? _instance;
+    // They outlive the session, so rebound devices write to the controllers of the new one
+    private readonly Dictionary<DeviceId, OpenRGBBinding> _bindings = [];
 
-    /// <summary>
-    /// Gets the singleton <see cref="OpenRGBDeviceProvider"/> instance.
-    /// </summary>
-    public static OpenRGBDeviceProvider Instance
-    {
-        get
-        {
-            lock (_lock)
-                return _instance ?? new OpenRGBDeviceProvider();
-        }
-    }
+    private CancellationTokenSource? _sessionCts;
+    private readonly List<Task> _reconnects = [];
 
-    /// <summary>
-    /// Gets a list of all defined device-definitions.
-    /// </summary>
-    public List<OpenRGBServerDefinition> DeviceDefinitions { get; } = [];
-
-    /// <summary>
-    /// Indicates whether all devices will be added, or just the ones with a 'Direct' mode. Defaults to false.
-    /// </summary>
-    public bool ForceAddAllDevices { get; set; } = false;
-
-    /// <summary>
-    /// Defines which device types will be separated by zones. Defaults to <see cref="RGBDeviceType.LedStripe" /> | <see cref="RGBDeviceType.Mainboard"/> | <see cref="RGBDeviceType.Speaker" />.
-    /// </summary>
-    public RGBDeviceType PerZoneDeviceFlag { get; } = RGBDeviceType.LedStripe | RGBDeviceType.Mainboard | RGBDeviceType.Speaker;
+    private volatile ChannelWatcher<OpenRGBDeviceDescriptor>? _watcher;
 
     #endregion
 
@@ -56,130 +49,412 @@ public sealed class OpenRGBDeviceProvider : AbstractRGBDeviceProvider
     /// <summary>
     /// Initializes a new instance of the <see cref="OpenRGBDeviceProvider"/> class.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown if this constructor is called even if there is already an instance of this class.</exception>
-    public OpenRGBDeviceProvider()
+    /// <param name="options">The options of the provider.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
+    public OpenRGBDeviceProvider(OpenRGBDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
+        : base(options?.Name ?? OpenRGBDeviceProviderOptions.DEFAULT_NAME, options ?? new OpenRGBDeviceProviderOptions(), loggerFactory)
     {
-        lock (_lock)
-        {
-            if (_instance != null) throw new InvalidOperationException($"There can be only one instance of type {nameof(OpenRGBDeviceProvider)}");
-            _instance = this;
-        }
+        _servers = [.. Options.GetServers().Select((definition, group) => new OpenRGBServer(definition, group))];
+        foreach (OpenRGBServer server in _servers)
+            _serversByKey.Add(server.Key, server);
     }
 
     #endregion
 
     #region Methods
 
-    /// <summary>
-    /// Adds the specified <see cref="OpenRGBServerDefinition" /> to this device-provider.
-    /// </summary>
-    /// <param name="deviceDefinition">The <see cref="OpenRGBServerDefinition"/> to add.</param>
-    // ReSharper disable once UnusedMember.Global
-    public void AddDeviceDefinition(OpenRGBServerDefinition deviceDefinition) => DeviceDefinitions.Add(deviceDefinition);
+    /// <inheritdoc />
+    protected override async ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
+    {
+        lock (_lock)
+            _sessionCts = new CancellationTokenSource();
+
+        Task[] connects = [.. _servers.Select(x => ConnectServerAsync(x, cancellationToken))];
+        await Task.WhenAll(connects).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        if (cancellationToken.IsCancellationRequested || ((connects.Length > 0) && connects.All(x => !x.IsCompletedSuccessfully)))
+        {
+            await DisconnectSessionAsync(CancellationToken.None).ConfigureAwait(false);
+            cancellationToken.ThrowIfCancellationRequested();
+            ExceptionDispatchInfo.Throw(connects[0].Exception!.InnerException!);
+        }
+
+        // The others are connected on their own
+        for (int i = 0; i < connects.Length; i++)
+            if (!connects[i].IsCompletedSuccessfully)
+            {
+                Logger.ServerConnectFailed(connects[i].Exception!.InnerException!, Name, _servers[i].Key);
+                StartReconnect(_servers[i]);
+            }
+    }
+
+    private async Task ConnectServerAsync(OpenRGBServer server, CancellationToken cancellationToken)
+    {
+        OpenRGBServerDefinition definition = server.Definition;
+        OpenRGBClient client = await OpenRGBClient.ConnectAsync(definition.Host, definition.Port, Options.ClientName, Options.ConnectTimeout, Options.RequestTimeout, Options.TimeProvider,
+                                                                x => OnDeviceListUpdated(server, x), (x, reason) => OnConnectionClosed(server, x, reason), cancellationToken).ConfigureAwait(false);
+
+        await _enumerationLock.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+        try
+        {
+            server.Reset();
+            lock (_lock)
+                server.Client = client;
+        }
+        finally
+        {
+            _enumerationLock.Release();
+        }
+
+        Logger.ServerConnected(Name, server.Key, definition.Host, definition.Port, client.ProtocolVersion);
+
+        // A close before the client was set was not reported
+        if (client.IsClosed)
+            OnConnectionClosed(server, client, new IOException($"The connection to the OpenRGB server '{server.Key}' was closed right after it was opened."));
+    }
 
     /// <inheritdoc />
-    protected override void InitializeSDK()
+    protected override async ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
     {
-        foreach (OpenRGBServerDefinition? deviceDefinition in DeviceDefinitions)
+        CancellationTokenSource? session;
+        Task[] reconnects;
+        lock (_lock)
         {
-            try
+            session = _sessionCts;
+            _sessionCts = null;
+            reconnects = [.. _reconnects];
+            _reconnects.Clear();
+        }
+
+        _watcher = null;
+
+        if (session != null)
+        {
+            await session.CancelAsync().ConfigureAwait(false);
+            await Task.WhenAll(reconnects).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            session.Dispose();
+        }
+
+        foreach (OpenRGBServer server in _servers)
+        {
+            OpenRGBClient? client;
+            lock (_lock)
             {
-                OpenRgbClient openRgb = new(ip: deviceDefinition.Ip, port: deviceDefinition.Port, name: deviceDefinition.ClientName, autoConnect: true);
-                _clients.Add(openRgb);
-                deviceDefinition.Connected = true;
+                client = server.Client;
+                server.Client = null;
             }
-            catch (Exception e)
+
+            server.InvalidateIndices();
+            server.Controllers = [];
+
+            if (client != null)
+                await client.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    private void OnConnectionClosed(OpenRGBServer server, OpenRGBClient client, Exception reason)
+    {
+        bool isLast;
+        lock (_lock)
+        {
+            if (server.Client != client) return;
+
+            server.Client = null;
+            isLast = _servers.All(x => x.Client == null);
+        }
+
+        server.InvalidateIndices();
+
+        // Called on the reading task of the client, which the dispose waits for
+        _ = Task.Run(() => client.DisposeAsync().AsTask());
+
+        if (isLast)
+        {
+            ReportSessionLost(reason);
+            return;
+        }
+
+        Logger.ServerLost(reason, Name, server.Key);
+        StartReconnect(server);
+        RequestRefresh();
+    }
+
+    private void StartReconnect(OpenRGBServer server)
+    {
+        if (!Options.SessionRetry.Enabled) return;
+
+        lock (_lock)
+        {
+            if (_sessionCts == null) return;
+
+            CancellationToken cancellationToken = _sessionCts.Token;
+            _reconnects.RemoveAll(x => x.IsCompleted);
+            _reconnects.Add(Task.Run(() => ReconnectAsync(server, cancellationToken), CancellationToken.None));
+        }
+    }
+
+    private async Task ReconnectAsync(OpenRGBServer server, CancellationToken cancellationToken)
+    {
+        try
+        {
+            for (int attempt = 0;; attempt++)
             {
-                deviceDefinition.Connected = false;
-                deviceDefinition.LastError = e.Message;
-                Throw(e);
+                TimeSpan delay = Options.SessionRetry.GetDelay(attempt);
+                Logger.ServerRetryScheduled(Name, server.Key, delay);
+                await Task.Delay(delay, Options.TimeProvider, cancellationToken).ConfigureAwait(false);
+
+                try
+                {
+                    await ConnectServerAsync(server, cancellationToken).ConfigureAwait(false);
+                    break;
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    Logger.ServerRetryFailed(ex, Name, server.Key);
+                }
             }
+
+            RequestRefresh();
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
+    }
+
+    private void OnDeviceListUpdated(OpenRGBServer server, OpenRGBClient client)
+    {
+        if (client != server.Client) return;
+
+        // The server addresses controllers by their index, they are unknown until the list is read again
+        server.InvalidateIndices();
+        RequestRefresh();
+    }
+
+    private void RequestRefresh()
+    {
+        if (Options.Watch.Enabled)
+            _watcher?.RequestSnapshot();
+        else
+            _ = Task.Run(RefreshAsync);
+    }
+
+    private async Task RefreshAsync()
+    {
+        try
+        {
+            await EnumerateAsync(CancellationToken.None).ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            if (_servers.Any(x => x.Client != null))
+                Logger.ControllerRefreshFailed(ex, Name);
         }
     }
 
     /// <inheritdoc />
-    protected override IEnumerable<IRGBDevice> LoadDevices()
+    protected override IDeviceWatcher<OpenRGBDeviceDescriptor> CreateWatcher()
     {
-        foreach (OpenRgbClient? openRgb in _clients)
+        ChannelWatcher<OpenRGBDeviceDescriptor> watcher = new(EnumerateAsync);
+        _watcher = watcher;
+        return watcher;
+    }
+
+    private async ValueTask<ImmutableArray<OpenRGBDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
+    {
+        await _enumerationLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
         {
-            int deviceCount = openRgb.GetControllerCount();
+            List<(OpenRGBServer Server, OpenRGBClient Client)> connected = [];
+            foreach (OpenRGBServer server in _servers)
+                if (server.Client is { } client)
+                    connected.Add((server, client));
 
-            for (int i = 0; i < deviceCount; i++)
+            if ((connected.Count == 0) && (_servers.Length > 0)) throw new IOException("No OpenRGB server is connected.");
+
+            Task<OpenRGBDeviceDescriptor[]>[] reads = [.. connected.Select(x => EnumerateServerAsync(x.Server, x.Client, cancellationToken))];
+            await ((Task)Task.WhenAll(reads)).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if ((reads.Length > 0) && reads.All(x => !x.IsCompletedSuccessfully))
+                ExceptionDispatchInfo.Throw(reads[0].Exception!.InnerException!);
+
+            // A server that failed is connected again, its devices are missing until then
+            ImmutableArray<OpenRGBDeviceDescriptor>.Builder descriptors = ImmutableArray.CreateBuilder<OpenRGBDeviceDescriptor>();
+            for (int i = 0; i < reads.Length; i++)
             {
-                Device device = openRgb.GetControllerData(i);
-
-                int directModeIndex = Array.FindIndex(device.Modes, d => d.Name == "Direct");
-                if (directModeIndex != -1)
-                {
-                    //set the device to direct mode if it has it
-                    openRgb.UpdateMode(i, directModeIndex);
-                }
-                else if (!ForceAddAllDevices)
-                {
-                    //if direct mode does not exist
-                    //and if we're not forcing, continue to the next device.
-                    continue;
-                }
-
-                if (device.Zones.Length == 0)
-                    continue;
-                if (device.Zones.All(z => z.LedCount == 0))
-                    continue;
-
-                OpenRGBUpdateQueue updateQueue = new(GetUpdateTrigger(), i, openRgb, device);
-
-                bool anyZoneHasSegments = device.Zones.Any(z => z.Segments.Length > 0);
-                bool splitDeviceByZones = anyZoneHasSegments || PerZoneDeviceFlag.HasFlag(Helper.GetRgbNetDeviceType(device.Type));
-
-                if (!splitDeviceByZones)
-                {
-                    yield return new OpenRGBGenericDevice(new OpenRGBDeviceInfo(device), updateQueue);
-                    continue;
-                }
-
-                int totalLedCount = 0;
-
-                foreach (Zone zone in device.Zones)
-                {
-                    if (zone.LedCount <= 0)
-                        continue;
-
-                    if (zone.Segments.Length <= 0)
-                    {
-                        yield return new OpenRGBZoneDevice(new OpenRGBDeviceInfo(device), totalLedCount, zone, updateQueue);
-                        totalLedCount += (int)zone.LedCount;
-                    }
-                    else
-                    {
-                        foreach (Segment segment in zone.Segments)
-                        {
-                            yield return new OpenRGBSegmentDevice(new OpenRGBDeviceInfo(device), totalLedCount, segment, updateQueue);
-                            totalLedCount += (int)segment.LedCount;
-                        }
-                    }
-                }
+                if (reads[i].IsCompletedSuccessfully)
+                    descriptors.AddRange(reads[i].Result);
+                else
+                    connected[i].Client.Abort(reads[i].Exception!.InnerException!);
             }
+
+            ActivateDirectModeAgain(descriptors);
+
+            return descriptors.DrainToImmutable();
+        }
+        finally
+        {
+            _enumerationLock.Release();
         }
     }
 
-    /// <inheritdoc />
-    protected override void Dispose(bool disposing)
+    private async Task<OpenRGBDeviceDescriptor[]> EnumerateServerAsync(OpenRGBServer server, OpenRGBClient client, CancellationToken cancellationToken)
+    {
+        Dictionary<string, OpenRGBController> previous = server.ControllersByKey;
+        Dictionary<string, OpenRGBController> controllers = new(StringComparer.Ordinal);
+        List<OpenRGBDeviceDescriptor> descriptors = [];
+        HashSet<DeviceId> moved = [];
+
+        int count = await client.GetControllerCountAsync(cancellationToken).ConfigureAwait(false);
+        for (int index = 0; index < count; index++)
+        {
+            byte[] reply = await client.GetControllerDataAsync(index, cancellationToken).ConfigureAwait(false);
+            if (TryDescribe(server, index, reply, client.ProtocolVersion, controllers) is not (string key, OpenRGBControllerData data, OpenRGBDeviceDescriptor[] described)) continue;
+
+            OpenRGBController controller = previous.TryGetValue(key, out OpenRGBController? known) && known.Matches(data) ? known : new OpenRGBController(key, index, data);
+            controller.Index = index;
+            controllers.Add(key, controller);
+
+            foreach (OpenRGBDeviceDescriptor descriptor in described)
+            {
+                if (Bind(descriptor, controller))
+                    moved.Add(descriptor.Id);
+
+                descriptors.Add(descriptor);
+            }
+        }
+
+        // A reply from a connection that was replaced in between does not describe the current server
+        if (client != server.Client) throw new IOException($"The connection to the OpenRGB server '{server.Key}' was replaced while its devices were read.");
+
+        foreach (OpenRGBController controller in previous.Values)
+            if (!controllers.TryGetValue(controller.Key, out OpenRGBController? current) || (current != controller))
+                controller.Index = -1;
+
+        server.ControllersByKey = controllers;
+        server.Controllers = [.. controllers.Values];
+
+        // Devices writing to another controller or offset now have to send all their LEDs again
+        if (moved.Count > 0)
+            foreach (IRGBDevice device in Devices)
+                if (moved.Contains(device.Id) && (device is OpenRGBDevice openRGBDevice))
+                    openRGBDevice.RequestFlush();
+
+        return [.. descriptors];
+    }
+
+    private (string key, OpenRGBControllerData data, OpenRGBDeviceDescriptor[] described)? TryDescribe(OpenRGBServer server, int index, byte[] reply, uint protocolVersion,
+                                                                                                         Dictionary<string, OpenRGBController> controllers)
+    {
+        try
+        {
+            OpenRGBControllerData data = OpenRGBControllerData.Parse(reply, protocolVersion);
+            server.FailedControllers.Remove(index);
+
+            if (!Options.IncludeDevicesWithoutDirectMode && (OpenRGBController.FindDirectMode(data) < 0)) return null;
+
+            // Controllers sharing a location and serial are told apart by their order
+            string baseKey = OpenRGBDeviceDescriptor.GetControllerKey(data);
+            string key = baseKey;
+            for (int i = 2; controllers.ContainsKey(key); i++)
+                key = $"{baseKey}#{i}";
+
+            OpenRGBDeviceDescriptor[] described = [.. OpenRGBDeviceDescriptor.Describe(Name, server.Key, key, data, Options.PerZoneDeviceTypes)];
+            return described.Length > 0 ? (key, data, described) : null;
+        }
+        catch (InvalidDataException ex)
+        {
+            if (server.FailedControllers.Add(index))
+                Logger.ControllerReadFailed(ex, Name, server.Key, index);
+
+            return null;
+        }
+    }
+
+    // Devices can lose their mode without the server noticing, like after a wake or when the server detects its devices again
+    private void ActivateDirectModeAgain(ImmutableArray<OpenRGBDeviceDescriptor>.Builder descriptors)
+    {
+        HashSet<DeviceId> found = [.. descriptors.Select(x => x.Id)];
+        HashSet<OpenRGBController> activated = [];
+        foreach (IRGBDevice device in Devices)
+        {
+            if ((device is not OpenRGBDevice openRGBDevice) || (device.ConnectionState != DeviceConnectionState.Connected) || !found.Contains(device.Id)) continue;
+
+            OpenRGBController controller = GetBinding(device.Id).Current.Controller;
+            if (activated.Add(controller) && (_serversByKey[openRGBDevice.DeviceInfo.ServerKey].Client is { } client))
+            {
+                try { controller.ActivateDirectMode(client, true); }
+                catch (IOException) { /* the client reports the lost connection */ }
+            }
+
+            openRGBDevice.RequestFlush();
+        }
+    }
+
+    private bool Bind(OpenRGBDeviceDescriptor descriptor, OpenRGBController controller)
     {
         lock (_lock)
         {
-            base.Dispose(disposing);
+            if (_bindings.TryGetValue(descriptor.Id, out OpenRGBBinding? binding))
+                return binding.Update(controller, descriptor.LedOffset);
 
-            foreach (OpenRgbClient client in _clients)
-            {
-                try { client.Dispose(); }
-                catch { /* at least we tried */ }
-            }
-
-            _clients.Clear();
-            DeviceDefinitions.Clear();
-
-            _instance = null;
+            _bindings.Add(descriptor.Id, new OpenRGBBinding(controller, descriptor.LedOffset));
+            return false;
         }
+    }
+
+    private OpenRGBBinding GetBinding(DeviceId id)
+    {
+        lock (_lock)
+            return _bindings[id];
+    }
+
+    private OpenRGBClient GetClient(OpenRGBDeviceDescriptor descriptor)
+        => _serversByKey[descriptor.ServerKey].Client ?? throw new InvalidOperationException($"The OpenRGB server '{descriptor.ServerKey}' is not connected.");
+
+    /// <inheritdoc />
+    protected override RGBDevice CreateDevice(OpenRGBDeviceDescriptor descriptor)
+    {
+        OpenRGBClient client = GetClient(descriptor);
+        OpenRGBBinding binding = GetBinding(descriptor.Id);
+
+        binding.Current.Controller.ActivateDirectMode(client);
+
+        DeviceUpdateLoop loop = GetUpdateLoop(_serversByKey[descriptor.ServerKey].Group);
+        loop.HeartbeatInterval = Options.HeartbeatInterval;
+
+        return new OpenRGBDevice(descriptor, GetDeviceName(descriptor), new OpenRGBUpdateQueue(loop, binding));
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The device is only rebound if it is the same model, otherwise it gets a new device so its device-info fits.
+    /// Other LEDs or LED indices give another <see cref="DeviceDescriptor.LedSignature"/>, so such a device is replaced before.
+    /// </remarks>
+    protected override bool TryRebind(RGBDevice device, OpenRGBDeviceDescriptor descriptor)
+    {
+        if ((device is not OpenRGBDevice openRGBDevice)
+         || (openRGBDevice.DeviceInfo.Model != descriptor.Model))
+            return false;
+
+        // A restarted server or device starts with the modes it saved
+        GetBinding(descriptor.Id).Current.Controller.ActivateDirectMode(GetClient(descriptor), true);
+
+        return true;
+    }
+
+    /// <inheritdoc />
+    protected override UpdateResult OnUpdatePassCompleted(int group)
+    {
+        if ((uint)group >= (uint)_servers.Length) return UpdateResult.Ok;
+
+        OpenRGBServer server = _servers[group];
+        OpenRGBClient? client = server.Client;
+        if (client == null) return UpdateResult.Ok;
+
+        // A failed write closes the connection, which reports the lost server
+        foreach (OpenRGBController controller in server.Controllers)
+            controller.Flush(client);
+
+        return UpdateResult.Ok;
     }
 
     #endregion

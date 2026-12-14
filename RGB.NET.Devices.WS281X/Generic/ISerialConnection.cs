@@ -3,59 +3,31 @@
 namespace RGB.NET.Devices.WS281X;
 
 /// <summary>
-/// Represents a generic serial connection.
+/// Represents an open serial connection.
 /// </summary>
-public interface ISerialConnection : IDisposable
+internal interface ISerialConnection : IDisposable
 {
     /// <summary>
-    /// Gets the COM-port used by the serial connection.
+    /// Gets or sets the time a read waits for data.
     /// </summary>
-    string Port { get; }
+    TimeSpan ReadTimeout { get; set; }
 
     /// <summary>
-    /// Gets the baud-rate used by the serial connection.
-    /// </summary>
-    int BaudRate { get; }
-
-    /// <summary>
-    /// Gets the connection-status of the serial connection.
-    /// <c>true</c> if connected; otherwise <c>false</c>.
-    /// </summary>
-    bool IsOpen { get; }
-
-    /// <summary>
-    /// Opens the serial connection.
-    /// </summary>
-    void Open();
-
-    /// <summary>
-    /// Discards the in-buffer of the serial connection.
+    /// Discards the received data that was not read yet.
     /// </summary>
     void DiscardInBuffer();
 
     /// <summary>
-    /// Reads a single byte from the serial connection
+    /// Reads the received data, waiting until some arrives.
     /// </summary>
-    /// <returns>The byte read.</returns>
-    byte ReadByte();
+    /// <param name="buffer">The buffer the data is read into.</param>
+    /// <returns>The number of bytes read.</returns>
+    /// <exception cref="TimeoutException">Nothing was received within <see cref="ReadTimeout"/>.</exception>
+    int Read(Span<byte> buffer);
 
     /// <summary>
-    /// Blocks till the provided char is received from the serial connection.
+    /// Writes the specified data.
     /// </summary>
-    /// <param name="target">The target-character to read to.</param>
-    void ReadTo(char target);
-
-    /// <summary>
-    /// Writes the provided data to the serial connection.
-    /// </summary>
-    /// <param name="buffer">The buffer containing the data to write.</param>
-    /// <param name="offset">The offset of the data in the buffer.</param>
-    /// <param name="length">The amount of data to write.</param>
-    void Write(byte[] buffer, int offset, int length);
-
-    /// <summary>
-    /// Write the provided text to the serial connection followed by a line break.
-    /// </summary>
-    /// <param name="line">The text to write.</param>
-    void WriteLine(string line);
+    /// <param name="data">The data.</param>
+    void Write(ReadOnlySpan<byte> data);
 }

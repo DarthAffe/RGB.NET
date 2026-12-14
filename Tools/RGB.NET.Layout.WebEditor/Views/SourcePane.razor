@@ -1,0 +1,12 @@
+﻿<section class="source-pane">
+    @if (_error != null)
+    {
+        <p class="source-error">@_error</p>
+    }
+    else if (_editor == null)
+    {
+        <p class="hint source-loading">Loading the editor…</p>
+    }
+
+    <div class="source-editor" @ref="_element"></div>
+</section>

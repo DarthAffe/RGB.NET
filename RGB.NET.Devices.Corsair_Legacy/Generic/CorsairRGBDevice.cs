@@ -1,75 +1,64 @@
-﻿using System.Runtime.InteropServices;
+﻿using System.Collections.Immutable;
+using System.Linq;
 using RGB.NET.Core;
-using RGB.NET.Devices.CorsairLegacy.Native;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.CorsairLegacy;
 
-/// <inheritdoc cref="AbstractRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="RGBDevice{CorsairRGBDeviceInfo,CorsairLedId}" />
 /// <summary>
-/// Represents a generic CUE-device. (keyboard, mouse, headset, mousepad).
+/// Represents a CUE-device.
 /// </summary>
-public abstract class CorsairRGBDevice<TDeviceInfo> : AbstractRGBDevice<TDeviceInfo>, ICorsairRGBDevice
-    where TDeviceInfo : CorsairRGBDeviceInfo
+public sealed class CorsairRGBDevice : RGBDevice<CorsairRGBDeviceInfo, CorsairLedId>
 {
     #region Properties & Fields
 
-    /// <summary>
-    /// Gets the mapping of <see cref="LedId"/> to <see cref="CorsairLedId"/> used to update the LEDs of this device.
-    /// </summary>
-    protected LedMapping<CorsairLedId> Mapping { get; }
+    private readonly ImmutableArray<CorsairLedPosition> _leds;
+    private readonly LedMapping<CorsairLedId> _ledMapping;
 
     #endregion
 
     #region Constructors
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="CorsairRGBDevice{TDeviceInfo}"/> class.
-    /// </summary>
-    /// <param name="info">The generic information provided by CUE for the device.</param>
-    /// <param name="mapping">The mapping <see cref="LedId"/> to <see cref="CorsairLedId"/> used to update the LEDs of this device.</param>
-    /// <param name="updateQueue">The queue used to update this device.</param>
-    protected CorsairRGBDevice(TDeviceInfo info, LedMapping<CorsairLedId> mapping, CorsairDeviceUpdateQueue updateQueue)
-        : base(info, updateQueue)
+    internal CorsairRGBDevice(CorsairDeviceDescriptor descriptor, string deviceName, CorsairUpdateQueue queue)
+        : base(descriptor.Id, CreateDeviceInfo(descriptor, deviceName), queue)
     {
-        this.Mapping = mapping;
+        this._leds = descriptor.Leds;
+        this._ledMapping = descriptor.LedMapping;
     }
 
     #endregion
 
     #region Methods
 
-    void ICorsairRGBDevice.Initialize() => InitializeLayout();
-        
-    /// <summary>
-    /// Initializes the LEDs of the device based on the data provided by the SDK.
-    /// </summary>
-    protected virtual void InitializeLayout()
-    {
-        _CorsairLedPositions? nativeLedPositions = (_CorsairLedPositions?)Marshal.PtrToStructure(_CUESDK.CorsairGetLedPositionsByDeviceIndex(DeviceInfo.CorsairDeviceIndex), typeof(_CorsairLedPositions));
-        if (nativeLedPositions == null) return;
-
-        int structSize = Marshal.SizeOf(typeof(_CorsairLedPosition));
-        nint ptr = nativeLedPositions.pLedPosition;
-
-        for (int i = 0; i < nativeLedPositions.numberOfLed; i++)
+    private static CorsairRGBDeviceInfo CreateDeviceInfo(CorsairDeviceDescriptor descriptor, string deviceName)
+        => descriptor.CorsairDeviceType switch
         {
-            _CorsairLedPosition? ledPosition = (_CorsairLedPosition?)Marshal.PtrToStructure(ptr, typeof(_CorsairLedPosition));
-            if (ledPosition == null)
-            {
-                ptr += structSize;
-                continue;
-            }
+            CorsairDeviceType.Keyboard => new CorsairKeyboardRGBDeviceInfo(descriptor, deviceName),
+            CorsairDeviceType.Mouse => new CorsairMouseRGBDeviceInfo(descriptor, deviceName),
+            _ => new CorsairRGBDeviceInfo(descriptor, deviceName)
+        };
 
-            LedId ledId = Mapping.TryGetValue(ledPosition.LedId, out LedId id) ? id : LedId.Invalid;
-            Rectangle rectangle = ledPosition.ToRectangle();
-            AddLed(ledId, rectangle.Location, rectangle.Size);
+    /// <inheritdoc />
+    /// <remarks>
+    /// The LEDs are placed where the SDK reports them. Devices connected to a channel are moved to the top left, since their LEDs follow the ones of their controller.
+    /// </remarks>
+    protected override void InitializeLeds(LedCollection.Builder leds)
+    {
+        if (_leds.IsEmpty) return;
 
-            ptr += structSize;
-        }
+        // Not by the led offset, the first device of a controller without own LEDs starts at 0
+        bool isChannelDevice = DeviceInfo.ChannelDeviceType != null;
+        float offsetX = isChannelDevice ? _leds.Min(x => x.Bounds.Location.X) : 0;
+        float offsetY = isChannelDevice ? _leds.Min(x => x.Bounds.Location.Y) : 0;
+
+        foreach (CorsairLedPosition position in _leds)
+            if (_ledMapping.TryGetValue(position.Id, out LedId id) && (leds[id] == null))
+                leds.Add(id, position.Bounds.Location.Translate(-offsetX, -offsetY), position.Bounds.Size);
     }
 
     /// <inheritdoc />
-    protected override object GetLedCustomData(LedId ledId) => Mapping.TryGetValue(ledId, out CorsairLedId corsairLedId) ? corsairLedId : CorsairLedId.Invalid;
+    protected override bool TryResolveKey(LedId id, out CorsairLedId key) => _ledMapping.TryGetValue(id, out key);
 
     #endregion
 }

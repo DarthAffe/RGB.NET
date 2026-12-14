@@ -10,33 +10,31 @@ namespace RGB.NET.Devices.Razer;
 /// <summary>
 /// Represents a razer mousepad.
 /// </summary>
-public sealed class RazerMousepadRGBDevice : RazerRGBDevice, IMousepad
+public sealed class RazerMousepadRGBDevice : RazerRGBDevice
 {
+    #region Properties & Fields
+
+    private readonly LedMapping<int> _ledMapping;
+
+    #endregion
+
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Razer.RazerMousepadRGBDevice" /> class.
-    /// </summary>
-    /// <param name="info">The specific information provided by CUE for the mousepad.</param>
-    /// <param name="updateTrigger">The update trigger used to update this device.</param>
-    internal RazerMousepadRGBDevice(RazerRGBDeviceInfo info, IDeviceUpdateTrigger updateTrigger)
-        : base(info, new RazerMousepadUpdateQueue(updateTrigger))
+    internal RazerMousepadRGBDevice(RazerDeviceDescriptor descriptor, string deviceName, RazerUpdateQueue queue)
+        : base(descriptor, new RazerRGBDeviceInfo(descriptor, deviceName), queue)
     {
-        InitializeLayout();
+        this._ledMapping = descriptor.LedMapping;
     }
 
     #endregion
 
     #region Methods
 
-    private void InitializeLayout()
-    {
-        for (int i = 0; i < _Defines.MOUSEPAD_MAX_LEDS; i++)
-            AddLed(LedId.Mousepad1 + i, new Point(i * 10, 0), new Size(10, 10));
-    }
+    /// <inheritdoc />
+    protected override void InitializeLeds(LedCollection.Builder leds) => AddGrid(leds, _ledMapping, LedId.Mousepad1, 1, _Defines.MOUSEPAD_MAX_LEDS, 10);
 
     /// <inheritdoc />
-    protected override object? GetLedCustomData(LedId ledId) => (int)ledId - (int)LedId.Mousepad1;
+    protected override bool TryResolveKey(LedId id, out int key) => TryGetGridIndex(_ledMapping, id, LedId.Mousepad1, _Defines.MOUSEPAD_MAX_LEDS, out key);
+
     #endregion
 }

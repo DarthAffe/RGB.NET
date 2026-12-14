@@ -33,10 +33,10 @@ public static class PointExtensions
         float x = point.X - origin.X;
         float y = point.Y - origin.Y;
 
-        x = (x * cos) - (y * sin);
-        y = (x * sin) + (y * cos);
+        float rotatedX = (x * cos) - (y * sin);
+        float rotatedY = (x * sin) + (y * cos);
 
-        return new Point(x + origin.X, y + origin.Y);
+        return new Point(rotatedX + origin.X, rotatedY + origin.Y);
     }
 
     #endregion

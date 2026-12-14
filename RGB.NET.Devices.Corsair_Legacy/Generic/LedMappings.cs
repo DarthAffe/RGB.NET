@@ -1,11 +1,12 @@
-﻿using RGB.NET.Core;
+﻿using System.Collections.Generic;
+using RGB.NET.Core;
 
 namespace RGB.NET.Devices.CorsairLegacy;
 
 /// <summary>
 /// Contains mappings for <see cref="LedId"/> to <see cref="CorsairLedId"/>.
 /// </summary>
-public static class LedMappings
+internal static class LedMappings
 {
     static LedMappings()
     {
@@ -29,6 +30,15 @@ public static class LedMappings
 
         for (int i = 0; i <= (CorsairLedId.OemLed250 - CorsairLedId.OemLed101); i++)
             Keyboard.Add(LedId.Custom101 + i, CorsairLedId.OemLed101 + i);
+
+        GraphicsCard.Freeze();
+        HeadsetStand.Freeze();
+        Mainboard.Freeze();
+        Memory.Freeze();
+        Mousepad.Freeze();
+        Headset.Freeze();
+        Mouse.Freeze();
+        Keyboard.Freeze();
     }
 
     /// <summary>
@@ -97,7 +107,6 @@ public static class LedMappings
     /// </summary>
     public static LedMapping<CorsairLedId> Keyboard { get; } = new()
     {
-        { LedId.Invalid, CorsairLedId.Invalid },
         { LedId.Logo, CorsairLedId.Logo },
         { LedId.Keyboard_Escape, CorsairLedId.Escape },
         { LedId.Keyboard_F1, CorsairLedId.F1 },
@@ -299,4 +308,60 @@ public static class LedMappings
         { LedId.LedStripe49, CorsairLedId.Lightbar49 },
         { LedId.LedStripe50, CorsairLedId.Lightbar50 },
     };
+
+    #region Methods
+
+    /// <summary>
+    /// Creates the mapping of the specified LEDs of a device.
+    /// Devices with a known layout only get the LEDs of their table, every other device numbers its LEDs in the order of the SDK, like Fan1, Fan2 ...
+    /// </summary>
+    /// <param name="corsairDeviceType">The type of the CUE device. Devices connected to a channel have the type of their controller.</param>
+    /// <param name="deviceType">The type of the device.</param>
+    /// <param name="ids">The ids of the LEDs reported by the SDK. Duplicates and <see cref="CorsairLedId.Invalid"/> are ignored.</param>
+    /// <returns>The frozen mapping.</returns>
+    internal static LedMapping<CorsairLedId> Create(CorsairDeviceType corsairDeviceType, RGBDeviceType deviceType, IEnumerable<CorsairLedId> ids)
+        => corsairDeviceType switch
+        {
+            CorsairDeviceType.Keyboard => CreateMapping(Keyboard, ids),
+            CorsairDeviceType.Touchbar => CreateMapping(Keyboard, ids), //TODO DarthAffe 17.07.2022: Find someone with such a device and check which LedIds are actually used
+            CorsairDeviceType.Mouse => CreateMapping(Mouse, ids),
+            CorsairDeviceType.Headset => CreateMapping(Headset, ids),
+            CorsairDeviceType.Mousepad => CreateMapping(Mousepad, ids),
+            CorsairDeviceType.HeadsetStand => CreateMapping(HeadsetStand, ids),
+            CorsairDeviceType.MemoryModule => CreateMapping(Memory, ids),
+            CorsairDeviceType.Mainboard => CreateMapping(Mainboard, ids),
+            CorsairDeviceType.GraphicsCard => CreateMapping(GraphicsCard, ids),
+            _ => CreateMapping(ids, GetReferenceLed(deviceType))
+        };
+
+    private static LedMapping<CorsairLedId> CreateMapping(LedMapping<CorsairLedId> table, IEnumerable<CorsairLedId> ids)
+    {
+        LedMapping<CorsairLedId> mapping = [];
+        foreach (CorsairLedId corsairLedId in ids)
+            if (table.TryGetValue(corsairLedId, out LedId ledId) && !mapping.Contains(ledId))
+                mapping.Add(ledId, corsairLedId);
+
+        return mapping.Freeze();
+    }
+
+    private static LedMapping<CorsairLedId> CreateMapping(IEnumerable<CorsairLedId> ids, LedId referenceId)
+    {
+        LedMapping<CorsairLedId> mapping = [];
+        foreach (CorsairLedId corsairLedId in ids)
+            if ((corsairLedId != CorsairLedId.Invalid) && !mapping.Contains(corsairLedId))
+                mapping.Add(referenceId + mapping.Count, corsairLedId);
+
+        return mapping.Freeze();
+    }
+
+    private static LedId GetReferenceLed(RGBDeviceType deviceType)
+        => deviceType switch
+        {
+            RGBDeviceType.LedStripe => LedId.LedStripe1,
+            RGBDeviceType.Fan => LedId.Fan1,
+            RGBDeviceType.Cooler => LedId.Cooler1,
+            _ => LedId.Custom1
+        };
+
+    #endregion
 }

@@ -1,7 +1,7 @@
 ﻿namespace RGB.NET.Devices.Razer;
 
 /// <summary>
-/// Razer-SDK: Error codes for Chroma SDK. If the error is not defined here, refer to WinError.h from the Windows SDK.
+/// Razer-SDK: Error codes for Chroma-SDK. If the error is not defined here, refer to WinError.h from the Windows SDK.
 /// </summary>
 public enum RazerError
 {
@@ -84,6 +84,16 @@ public enum RazerError
     /// Razer-SDK: No more items.
     /// </summary>
     NoMoreItems = 259,
+
+    /// <summary>
+    /// Razer-SDK: DLL not found.
+    /// </summary>
+    DllNotFound = 6023,
+
+    /// <summary>
+    /// Razer-SDK: Invalid signature.
+    /// </summary>
+    DllInvalidSignature = 6033,
 
     /// <summary>
     /// Razer-SDK: General failure.

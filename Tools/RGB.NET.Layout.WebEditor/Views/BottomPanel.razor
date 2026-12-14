@@ -1,0 +1,43 @@
+﻿@{
+    int errors = Document.Problems.Count(x => x.Severity == LayoutProblemSeverity.Error);
+}
+<section class="bottom-panel @(_isOpen ? null : "collapsed")" aria-label="Source and problems" @ref="_panel">
+    <div class="splitter" title="Drag to change the height" @ref="_splitter"></div>
+    <div class="panel-tabs" role="tablist">
+        <button type="button" role="tab" class="panel-tab @(IsShown(BottomTab.Source) ? "active" : null)" aria-selected="@(IsShown(BottomTab.Source) ? "true" : "false")"
+                @onclick="() => Show(BottomTab.Source)">
+            Source
+        </button>
+        <button type="button" role="tab" class="panel-tab @(IsShown(BottomTab.Problems) ? "active" : null)" aria-selected="@(IsShown(BottomTab.Problems) ? "true" : "false")"
+                @onclick="() => Show(BottomTab.Problems)">
+            Problems
+            <span class="pill @(errors > 0 ? "error" : Document.Problems.IsEmpty ? null : "warning")">@Document.Problems.Length</span>
+        </button>
+        <span class="spacer"></span>
+        @if (_isOpen)
+        {
+            <span class="panel-hint">
+                @(_tab == BottomTab.Source
+                      ? "Checked when typing pauses · A change in the view writes the text anew, its comments are lost then"
+                      : "A click selects the LED, the line opens the source")
+            </span>
+        }
+        <button type="button" class="ghost icon" title="@(_isOpen ? "Hide the panel" : "Show the panel")" aria-label="@(_isOpen ? "Hide the panel" : "Show the panel")" @onclick="Toggle">
+            <Icon Name="@(_isOpen ? "down" : "up")" />
+        </button>
+    </div>
+
+    <div class="panel-body">
+        @if (_isSourceLoaded)
+        {
+            <div class="source-host @(IsShown(BottomTab.Source) ? null : "hidden")">
+                <SourcePane @ref="_source" Document="Document" OnChanged="OnChanged" />
+            </div>
+        }
+
+        @if (IsShown(BottomTab.Problems))
+        {
+            <ProblemPanel Document="Document" OnSelect="SelectAsync" OnReveal="x => RevealAsync(x.Line, x.Position)" />
+        }
+    </div>
+</section>

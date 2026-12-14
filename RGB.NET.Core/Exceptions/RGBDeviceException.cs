@@ -4,15 +4,26 @@ namespace RGB.NET.Core;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents an exception thrown by an <see cref="T:RGB.NET.Core.IRGBDevice" />.
+/// Represents an exception thrown by a provider or one of its devices.
 /// </summary>
-public class RGBDeviceException : ApplicationException
+public class RGBDeviceException : Exception
 {
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets the kind of problem the exception is reported as, if the thrower knows it.
+    /// </summary>
+    /// <remarks>
+    /// If it is <c>null</c> the kind is guessed from the inner exception.
+    /// </remarks>
+    public ProviderProblemKind? Kind { get; init; }
+
+    #endregion
+
     #region Constructors
 
-    /// <inheritdoc />
     /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Core.RGBDeviceException" /> class.
+    /// Initializes a new instance of the <see cref="RGBDeviceException" /> class.
     /// </summary>
     /// <param name="message">The message which describes the reason of throwing this exception.</param>
     /// <param name="innerException">Optional inner exception, which lead to this exception.</param>

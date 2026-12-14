@@ -1,11 +1,15 @@
-﻿using RGB.NET.Core;
+﻿using System.Collections.Frozen;
 using System.Collections.Generic;
+using RGB.NET.Core;
 
 namespace RGB.NET.Devices.OpenRGB;
 
+/// <summary>
+/// Contains the ids of the LEDs OpenRGB names, mostly keys.
+/// </summary>
 internal static class LedMappings
 {
-    public static readonly Dictionary<string, LedId> DEFAULT = new()
+    public static readonly FrozenDictionary<string, LedId> DEFAULT = new Dictionary<string, LedId>
     {
         ["Key: A"] = LedId.Keyboard_A,
         ["Key: B"] = LedId.Keyboard_B,
@@ -74,6 +78,18 @@ internal static class LedMappings
         ["Key: F10"] = LedId.Keyboard_F10,
         ["Key: F11"] = LedId.Keyboard_F11,
         ["Key: F12"] = LedId.Keyboard_F12,
+        ["Key: F13"] = LedId.Keyboard_F13,
+        ["Key: F14"] = LedId.Keyboard_F14,
+        ["Key: F15"] = LedId.Keyboard_F15,
+        ["Key: F16"] = LedId.Keyboard_F16,
+        ["Key: F17"] = LedId.Keyboard_F17,
+        ["Key: F18"] = LedId.Keyboard_F18,
+        ["Key: F19"] = LedId.Keyboard_F19,
+        ["Key: F20"] = LedId.Keyboard_F20,
+        ["Key: F21"] = LedId.Keyboard_F21,
+        ["Key: F22"] = LedId.Keyboard_F22,
+        ["Key: F23"] = LedId.Keyboard_F23,
+        ["Key: F24"] = LedId.Keyboard_F24,
         ["Key: Print Screen"] = LedId.Keyboard_PrintScreen,
         ["Key: Scroll Lock"] = LedId.Keyboard_ScrollLock,
         ["Key: Pause/Break"] = LedId.Keyboard_PauseBreak,
@@ -123,6 +139,8 @@ internal static class LedMappings
         ["Key: Media Play"] = LedId.Keyboard_MediaPlay,
         ["Key: Media Play/Pause"] = LedId.Keyboard_MediaPlay,
         ["Key: Media Mute"] = LedId.Keyboard_MediaMute,
+        ["Key: Media Volume -"] = LedId.Keyboard_MediaVolumeDown,
+        ["Key: Media Volume +"] = LedId.Keyboard_MediaVolumeUp,
         ["Logo"] = LedId.Logo,
         ["Key: Brightness"] = LedId.Keyboard_Brightness,
         ["Key: M1"] = LedId.Keyboard_Macro1,
@@ -144,5 +162,5 @@ internal static class LedMappings
         ["Num Lock Indicator"] = LedId.Keyboard_IndicatorNumLock,
         ["Caps Lock Indicator"] = LedId.Keyboard_IndicatorCapsLock,
         ["Scroll Lock Indicator"] = LedId.Keyboard_IndicatorScrollLock,
-    };
+    }.ToFrozenDictionary();
 }

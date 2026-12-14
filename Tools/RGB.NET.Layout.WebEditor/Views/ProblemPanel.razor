@@ -1,0 +1,47 @@
+﻿<div class="problems">
+    @if (Document.Problems.IsEmpty && Document.ImportProblems.IsEmpty)
+    {
+        <p class="problems-empty"><Icon Name="check" /> No problems found.</p>
+    }
+
+    @if (!Document.Problems.IsEmpty)
+    {
+        <ul>
+            @foreach (LayoutProblem problem in Document.Problems)
+            {
+                <li class="problem @Severity(problem) @(((problem.Led != null) || (problem.Line > 0)) ? "selectable" : null)" title="@Title(problem)" @onclick="() => OnSelect.InvokeAsync(problem)">
+                    <span class="kind">@(problem.Severity == LayoutProblemSeverity.Error ? "Error" : "Warning")</span>
+                    <span class="message">@problem.Message</span>
+                    @if (problem.Variant != KeyboardLayoutType.Unknown)
+                    {
+                        <span class="pill">@problem.Variant</span>
+                    }
+                    @if (problem.Line > 0)
+                    {
+                        <button type="button" class="location" title="Show the line in the source" @onclick="() => OnReveal.InvokeAsync(problem)" @onclick:stopPropagation>
+                            Line @problem.Line
+                        </button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (!Document.ImportProblems.IsEmpty)
+    {
+        <h3>@(Document.Origin == LayoutOrigin.Kle ? "Import" : "Conversion")</h3>
+        <ul>
+            @foreach (LayoutProblem problem in Document.ImportProblems)
+            {
+                <li class="problem @Severity(problem)">
+                    <span class="kind">@(problem.Severity == LayoutProblemSeverity.Error ? "Error" : "Warning")</span>
+                    <span class="message">@problem.Message</span>
+                    @if (Location(problem) is { } location)
+                    {
+                        <span class="location">@location</span>
+                    }
+                </li>
+            }
+        </ul>
+    }
+</div>

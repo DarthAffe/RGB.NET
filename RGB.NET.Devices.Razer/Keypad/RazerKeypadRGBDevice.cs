@@ -10,35 +10,31 @@ namespace RGB.NET.Devices.Razer;
 /// <summary>
 /// Represents a razer keypad.
 /// </summary>
-public sealed class RazerKeypadRGBDevice : RazerRGBDevice, IKeypad
+public sealed class RazerKeypadRGBDevice : RazerRGBDevice
 {
+    #region Properties & Fields
+
+    private readonly LedMapping<int> _ledMapping;
+
+    #endregion
+
     #region Constructors
 
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Devices.Razer.RazerKeypadRGBDevice" /> class.
-    /// </summary>
-    /// <param name="info">The specific information provided by CUE for the keypad.</param>
-    /// <param name="updateTrigger">The update trigger used to update this device.</param>
-    internal RazerKeypadRGBDevice(RazerRGBDeviceInfo info, IDeviceUpdateTrigger updateTrigger)
-        : base(info, new RazerKeypadUpdateQueue(updateTrigger))
+    internal RazerKeypadRGBDevice(RazerDeviceDescriptor descriptor, string deviceName, RazerUpdateQueue queue)
+        : base(descriptor, new RazerRGBDeviceInfo(descriptor, deviceName), queue)
     {
-        InitializeLayout();
+        this._ledMapping = descriptor.LedMapping;
     }
 
     #endregion
 
     #region Methods
 
-    private void InitializeLayout()
-    {
-        for (int row = 0; row < _Defines.KEYPAD_MAX_ROW; row++)
-            for (int column = 0; column < _Defines.KEYPAD_MAX_COLUMN; column++)
-                AddLed(LedId.Keypad1 + ((row * _Defines.KEYPAD_MAX_COLUMN) + column), new Point(column * 19, row * 19), new Size(19, 19));
-    }
+    /// <inheritdoc />
+    protected override void InitializeLeds(LedCollection.Builder leds) => AddGrid(leds, _ledMapping, LedId.Keypad1, _Defines.KEYPAD_MAX_ROW, _Defines.KEYPAD_MAX_COLUMN, 19);
 
     /// <inheritdoc />
-    protected override object? GetLedCustomData(LedId ledId) => (int)ledId - (int)LedId.Keypad1;
+    protected override bool TryResolveKey(LedId id, out int key) => TryGetGridIndex(_ledMapping, id, LedId.Keypad1, _Defines.KEYPAD_MAX_LEDS, out key);
 
     #endregion
 }

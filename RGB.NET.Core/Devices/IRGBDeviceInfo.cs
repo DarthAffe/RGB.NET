@@ -13,8 +13,11 @@ public interface IRGBDeviceInfo
     RGBDeviceType DeviceType { get; }
 
     /// <summary>
-    /// Unique name of the <see cref="IRGBDevice"/>.
+    /// Gets the name of the <see cref="IRGBDevice"/>, unique per provider.
     /// </summary>
+    /// <remarks>
+    /// It is meant for display only, use <see cref="IRGBDevice.Id"/> to identify a device.
+    /// </remarks>
     string DeviceName { get; }
 
     /// <summary>
@@ -28,9 +31,12 @@ public interface IRGBDeviceInfo
     string Model { get; }
 
     /// <summary>
-    /// Gets custom metadata added to the layout.
+    /// Gets the USB id of the <see cref="IRGBDevice"/>, if the provider knows it.
     /// </summary>
-    object? LayoutMetadata { get; set; }
+    /// <remarks>
+    /// Layouts can be chosen by it. The default implementation returns <c>null</c>.
+    /// </remarks>
+    UsbId? UsbId => null;
 
     #endregion
 }

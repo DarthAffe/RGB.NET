@@ -1,29 +1,53 @@
-﻿// ReSharper disable MemberCanBePrivate.Global
-
+﻿using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace RGB.NET.Core;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents an update trigger that is manully triggered by calling <see cref="TriggerUpdate"/>.
+/// Represents an update trigger that requests an update every time <see cref="Request"/> is called.
 /// </summary>
-public sealed class ManualUpdateTrigger : AbstractUpdateTrigger
+/// <remarks>
+/// Updates are requested on a dedicated thread. Requests made while an update is running are merged into one,
+/// with the flags of all of them. Requests made while the trigger is not running are kept until it is started.
+/// </remarks>
+public sealed class ManualUpdateTrigger : IUpdateTrigger
 {
+    #region Constants
+
+    // Set together with the flags, so a request without flags is still pending
+    private const long PENDING = 1L << 32;
+
+    #endregion
+
     #region Properties & Fields
 
-    private readonly AutoResetEvent _mutex = new(false);
-    private Task? UpdateTask { get; set; }
-    private CancellationTokenSource? UpdateTokenSource { get; set; }
-    private CancellationToken UpdateToken { get; set; }
+    private readonly ILogger _logger;
+    private readonly WorkerThread _worker;
 
-    private CustomUpdateData? _customUpdateData;
+    private long _pending;
+
+    /// <inheritdoc />
+    public bool IsRunning => _worker.IsRunning;
 
     /// <summary>
-    /// Gets the time it took the last update-loop cycle to run.
+    /// Gets or sets the time dispose waits for the thread to stop.
     /// </summary>
-    public override double LastUpdateTime { get; protected set; }
+    internal TimeSpan StopTimeout
+    {
+        get => _worker.StopTimeout;
+        set => _worker.StopTimeout = value;
+    }
+
+    #endregion
+
+    #region Events
+
+    /// <inheritdoc />
+    public event UpdateRequestedHandler? UpdateRequested;
 
     #endregion
 
@@ -32,9 +56,14 @@ public sealed class ManualUpdateTrigger : AbstractUpdateTrigger
     /// <summary>
     /// Initializes a new instance of the <see cref="ManualUpdateTrigger"/> class.
     /// </summary>
-    public ManualUpdateTrigger()
+    /// <param name="loggerFactory">The logger factory used to create the logger of this trigger.</param>
+    public ManualUpdateTrigger(ILoggerFactory? loggerFactory = null)
     {
-        Start();
+        this._logger = (loggerFactory ?? NullLoggerFactory.Instance).CreateLogger<ManualUpdateTrigger>();
+
+        _worker = new WorkerThread(this, "RGB.NET manual update trigger", TimeProvider.System, Loop,
+                                   timeout => _logger.UpdateTriggerStopTimedOut(nameof(ManualUpdateTrigger), timeout),
+                                   ex => _logger.UpdateTriggerThreadFailed(ex, nameof(ManualUpdateTrigger)));
     }
 
     #endregion
@@ -42,55 +71,66 @@ public sealed class ManualUpdateTrigger : AbstractUpdateTrigger
     #region Methods
 
     /// <summary>
-    /// Starts the trigger if needed, causing it to performing updates.
+    /// Requests an update.
     /// </summary>
-    public override void Start()
+    /// <remarks>
+    /// The flags are merged with the ones of requests that are still pending.
+    /// </remarks>
+    /// <param name="flags">The options of the update.</param>
+    public void Request(UpdateFlags flags = UpdateFlags.None)
     {
-        if (UpdateTask == null)
-        {
-            UpdateTokenSource?.Dispose();
-            UpdateTokenSource = new CancellationTokenSource();
-            UpdateTask = Task.Factory.StartNew(UpdateLoop, (UpdateToken = UpdateTokenSource.Token), TaskCreationOptions.LongRunning, TaskScheduler.Default);
-        }
+        Interlocked.Or(ref _pending, PENDING | (uint)flags);
+        _worker.Waiter.Wake();
     }
-
-    /// <summary>
-    /// Stops the trigger if running, causing it to stop performing updates.
-    /// </summary>
-    private void Stop()
-    {
-        if (UpdateTask != null)
-        {
-            UpdateTokenSource?.Cancel();
-            // ReSharper disable once MethodSupportsCancellation
-            UpdateTask.Wait();
-            UpdateTask.Dispose();
-            UpdateTask = null;
-        }
-    }
-
-    /// <summary>
-    /// Triggers an update.
-    /// </summary>
-    public void TriggerUpdate(CustomUpdateData? updateData = null)
-    {
-        _customUpdateData = updateData;
-        _mutex.Set();
-    }
-
-    private void UpdateLoop()
-    {
-        OnStartup();
-
-        while (!UpdateToken.IsCancellationRequested)
-            if (_mutex.WaitOne(100))
-                LastUpdateTime = TimerHelper.Execute(TimerExecute);
-    }
-
-    private void TimerExecute() => OnUpdate(_customUpdateData);
 
     /// <inheritdoc />
-    public override void Dispose() => Stop();
+    public void Start() => _worker.Start();
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// If called from an update request, it returns right away and the trigger stops after the request returns.
+    /// </remarks>
+    public void Stop() => _worker.Stop();
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// If called from an update request, the trigger stops after it returns.
+    /// </remarks>
+    public Task StopAsync(CancellationToken cancellationToken = default) => _worker.StopAsync(cancellationToken);
+
+    private void Loop(WorkerThread.Run run)
+    {
+        while (!run.IsStopRequested)
+        {
+            long pending = Interlocked.Exchange(ref _pending, 0);
+            if ((pending & PENDING) == 0)
+            {
+                _worker.Waiter.Wait();
+                continue;
+            }
+
+            try
+            {
+                UpdateRequested?.Invoke(this, new UpdateRequest((UpdateFlags)(uint)pending));
+            }
+            catch (Exception ex)
+            {
+                _logger.UpdateTriggerFailed(ex, nameof(ManualUpdateTrigger));
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    /// <summary>
+    /// Stops the trigger and waits up to five seconds for the thread to exit.
+    /// </summary>
+    public void Dispose() => _worker.Dispose();
+
+    /// <inheritdoc />
+    /// <summary>
+    /// Stops the trigger and waits up to five seconds for the thread to exit.
+    /// </summary>
+    public ValueTask DisposeAsync() => _worker.DisposeAsync();
 
     #endregion
 }

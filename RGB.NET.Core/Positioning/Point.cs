@@ -3,102 +3,38 @@
 
 using System;
 using System.Diagnostics;
+using System.Globalization;
 
 namespace RGB.NET.Core;
 
 /// <summary>
 /// Represents a point consisting of a X- and a Y-position.
 /// </summary>
+/// <param name="X">The X-position of this <see cref="Point"/>.</param>
+/// <param name="Y">The Y-position of this <see cref="Point"/>.</param>
 [DebuggerDisplay("[X: {X}, Y: {Y}]")]
-public readonly struct Point : IEquatable<Point>
+public readonly record struct Point(float X, float Y)
 {
-    #region Constants
-
-    private static readonly Point INVALID = new(float.NaN, float.NaN);
-    /// <summary>
-    /// Gets a [NaN,NaN]-Point.
-    /// </summary>
-    public static ref readonly Point Invalid => ref INVALID;
-
-    #endregion
-
-    #region Properties & Fields
-
-    /// <summary>
-    /// Gets the X-position of this <see cref="Point"/>.
-    /// </summary>
-    public float X { get; }
-
-    /// <summary>
-    /// Gets the Y-position of this <see cref="Point"/>.
-    /// </summary>
-    public float Y { get; }
-
-    #endregion
-
-    #region Constructors
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="Point"/> class using the provided values.
-    /// </summary>
-    /// <param name="x">The value used for the X-position.</param>
-    /// <param name="y">The value used for the Y-position.</param>
-    public Point(float x, float y)
-    {
-        this.X = x;
-        this.Y = y;
-    }
-
-    #endregion
-
     #region Methods
+
+    /// <summary>
+    /// Tests whether the specified <see cref="Point"/> is equal to this <see cref="Point"/> within the specified tolerance.
+    /// </summary>
+    /// <param name="other">The point to test.</param>
+    /// <param name="tolerance">The maximum difference allowed per component.</param>
+    /// <returns><c>true</c> if <paramref name="other" /> is close to this <see cref="Point" />; otherwise, <c>false</c>.</returns>
+    public bool IsCloseTo(Point other, float tolerance = FloatExtensions.TOLERANCE)
+        => (MathF.Abs(X - other.X) <= tolerance) && (MathF.Abs(Y - other.Y) <= tolerance);
 
     /// <summary>
     /// Converts the <see cref="X"/>- and <see cref="Y"/>-position of this <see cref="Point"/> to a human-readable string.
     /// </summary>
     /// <returns>A string that contains the <see cref="X"/> and <see cref="Y"/>  of this <see cref="Point"/>. For example "[X: 100, Y: 20]".</returns>
-    public override string ToString() => $"[X: {X}, Y: {Y}]";
-
-    /// <summary>
-    /// Tests whether the specified <see cref="Point" /> is equivalent to this <see cref="Point" />.
-    /// </summary>
-    /// <param name="other">The point to test.</param>
-    /// <returns><c>true</c> if <paramref name="other" /> is equivalent to this <see cref="Point" />; otherwise, <c>false</c>.</returns>
-    public bool Equals(Point other) => ((float.IsNaN(X) && float.IsNaN(other.X)) || X.EqualsInTolerance(other.X))
-                                    && ((float.IsNaN(Y) && float.IsNaN(other.Y)) || Y.EqualsInTolerance(other.Y));
-
-    /// <summary>
-    /// Tests whether the specified object is a <see cref="Point" /> and is equivalent to this <see cref="Point" />.
-    /// </summary>
-    /// <param name="obj">The object to test.</param>
-    /// <returns><c>true</c> if <paramref name="obj" /> is a <see cref="Point" /> equivalent to this <see cref="Point" />; otherwise, <c>false</c>.</returns>
-    public override bool Equals(object? obj) => obj is Point other && Equals(other);
-
-    /// <summary>
-    /// Returns a hash code for this <see cref="Point" />.
-    /// </summary>
-    /// <returns>An integer value that specifies the hash code for this <see cref="Point" />.</returns>
-    public override int GetHashCode() => HashCode.Combine(X, Y);
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"[X: {X}, Y: {Y}]");
 
     #endregion
 
     #region Operators
-
-    /// <summary>
-    /// Returns a value that indicates whether two specified <see cref="Point" /> are equal.
-    /// </summary>
-    /// <param name="point1">The first <see cref="Point" /> to compare.</param>
-    /// <param name="point2">The second <see cref="Point" /> to compare.</param>
-    /// <returns><c>true</c> if <paramref name="point1" /> and <paramref name="point2" /> are equal; otherwise, <c>false</c>.</returns>
-    public static bool operator ==(Point point1, Point point2) => point1.Equals(point2);
-
-    /// <summary>
-    /// Returns a value that indicates whether two specified <see cref="Point" /> are equal.
-    /// </summary>
-    /// <param name="point1">The first <see cref="Point" /> to compare.</param>
-    /// <param name="point2">The second <see cref="Point" /> to compare.</param>
-    /// <returns><c>true</c> if <paramref name="point1" /> and <paramref name="point2" /> are not equal; otherwise, <c>false</c>.</returns>
-    public static bool operator !=(Point point1, Point point2) => !(point1 == point2);
 
     /// <summary>
     /// Returns a new <see cref="Point"/> representing the addition of the two provided <see cref="Point"/>.
@@ -138,11 +74,7 @@ public readonly struct Point : IEquatable<Point>
     /// <param name="point1">The first <see cref="Point"/>.</param>
     /// <param name="point2">The second <see cref="Point"/>.</param>
     /// <returns>A new <see cref="Point"/> representing the division of the two provided <see cref="Point"/>.</returns>
-    public static Point operator /(Point point1, Point point2)
-    {
-        if (point2.X.EqualsInTolerance(0) || point2.Y.EqualsInTolerance(0)) return Invalid;
-        return new Point(point1.X / point2.X, point1.Y / point2.Y);
-    }
+    public static Point operator /(Point point1, Point point2) => new(point1.X / point2.X, point1.Y / point2.Y);
 
     /// <summary>
     /// Returns a new <see cref="Point"/> representing the multiplication of the <see cref="Point"/> and the provided <see cref="Scale"/>.

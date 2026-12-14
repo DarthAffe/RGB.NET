@@ -1,6 +1,6 @@
 ﻿// ReSharper disable InconsistentNaming
 
-namespace RGB.NET.Devices.Wooting.Enum;
+namespace RGB.NET.Devices.Wooting;
 
 /// <summary>
 /// Represents the type of a wooting device
@@ -21,12 +21,12 @@ public enum WootingDeviceType
     /// 60 percent keyboard, E.g. Wooting 60HE
     /// </summary>
     KeyboardSixtyPercent = 3,
-    
+
     /// <summary>
     /// Three key keypad. E.g. Wooting Uwu
     /// </summary>
     Keypad3Keys = 4,
-    
+
     /// <summary>
     /// 80 percent keyboard. E.g. Wooting 80HE
     /// </summary>

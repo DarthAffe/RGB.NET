@@ -1,0 +1,86 @@
+﻿<div class="new-form">
+    <div class="preset-grid" role="radiogroup" aria-label="Preset">
+        @foreach (LayoutPreset preset in LayoutPresets.All)
+        {
+            LayoutPreset option = preset;
+            bool isSelected = string.Equals(_preset, preset.Name, StringComparison.OrdinalIgnoreCase);
+            <button type="button" role="radio" aria-checked="@(isSelected ? "true" : "false")" class="preset-card @(isSelected ? "selected" : null)" title="@preset.Description"
+                    @onclick="() => _preset = option.Name">
+                <svg class="preset-picture" viewBox="0 0 64 40" aria-hidden="true">
+                    @switch (preset.Name)
+                    {
+                        case "keyboard":
+                            <rect class="device" x="2" y="8" width="60" height="24" rx="2" />
+                            <path class="keys" d="M5 12.5h34M5 16.5h34M42 16.5h6M51 16.5h8M5 20.5h34M42 20.5h6M51 20.5h8M5 24.5h34M51 24.5h8M5 28.5h34M42 28.5h6M51 28.5h8" />
+                            break;
+                        case "keyboard-tkl":
+                            <rect class="device" x="6" y="8" width="52" height="24" rx="2" />
+                            <path class="keys" d="M9 12.5h34M9 16.5h34M46 16.5h8M9 20.5h34M46 20.5h8M9 24.5h34M9 28.5h34M46 28.5h8" />
+                            break;
+                        case "keyboard-60":
+                            <rect class="device" x="12" y="9" width="40" height="22" rx="2" />
+                            <path class="keys" d="M15 13h34M15 17h34M15 21h34M15 25h34M15 28.5h34" />
+                            break;
+                        case "mouse":
+                            <rect class="device" x="22" y="3" width="20" height="34" rx="10" />
+                            <path class="seam" d="M32 3v11" />
+                            <circle class="led" cx="32" cy="8.5" r="1.8" />
+                            <circle class="led" cx="32" cy="26" r="3" />
+                            <circle class="led" cx="25" cy="15" r="1.2" />
+                            <circle class="led" cx="25" cy="19" r="1.2" />
+                            <circle class="led" cx="25" cy="23" r="1.2" />
+                            <circle class="led" cx="25" cy="27" r="1.2" />
+                            break;
+                        case "strip":
+                            <rect class="device" x="2" y="16" width="60" height="8" rx="2" />
+                            @for (int i = 0; i < 9; i++)
+                            {
+                                <circle class="led" cx="@LayoutScene.Format(6 + (i * 6.5))" cy="20" r="1.8" />
+                            }
+                            break;
+                        case "fan":
+                            <circle class="device" cx="32" cy="20" r="17" />
+                            <circle class="seam" cx="32" cy="20" r="6" />
+                            @for (int i = 0; i < 12; i++)
+                            {
+                                double angle = i * Math.PI / 6;
+                                <circle class="led" cx="@LayoutScene.Format(32 + (12 * Math.Sin(angle)))" cy="@LayoutScene.Format(20 - (12 * Math.Cos(angle)))" r="1.6" />
+                            }
+                            break;
+                        case "matrix":
+                            <rect class="device" x="14" y="2" width="36" height="36" rx="2" />
+                            @for (int i = 0; i < 16; i++)
+                            {
+                                <circle class="led" cx="@LayoutScene.Format(19.5 + ((i % 4) * 7.5))" cy="@LayoutScene.Format(9.5 + ((i / 4) * 7.5))" r="2" />
+                            }
+                            break;
+                        default:
+                            <rect class="device" x="10" y="6" width="44" height="28" rx="3" />
+                            <rect class="led" x="15" y="11" width="8" height="8" rx="1" />
+                            <rect class="led" x="15" y="24" width="8" height="5" rx="1" />
+                            <rect class="led" x="25" y="24" width="8" height="5" rx="1" />
+                            <rect class="led" x="35" y="24" width="8" height="5" rx="1" />
+                            break;
+                    }
+                </svg>
+                <span class="preset-name">@Title(preset)</span>
+                <span class="preset-description">@preset.Description</span>
+            </button>
+        }
+    </div>
+
+    <div class="new-fields">
+        <div class="prop">
+            <label for="@($"{_id}-vendor")">Vendor</label>
+            <input id="@($"{_id}-vendor")" type="text" @bind="_vendor" placeholder="Like the provider names it" spellcheck="false" />
+        </div>
+        <div class="prop">
+            <label for="@($"{_id}-model")">Model</label>
+            <input id="@($"{_id}-model")" type="text" @bind="_model" placeholder="The file is named after it" spellcheck="false" />
+        </div>
+        <div class="new-buttons">
+            @ChildContent
+            <button type="button" class="btn primary" disabled="@(Preset == null)" @onclick="CreateAsync">Create</button>
+        </div>
+    </div>
+</div>

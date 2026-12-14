@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
+
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="MSTest.TestAdapter" />
+    <PackageReference Include="MSTest.TestFramework" />
+    <PackageReference Include="JsonSchema.Net" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\RGB.NET.Layout\RGB.NET.Layout.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Layouts\**\*.xml" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Layouts\**\*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\RGB.NET.Layout\DeviceLayout.v2.schema.json" Link="DeviceLayout.v2.schema.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

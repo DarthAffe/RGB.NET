@@ -22,17 +22,19 @@ public abstract class AbstractBindable : IBindable
     #region Methods
 
     /// <summary>
-    /// Checks if the property already matches the desired value or needs to be updated.
+    /// Checks whether the property already matches the desired value or needs to be updated.
     /// </summary>
     /// <typeparam name="T">Type of the property.</typeparam>
     /// <param name="storage">Reference to the backing-filed.</param>
     /// <param name="value">Value to apply.</param>
     /// <returns><c>true</c> if the value needs to be updated; otherwise <c>false</c>.</returns>
+#pragma warning disable CA1822 // Part of the instance API of bindables
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     protected bool RequiresUpdate<T>(ref T storage, T value) => !EqualityComparer<T>.Default.Equals(storage, value);
+#pragma warning restore CA1822
 
     /// <summary>
-    /// Checks if the property already matches the desired value and updates it if not.
+    /// Checks whether the property already matches the desired value and updates it if not.
     /// </summary>
     /// <typeparam name="T">Type of the property.</typeparam>
     /// <param name="storage">Reference to the backing-filed.</param>

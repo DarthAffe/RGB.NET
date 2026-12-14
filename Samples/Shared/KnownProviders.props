@@ -1,0 +1,9 @@
+﻿<Project>
+
+  <Import Project="$(MSBuildThisFileDirectory)Providers.props" />
+
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)KnownProviders.cs" Link="KnownProviders.cs" />
+  </ItemGroup>
+
+</Project>

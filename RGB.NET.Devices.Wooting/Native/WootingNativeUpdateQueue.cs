@@ -1,17 +1,27 @@
-using System;
-using RGB.NET.Core;
+﻿using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Wooting.Native;
 
-/// <inheritdoc />
 /// <summary>
-/// Represents the update-queue performing updates for cooler master devices.
+/// Represents the update-queue performing updates for Wooting devices through the native SDK.
 /// </summary>
-public sealed class WootingNativeUpdateQueue : UpdateQueue
+/// <remarks>
+/// The changed LEDs are written into the color buffer of the queue and the whole buffer is sent in one call.
+/// </remarks>
+internal sealed class WootingNativeUpdateQueue : UpdateQueue<int>
 {
     #region Properties & Fields
 
-    private readonly byte _deviceid;
+    private readonly _WootingSDK _sdk;
+    private readonly byte[] _colors = new byte[_WootingSDK.COLOR_BUFFER_SIZE];
+
+    private volatile Binding _binding;
+
+    /// <summary>
+    /// Gets the index of the device in the SDK.
+    /// </summary>
+    internal byte DeviceIndex => _binding.DeviceIndex;
 
     #endregion
 
@@ -20,53 +30,70 @@ public sealed class WootingNativeUpdateQueue : UpdateQueue
     /// <summary>
     /// Initializes a new instance of the <see cref="WootingNativeUpdateQueue"/> class.
     /// </summary>
-    /// <param name="updateTrigger">The update trigger used by this queue.</param>
-    public WootingNativeUpdateQueue(IDeviceUpdateTrigger updateTrigger, byte deviceId)
-        : base(updateTrigger)
+    /// <param name="loop">The loop writing this queue.</param>
+    /// <param name="sdk">The SDK used to write the LEDs.</param>
+    /// <param name="descriptor">The description of the device, its index is only written while its session is the current one.</param>
+    internal WootingNativeUpdateQueue(DeviceUpdateLoop loop, _WootingSDK sdk, WootingNativeDeviceDescriptor descriptor)
+        : base(loop)
     {
-        this._deviceid = deviceId;
+        this._sdk = sdk;
+        this._binding = new Binding(descriptor.DeviceIndex, descriptor.Session);
     }
 
     #endregion
 
     #region Methods
 
-    /// <inheritdoc />
-    protected override bool Update(ReadOnlySpan<(object key, Color color)> dataSet)
+    /// <summary>
+    /// Lets the queue write the device of the specified description from now on.
+    /// </summary>
+    /// <remarks>
+    /// The session is the one the description is from, not the current one, so a description of an older session is never written to another device.
+    /// </remarks>
+    /// <param name="descriptor">The description of the device.</param>
+    internal void Bind(WootingNativeDeviceDescriptor descriptor) => _binding = new Binding(descriptor.DeviceIndex, descriptor.Session);
+
+    /// <summary>
+    /// Restores the colors the device had before it was written, if its index is from the current session.
+    /// </summary>
+    internal void Reset()
     {
-        try
-        {
-            lock (_WootingSDK.SdkLock)
-            {
-                _WootingSDK.SelectDevice(_deviceid);
+        Binding binding = _binding;
+        _sdk.Reset(binding.DeviceIndex, binding.Session);
+    }
 
-                foreach ((object key, Color color) in dataSet)
-                {
-                    (int row, int column) = ((int, int))key;
-                    _WootingSDK.ArraySetSingle((byte)row, (byte)column, color.GetR(), color.GetG(), color.GetB());
-                }
-
-                _WootingSDK.ArrayUpdateKeyboard();
-            }
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            WootingDeviceProvider.Instance.Throw(ex);
-        }
-
-        return false;
+    /// <summary>
+    /// Reads the index of the profile that is active on the device, if its index is from the current session.
+    /// </summary>
+    /// <param name="profile">The index of the profile.</param>
+    /// <returns><c>true</c> if the profile was read; otherwise, <c>false</c>.</returns>
+    internal bool TryGetProfile(out int profile)
+    {
+        Binding binding = _binding;
+        return _sdk.TryGetProfile(binding.DeviceIndex, binding.Session, out profile);
     }
 
     /// <inheritdoc />
-    public override void Dispose()
+    protected override UpdateResult Update(in UpdateBatch<int> batch)
     {
-        _WootingSDK.SelectDevice(_deviceid);
-        _WootingSDK.Reset();
-        
-        base.Dispose();
+        foreach (LedUpdate<int> update in batch.Changed)
+        {
+            int offset = update.Key * 3;
+            Color color = update.Color;
+            _colors[offset] = color.R8;
+            _colors[offset + 1] = color.G8;
+            _colors[offset + 2] = color.B8;
+        }
+
+        // A failed write closes every device in the SDK, this one is retried with its new index or departs
+        Binding binding = _binding;
+        return _sdk.Write(binding.DeviceIndex, binding.Session, _colors) ? UpdateResult.Ok : UpdateResult.Retry;
     }
+
+    /// <inheritdoc />
+    protected override void OnDisposed() => Reset();
 
     #endregion
+
+    private sealed record Binding(byte DeviceIndex, int Session);
 }

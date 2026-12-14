@@ -1,24 +1,45 @@
 ﻿using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Devices.Msi;
 
-/// <inheritdoc cref="AbstractRGBDevice{TDeviceInfo}" />
+/// <inheritdoc cref="RGBDevice{MsiRGBDeviceInfo,Int32}" />
 /// <summary>
-/// Represents a generic MSI-device. (keyboard, mouse, headset, mousepad).
+/// Represents an MSI-device.
 /// </summary>
-public abstract class MsiRGBDevice<TDeviceInfo> : AbstractRGBDevice<TDeviceInfo>, IMsiRGBDevice
-    where TDeviceInfo : MsiRGBDeviceInfo
+public sealed class MsiRGBDevice : RGBDevice<MsiRGBDeviceInfo, int>
 {
+    #region Properties & Fields
+
+    private readonly MsiDeviceDescriptor _descriptor;
+
+    #endregion
+
     #region Constructors
 
-    /// <summary>
-    /// Initializes a new instance of the <see cref="MsiRGBDevice{TDeviceInfo}"/> class.
-    /// </summary>
-    /// <param name="info">The generic information provided by MSI for the device.</param>
-    /// <param name="updateTrigger">The update trigger used to update this device.</param>
-    protected MsiRGBDevice(TDeviceInfo info, IDeviceUpdateTrigger updateTrigger)
-        : base(info, new MsiDeviceUpdateQueue(updateTrigger, info.MsiDeviceType))
-    { }
+    internal MsiRGBDevice(MsiDeviceDescriptor descriptor, string deviceName, MsiUpdateQueue queue)
+        : base(descriptor.Id, new MsiRGBDeviceInfo(descriptor, deviceName), queue)
+    {
+        this._descriptor = descriptor;
+    }
+
+    #endregion
+
+    #region Methods
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The SDK reports no positions, so the LEDs are placed in a row.
+    /// </remarks>
+    protected override void InitializeLeds(LedCollection.Builder leds)
+    {
+        Size ledSize = _descriptor.LedSize;
+        for (int i = 0; i < _descriptor.LedCount; i++)
+            leds.Add(_descriptor.FirstLed + i, new Point(i * ledSize.Width, 0), ledSize);
+    }
+
+    /// <inheritdoc />
+    protected override bool TryResolveKey(LedId id, out int key) => _descriptor.TryGetIndex(id, out key);
 
     #endregion
 }

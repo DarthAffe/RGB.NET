@@ -1,7 +1,4 @@
-﻿#pragma warning disable 169 // Field 'x' is never used
-#pragma warning disable 414 // Field 'x' is assigned but its value never used
-#pragma warning disable 649 // Field 'x' is never assigned
-#pragma warning disable IDE1006 // Naming Styles
+﻿#pragma warning disable IDE1006 // Naming Styles
 
 using System.Runtime.InteropServices;
 
@@ -12,8 +9,10 @@ namespace RGB.NET.Devices.CorsairLegacy.Native;
 /// CUE-SDK: contains information about device
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-internal class _CorsairDeviceInfo
+internal unsafe struct _CorsairDeviceInfo
 {
+    #region Properties & Fields
+
     /// <summary>
     /// CUE-SDK: enum describing device type
     /// </summary>
@@ -22,7 +21,7 @@ internal class _CorsairDeviceInfo
     /// <summary>
     /// CUE-SDK: null - terminated device model(like “K95RGB”)
     /// </summary>
-    internal nint model;
+    internal byte* model;
 
     /// <summary>
     /// CUE-SDK: enum describing physical layout of the keyboard or mouse
@@ -47,11 +46,12 @@ internal class _CorsairDeviceInfo
     /// <summary>
     /// CUE-SDK: structure that describes channels of the DIY-devices
     /// </summary>
-    internal _CorsairChannelsInfo? channels;
+    internal _CorsairChannelsInfo channels;
 
     /// <summary>
     /// CUE-SDK: null-terminated string that contains unique device identifier that uniquely identifies device at least within session
     /// </summary>
-    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)]
-    internal string? deviceId;
+    internal fixed byte deviceId[_CUESDK.CORSAIR_DEVICE_ID_MAX];
+
+    #endregion
 }

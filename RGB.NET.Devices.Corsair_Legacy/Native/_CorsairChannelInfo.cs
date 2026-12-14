@@ -1,7 +1,4 @@
-﻿#pragma warning disable 169 // Field 'x' is never used
-#pragma warning disable 414 // Field 'x' is assigned but its value never used
-#pragma warning disable 649 // Field 'x' is never assigned
-#pragma warning disable IDE1006 // Naming Styles
+﻿#pragma warning disable IDE1006 // Naming Styles
 
 using System.Runtime.InteropServices;
 
@@ -12,8 +9,10 @@ namespace RGB.NET.Devices.CorsairLegacy.Native;
 /// CUE-SDK: contains information about separate channel of the DIY-device.
 /// </summary>
 [StructLayout(LayoutKind.Sequential)]
-internal class _CorsairChannelInfo
+internal unsafe struct _CorsairChannelInfo
 {
+    #region Properties & Fields
+
     /// <summary>
     /// CUE-SDK: total number of LEDs connected to the channel;
     /// </summary>
@@ -28,5 +27,7 @@ internal class _CorsairChannelInfo
     /// CUE-SDK: array containing information about each separate LED-device connected to the channel controlled by the DIY device.
     /// Index of the LED-device in array is same as the index of the LED-device connected to the DIY-device.
     /// </summary>
-    internal nint devices;
+    internal _CorsairChannelDeviceInfo* devices;
+
+    #endregion
 }

@@ -1,4 +1,5 @@
 ﻿using System;
+using HPPH;
 
 namespace RGB.NET.Core;
 
@@ -7,26 +8,29 @@ namespace RGB.NET.Core;
 /// </summary>
 public static class ColorExtensions
 {
-    #region Methods
-
-    /// <summary>
-    /// Calculates the distance between the two specified colors using the redmean algorithm.
-    /// For more infos check https://www.compuphase.com/cmetric.htm
-    /// </summary>
-    /// <param name="color1">The start color of the distance calculation.</param>
-    /// <param name="color2">The end color fot the distance calculation.</param>
-    /// <returns>The redmean distance between the two specified colors.</returns>
-    public static double DistanceTo(this Color color1, Color color2)
+    /// <param name="color">The color.</param>
+    extension(Color color)
     {
-        (_, byte r1, byte g1, byte b1) = color1.GetRGBBytes();
-        (_, byte r2, byte g2, byte b2) = color2.GetRGBBytes();
+        #region Methods
 
-        long rmean = (r1 + r2) / 2;
-        long r = r1 - r2;
-        long g = g1 - g2;
-        long b = b1 - b2;
-        return Math.Sqrt((((512 + rmean) * r * r) >> 8) + (4 * g * g) + (((767 - rmean) * b * b) >> 8));
+        /// <summary>
+        /// Calculates the distance between this color and the specified color using the redmean algorithm.
+        /// For more infos check https://www.compuphase.com/cmetric.htm
+        /// </summary>
+        /// <param name="other">The color to calculate the distance to.</param>
+        /// <returns>The redmean distance between the two colors.</returns>
+        public double DistanceTo(Color other)
+        {
+            ColorBGRA color1 = color.ToColorBGRA();
+            ColorBGRA color2 = other.ToColorBGRA();
+
+            long rmean = (color1.R + color2.R) / 2;
+            long r = color1.R - color2.R;
+            long g = color1.G - color2.G;
+            long b = color1.B - color2.B;
+            return Math.Sqrt((((512 + rmean) * r * r) >> 8) + (4 * g * g) + (((767 - rmean) * b * b) >> 8));
+        }
+
+        #endregion
     }
-
-    #endregion
 }

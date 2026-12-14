@@ -9,7 +9,6 @@ namespace RGB.NET.Devices.Novation;
 /// </summary>
 public enum NovationColorCapabilities
 {
-    None,
     RGB,
     LimitedRG
 }

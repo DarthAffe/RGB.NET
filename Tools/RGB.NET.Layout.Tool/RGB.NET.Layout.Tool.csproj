@@ -1,0 +1,50 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <Description>The rgbnet-layout tool creates, checks, converts, inspects and renders RGB.NET device layouts</Description>
+    <Summary>The rgbnet-layout tool creates, checks, converts, inspects and renders RGB.NET device layouts</Summary>
+    <AssemblyName>rgbnet-layout</AssemblyName>
+    <PackageId>RGB.NET.Layout.Tool</PackageId>
+    <RootNamespace>RGB.NET.Layout.Tool</RootNamespace>
+    <PackAsTool>true</PackAsTool>
+    <ToolCommandName>rgbnet-layout</ToolCommandName>
+    <RollForward>Major</RollForward>
+    <!-- The messages are English, so are the ones of System.CommandLine -->
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <!-- Not one of the libraries, so it stays out of the shared output that is attached to releases, the package still goes next to the others -->
+    <OutputPath>bin\</OutputPath>
+    <PackageOutputPath>$(MSBuildThisFileDirectory)..\..\bin\</PackageOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Only the protocol, the server needs no hosting -->
+    <PackageReference Include="ModelContextProtocol.Core" />
+    <PackageReference Include="SkiaSharp" />
+    <!-- SkiaSharp brings no natives for Linux, these need no fontconfig, the labels use the embedded font -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
+    <PackageReference Include="System.CommandLine" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Fonts\RobotoCondensed-Medium.ttf" LogicalName="RobotoCondensed-Medium.ttf" />
+    <None Include="Fonts\OFL.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="RGB.NET.Layout.Tool.Tests" />
+  </ItemGroup>
+
+  <!-- The natives of Skia come with symbols of 100 MB per platform, nobody debugs them through the tool. Android cannot run dotnet tools. -->
+  <Target Name="RemoveUnusedNatives" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb' And $([System.String]::Copy('%(RelativePath)').StartsWith('runtimes'))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(RelativePath)').Contains('linux-bionic'))" />
+    </ItemGroup>
+  </Target>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RGB.NET.Layout.Authoring\RGB.NET.Layout.Authoring.csproj" />
+  </ItemGroup>
+</Project>

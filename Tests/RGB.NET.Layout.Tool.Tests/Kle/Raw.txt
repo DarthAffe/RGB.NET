@@ -1,0 +1,4 @@
+{name:"Raw",author:"RGB.NET"},
+["Keyboard_Escape",{x:1,d:true},"Decal",{w:2},"Logo","?!"],
+[{y:0.5,c:"#cccccc",t:"#000000",a:5},"<i class='kb kb-Multimedia-Mute-1'></i>\nMute",{r:15,rx:5,ry:2},"Shift","Shift"],
+[{rx:0,ry:0,r:0,y:3.5,w:1.5,h:2,x2:0.25,y2:-1,w2:1,h2:1},"Big"]

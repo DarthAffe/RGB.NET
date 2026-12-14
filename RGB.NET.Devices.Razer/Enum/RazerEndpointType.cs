@@ -3,7 +3,7 @@
 namespace RGB.NET.Devices.Razer;
 
 /// <summary>
-/// Represents a type of Razer SDK endpoint
+/// Represents a type of Razer-SDK endpoint
 /// </summary>
 [Flags]
 public enum RazerEndpointType

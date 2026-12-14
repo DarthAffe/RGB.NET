@@ -1,62 +1,36 @@
 ﻿// ReSharper disable MemberCanBePrivate.Global
 
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using HidSharp;
-using RGB.NET.Core;
-using RGB.NET.Devices.PicoPi.Enum;
+using Microsoft.Extensions.Logging;
+using RGB.NET.Core.Provider;
+using RGB.NET.Devices.PicoPi.Protocol;
 using RGB.NET.HID;
 
 namespace RGB.NET.Devices.PicoPi;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device provider responsible for PicoPi-devices.
+/// Represents a device-provider responsible for PicoPi-devices.
 /// </summary>
+/// <remarks>
+/// The devices are found through their HID-definitions, see <see cref="PicoPiDeviceProviderOptions.DeviceDefinitions"/>.
+/// Every channel with leds is its own device. The channels of a Pico share an update-loop, every Pico has its own.
+/// A Pico running firmware v1 is reported once and skipped, it has to be flashed with firmware v2.
+/// </remarks>
 // ReSharper disable once InconsistentNaming
-public sealed class PicoPiDeviceProvider : AbstractRGBDeviceProvider
+public sealed class PicoPiDeviceProvider : RGBDeviceProvider<PicoPiDeviceProviderOptions, PicoPiDeviceDescriptor>
 {
-    #region Constants
-
-    private const int AUTO_UPDATE_MODE_CHUNK_THRESHOLD = 2;
-
-    #endregion
-
     #region Properties & Fields
 
-    // ReSharper disable once InconsistentNaming
-    private static readonly Lock _lock = new();
-
-    private static PicoPiDeviceProvider? _instance;
-    /// <summary>
-    /// Gets the singleton <see cref="PicoPiDeviceProvider"/> instance.
-    /// </summary>
-    public static PicoPiDeviceProvider Instance
-    {
-        get
-        {
-            lock (_lock)
-                return _instance ?? new PicoPiDeviceProvider();
-        }
-    }
-
-    /// <summary>
-    /// Gets the HID-definitions for PicoPi-devices.
-    /// </summary>
-    public static HIDLoader<int, int> DeviceDefinitions { get; } = new(PicoPiSDK.VENDOR_ID)
-    {
-        { PicoPiSDK.HID_BULK_CONTROLLER_PID, RGBDeviceType.LedStripe, "WS2812B-Controller", LedMappings.StripeMapping, 0 },
-    };
-
-    private readonly List<PicoPiSDK> _sdks = [];
-
-    /// <summary>
-    /// Gets or sets the endpoint used to update devices. (default <see cref="PicoPi.Enum.UpdateMode.Auto"/>).
-    /// If auto is set it automatically is using bulk-updates for devies with more than 40 LEDs if supported. Else HID is used.
-    /// </summary>
-    public UpdateMode UpdateMode { get; set; } = UpdateMode.Auto;
+    private readonly Lock _boardsLock = new();
+    private readonly Dictionary<string, PicoPiBoard> _boards = [];
+    private readonly List<PicoPiBoard> _boardsByGroup = [];
+    private readonly HashSet<string> _outdated = [];
+    private readonly HashSet<(string DevicePath, int Channel)> _tooManyLeds = [];
 
     #endregion
 
@@ -65,90 +39,131 @@ public sealed class PicoPiDeviceProvider : AbstractRGBDeviceProvider
     /// <summary>
     /// Initializes a new instance of the <see cref="PicoPiDeviceProvider"/> class.
     /// </summary>
-    /// <exception cref="InvalidOperationException">Thrown if this constructor is called even if there is already an instance of this class.</exception>
-    public PicoPiDeviceProvider()
-    {
-        lock (_lock)
-        {
-            if (_instance != null) throw new InvalidOperationException($"There can be only one instance of type {nameof(PicoPiDeviceProvider)}");
-            _instance = this;
-        }
-    }
+    /// <param name="options">The options of the provider.</param>
+    /// <param name="loggerFactory">The logger factory used to create the loggers of the provider and its update-loops.</param>
+    public PicoPiDeviceProvider(PicoPiDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
+        : base("PicoPi", options ?? new PicoPiDeviceProviderOptions(), loggerFactory)
+    { }
 
     #endregion
 
     #region Methods
 
     /// <inheritdoc />
-    protected override void InitializeSDK() { }
+    /// <remarks>
+    /// There is no service, every Pico is opened by its devices.
+    /// </remarks>
+    protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <inheritdoc />
-    protected override IEnumerable<IRGBDevice> GetLoadedDevices(RGBDeviceType loadFilter)
-    {
-        DeviceDefinitions.LoadFilter = loadFilter;
-
-        return base.GetLoadedDevices(loadFilter);
-    }
+    protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => ValueTask.CompletedTask;
 
     /// <inheritdoc />
-    protected override IEnumerable<IRGBDevice> LoadDevices()
+    protected override IDeviceWatcher<PicoPiDeviceDescriptor> CreateWatcher()
+        => new HidDeviceWatcher<PicoPiDeviceDescriptor, object?>(Options.DeviceDefinitions, Describe,
+                                                                 new HidDeviceWatcherOptions<object?> { TimeProvider = Options.TimeProvider, Logger = Logger });
+
+    private IEnumerable<PicoPiDeviceDescriptor> Describe(HidDevice device, HidDeviceDefinition<object?> definition)
     {
-        IEnumerable<(HIDDeviceDefinition<int, int> definition, HidDevice device)> devices = DeviceDefinitions.GetConnectedDevices();
-        foreach ((HIDDeviceDefinition<int, int> definition, HidDevice device) in devices)
+        FirmwareIdentity identity;
+        using (FirmwareClient client = PicoPiConnection.OpenHid(device))
         {
-            PicoPiSDK sdk = new(device);
-            _sdks.Add(sdk);
-            IDeviceUpdateTrigger updateTrigger = GetUpdateTrigger(sdk.Id.GetHashCode());
-            foreach ((int channel, int ledCount, _) in sdk.Channels.Where(c => c.ledCount > 0))
+            int protocolVersion = client.GetProtocolVersion();
+            if (protocolVersion < FirmwareProtocol.PROTOCOL_VERSION)
             {
-                PicoPiRGBDevice picoPiDevice = new(new PicoPiRGBDeviceInfo(definition.DeviceType, definition.Name, sdk.Id, sdk.Version, channel, ledCount), GetUpdateQueue(updateTrigger, sdk, channel, ledCount), definition.LedMapping);
-                picoPiDevice.Initialize();
-                yield return picoPiDevice;
+                ReportOutdated(device, protocolVersion);
+                return [];
             }
 
-            if (sdk.IsBulkSupported)
-                updateTrigger.Update += (_, _) => sdk.FlushBulk();
+            identity = client.Identify();
         }
+
+        // The ids end at 2048 LEDs like for the WS281X controllers, the SETs and the turn off only cover those
+        identity = identity with { Channels = [.. identity.Channels.Select((channel, index) => CapLeds(device, index + 1, channel))] };
+
+        PicoPiConnection connection = new(device, identity, GetBoard(PicoPiConnection.GetBoardId(device, identity)), Options.UpdateMode, Logger, Name);
+
+        // The ids number the channels from 1, like v1 did
+        return [.. identity.Channels.Select((channel, index) => (channel, index))
+                       .Where(x => x.channel.LedCount > 0)
+                       .Select(x => new PicoPiDeviceDescriptor(Name, definition, connection, x.index + 1, x.channel.LedCount, x.channel.Pin))];
     }
 
-    private IUpdateQueue GetUpdateQueue(IDeviceUpdateTrigger updateTrigger, PicoPiSDK sdk, int channel, int ledCount)
+    private FirmwareChannel CapLeds(HidDevice device, int channel, FirmwareChannel firmwareChannel)
     {
-        switch (UpdateMode)
+        if (firmwareChannel.LedCount <= LedMappings.MAX_LEDS_PER_CHANNEL) return firmwareChannel;
+
+        bool isNew;
+        lock (_boardsLock)
+            isNew = _tooManyLeds.Add((device.DevicePath, channel));
+
+        if (isNew)
+            Logger.TooManyLeds(Name, device.DevicePath, channel, firmwareChannel.LedCount, LedMappings.MAX_LEDS_PER_CHANNEL);
+
+        return firmwareChannel with { LedCount = LedMappings.MAX_LEDS_PER_CHANNEL };
+    }
+
+    private void ReportOutdated(HidDevice device, int protocolVersion)
+    {
+        lock (_boardsLock)
+            if (!_outdated.Add(device.DevicePath)) return;
+
+        Logger.OutdatedFirmware(Name, device.DevicePath, protocolVersion);
+    }
+
+    private PicoPiBoard GetBoard(string id)
+    {
+        lock (_boardsLock)
         {
-            case UpdateMode.HID:
-                return new PicoPiHIDUpdateQueue(updateTrigger, sdk, channel, ledCount);
+            if (!_boards.TryGetValue(id, out PicoPiBoard? board))
+            {
+                // Every Pico gets its own loop, group 0 is not used
+                board = new PicoPiBoard(_boardsByGroup.Count + 1);
+                _boards.Add(id, board);
+                _boardsByGroup.Add(board);
+            }
 
-            case UpdateMode.BULK:
-                if (!sdk.IsBulkSupported) throw new NotSupportedException("Bulk updates aren't supported for this device. Make sure the firmware is built with bulk support and the libusb driver is installed.");
-                return new PicoPiBulkUpdateQueue(updateTrigger, sdk, channel, ledCount);
-
-            case UpdateMode.Auto:
-                if (!sdk.IsBulkSupported || (sdk.Channels.Sum(c => (int)Math.Ceiling(c.ledCount / 20.0)) <= AUTO_UPDATE_MODE_CHUNK_THRESHOLD)) return new PicoPiHIDUpdateQueue(updateTrigger, sdk, channel, ledCount);
-                return new PicoPiBulkUpdateQueue(updateTrigger, sdk, channel, ledCount);
-
-            default: throw new IndexOutOfRangeException($"Update mode {UpdateMode} is not supported.");
+            return board;
         }
     }
 
     /// <inheritdoc />
-    protected override void Reset()
+    protected override RGBDevice CreateDevice(PicoPiDeviceDescriptor descriptor)
     {
-        base.Reset();
+        PicoPiConnection connection = descriptor.Connection;
+        PicoPiUpdateQueue queue = new(GetUpdateLoop(connection.Board.Group), connection, descriptor.Channel, descriptor.LedCount);
 
-        foreach (PicoPiSDK sdk in _sdks)
-            sdk.Dispose();
-        _sdks.Clear();
+        return new PicoPiRGBDevice(descriptor, GetDeviceName(descriptor), queue);
     }
 
     /// <inheritdoc />
-    protected override void Dispose(bool disposing)
+    /// <remarks>
+    /// The device gets the connection of the new snapshot, since the stream it used is gone after a replug.
+    /// Another model, firmware version or pin gets a new device, so its device-info fits.
+    /// </remarks>
+    protected override bool TryRebind(RGBDevice device, PicoPiDeviceDescriptor descriptor)
     {
-        lock (_lock)
-        {
-            base.Dispose(disposing);
+        if ((device is not PicoPiRGBDevice picoPi)
+         || (picoPi.DeviceInfo.Model != descriptor.Model)
+         || (picoPi.DeviceInfo.Version != descriptor.Version)
+         || (picoPi.DeviceInfo.Pin != descriptor.Pin))
+            return false;
 
-            _instance = null;
-        }
+        picoPi.Rebind(descriptor.Connection);
+        return true;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The channels of the Pico are shown together with one SHOW per pass, its answer is the result of the pass.
+    /// </remarks>
+    protected override UpdateResult OnUpdatePassCompleted(int group)
+    {
+        PicoPiBoard? board;
+        lock (_boardsLock)
+            board = (group > 0) && (group <= _boardsByGroup.Count) ? _boardsByGroup[group - 1] : null;
+
+        return board?.Flush() ?? UpdateResult.Ok;
     }
 
     #endregion

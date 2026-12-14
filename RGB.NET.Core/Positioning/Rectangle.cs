@@ -4,51 +4,44 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Linq;
+using System.Globalization;
+using System.Text.Json.Serialization;
 
 namespace RGB.NET.Core;
 
 /// <summary>
-/// Represents a rectangle defined by it's position and it's size.
+/// Represents a rectangle defined by it is position and it is size.
 /// </summary>
+/// <param name="Location">The <see cref="Point"/> representing the top-left corner of the <see cref="Rectangle"/>.</param>
+/// <param name="Size">The <see cref="Core.Size"/> of the <see cref="Rectangle"/>.</param>
 [DebuggerDisplay("[Location: {Location}, Size: {Size}]")]
-public readonly struct Rectangle : IEquatable<Rectangle>
+public readonly record struct Rectangle(Point Location, Size Size)
 {
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the <see cref="Point"/> representing the top-left corner of the <see cref="Rectangle"/>.
-    /// </summary>
-    public Point Location { get; }
-
-    /// <summary>
-    /// Gets the <see cref="Size"/> of the <see cref="Rectangle"/>.
-    /// </summary>
-    public Size Size { get; }
-
-    /// <summary>
     /// Gets a new <see cref="Point"/> representing the center-point of the <see cref="Rectangle"/>.
     /// </summary>
-    public Point Center { get; }
+    [JsonIgnore]
+    public Point Center => new(Location.X + (Size.Width / 2.0f), Location.Y + (Size.Height / 2.0f));
 
     /// <summary>
-    /// Gets a bool indicating if both, the width and the height of the rectangle is greater than zero.
-    /// <c>True</c> if the rectangle has a width or a height of zero; otherwise, <c>false</c>.
+    /// Gets a bool indicating whether the width or the height of the rectangle is (almost) zero.
     /// </summary>
+    [JsonIgnore]
     public bool IsEmpty => (Size.Width <= FloatExtensions.TOLERANCE) || (Size.Height <= FloatExtensions.TOLERANCE);
 
     #endregion
 
     #region Constructors
 
-    /// <inheritdoc />
     /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Core.Rectangle" /> class using the provided values for <see cref="P:RGB.NET.Core.Rectangle.Location" /> ans <see cref="P:RGB.NET.Core.Rectangle.Size" />.
+    /// Initializes a new instance of the <see cref="Rectangle" /> class using the provided values for <see cref="Location" /> ans <see cref="Size" />.
     /// </summary>
-    /// <param name="x">The x-value of the <see cref="T:RGB.NET.Core.Location" /> of this <see cref="T:RGB.NET.Core.Rectangle" />.</param>
-    /// <param name="y">The y-value of the <see cref="T:RGB.NET.Core.Location" />-position of this <see cref="T:RGB.NET.Core.Rectangle" />.</param>
-    /// <param name="width">The width of the <see cref="T:RGB.NET.Core.Size"/> of this <see cref="T:RGB.NET.Core.Rectangle" />.</param>
-    /// <param name="height">The height of the <see cref="T:RGB.NET.Core.Size"/> of this <see cref="T:RGB.NET.Core.Rectangle" />.</param>
+    /// <param name="x">The x-value of the <see cref="Location" /> of this <see cref="Rectangle" />.</param>
+    /// <param name="y">The y-value of the <see cref="Location" />-position of this <see cref="Rectangle" />.</param>
+    /// <param name="width">The width of the <see cref="Core.Size"/> of this <see cref="Rectangle" />.</param>
+    /// <param name="height">The height of the <see cref="Core.Size"/> of this <see cref="Rectangle" />.</param>
     public Rectangle(float x, float y, float width, float height)
         : this(new Point(x, y), new Size(width, height))
     { }
@@ -56,32 +49,18 @@ public readonly struct Rectangle : IEquatable<Rectangle>
     /// <summary>
     /// Initializes a new instance of the <see cref="Rectangle"/> class using the <see cref="Location"/>(0,0) and the specified <see cref="Core.Size"/>.
     /// </summary>
-    /// <param name="size">The size of of this <see cref="T:RGB.NET.Core.Rectangle" />.</param>
+    /// <param name="size">The size of of this <see cref="Rectangle" />.</param>
     public Rectangle(Size size)
         : this(new Point(), size)
     { }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="Rectangle"/> class using the specified <see cref="Point"/> and <see cref="Core.Size"/>.
+    /// Initializes a new instance of the <see cref="Rectangle" /> class using the specified <see cref="Rectangle" />s.
+    /// The <see cref="Location" /> and <see cref="Size" /> is calculated to completely contain all rectangles provided as parameters.
     /// </summary>
-    /// <param name="location">The location of this of this <see cref="T:RGB.NET.Core.Rectangle" />.</param>
-    /// <param name="size">The size of of this <see cref="T:RGB.NET.Core.Rectangle" />.</param>
-    public Rectangle(Point location, Size size)
-    {
-        this.Location = location;
-        this.Size = size;
-
-        Center = new Point(Location.X + (Size.Width / 2.0f), Location.Y + (Size.Height / 2.0f));
-    }
-
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Core.Rectangle" /> class using the specified array of <see cref="T:RGB.NET.Core.Rectangle" />.
-    /// The <see cref="P:RGB.NET.Core.Rectangle.Location" /> and <see cref="P:RGB.NET.Core.Rectangle.Size" /> is calculated to completely contain all rectangles provided as parameters.
-    /// </summary>
-    /// <param name="rectangles">The array of <see cref="T:RGB.NET.Core.Rectangle" /> used to calculate the <see cref="P:RGB.NET.Core.Rectangle.Location" /> and <see cref="P:RGB.NET.Core.Rectangle.Size" />.</param>
-    public Rectangle(params Rectangle[] rectangles)
-        : this(rectangles.AsEnumerable())
+    /// <param name="rectangles">The <see cref="Rectangle" />s used to calculate the <see cref="Location" /> and <see cref="Size" />.</param>
+    public Rectangle(params ReadOnlySpan<Rectangle> rectangles)
+        : this(GetBounds(rectangles))
     { }
 
     /// <summary>
@@ -90,94 +69,70 @@ public readonly struct Rectangle : IEquatable<Rectangle>
     /// </summary>
     /// <param name="rectangles">The list of <see cref="Rectangle"/> used to calculate the <see cref="Location"/> and <see cref="Size"/>.</param>
     public Rectangle(IEnumerable<Rectangle> rectangles)
-    {
-        bool hasPoint = false;
-        float posX = float.MaxValue;
-        float posY = float.MaxValue;
-        float posX2 = float.MinValue;
-        float posY2 = float.MinValue;
-
-        foreach (Rectangle rectangle in rectangles)
-        {
-            hasPoint = true;
-            posX = Math.Min(posX, rectangle.Location.X);
-            posY = Math.Min(posY, rectangle.Location.Y);
-            posX2 = Math.Max(posX2, rectangle.Location.X + rectangle.Size.Width);
-            posY2 = Math.Max(posY2, rectangle.Location.Y + rectangle.Size.Height);
-        }
-
-        (Point location, Size size) = hasPoint ? InitializeFromPoints(new Point(posX, posY), new Point(posX2, posY2)) : InitializeFromPoints(new Point(0, 0), new Point(0, 0));
-        Location = location;
-        Size = size;
-        Center = new Point(Location.X + (Size.Width / 2.0f), Location.Y + (Size.Height / 2.0f));
-    }
-
-    /// <inheritdoc />
-    /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Core.Rectangle" /> class using the specified array of <see cref="T:RGB.NET.Core.Point" />.
-    /// The <see cref="P:RGB.NET.Core.Rectangle.Location" /> and <see cref="P:RGB.NET.Core.Rectangle.Size" /> is calculated to contain all points provided as parameters.
-    /// </summary>
-    /// <param name="points">The array of <see cref="T:RGB.NET.Core.Point" /> used to calculate the <see cref="P:RGB.NET.Core.Rectangle.Location" /> and <see cref="P:RGB.NET.Core.Rectangle.Size" />.</param>
-    public Rectangle(params Point[] points)
-        : this(points.AsEnumerable())
+        : this(GetBounds(rectangles))
     { }
-    
+
     /// <summary>
-    /// Initializes a new instance of the <see cref="T:RGB.NET.Core.Rectangle" /> class using the specified list of <see cref="T:RGB.NET.Core.Point" />.
-    /// The <see cref="P:RGB.NET.Core.Rectangle.Location" /> and <see cref="P:RGB.NET.Core.Rectangle.Size" /> is calculated to contain all points provided as parameters.
+    /// Initializes a new instance of the <see cref="Rectangle" /> class using the specified <see cref="Point" />s.
+    /// The <see cref="Location" /> and <see cref="Size" /> is calculated to contain all points provided as parameters.
     /// </summary>
-    /// <param name="points">The list of <see cref="T:RGB.NET.Core.Point" /> used to calculate the <see cref="P:RGB.NET.Core.Rectangle.Location" /> and <see cref="P:RGB.NET.Core.Rectangle.Size" />.</param>
+    /// <param name="points">The <see cref="Point" />s used to calculate the <see cref="Location" /> and <see cref="Size" />.</param>
+    public Rectangle(params ReadOnlySpan<Point> points)
+        : this(GetBounds(points))
+    { }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="Rectangle" /> class using the specified list of <see cref="Point" />.
+    /// The <see cref="Location" /> and <see cref="Size" /> is calculated to contain all points provided as parameters.
+    /// </summary>
+    /// <param name="points">The list of <see cref="Point" /> used to calculate the <see cref="Location" /> and <see cref="Size" />.</param>
     public Rectangle(IEnumerable<Point> points)
-    {
-        bool hasPoint = false;
-        float posX = float.MaxValue;
-        float posY = float.MaxValue;
-        float posX2 = float.MinValue;
-        float posY2 = float.MinValue;
+        : this(GetBounds(points))
+    { }
 
-        foreach (Point point in points)
-        {
-            hasPoint = true;
-            posX = Math.Min(posX, point.X);
-            posY = Math.Min(posY, point.Y);
-            posX2 = Math.Max(posX2, point.X);
-            posY2 = Math.Max(posY2, point.Y);
-        }
-
-        (Point location, Size size) = hasPoint ? InitializeFromPoints(new Point(posX, posY), new Point(posX2, posY2))
-                                          : InitializeFromPoints(new Point(0, 0), new Point(0, 0));
-
-        Location = location;
-        Size = size;
-        Center = new Point(Location.X + (Size.Width / 2.0f), Location.Y + (Size.Height / 2.0f));
-    }
-
-    internal Rectangle(IList<Led> leds)
-    {
-        float posX = float.MaxValue;
-        float posY = float.MaxValue;
-        float posX2 = float.MinValue;
-        float posY2 = float.MinValue;
-
-        // ReSharper disable once ForCanBeConvertedToForeach
-        for (int i = 0; i < leds.Count; i++)
-        {
-            Rectangle rectangle = leds[i].AbsoluteBoundary;
-            posX = Math.Min(posX, rectangle.Location.X);
-            posY = Math.Min(posY, rectangle.Location.Y);
-            posX2 = Math.Max(posX2, rectangle.Location.X + rectangle.Size.Width);
-            posY2 = Math.Max(posY2, rectangle.Location.Y + rectangle.Size.Height);
-        }
-
-        (Point location, Size size) = leds.Count > 0 ? InitializeFromPoints(new Point(posX, posY), new Point(posX2, posY2)) : InitializeFromPoints(new Point(0, 0), new Point(0, 0));
-        Location = location;
-        Size = size;
-        Center = new Point(Location.X + (Size.Width / 2.0f), Location.Y + (Size.Height / 2.0f));
-    }
+    private Rectangle((Point location, Size size) bounds)
+        : this(bounds.location, bounds.size)
+    { }
 
     #endregion
 
     #region Methods
+
+    private static (Point location, Size size) GetBounds(IEnumerable<Rectangle> rectangles)
+    {
+        Bounds bounds = new();
+        foreach (Rectangle rectangle in rectangles)
+            bounds.Add(rectangle);
+
+        return bounds.ToBounds();
+    }
+
+    private static (Point location, Size size) GetBounds(ReadOnlySpan<Rectangle> rectangles)
+    {
+        Bounds bounds = new();
+        foreach (Rectangle rectangle in rectangles)
+            bounds.Add(rectangle);
+
+        return bounds.ToBounds();
+    }
+
+    private static (Point location, Size size) GetBounds(IEnumerable<Point> points)
+    {
+        Bounds bounds = new();
+        foreach (Point point in points)
+            bounds.Add(point);
+
+        return bounds.ToBounds();
+    }
+
+    private static (Point location, Size size) GetBounds(ReadOnlySpan<Point> points)
+    {
+        Bounds bounds = new();
+        foreach (Point point in points)
+            bounds.Add(point);
+
+        return bounds.ToBounds();
+    }
 
     private static (Point location, Size size) InitializeFromPoints(Point point1, Point point2)
     {
@@ -190,65 +145,68 @@ public readonly struct Rectangle : IEquatable<Rectangle>
     }
 
     /// <summary>
+    /// Tests whether the specified <see cref="Rectangle"/> is equal to this <see cref="Rectangle"/> within the specified tolerance.
+    /// </summary>
+    /// <param name="other">The rectangle to test.</param>
+    /// <param name="tolerance">The maximum difference allowed per component.</param>
+    /// <returns><c>true</c> if <paramref name="other" /> is close to this <see cref="Rectangle" />; otherwise, <c>false</c>.</returns>
+    public bool IsCloseTo(Rectangle other, float tolerance = FloatExtensions.TOLERANCE)
+        => Location.IsCloseTo(other.Location, tolerance) && Size.IsCloseTo(other.Size, tolerance);
+
+    /// <summary>
+    /// Returns this <see cref="Rectangle"/> normalized to the specified reference.
+    /// </summary>
+    /// <remarks>
+    /// [0, 0] is the top-left corner of the reference and [1, 1] the bottom-right corner.
+    /// If the reference has no width or height, the rectangle covers [0..1] on that axis, so its center is 0.5.
+    /// </remarks>
+    /// <param name="reference">The reference used for normalization.</param>
+    /// <returns>The normalized rectangle.</returns>
+    public Rectangle NormalizeTo(Rectangle reference)
+    {
+        (float x, float width) = Normalize(Location.X, Size.Width, reference.Location.X, reference.Size.Width);
+        (float y, float height) = Normalize(Location.Y, Size.Height, reference.Location.Y, reference.Size.Height);
+        return new Rectangle(x, y, width, height);
+    }
+
+    private static (float Position, float Extent) Normalize(float position, float extent, float referencePosition, float referenceExtent)
+        => referenceExtent == 0 ? (0, 1) : ((position - referencePosition) / referenceExtent, extent / referenceExtent);
+
+    /// <summary>
     /// Converts the <see cref="Location"/>- and <see cref="Size"/>-position of this <see cref="Rectangle"/> to a human-readable string.
     /// </summary>
     /// <returns>A string that contains the <see cref="Location"/> and <see cref="Size"/>  of this <see cref="Rectangle"/>. For example "[Location: [X: 100, Y: 10], Size: [Width: 20, Height: [40]]".</returns>
-    public override string ToString() => $"[Location: {Location}, Size: {Size}]";
-
-    /// <summary>
-    /// Tests whether the specified <see cref="Rectangle" /> is equivalent to this <see cref="Rectangle" />.
-    /// </summary>
-    /// <param name="other">The rectangle to test.</param>
-    /// <returns><c>true</c> if <paramref name="other" /> is equivalent to this <see cref="Rectangle" />; otherwise, <c>false</c>.</returns>
-    public bool Equals(Rectangle other) => (Location == other.Location) && (Size == other.Size);
-
-    /// <summary>
-    /// Tests whether the specified object is a <see cref="Rectangle" /> and is equivalent to this <see cref="Rectangle" />.
-    /// </summary>
-    /// <param name="obj">The object to test.</param>
-    /// <returns><c>true</c> if <paramref name="obj" /> is a <see cref="Rectangle" /> equivalent to this <see cref="Rectangle" />; otherwise, <c>false</c>.</returns>
-    public override bool Equals(object? obj) => obj is Rectangle other && Equals(other);
-
-    /// <summary>
-    /// Returns a hash code for this <see cref="Rectangle" />.
-    /// </summary>
-    /// <returns>An integer value that specifies the hash code for this <see cref="Rectangle" />.</returns>
-    public override int GetHashCode() => HashCode.Combine(Location, Size);
+    public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"[Location: {Location}, Size: {Size}]");
 
     #endregion
 
-    #region Operators
-
-    /// <summary>
-    /// Returns a value that indicates whether two specified <see cref="Rectangle" /> are equal.
-    /// </summary>
-    /// <param name="rectangle1">The first <see cref="Rectangle" /> to compare.</param>
-    /// <param name="rectangle2">The second <see cref="Rectangle" /> to compare.</param>
-    /// <returns><c>true</c> if <paramref name="rectangle1" /> and <paramref name="rectangle2" /> are equal; otherwise, <c>false</c>.</returns>
-    public static bool operator ==(Rectangle rectangle1, Rectangle rectangle2) => rectangle1.Equals(rectangle2);
-
-    /// <summary>
-    /// Returns a value that indicates whether two specified <see cref="Rectangle" /> are equal.
-    /// </summary>
-    /// <param name="rectangle1">The first <see cref="Rectangle" /> to compare.</param>
-    /// <param name="rectangle2">The second <see cref="Rectangle" /> to compare.</param>
-    /// <returns><c>true</c> if <paramref name="rectangle1" /> and <paramref name="rectangle2" /> are not equal; otherwise, <c>false</c>.</returns>
-    public static bool operator !=(Rectangle rectangle1, Rectangle rectangle2) => !(rectangle1 == rectangle2);
-
-    // DarthAffe 20.02.2021: Used for normalization
-    /// <summary>
-    /// Returns a <see cref="Rectangle"/> normalized to the specified reference.
-    /// </summary>
-    /// <param name="rectangle1">The rectangle to nromalize.</param>
-    /// <param name="rectangle2">The reference used for normalization.</param>
-    /// <returns>A normalized rectangle.</returns>
-    public static Rectangle operator /(Rectangle rectangle1, Rectangle rectangle2)
+    private struct Bounds()
     {
-        float x = rectangle1.Location.X / (rectangle2.Size.Width - rectangle2.Location.X);
-        float y = rectangle1.Location.Y / (rectangle2.Size.Height - rectangle2.Location.Y);
-        Size size = rectangle1.Size / rectangle2.Size;
-        return new Rectangle(new Point(x, y), size);
-    }
+        private bool _hasPoint;
+        private float _left = float.MaxValue;
+        private float _top = float.MaxValue;
+        private float _right = float.MinValue;
+        private float _bottom = float.MinValue;
 
-    #endregion
+        public void Add(Point point)
+        {
+            _hasPoint = true;
+            _left = Math.Min(_left, point.X);
+            _top = Math.Min(_top, point.Y);
+            _right = Math.Max(_right, point.X);
+            _bottom = Math.Max(_bottom, point.Y);
+        }
+
+        public void Add(Rectangle rectangle)
+        {
+            _hasPoint = true;
+            _left = Math.Min(_left, rectangle.Location.X);
+            _top = Math.Min(_top, rectangle.Location.Y);
+            _right = Math.Max(_right, rectangle.Location.X + rectangle.Size.Width);
+            _bottom = Math.Max(_bottom, rectangle.Location.Y + rectangle.Size.Height);
+        }
+
+        public readonly (Point location, Size size) ToBounds()
+            => _hasPoint ? InitializeFromPoints(new Point(_left, _top), new Point(_right, _bottom)) : InitializeFromPoints(new Point(0, 0), new Point(0, 0));
+    }
 }

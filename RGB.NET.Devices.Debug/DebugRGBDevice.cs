@@ -1,38 +1,30 @@
-﻿using System;
-using System.Collections.Generic;
-using RGB.NET.Core;
+﻿using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 using RGB.NET.Layout;
 
 namespace RGB.NET.Devices.Debug;
 
-/// <inheritdoc cref="AbstractRGBDevice{TDeviceInfo}" />
+/// <inheritdoc />
 /// <summary>
-/// Represents a debug device.
+/// Represents a simulated device built from a layout.
 /// </summary>
-public sealed class DebugRGBDevice : AbstractRGBDevice<DebugRGBDeviceInfo>, IUnknownDevice
+public sealed class DebugRGBDevice : RGBDevice<DebugRGBDeviceInfo, LedId>
 {
     #region Properties & Fields
 
     /// <summary>
-    /// Gets the layour used to describe this debug device.
+    /// Gets the layout this device is built from.
     /// </summary>
-    public IDeviceLayout Layout { get; }
-
-    private Action<IEnumerable<Led>>? _updateLedsAction;
+    public DeviceLayout Layout { get; }
 
     #endregion
 
     #region Constructors
-    /// <summary>
-    /// Internal constructor of <see cref="DebugRGBDeviceInfo"/>.
-    /// </summary>
-    internal DebugRGBDevice(IDeviceLayout layout, Action<IEnumerable<Led>>? updateLedsAction = null)
-        : base(new DebugRGBDeviceInfo(layout.Type, layout.Vendor ?? "RGB.NET", layout.Model ?? "Debug", layout.CustomData), new DebugDeviceUpdateQueue())
-    {
-        this.Layout = layout;
-        this._updateLedsAction = updateLedsAction;
 
-        Layout.ApplyTo(this, true);
+    internal DebugRGBDevice(DebugDeviceDescriptor descriptor, string deviceName, DebugDeviceUpdateQueue queue)
+        : base(descriptor.Id, new DebugRGBDeviceInfo(descriptor, deviceName), queue)
+    {
+        this.Layout = descriptor.Layout;
     }
 
     #endregion
@@ -40,7 +32,14 @@ public sealed class DebugRGBDevice : AbstractRGBDevice<DebugRGBDeviceInfo>, IUnk
     #region Methods
 
     /// <inheritdoc />
-    protected override void UpdateLeds(IEnumerable<Led> ledsToUpdate) => _updateLedsAction?.Invoke(ledsToUpdate);
+    protected override void InitializeLeds(LedCollection.Builder leds) => Layout.ApplyTo(leds, new LayoutApplyOptions { CreateMissingLeds = true });
+
+    /// <inheritdoc />
+    protected override bool TryResolveKey(LedId id, out LedId key)
+    {
+        key = id;
+        return true;
+    }
 
     #endregion
 }
