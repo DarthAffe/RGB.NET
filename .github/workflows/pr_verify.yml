@@ -4,6 +4,9 @@ on:
   pull_request:
     branches: [ master, Development ]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     uses: ./.github/workflows/build.yml
