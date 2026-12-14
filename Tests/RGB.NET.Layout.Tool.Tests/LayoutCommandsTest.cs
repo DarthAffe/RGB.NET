@@ -345,7 +345,8 @@ public class LayoutCommandsTest
     [TestMethod]
     public void SchemaTest()
     {
-        Assert.AreEqual((0, LayoutSchema.Text, ""), Run("schema"));
+        // Run normalizes the output, the embedded schema has the line endings of the checkout
+        Assert.AreEqual((0, LayoutSchema.Text.ReplaceLineEndings("\n"), ""), Run("schema"));
 
         string path = Path.Combine(_root, "schema.json");
         Assert.AreEqual(0, Run("schema", "-o", path).Code);

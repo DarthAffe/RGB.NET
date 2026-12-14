@@ -140,7 +140,9 @@ public class OpenRGBDeviceProviderTest
 
         Assert.AreEqual("RGB.NET\0", System.Text.Encoding.UTF8.GetString(server.Packets.Single(x => x.Command == TestOpenRGBServer.SET_CLIENT_NAME).Data));
 
-        // The keyboard is switched to its direct mode, the mainboard already is in it and the fan has none
+        // The keyboard is switched to its direct mode, the mainboard already is in it and the fan has none.
+        // The mode has no reply, the server might not have read it yet.
+        await server.WaitForPacketAsync(x => x.Command == TestOpenRGBServer.UPDATE_MODE);
         TestOpenRGBServer.Packet mode = server.Packets.Single(x => x.Command == TestOpenRGBServer.UPDATE_MODE);
         Assert.AreEqual(0u, mode.DeviceIndex);
         CollectionAssert.AreEqual(Keyboard().SerializeMode(1, 4), mode.Data.AsSpan(8).ToArray());
@@ -337,6 +339,7 @@ public class OpenRGBDeviceProviderTest
 
         IRGBDevice keyboard = provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Keyboard);
         IRGBDevice mouse = provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Mouse);
+        await second.WaitForPacketAsync(x => x.Command == TestOpenRGBServer.UPDATE_MODE);
         Assert.AreEqual(1, second.Packets.Count(x => x.Command == TestOpenRGBServer.UPDATE_MODE));
 
         second.IsDown = true;
@@ -352,6 +355,7 @@ public class OpenRGBDeviceProviderTest
         await WaitUntilAsync(() => mouse.ConnectionState == DeviceConnectionState.Connected);
 
         Assert.AreSame(mouse, provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Mouse));
+        await WaitUntilAsync(() => second.Packets.Count(x => x.Command == TestOpenRGBServer.UPDATE_MODE) >= 2);
         Assert.AreEqual(2, second.Packets.Count(x => x.Command == TestOpenRGBServer.UPDATE_MODE));
         Assert.AreEqual(1, first.ConnectionCount);
         Assert.IsEmpty(states);
@@ -422,6 +426,7 @@ public class OpenRGBDeviceProviderTest
         await using OpenRGBDeviceProvider provider = new(Options(server));
         await provider.StartAsync();
 
+        await server.WaitForPacketAsync(x => x.Command == TestOpenRGBServer.UPDATE_MODE);
         Assert.AreEqual(1, server.Packets.Count(x => x.Command == TestOpenRGBServer.UPDATE_MODE));
 
         // The server still reports the direct mode, the device might have lost it while asleep
