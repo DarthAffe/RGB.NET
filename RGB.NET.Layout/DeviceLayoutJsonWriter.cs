@@ -125,7 +125,7 @@ internal sealed class DeviceLayoutJsonWriter
         return device;
     }
 
-    // Removed LEDs that are not in the layout or that the variant defines again change nothing, so they are left out
+    // Removed LEDs that are not in the layout or that the variant defines again change nothing, so they are left out, and so are images that are the ones of the layout
     private JsonTextObject? CreateVariant(DeviceLayout layout, LayoutVariant variant)
     {
         HashSet<string> baseIds = new(layout.Leds.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
@@ -133,10 +133,12 @@ internal sealed class DeviceLayoutJsonWriter
         List<string> removed = variant.RemovedLeds.Where(x => baseIds.Contains(x) && !definedIds.Contains(x))
                                       .Distinct(StringComparer.OrdinalIgnoreCase)
                                       .ToList();
+        bool hasImages = variant.HasImages && (!string.Equals(variant.Image, layout.Image, StringComparison.Ordinal) || !SameImages(variant.Images, layout.Images));
 
-        if (variant.Leds.IsEmpty && (removed.Count == 0)) return null;
+        if (variant.Leds.IsEmpty && (removed.Count == 0) && !hasImages) return null;
 
         JsonTextObject variantObject = new() { IsExpanded = true };
+        if (hasImages) AddImages(variantObject, variant.Image, variant.Images);
         if (!variant.Leds.IsEmpty) variantObject.Add("leds", CreateEntries(variant.Leds));
         if (removed.Count > 0) variantObject.Add("remove", CreateStrings(removed));
 
@@ -337,6 +339,9 @@ internal sealed class DeviceLayoutJsonWriter
         target.Add("shape", JsonText.String(shape.Data ?? shape.Shape.ToString()));
     }
 
+    private static bool SameImages(ImmutableDictionary<string, string> a, ImmutableDictionary<string, string> b)
+        => (a.Count == b.Count) && a.All(x => b.TryGetValue(x.Key, out string? path) && string.Equals(x.Value, path, StringComparison.Ordinal));
+
     private static void AddImages(JsonTextObject target, string? image, ImmutableDictionary<string, string> images)
     {
         if (image != null) target.Add("image", JsonText.String(image));
@@ -432,6 +437,7 @@ internal sealed class DeviceLayoutJsonWriter
         foreach ((KeyboardLayoutType type, LayoutVariant variant) in layout.Variants)
         {
             Check(Enum.IsDefined(type) && (type != KeyboardLayoutType.Unknown), $"There cannot be a variant for '{type}' keyboards.");
+            CheckImages(variant.Image, variant.Images, $"the variant '{type}'");
             CheckLeds(variant.Leds, $"the variant '{type}'");
 
             foreach (string id in variant.RemovedLeds)

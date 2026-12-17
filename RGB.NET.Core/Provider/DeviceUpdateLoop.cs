@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Threading;
 using System.Threading.Tasks;
@@ -34,6 +35,9 @@ public sealed class DeviceUpdateLoop
     private long _passNumber;
     private TaskCompletionSource? _passEnded;
     private int _passCompletedFailures;
+
+    // Callers of WaitForPendingWritesAsync, so a pass only looks at the entries if someone waits
+    private int _pendingWriteWaiters;
 
     /// <summary>
     /// Gets the name of this loop.
@@ -211,6 +215,7 @@ public sealed class DeviceUpdateLoop
 
             _entries = _entries.Remove(removed);
             removed.IsRemoved = true;
+            ReleasePendingWrites(removed);
             return GetPassEnd();
         }
     }
@@ -266,6 +271,74 @@ public sealed class DeviceUpdateLoop
         }
     }
 
+    /// <summary>
+    /// Gets a task that completes once everything committed to the specified queue so far was written, the completion of the pass included.
+    /// </summary>
+    /// <remarks>
+    /// The changes need one write at most, the rate limits apply. A failed write is not tried again for it.
+    /// The task completes as well once the queue is paused or removed, or the loop is stopped.
+    /// </remarks>
+    /// <param name="queue">The queue.</param>
+    /// <returns>A task that completes once the changes were written, completed already if there are none.</returns>
+    internal Task WaitForPendingWritesAsync(UpdateQueue queue)
+    {
+        lock (_lock)
+        {
+            Entry? entry = null;
+            foreach (Entry candidate in _entries)
+                if (candidate.Queue == queue)
+                    entry = candidate;
+
+            if ((entry == null) || _isStopRequested || queue.IsPaused) return Task.CompletedTask;
+
+            // Taken already, the write might still be running
+            long take = queue.GetPendingTake();
+            if (take <= queue.TakeCount)
+                return _isInPass && (entry.WritePass == _passNumber) ? GetPassEnd() : Task.CompletedTask;
+
+            TaskCompletionSource written = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            (entry.PendingWriteWaiters ??= []).Add((take, written));
+            _pendingWriteWaiters++;
+            return written.Task;
+        }
+    }
+
+    /// <summary>
+    /// Completes the waits for the pending writes of the specified queue, it is not written anymore.
+    /// </summary>
+    /// <param name="queue">The queue.</param>
+    internal void ReleasePendingWrites(UpdateQueue queue)
+    {
+        lock (_lock)
+        {
+            if (_pendingWriteWaiters == 0) return;
+
+            foreach (Entry entry in _entries)
+                if (entry.Queue == queue)
+                    ReleasePendingWrites(entry);
+        }
+    }
+
+    // Under the lock
+    private void ReleasePendingWrites(Entry entry, bool onlyWritten = false)
+    {
+        List<(long Take, TaskCompletionSource Written)>? waiters = entry.PendingWriteWaiters;
+        if (waiters == null) return;
+
+        long takeCount = entry.Queue.TakeCount;
+        for (int i = waiters.Count - 1; i >= 0; i--)
+        {
+            if (onlyWritten && (waiters[i].Take > takeCount)) continue;
+
+            waiters[i].Written.TrySetResult();
+            waiters.RemoveAt(i);
+            _pendingWriteWaiters--;
+        }
+
+        if (waiters.Count == 0)
+            entry.PendingWriteWaiters = null;
+    }
+
     // Only allocates if someone waits
     private Task GetPassEnd()
         => _isInPass ? (_passEnded ??= new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)).Task : Task.CompletedTask;
@@ -289,6 +362,11 @@ public sealed class DeviceUpdateLoop
             _isInPass = false;
             passEnded = _passEnded;
             _passEnded = null;
+
+            // The takes of this pass ended with it
+            if (_pendingWriteWaiters > 0)
+                foreach (Entry entry in _entries)
+                    ReleasePendingWrites(entry, onlyWritten: true);
         }
 
         passEnded?.TrySetResult();
@@ -336,7 +414,10 @@ public sealed class DeviceUpdateLoop
     internal Task StopAsync(CancellationToken cancellationToken = default)
     {
         lock (_lock)
+        {
             _isStopRequested = true;
+            ReleaseAllPendingWrites();
+        }
 
         return _worker.StopAsync(cancellationToken);
     }
@@ -535,20 +616,25 @@ public sealed class DeviceUpdateLoop
     private bool Write(Entry entry, bool isHeartbeat, long now)
     {
         UpdateQueue queue = entry.Queue;
-        entry.HasWritten = true;
-        entry.LastWrite = now;
 
         UpdateResult result;
         Exception? exception = null;
         try
         {
-            result = queue.Process(isHeartbeat);
+            // Nothing sent is no write, it neither starts the heartbeat nor completes a pass
+            UpdateResult? processed = queue.Process(isHeartbeat);
+            if (processed == null) return false;
+
+            result = processed.Value;
         }
         catch (Exception ex)
         {
             result = UpdateResult.Retry;
             exception = ex;
         }
+
+        entry.HasWritten = true;
+        entry.LastWrite = now;
 
         if (result == UpdateResult.Ok)
         {
@@ -569,6 +655,15 @@ public sealed class DeviceUpdateLoop
             _logger.QueueUpdateFailed(Name, queue.Name, result);
 
         return false;
+    }
+
+    // Under the lock
+    private void ReleaseAllPendingWrites()
+    {
+        if (_pendingWriteWaiters == 0) return;
+
+        foreach (Entry entry in _entries)
+            ReleasePendingWrites(entry);
     }
 
     private static TimeSpan Max(TimeSpan span1, TimeSpan span2) => span1 >= span2 ? span1 : span2;
@@ -600,6 +695,7 @@ public sealed class DeviceUpdateLoop
         {
             _isDisposed = true;
             _isStopRequested = true;
+            ReleaseAllPendingWrites();
         }
     }
 
@@ -637,6 +733,9 @@ public sealed class DeviceUpdateLoop
         public bool IsWriteFailing { get; set; }
         public bool IsWrittenInPass { get; set; }
         public bool IsSuccessPending { get; set; } = true;
+
+        // Guarded by the lock of the loop
+        public List<(long Take, TaskCompletionSource Written)>? PendingWriteWaiters { get; set; }
 
         #endregion
 

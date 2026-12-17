@@ -146,6 +146,7 @@ Put the most common layout in the base, usually ANSI. A keyboard sold with one p
 - The entries of a variant are placed on their own, the base is not placed again: a replaced LED doesn't move the LEDs after it in its base row.
   A row in a variant places only the LEDs listed in it.
 - A variant can only remove LEDs of the base and cannot remove and define the same LED.
+- `image` and `images` of a variant replace the image and the images of the device, like a photo of the ISO model. Without them the variant shows the ones of the device.
 
 ```jsonc
 {
@@ -180,3 +181,4 @@ It checks the base and every variant as it is applied. Overlaps are found by the
 ## The old XML format
 Layouts used to be XML files. RGB.NET still reads them, but they are deprecated: `rgbnet-layout convert Model.xml` converts them.
 Images in the custom data become `image` and `images`, and files like `Model-ANSI.xml` and `Model-ISO.xml` are merged into one layout with variants.
+A device image that differs between them becomes the `image` of the variant.

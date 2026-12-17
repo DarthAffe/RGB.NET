@@ -166,6 +166,35 @@ public class DeviceReconcileTest
     }
 
     [TestMethod]
+    public async Task ReturningDeviceThatNeverGotAFrameIsReboundWithoutWriting()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = await StartAsync(time, "a");
+        provider.Rebind = (_, _) => true;
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        ConcurrentQueue<DeviceConnectionChangedEventArgs> states = Record(device);
+        int rebinds = 0;
+        device.TestQueue.Rebound = () => Interlocked.Increment(ref rebinds);
+
+        provider.ChannelWatcher.Depart(device.Id);
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => states.Count == 1);
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a"));
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => states.Count == 2);
+        await TestTime.WaitUntilAsync(() => Volatile.Read(ref rebinds) == 1);
+
+        // Like a device nothing renders to: it keeps what it shows instead of being turned off
+        await Task.Delay(50);
+        Assert.IsEmpty(device.TestQueue.Batches);
+
+        // The first frame is still written completely
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        device.Commit(false);
+        await TestTime.WaitUntilAsync(() => device.TestQueue.Batches.Count == 1);
+        Assert.IsTrue(device.TestQueue.Batches[0].IsFlush);
+        Assert.HasCount(device.Leds.Count, device.TestQueue.Batches[0].Changed);
+    }
+
+    [TestMethod]
     public async Task ReturningDeviceIsReplacedIfItCantBeRebound()
     {
         FakeTimeProvider time = new();

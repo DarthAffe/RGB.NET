@@ -242,7 +242,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     /// <remarks>
     /// The device keeps its LEDs, placement and settings. If this returns <c>false</c> the device is removed and a new one is created.
-    /// It is never called while a write of the device is still running, or if the <see cref="DeviceDescriptor.UsbId"/> changed. After a successful rebind every LED is sent again.
+    /// It is never called while a write of the device is still running, or if the <see cref="DeviceDescriptor.UsbId"/> changed. After a successful rebind every LED is sent again, unless the device never got a frame.
     /// </remarks>
     /// <param name="device">The disconnected device.</param>
     /// <param name="descriptor">The description of the hardware.</param>
@@ -1158,6 +1158,23 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         }
 
         ExclusiveSessions.Release(this);
+    }
+
+    /// <inheritdoc />
+    public Task WaitForPendingWritesAsync(CancellationToken cancellationToken = default)
+    {
+        List<Task>? pending = null;
+        lock (_reconcileLock)
+            foreach (DeviceEntry entry in _entries.Values)
+            {
+                if (entry.Device.ConnectionState != DeviceConnectionState.Connected) continue;
+
+                Task written = entry.Device.UpdateQueue.WaitForPendingWritesAsync();
+                if (!written.IsCompleted)
+                    (pending ??= []).Add(written);
+            }
+
+        return pending == null ? Task.CompletedTask : Task.WhenAll(pending).WaitAsync(cancellationToken);
     }
 
     /// <inheritdoc />

@@ -74,7 +74,7 @@ Layouts are JSON files, comments and trailing commas are allowed:
 - The shape of the device and its LEDs is `Rectangle`, `Circle` or an SVG path.
 - `image` and `images` of the device and its LEDs are for apps, `data` holds any JSON for apps. It is available as a `JsonElement` in `layout.CustomData`.
 - `usbIds` lists the USB vendor and product ids of the devices the layout fits, as `"VVVV:PPPP"` in hex.
-- `variants` change the LEDs for keyboards with a specific physical layout, one file covers ANSI and ISO.
+- `variants` change the LEDs for keyboards with a specific physical layout, one file covers ANSI and ISO. A variant with an `image` or `images` replaces those of the device.
 - Loading is strict: typos are errors with a suggestion. LED ids this version doesn't know are skipped, so newer layouts keep loading.
 - LED ids ignore the case. `LedIdNames.TryGet` reads them the same way for other files.
 
@@ -103,4 +103,8 @@ The agent then follows the same steps: start from a preset, edit, check and look
 ## XML Layouts
 Layouts used to be XML files. They are deprecated, but still loaded: positions that refer to the previous LED, units, and custom data as an `XElement` in `layout.CustomData`.
 `rgbnet-layout convert` turns them into JSON layouts, images in the custom data become `image` and `images` and files of different physical layouts like `Model-ANSI.xml` and `Model-ISO.xml` become one layout with variants.
+Apps that load XML layouts themselves convert the images of a single layout with `LegacyLayoutConverter`, a JSON layout is returned with its images unchanged:
+```csharp
+DeviceLayout layout = LegacyLayoutConverter.Convert(DeviceLayoutSerializer.Load("K95.xml"));
+```
 The old format is described by [DeviceLayout.xsd](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.xsd).

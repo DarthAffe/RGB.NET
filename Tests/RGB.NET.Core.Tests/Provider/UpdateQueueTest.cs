@@ -141,7 +141,7 @@ public class UpdateQueueTest
         TestQueue queue = CreateQueue();
 
         Assert.IsFalse(queue.HasPendingUpdate);
-        Assert.AreEqual(UpdateResult.Ok, queue.Process(false));
+        Assert.IsNull(queue.Process(false));
         Assert.IsEmpty(queue.Batches);
     }
 
@@ -413,10 +413,12 @@ public class UpdateQueueTest
     public void HeartbeatIsWrittenWithoutChanges()
     {
         TestQueue queue = CreateQueue();
+        Commit(queue, (1, GREEN));
+        queue.Process(false);
 
         queue.Process(true);
 
-        RecordedBatch batch = queue.Batches.Single();
+        RecordedBatch batch = queue.Batches[1];
         Assert.IsTrue(batch.IsHeartbeat);
         Assert.IsEmpty(batch.Changed);
         Assert.HasCount(4, batch.Keys);
@@ -500,6 +502,36 @@ public class UpdateQueueTest
 
         CollectionAssert.AreEqual(new[] { (0, "K0", RED) }, queue.Batches[0].Changed);
         CollectionAssert.AreEqual(new[] { (3, "K3", GREEN) }, queue.Batches[1].Changed);
+    }
+
+    [TestMethod]
+    public void NothingIsWrittenBeforeTheFirstCommit()
+    {
+        TestQueue queue = CreateQueue();
+
+        queue.RequestFlush();
+        queue.Process(false);
+        queue.Rebind();
+        queue.Process(false);
+        queue.Process(true);
+
+        Assert.AreEqual(1, queue.RebindCount);
+        Assert.IsEmpty(queue.Batches);
+    }
+
+    [TestMethod]
+    public void TheFirstCommitIsWrittenAfterFlushesThatSentNothing()
+    {
+        TestQueue queue = CreateQueue();
+        queue.RequestFlush();
+        queue.Process(false);
+
+        CommitAll(queue, [RED, GREEN, BLUE, BLACK]);
+        queue.Process(false);
+
+        RecordedBatch batch = queue.Batches.Single();
+        Assert.IsTrue(batch.IsFlush);
+        CollectionAssert.AreEqual(new[] { (0, "K0", RED), (1, "K1", GREEN), (2, "K2", BLUE), (3, "K3", BLACK) }, batch.Changed);
     }
 
     [TestMethod]
@@ -657,7 +689,7 @@ public class UpdateQueueTest
         queue.Configure(2, [0, 1], ["X", "Y"]);
 
         Assert.IsFalse(queue.HasPendingUpdate);
-        Assert.AreEqual(UpdateResult.Ok, queue.Process(false));
+        Assert.IsNull(queue.Process(false));
         Assert.IsEmpty(queue.Batches);
     }
 

@@ -65,6 +65,18 @@
                 <PropertyField Label="@($"Image {imageSet}")" Value="@device.Images.GetValueOrDefault(imageSet)" Placeholder="the default image" Disabled="!canEdit"
                                Commit="text => PropertyEdits.SetDeviceImage(Document, imageSet, text)" OnChanged="OnChanged" />
             }
+            @if (device.Variants.TryGetValue(Document.Variant, out LayoutVariant? variant))
+            {
+                <PropertyField Label="@($"Image {Document.Variant}")" Value="@variant.Image" Placeholder="the image of the layout" Disabled="!canEdit"
+                               Commit="text => PropertyEdits.SetVariantImage(Document, null, text)" OnChanged="OnChanged"
+                               Title="@($"The image of {Document.Variant} keyboards, like a photo of the device with that physical layout. It replaces the image and the images of the layout.")" />
+                @if (Document.ImageSet is { } variantImageSet)
+                {
+                    <PropertyField Label="@($"Image {variantImageSet} {Document.Variant}")" Value="@variant.Images.GetValueOrDefault(variantImageSet)"
+                                   Placeholder="@($"the image of {Document.Variant}")" Disabled="!canEdit"
+                                   Commit="text => PropertyEdits.SetVariantImage(Document, variantImageSet, text)" OnChanged="OnChanged" />
+                }
+            }
         }
         else
         {
@@ -98,6 +110,11 @@
                 {
                     <dt>Image</dt>
                     <dd>@device.Image</dd>
+                }
+                @if (device.Variants.TryGetValue(Document.Variant, out LayoutVariant? shownVariant) && (shownVariant.Image != null))
+                {
+                    <dt>Image @Document.Variant</dt>
+                    <dd>@shownVariant.Image</dd>
                 }
                 <dt>LEDs</dt>
                 <dd>@(Document.View?.Leds.Length ?? 0)</dd>

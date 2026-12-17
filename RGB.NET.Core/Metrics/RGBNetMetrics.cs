@@ -88,11 +88,11 @@ public static class RGBNetMetrics
             DEVICE_WRITES.Add(1, new KeyValuePair<string, object?>(TAG_PROVIDER, provider), new KeyValuePair<string, object?>(TAG_DEVICE, queue.Name));
 
         if ((ledCount > 0) && LEDS_SENT.Enabled)
-            LEDS_SENT.Add(ledCount, new KeyValuePair<string, object?>(TAG_PROVIDER, provider));
+            LEDS_SENT.Add(ledCount, new KeyValuePair<string, object?>(TAG_PROVIDER, provider), new KeyValuePair<string, object?>(TAG_DEVICE, queue.Name));
     }
 
     internal static void RecordWrite(UpdateQueue queue, TimeSpan duration)
-        => WRITE_DURATION.Record(duration.TotalSeconds, new KeyValuePair<string, object?>(TAG_PROVIDER, queue.Device?.Id.Provider));
+        => WRITE_DURATION.Record(duration.TotalSeconds, new KeyValuePair<string, object?>(TAG_PROVIDER, queue.Device?.Id.Provider), new KeyValuePair<string, object?>(TAG_DEVICE, queue.Name));
 
     internal static void CountWriteFailure(UpdateQueue queue, UpdateResult result, bool hasThrown)
     {
@@ -103,11 +103,13 @@ public static class RGBNetMetrics
                            new KeyValuePair<string, object?>(TAG_RESULT, hasThrown ? "Exception" : GetName(result)));
     }
 
-    internal static void CountConnectionChange(DeviceId device, ConnectionChangeReason reason)
+    internal static void CountConnectionChange(UpdateQueue queue, ConnectionChangeReason reason)
     {
         if (!CONNECTION_CHANGES.Enabled) return;
 
-        CONNECTION_CHANGES.Add(1, new KeyValuePair<string, object?>(TAG_PROVIDER, device.Provider), new KeyValuePair<string, object?>(TAG_REASON, GetName(reason)));
+        CONNECTION_CHANGES.Add(1, new KeyValuePair<string, object?>(TAG_PROVIDER, queue.Device?.Id.Provider),
+                               new KeyValuePair<string, object?>(TAG_DEVICE, queue.Name),
+                               new KeyValuePair<string, object?>(TAG_REASON, GetName(reason)));
     }
 
     // Literals, ToString would box the enum

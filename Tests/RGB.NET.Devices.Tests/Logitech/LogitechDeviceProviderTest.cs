@@ -70,6 +70,24 @@ public class LogitechDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ARescanAsksTheReceiverAgain()
+    {
+        await using LogitechFixture fixture = new();
+        TestLightspeedReceiver receiver = new(0xC539, 0x4079);
+        fixture.Devices.Add(receiver);
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        Assert.AreEqual(1, receiver.OpenCount);
+
+        // A device switched on while the receiver stays plugged in
+        receiver.WirelessProductIds = [0x4079, 0x405F];
+        fixture.Provider.RequestRescan();
+
+        await fixture.WaitUntilAsync(() => ConnectedModels(fixture).SequenceEqual(["G Pro Wireless", "G213", "POWERPLAY"]), "the new wireless device is connected");
+        Assert.AreEqual(2, receiver.OpenCount);
+        Assert.AreEqual(0, receiver.OpenStreams);
+    }
+
+    [TestMethod]
     public async Task KeysZonesAndWholeDevicesAreWritten()
     {
         await using LogitechFixture fixture = new();

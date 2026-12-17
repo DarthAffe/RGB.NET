@@ -29,9 +29,10 @@ public class MetricsTest
 
         Assert.IsTrue(listener.Tagged("rgbnet.device.writes", "device", device).All(x => Equals(x.Tags["provider"], "Debug")));
         CollectionAssert.AreEqual(new[] { "Retry", "Retry", "Retry" }, listener.Tagged("rgbnet.device.write.failures", "device", device).Select(x => x.Tags["result"]).ToArray());
-        CollectionAssert.AreEqual(new[] { "WriteFailures", "Rebound" }, listener.Tagged("rgbnet.device.connection.changes", "provider", "Debug").Select(x => x.Tags["reason"]).ToArray());
-        Assert.AreEqual(4 * 3, listener.Tagged("rgbnet.device.leds.sent", "provider", "Debug").Sum(x => x.Value));
-        Assert.HasCount(4, listener.Tagged("rgbnet.device.write.duration", "provider", "Debug"));
+        CollectionAssert.AreEqual(new[] { "WriteFailures", "Rebound" }, listener.Tagged("rgbnet.device.connection.changes", "device", device).Select(x => x.Tags["reason"]).ToArray());
+        Assert.AreEqual(4 * 3, listener.Tagged("rgbnet.device.leds.sent", "device", device).Sum(x => x.Value));
+        Assert.HasCount(4, listener.Tagged("rgbnet.device.write.duration", "device", device));
+        Assert.IsTrue(listener.Tagged("rgbnet.device.write.duration", "device", device).All(x => Equals(x.Tags["provider"], "Debug")));
     }
 
     #endregion

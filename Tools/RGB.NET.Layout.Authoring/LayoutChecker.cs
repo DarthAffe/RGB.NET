@@ -113,6 +113,13 @@ public static class LayoutChecker
             CheckImage(layout.Image, GetPropertyLocation("image"), null, KeyboardLayoutType.Unknown);
             foreach (KeyValuePair<string, string> image in layout.Images.OrderBy(x => x.Key, StringComparer.Ordinal))
                 CheckImage(image.Value, GetPropertyLocation("images"), null, KeyboardLayoutType.Unknown);
+
+            foreach ((KeyboardLayoutType type, LayoutVariant variant) in layout.Variants.OrderBy(x => x.Key))
+            {
+                CheckImage(variant.Image, GetPropertyLocation(type, "image"), null, type);
+                foreach (KeyValuePair<string, string> image in variant.Images.OrderBy(x => x.Key, StringComparer.Ordinal))
+                    CheckImage(image.Value, GetPropertyLocation(type, "images"), null, type);
+            }
         }
 
         // The layout is the one the LEDs are applied in, problems are only reported for the specified LEDs
@@ -252,6 +259,9 @@ public static class LayoutChecker
         }
 
         private (int Line, int Position) GetPropertyLocation(string name) => locations.TryGetProperty(name, out (int Line, int Position) location) ? location : (0, 0);
+
+        private (int Line, int Position) GetPropertyLocation(KeyboardLayoutType variant, string name)
+            => locations.TryGetProperty(variant, name, out (int Line, int Position) location) ? location : (0, 0);
 
         private (int Line, int Position) GetLedLocation(KeyboardLayoutType variant, string id)
             => locations.TryGetLed(variant, id, out (int Line, int Position) location) ? location : (0, 0);

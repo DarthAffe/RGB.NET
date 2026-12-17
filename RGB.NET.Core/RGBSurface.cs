@@ -480,7 +480,7 @@ public sealed class RGBSurface : IAsyncDisposable, IDisposable
     /// Removes the specified provider and detaches its devices.
     /// </summary>
     /// <remarks>
-    /// The provider is disposed if the surface owns it.
+    /// The provider is disposed if the surface owns it. Colors that are still pending are not written, see <see cref="IRGBDeviceProvider.WaitForPendingWritesAsync"/>.
     /// </remarks>
     /// <param name="provider">The provider to remove.</param>
     /// <param name="cancellationToken">The token to cancel waiting for the dispose of an owned provider.</param>

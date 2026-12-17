@@ -38,6 +38,7 @@ public abstract class UpdateQueue
 
     private int _isDisposed;
     private int _isRebindPending;
+    private long _takeCount;
 
     /// <summary>
     /// Gets the loop writing this queue.
@@ -98,6 +99,14 @@ public abstract class UpdateQueue
     internal abstract bool HasPendingUpdate { get; }
 
     /// <summary>
+    /// Gets the number of writes that took the pending changes.
+    /// </summary>
+    /// <remarks>
+    /// Failed writes count as well, their changes are pending again after them.
+    /// </remarks>
+    internal long TakeCount => Volatile.Read(ref _takeCount);
+
+    /// <summary>
     /// Gets a bool indicating whether the device got a new transport that <see cref="OnRebind"/> was not called for yet.
     /// </summary>
     private protected bool IsRebindPending => Volatile.Read(ref _isRebindPending) != 0;
@@ -153,6 +162,7 @@ public abstract class UpdateQueue
     /// </summary>
     /// <remarks>
     /// If the last commit was over transparent, only the LEDs that were driven are sent.
+    /// Before the first commit nothing is sent, the LEDs are left to the device.
     /// </remarks>
     internal abstract void RequestFlush();
 
@@ -161,12 +171,29 @@ public abstract class UpdateQueue
     /// </summary>
     /// <remarks>
     /// Must only be called by one thread at a time. A pending rebind is applied first.
-    /// Nothing is written if there are no changes and it is no heartbeat.
+    /// Nothing is written before the first commit, not even a heartbeat, and nothing if there are no changes and it is no heartbeat.
     /// If the write fails the changes are kept for the next call.
     /// </remarks>
     /// <param name="isHeartbeat">A value indicating whether the batch is a keep-alive.</param>
-    /// <returns>The result of the write.</returns>
-    internal abstract UpdateResult Process(bool isHeartbeat);
+    /// <returns>The result of the write, <c>null</c> if nothing was written.</returns>
+    internal abstract UpdateResult? Process(bool isHeartbeat);
+
+    /// <summary>
+    /// Gets the take that writes everything committed so far.
+    /// </summary>
+    /// <remarks>
+    /// That is the next one if changes are pending, otherwise the last one. It is written once <see cref="TakeCount"/> reached it and the write ended.
+    /// </remarks>
+    /// <returns>The number of the take.</returns>
+    internal abstract long GetPendingTake();
+
+    /// <summary>
+    /// Counts a write that took the pending changes.
+    /// </summary>
+    /// <remarks>
+    /// Only called by <see cref="Process"/>, under the same lock as <see cref="GetPendingTake"/>.
+    /// </remarks>
+    private protected void CountTake() => Volatile.Write(ref _takeCount, _takeCount + 1);
 
     /// <summary>
     /// Tells the loop that there are changes to write.
@@ -180,13 +207,23 @@ public abstract class UpdateQueue
     /// A running write is not waited for, so a hanging device never blocks the caller.
     /// The SDK is not used by this queue anymore once <see cref="DeviceUpdateLoop.WaitForPassAsync"/> of the loop completed.
     /// </remarks>
-    internal void Pause() => IsPaused = true;
+    internal void Pause()
+    {
+        IsPaused = true;
+        Loop.ReleasePendingWrites(this);
+    }
 
     /// <summary>
     /// Gets a task that completes once a running write of this queue ended, the completion of its pass included.
     /// </summary>
     /// <returns>A task that completes once the running write ended, completed already if there is none.</returns>
     internal Task WaitForWriteAsync() => Loop.WaitForWriteAsync(this);
+
+    /// <summary>
+    /// Gets a task that completes once everything committed so far was written.
+    /// </summary>
+    /// <returns>A task that completes once the changes were written, completed already if there are none.</returns>
+    internal Task WaitForPendingWritesAsync() => Loop.WaitForPendingWritesAsync(this);
 
     /// <summary>
     /// Writes this queue again, starting with a fresh count of failed writes.
@@ -202,7 +239,7 @@ public abstract class UpdateQueue
     /// Tells the queue that the device got a new transport.
     /// </summary>
     /// <remarks>
-    /// <see cref="OnRebind"/> is called before the next write, the batch is a flush.
+    /// <see cref="OnRebind"/> is called before the next write, the batch is a flush. Before the first commit nothing is sent.
     /// </remarks>
     internal void Rebind()
     {
@@ -275,6 +312,9 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     private bool _isFlushPending;
     private bool _isRegistered;
     private bool _isOverTransparent;
+
+    // Until the first commit the device keeps what it shows, flushes and heartbeats send nothing
+    private bool _isCommitted;
 
     /// <inheritdoc />
     internal override bool HasPendingUpdate
@@ -361,6 +401,8 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
 
             // A frame that raced a reconfiguration, the next one sends everything anyway
             if ((table.Output != output) || (colors.Length != output.Length)) return 0;
+
+            _isCommitted = true;
 
             ReadOnlySpan<Vector128<float>> next = MemoryMarshal.Cast<Color, Vector128<float>>(colors);
             Span<Vector128<float>> last = MemoryMarshal.Cast<Color, Vector128<float>>(output.AsSpan());
@@ -496,6 +538,13 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     }
 
     /// <inheritdoc />
+    internal override long GetPendingTake()
+    {
+        lock (_lock)
+            return Bitset.Any(_table.PendingDirty) ? TakeCount + 1 : TakeCount;
+    }
+
+    /// <inheritdoc />
     internal override void RequestFlush()
     {
         lock (_lock)
@@ -515,7 +564,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     }
 
     /// <inheritdoc />
-    internal override UpdateResult Process(bool isHeartbeat)
+    internal override UpdateResult? Process(bool isHeartbeat)
     {
         ApplyRebind();
 
@@ -524,10 +573,11 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         lock (_lock)
         {
             table = _table;
-            if (!Bitset.Any(table.PendingDirty) && !isHeartbeat) return UpdateResult.Ok;
+            if (!Bitset.Any(table.PendingDirty) && (!isHeartbeat || !_isCommitted)) return null;
 
             isFlush = _isFlushPending;
             _isFlushPending = false;
+            CountTake();
 
             CopyPendingColors(table);
 
@@ -657,6 +707,9 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
 
     private void MarkAllDirty(SlotTable table)
     {
+        // Nothing drove the LEDs yet, sending the output would turn them off
+        if (!_isCommitted) return;
+
         // Over transparent, LEDs nothing drove are left to the device
         if (_isOverTransparent)
             Bitset.Or(table.PendingDirty, table.Driven);
@@ -706,7 +759,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             // The slots are ascending without duplicates, so the last one tells whether they are 0..n-1
             this.IsIdentity = (Slots.Length == 0) || (Slots[^1] == (Slots.Length - 1));
 
-            // A heartbeat before the first flush sends the output the device started with
+            // A heartbeat sends the output a LED started with until the LED is sent
             Entries.AsSpan().Fill(-1);
             for (int entry = 0; entry < Slots.Length; entry++)
             {

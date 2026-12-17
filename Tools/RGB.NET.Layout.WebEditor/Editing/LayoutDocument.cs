@@ -589,10 +589,14 @@ public sealed class LayoutDocument
         Problems = result.Problems;
 
         Variants = Layout == null ? [KeyboardLayoutType.Unknown] : [KeyboardLayoutType.Unknown, .. Layout.Variants.Keys.Order()];
-        ImageSets = Layout == null ? [] : [.. GetLeds(Layout).SelectMany(x => x.Images.Keys).Concat(Layout.Images.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase)];
+        ImageSets = Layout == null
+                        ? []
+                        : [.. GetLeds(Layout).SelectMany(x => x.Images.Keys).Concat(Layout.Images.Keys).Concat(Layout.Variants.Values.SelectMany(x => x.Images.Keys))
+                                             .Distinct(StringComparer.Ordinal).Order(StringComparer.OrdinalIgnoreCase)];
         Images = Layout == null
                      ? []
                      : [.. GetLeds(Layout).SelectMany(x => x.Images.Values.Prepend(x.Image)).Concat(Layout.Images.Values.Prepend(Layout.Image))
+                                          .Concat(Layout.Variants.Values.SelectMany(x => x.Images.Values.Prepend(x.Image)))
                                           .OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
 
         if (!Variants.Contains(_variant)) _variant = KeyboardLayoutType.Unknown;

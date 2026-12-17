@@ -263,7 +263,7 @@ public sealed class PathEditor
             });
 
             device.Leds = [.. device.Leds.Select(Move)];
-            device.Variants = device.Variants.ToImmutableDictionary(x => x.Key, x => new LayoutVariant { Leds = [.. x.Value.Leds.Select(Move)], RemovedLeds = x.Value.RemovedLeds });
+            device.Variants = device.Variants.ToImmutableDictionary(x => x.Key, x => LayoutChanges.With(x.Value, [.. x.Value.Leds.Select(Move)], x.Value.RemovedLeds));
         });
 
         // Everything stays where it is on the screen

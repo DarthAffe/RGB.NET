@@ -2,7 +2,6 @@
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Xml.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Layout.Authoring;
@@ -10,7 +9,7 @@ using RGB.NET.Layout.Authoring;
 namespace RGB.NET.Layout.Tool.Tests;
 
 [TestClass]
-public class LegacyLayoutConverterTest
+public class LegacyLayoutMergerTest
 {
     #region Constants
 
@@ -46,9 +45,6 @@ public class LegacyLayoutConverterTest
                                                     </Device>
                                                     """), "test.xml", out _);
 
-    private static LedLayout ConvertLed(string customData)
-        => LegacyLayoutConverter.Convert(Xml($"""<Led Id="Keyboard_A"><X>0</X><Y>0</Y><CustomData>{customData}</CustomData></Led>""")).Leds.Single();
-
     private static void AssertSameGeometry(DeviceLayout expected, DeviceLayout actual)
     {
         Assert.HasCount(expected.Leds.Length, actual.Leds);
@@ -64,72 +60,9 @@ public class LegacyLayoutConverterTest
     #region Tests
 
     [TestMethod]
-    public void DeviceImageTest()
-    {
-        DeviceLayout layout = LegacyLayoutConverter.Convert(Xml("", "<CustomData><DeviceImage> Device.png </DeviceImage><Color>Red</Color></CustomData>"));
-
-        Assert.AreEqual("Device.png", layout.Image);
-        Assert.AreEqual("<CustomData><Color>Red</Color></CustomData>", ((XElement)layout.CustomData).ToString(SaveOptions.DisableFormatting));
-
-        // An empty image is no image, nothing is left of the custom data
-        layout = LegacyLayoutConverter.Convert(Xml("", "<CustomData><DeviceImage></DeviceImage></CustomData>"));
-        Assert.IsNull(layout.Image);
-        Assert.IsNull(layout.CustomData);
-    }
-
-    [TestMethod]
-    public void UsbIdsAreKeptTest()
-    {
-        DeviceLayout layout = new() { UsbIds = [new UsbId(0x1234, 0x5678)], CustomData = XElement.Parse("<CustomData><DeviceImage>Device.png</DeviceImage></CustomData>") };
-
-        DeviceLayout converted = LegacyLayoutConverter.Convert(layout);
-        Assert.AreEqual("Device.png", converted.Image);
-        CollectionAssert.AreEqual(new[] { new UsbId(0x1234, 0x5678) }, converted.UsbIds.ToArray());
-    }
-
-    [TestMethod]
-    public void LedImagesTest()
-    {
-        // The image without a name is the default
-        LedLayout led = ConvertLed("""<LogicalLayouts><LogicalLayout Name="DE" Image="A_DE.png" /><LogicalLayout Image="A.png" /><LogicalLayout Name="US" Image="A.png" /></LogicalLayouts>""");
-        Assert.AreEqual("A.png", led.Image);
-        CollectionAssert.AreEquivalent(new[] { "DE=A_DE.png" }, led.Images.Select(x => $"{x.Key}={x.Value}").ToArray());
-        Assert.IsNull(led.CustomData);
-
-        // Else the one most names use
-        led = ConvertLed("""<LogicalLayouts><LogicalLayout Name="US" Image="B.png" /><LogicalLayout Name="DE" Image="A.png" /><LogicalLayout Name="FR" Image="A.png" /></LogicalLayouts>""");
-        Assert.AreEqual("A.png", led.Image);
-        CollectionAssert.AreEquivalent(new[] { "US=B.png" }, led.Images.Select(x => $"{x.Key}={x.Value}").ToArray());
-
-        // Empty images show nothing and the first entry of a name was the one that was used
-        led = ConvertLed("""<LogicalLayouts><LogicalLayout Name="US" Image="1.png" /><LogicalLayout Name="US" Image="2.png" /><LogicalLayout Name="DE" Image="" /></LogicalLayouts>""");
-        Assert.AreEqual("1.png", led.Image);
-        Assert.IsEmpty(led.Images);
-
-        // Other custom data is kept
-        led = ConvertLed("""<LogicalLayouts><LogicalLayout Image="A.png" /></LogicalLayouts><Color>Red</Color>""");
-        Assert.AreEqual("A.png", led.Image);
-        Assert.AreEqual("<CustomData><Color>Red</Color></CustomData>", ((XElement)led.CustomData).ToString(SaveOptions.DisableFormatting));
-    }
-
-    [TestMethod]
-    [DataRow("""<LogicalLayouts><LogicalLayout Name="DE" Image="A.png" Color="Red" /></LogicalLayouts>""")]
-    [DataRow("""<LogicalLayouts><LogicalLayout Name="DE" Image="A.png"><Color /></LogicalLayout></LogicalLayouts>""")]
-    [DataRow("""<LogicalLayouts><Layout Name="DE" Image="A.png" /></LogicalLayouts>""")]
-    [DataRow("""<LogicalLayouts Default="DE"><LogicalLayout Name="DE" Image="A.png" /></LogicalLayouts>""")]
-    public void UnknownLogicalLayoutsTest(string customData)
-    {
-        // Only what is understood is converted
-        LedLayout led = ConvertLed(customData);
-
-        Assert.IsNull(led.Image);
-        Assert.IsTrue(XNode.DeepEquals(XElement.Parse($"<CustomData>{customData}</CustomData>"), (XElement)led.CustomData));
-    }
-
-    [TestMethod]
     public void DuplicateLedsTest()
     {
-        ConvertedLayout converted = LegacyLayoutConverter.Convert([new LegacyLayoutFile("K1", Xml("""<Led Id="Keyboard_A"><X>0</X><Y>0</Y></Led><Led Id="Keyboard_B" /><Led Id="Keyboard_A"><X>50</X><Y>0</Y></Led>"""))]).Single();
+        ConvertedLayout converted = LegacyLayoutMerger.Merge([new LegacyLayoutFile("K1", Xml("""<Led Id="Keyboard_A"><X>0</X><Y>0</Y></Led><Led Id="Keyboard_B" /><Led Id="Keyboard_A"><X>50</X><Y>0</Y></Led>"""))]).Single();
 
         // The last definition is the one that was applied
         CollectionAssert.AreEqual(new[] { "Keyboard_B", "Keyboard_A" }, converted.Layout.Leds.Select(x => x.Id).ToArray());
@@ -138,12 +71,25 @@ public class LegacyLayoutConverterTest
     }
 
     [TestMethod]
+    public void LeftOutEmptyImagesTest()
+    {
+        const string LEDS = """
+                            <Led Id="Keyboard_A"><CustomData><LogicalLayouts><LogicalLayout Name="US" Image="A.png" /><LogicalLayout Name="DE" Image="" /></LogicalLayouts></CustomData></Led>
+                            <Led Id="Keyboard_B"><CustomData><LogicalLayouts><LogicalLayout Name="US" Image="B.png" /><LogicalLayout Name="DE" Image="" /></LogicalLayouts></CustomData></Led>
+                            """;
+
+        ConvertedLayout converted = LegacyLayoutMerger.Merge([new LegacyLayoutFile("K1", Xml(LEDS))]).Single();
+
+        CollectionAssert.AreEqual(new[] { "The empty image of 'DE' on 2 LEDs cannot be saved, 'DE' shows the image of these LEDs instead." }, converted.Notes.ToArray());
+    }
+
+    [TestMethod]
     public void MergeTest()
     {
         DeviceLayout ansi = Xml(ANSI_LEDS, name: "Test ANSI", author: "First");
         DeviceLayout iso = Xml(ISO_LEDS, name: "Test ISO", author: "Second");
 
-        ImmutableArray<ConvertedLayout> result = LegacyLayoutConverter.Convert([new LegacyLayoutFile("K1-ISO", iso), new LegacyLayoutFile("K1-ANSI", ansi)]);
+        ImmutableArray<ConvertedLayout> result = LegacyLayoutMerger.Merge([new LegacyLayoutFile("K1-ISO", iso), new LegacyLayoutFile("K1-ANSI", ansi)]);
 
         Assert.HasCount(1, result);
         ConvertedLayout converted = result[0];
@@ -178,7 +124,7 @@ public class LegacyLayoutConverterTest
     [TestMethod]
     public void BaseWithoutSuffixTest()
     {
-        ImmutableArray<ConvertedLayout> result = LegacyLayoutConverter.Convert([new LegacyLayoutFile("K1-ISO", Xml(ISO_LEDS)), new LegacyLayoutFile("K1", Xml(ANSI_LEDS))]);
+        ImmutableArray<ConvertedLayout> result = LegacyLayoutMerger.Merge([new LegacyLayoutFile("K1-ISO", Xml(ISO_LEDS)), new LegacyLayoutFile("K1", Xml(ANSI_LEDS))]);
 
         Assert.HasCount(1, result);
         Assert.AreEqual("K1", result[0].Name);
@@ -189,25 +135,49 @@ public class LegacyLayoutConverterTest
     [TestMethod]
     public void NotMergedTest()
     {
-        ImmutableArray<ConvertedLayout> result = LegacyLayoutConverter.Convert([
+        ImmutableArray<ConvertedLayout> result = LegacyLayoutMerger.Merge([
             new LegacyLayoutFile("K1-ANSI", Xml(ANSI_LEDS, "<CustomData><DeviceImage>K1-ANSI.png</DeviceImage></CustomData>")),
-            new LegacyLayoutFile("K1-ISO", Xml(ISO_LEDS, "<CustomData><DeviceImage>K1-ISO.png</DeviceImage></CustomData>")),
+            new LegacyLayoutFile("K1-ISO", Xml(ISO_LEDS)),
             new LegacyLayoutFile("K1-ABNT", Xml(ISO_LEDS, model: "K1 ABNT"))
         ]);
 
-        // A variant cannot change the device, each file stays on its own
+        // A variant cannot change the device or leave out its image, each file stays on its own
         CollectionAssert.AreEquivalent(new[] { "K1-ANSI", "K1-ISO", "K1-ABNT" }, result.Select(x => x.Name).ToArray());
         Assert.IsTrue(result.All(x => x.Layout.Variants.IsEmpty));
-        CollectionAssert.AreEqual(new[] { "Not merged into 'K1': the device image differs ('K1-ANSI.png' and 'K1-ISO.png')." }, result.Single(x => x.Name == "K1-ISO").Notes.ToArray());
+        CollectionAssert.AreEqual(new[] { "Not merged into 'K1': the device image differs ('K1-ANSI.png' and none)." }, result.Single(x => x.Name == "K1-ISO").Notes.ToArray());
         CollectionAssert.AreEqual(new[] { "Not merged into 'K1': the model differs ('K1' and 'K1 ABNT')." }, result.Single(x => x.Name == "K1-ABNT").Notes.ToArray());
         Assert.IsEmpty(result.Single(x => x.Name == "K1-ANSI").Notes);
+    }
+
+    [TestMethod]
+    public void DeviceImageOfTheVariantTest()
+    {
+        ConvertedLayout converted = LegacyLayoutMerger.Merge([
+            new LegacyLayoutFile("K1-ANSI", Xml(ANSI_LEDS, "<CustomData><DeviceImage>K1-ANSI.png</DeviceImage></CustomData>")),
+            new LegacyLayoutFile("K1-ISO", Xml(ISO_LEDS, "<CustomData><DeviceImage>K1-ISO.png</DeviceImage></CustomData>"))
+        ]).Single();
+
+        CollectionAssert.AreEqual(new[]
+                                  {
+                                      "Merged 'K1-ANSI', 'K1-ISO' with the variants ISO.",
+                                      "The device image of 'K1-ISO' is the image of the variant ISO."
+                                  }, converted.Notes.ToArray());
+        Assert.AreEqual("K1-ANSI.png", converted.Layout.Image);
+        Assert.AreEqual("K1-ISO.png", converted.Layout.GetVariant(KeyboardLayoutType.ISO).Image);
+
+        // The same image is not repeated
+        converted = LegacyLayoutMerger.Merge([
+            new LegacyLayoutFile("K1-ANSI", Xml(ANSI_LEDS, "<CustomData><DeviceImage>K1.png</DeviceImage></CustomData>")),
+            new LegacyLayoutFile("K1-ISO", Xml(ISO_LEDS, "<CustomData><DeviceImage>K1.png</DeviceImage></CustomData>"))
+        ]).Single();
+        Assert.IsFalse(converted.Layout.Variants[KeyboardLayoutType.ISO].HasImages);
     }
 
     [TestMethod]
     public void NotGroupedTest()
     {
         // Only physical layouts are variants, a single file keeps its name
-        ImmutableArray<ConvertedLayout> result = LegacyLayoutConverter.Convert([
+        ImmutableArray<ConvertedLayout> result = LegacyLayoutMerger.Merge([
             new LegacyLayoutFile("K1-UK", Xml(ISO_LEDS)),
             new LegacyLayoutFile("K1-US", Xml(ANSI_LEDS)),
             new LegacyLayoutFile("K2-ANSI", Xml(ANSI_LEDS))

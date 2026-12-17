@@ -223,7 +223,7 @@ public sealed class EditorSession(IObjectUrls urls)
             }
         }
 
-        foreach (ConvertedLayout converted in LegacyLayoutConverter.Convert(layouts))
+        foreach (ConvertedLayout converted in LegacyLayoutMerger.Merge(layouts))
         {
             string sources = string.Join(", ", converted.Sources.Select(x => $"'{x}'"));
             if (TryWrite(converted.Layout, converted.Name, messages) is not { } json) continue;

@@ -776,6 +776,121 @@ public class DeviceUpdateLoopTest
     }
 
     [TestMethod]
+    public async Task PendingWritesAreWaitedForWithTheRateLimit()
+    {
+        FakeTimeProvider time = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time) { MinUpdateInterval = TimeSpan.FromMilliseconds(100) });
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+        Assert.IsTrue(loop.WaitForPendingWritesAsync(queue).IsCompleted);
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+        Assert.IsTrue(loop.WaitForPendingWritesAsync(queue).IsCompleted);
+
+        queue.CommitAndSignal();
+        Assert.AreEqual(TimeSpan.FromMilliseconds(100), probe.NextWait());
+        Task written = loop.WaitForPendingWritesAsync(queue);
+        Assert.IsFalse(written.IsCompleted);
+
+        time.Advance(TimeSpan.FromMilliseconds(100));
+        queue.NextWrite();
+        await written.WaitAsync(TEST_TIMEOUT);
+    }
+
+    [TestMethod]
+    public async Task ARunningWriteIsWaitedFor()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        using ManualResetEventSlim gate = new();
+        LoopQueue queue = new(loop) { Gate = gate };
+
+        queue.CommitAndSignal();
+        Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
+
+        Task written = loop.WaitForPendingWritesAsync(queue);
+        await Task.Delay(50);
+        Assert.IsFalse(written.IsCompleted);
+
+        gate.Set();
+        await written.WaitAsync(TEST_TIMEOUT);
+        Assert.HasCount(1, queue.Writes);
+    }
+
+    [TestMethod]
+    public async Task ChangesCommittedDuringAWriteWaitForTheNextOne()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        using ManualResetEventSlim gate = new();
+        LoopQueue queue = new(loop) { Gate = gate };
+
+        queue.CommitAndSignal();
+        Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
+        queue.CommitAndSignal();
+
+        Task written = loop.WaitForPendingWritesAsync(queue);
+        gate.Set();
+        await written.WaitAsync(TEST_TIMEOUT);
+
+        Assert.HasCount(2, queue.Writes);
+    }
+
+    [TestMethod]
+    public async Task AFailedWriteIsNotTriedAgainForTheWait()
+    {
+        FakeTimeProvider time = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time) { MinUpdateInterval = TimeSpan.FromMilliseconds(100) });
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+
+        queue.Results.Enqueue(UpdateResult.Retry);
+        queue.CommitAndSignal();
+        probe.NextWait();
+        Task written = loop.WaitForPendingWritesAsync(queue);
+
+        time.Advance(TimeSpan.FromMilliseconds(100));
+        queue.NextWrite();
+        await written.WaitAsync(TEST_TIMEOUT);
+
+        // The retry still sends them
+        Assert.IsTrue(queue.HasPendingUpdate);
+    }
+
+    [TestMethod]
+    public async Task AQueueThatIsNotWrittenAnymoreIsNotWaitedFor()
+    {
+        // Never signaled, so nothing is written
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        LoopQueue paused = new(loop);
+        LoopQueue removed = new(loop);
+        LoopQueue stopped = new(loop);
+        paused.CommitOnly();
+        removed.CommitOnly();
+        stopped.CommitOnly();
+
+        Task pausedWritten = loop.WaitForPendingWritesAsync(paused);
+        Task removedWritten = loop.WaitForPendingWritesAsync(removed);
+        Task stoppedWritten = loop.WaitForPendingWritesAsync(stopped);
+        Assert.IsFalse(pausedWritten.IsCompleted || removedWritten.IsCompleted || stoppedWritten.IsCompleted);
+
+        paused.Pause();
+        await pausedWritten.WaitAsync(TEST_TIMEOUT);
+        Assert.IsTrue(loop.WaitForPendingWritesAsync(paused).IsCompleted);
+
+        await loop.UnregisterAsync(removed);
+        await removedWritten.WaitAsync(TEST_TIMEOUT);
+
+        await loop.StopAsync();
+        await stoppedWritten.WaitAsync(TEST_TIMEOUT);
+        Assert.IsTrue(loop.WaitForPendingWritesAsync(stopped).IsCompleted);
+    }
+
+    [TestMethod]
     public void RebindIsAppliedOnTheLoopThreadBeforeTheNextWrite()
     {
         DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
@@ -806,11 +921,38 @@ public class DeviceUpdateLoopTest
         loop.WriteFailed += (_, result, _) => failures.Enqueue(result);
         LoopQueue queue = new(loop) { RebindException = new InvalidOperationException("Not ready.") };
 
+        // A queue that never got a frame is not written after a rebind
+        queue.CommitOnly();
         queue.Rebind();
         queue.NextWrite();
 
         CollectionAssert.AreEqual(new[] { UpdateResult.Retry }, failures.ToArray());
         Assert.AreEqual(2, queue.RebindCount);
+    }
+
+    [TestMethod]
+    public void ARebindThatSendsNothingIsNoWrite()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()) { HeartbeatInterval = TimeSpan.FromSeconds(1) });
+        LoopProbe probe = new(loop);
+        int passes = 0;
+        int successes = 0;
+        loop.PassCompleted = () =>
+        {
+            passes++;
+            return UpdateResult.Ok;
+        };
+        loop.WriteSucceeded += _ => successes++;
+        LoopQueue queue = new(loop);
+
+        // The queue never got a frame, the rebind is applied but nothing is sent
+        queue.Rebind();
+
+        Assert.IsNull(probe.NextWait());
+        Assert.AreEqual(1, queue.RebindCount);
+        Assert.IsEmpty(queue.Writes);
+        Assert.AreEqual(0, passes);
+        Assert.AreEqual(0, successes);
     }
 
     [TestMethod]
@@ -892,8 +1034,8 @@ public class DeviceUpdateLoopTest
         probe.NextWait();
 
         Assert.HasCount(1, listener.Tagged("rgbnet.device.writes", "device", "metrics:write"));
-        Assert.AreEqual(SLOT_COUNT, listener.OnThread("rgbnet.device.leds.sent", queue.ThreadId).Sum(x => x.Value));
-        CollectionAssert.AreEqual(new[] { 0.002 }, listener.OnThread("rgbnet.device.write.duration", queue.ThreadId).Select(x => x.Value).ToArray());
+        Assert.AreEqual(SLOT_COUNT, listener.Tagged("rgbnet.device.leds.sent", "device", "metrics:write").Sum(x => x.Value));
+        CollectionAssert.AreEqual(new[] { 0.002 }, listener.Tagged("rgbnet.device.write.duration", "device", "metrics:write").Select(x => x.Value).ToArray());
     }
 
     [TestMethod]

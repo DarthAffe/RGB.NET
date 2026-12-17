@@ -181,6 +181,26 @@ public class LayoutCheckerTest
     }
 
     [TestMethod]
+    public void VariantImagesTest()
+    {
+        LayoutCheckResult result = Check("""
+                                         { "format": 2, "image": "Device.png",
+                                           "variants": {
+                                             "ISO": { "image": "Device_ISO.png" },
+                                             "JIS": { "images": { "White": "Device_JIS_White.png" } }
+                                           } }
+                                         """, image => image == "Device.png");
+
+        // At the variant, which is shown with the problem
+        CollectionAssert.AreEqual(new[]
+                                  {
+                                      "test.json(3,14): warning: The image 'Device_ISO.png' does not exist.",
+                                      "test.json(4,14): warning: The image 'Device_JIS_White.png' does not exist."
+                                  }, result.Problems.Select(x => x.ToString()).ToArray());
+        CollectionAssert.AreEqual(new[] { KeyboardLayoutType.ISO, KeyboardLayoutType.JIS }, result.Problems.Select(x => x.Variant).ToArray());
+    }
+
+    [TestMethod]
     public void VariantTest()
     {
         LayoutCheckResult result = Check("""

@@ -26,6 +26,13 @@ Invalid options throw when the provider is created. An invalid definition of a d
 
 The surface stops and disposes the providers it owns, which are all by default (`ProviderAttachOptions.OwnsProvider`). Set it to `false` for a provider that is used longer than the surface or disposed by someone else. Which devices are attached can be filtered with `ProviderAttachOptions.Filter`.
 
+Stopping a provider or releasing its control doesn't write colors that are still pending, like a frame a rate limited device didn't get yet. To send the last frame first, wait for it:
+```csharp
+surface.Update();
+await provider.WaitForPendingWritesAsync();
+await surface.RemoveProviderAsync(provider);
+```
+
 Instead of the timer the surface can be updated manually with `surface.Update()`, or by any `IUpdateTrigger` added with `surface.AddUpdateTrigger`.
 
 ## Devices
@@ -81,10 +88,10 @@ RGB.NET reports metrics through the meter `RGB.NET` (`RGBNetMetrics.METER_NAME`)
 | rgbnet.render.failures | Counter | {failure} | renderer |
 | rgbnet.frames.skipped | Counter | {frame} | trigger |
 | rgbnet.device.writes | Counter | {write} | provider, device |
-| rgbnet.device.write.duration | Histogram | s | provider |
+| rgbnet.device.write.duration | Histogram | s | provider, device |
 | rgbnet.device.write.failures | Counter | {failure} | provider, device, result |
-| rgbnet.device.leds.sent | Counter | {led} | provider |
-| rgbnet.device.connection.changes | Counter | {change} | provider, reason |
+| rgbnet.device.leds.sent | Counter | {led} | provider, device |
+| rgbnet.device.connection.changes | Counter | {change} | provider, device, reason |
 
 Watch them live with `dotnet-counters monitor -n <your app> --counters RGB.NET`, or collect them with OpenTelemetry:
 ```csharp

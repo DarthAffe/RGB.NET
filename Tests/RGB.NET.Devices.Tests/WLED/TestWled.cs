@@ -59,6 +59,16 @@ internal sealed class TestWled : IAsyncDisposable
     public int LedCount { get; set; } = 3;
 
     /// <summary>
+    /// Gets or sets the width of the 2D matrix, 0 if the device is no matrix.
+    /// </summary>
+    public int MatrixWidth { get; set; }
+
+    /// <summary>
+    /// Gets or sets the height of the 2D matrix, 0 if the device is no matrix.
+    /// </summary>
+    public int MatrixHeight { get; set; }
+
+    /// <summary>
     /// Gets or sets the version of the firmware.
     /// </summary>
     public string Version { get; set; } = "0.15.0";
@@ -159,7 +169,10 @@ internal sealed class TestWled : IAsyncDisposable
     /// Gets the answer of the info endpoint, with some of the fields the provider does not read.
     /// </summary>
     private string GetInfo()
-        => $$$"""{"ver":"{{{Version}}}","vid":2412100,"leds":{"count":{{{LedCount}}},"pwr":0,"fps":0,"maxseg":32,"seglc":[1]},"str":false,"name":"{{{Name}}}","udpport":21324,"live":false,"brand":"WLED","product":"FOSS","mac":"{{{MacAddress}}}","ip":"127.0.0.1","wifi":{"rssi":-50},"pad":"{{{new string('x', Padding)}}}"}""";
+        => $$$"""{"ver":"{{{Version}}}","vid":2412100,"leds":{"count":{{{LedCount}}},{{{GetMatrix()}}}"pwr":0,"fps":0,"maxseg":32,"seglc":[1]},"str":false,"name":"{{{Name}}}","udpport":21324,"live":false,"brand":"WLED","product":"FOSS","mac":"{{{MacAddress}}}","ip":"127.0.0.1","wifi":{"rssi":-50},"pad":"{{{new string('x', Padding)}}}"}""";
+
+    // WLED reports the matrix only if 2D is set up
+    private string GetMatrix() => MatrixWidth > 0 ? $"\"matrix\":{{\"w\":{MatrixWidth},\"h\":{MatrixHeight}}}," : "";
 
     /// <summary>
     /// Waits for the next DDP packet, sent to any of the devices of the test.
