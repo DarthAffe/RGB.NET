@@ -103,4 +103,8 @@ The agent then follows the same steps: start from a preset, edit, check and look
 ## XML Layouts
 Layouts used to be XML files. They are deprecated, but still loaded: positions that refer to the previous LED, units, and custom data as an `XElement` in `layout.CustomData`.
 `rgbnet-layout convert` turns them into JSON layouts, images in the custom data become `image` and `images` and files of different physical layouts like `Model-ANSI.xml` and `Model-ISO.xml` become one layout with variants.
+Apps that load XML layouts themselves convert the images of a single layout with `LegacyLayoutConverter`, a JSON layout is returned with its images unchanged:
+```csharp
+DeviceLayout layout = LegacyLayoutConverter.Convert(DeviceLayoutSerializer.Load("K95.xml"));
+```
 The old format is described by [DeviceLayout.xsd](https://github.com/DarthAffe/RGB.NET/blob/master/RGB.NET.Layout/DeviceLayout.xsd).

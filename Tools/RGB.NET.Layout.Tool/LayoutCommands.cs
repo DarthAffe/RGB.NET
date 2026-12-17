@@ -502,7 +502,7 @@ internal static class LayoutCommands
             }
 
             string target = outputDirectory ?? directory.Key;
-            foreach (ConvertedLayout converted in LegacyLayoutConverter.Convert(layouts))
+            foreach (ConvertedLayout converted in LegacyLayoutMerger.Merge(layouts))
                 if (!Save(converted, target, force, output, error))
                     errors++;
         }

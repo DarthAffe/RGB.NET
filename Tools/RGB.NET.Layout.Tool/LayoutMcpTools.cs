@@ -266,7 +266,7 @@ internal static class LayoutMcpTools
 
         if (layouts.Count == 0) throw new McpException(builder.ToString().TrimEnd());
 
-        foreach (ConvertedLayout converted in LegacyLayoutConverter.Convert(layouts))
+        foreach (ConvertedLayout converted in LegacyLayoutMerger.Merge(layouts))
         {
             string sources = text == null ? string.Join(", ", converted.Sources.Select(x => x + ".xml")) : TEXT_SOURCE;
             string fileName = LayoutFiles.GetFileName(converted.Name);
