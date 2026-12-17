@@ -35,6 +35,22 @@ public sealed class WledRGBDeviceInfo : IRGBDeviceInfo
     /// </remarks>
     public string? MacAddress { get; }
 
+    /// <summary>
+    /// Gets the width of the 2D matrix in LEDs.
+    /// </summary>
+    /// <remarks>
+    /// 0 if the device is not set up as 2D matrix.
+    /// </remarks>
+    public int MatrixWidth { get; }
+
+    /// <summary>
+    /// Gets the height of the 2D matrix in LEDs.
+    /// </summary>
+    /// <remarks>
+    /// 0 if the device is not set up as 2D matrix.
+    /// </remarks>
+    public int MatrixHeight { get; }
+
     #endregion
 
     #region Constructors
@@ -52,6 +68,8 @@ public sealed class WledRGBDeviceInfo : IRGBDeviceInfo
         this.Model = descriptor.Model;
         this.Address = descriptor.Address;
         this.MacAddress = descriptor.MacAddress;
+        this.MatrixWidth = descriptor.MatrixWidth;
+        this.MatrixHeight = descriptor.MatrixHeight;
     }
 
     #endregion

@@ -51,6 +51,33 @@ internal sealed class WledInfo
         /// </summary>
         [JsonPropertyName("count")]
         public int Count { get; set; }
+
+        /// <summary>
+        /// Gets or sets the size of the 2D matrix.
+        /// </summary>
+        /// <remarks>
+        /// <c>null</c> if the device is not set up as 2D matrix.
+        /// </remarks>
+        [JsonPropertyName("matrix")]
+        public MatrixInfo? Matrix { get; set; }
+    }
+
+    /// <summary>
+    /// Represents the size of the 2D matrix of a WLED-device.
+    /// </summary>
+    public sealed class MatrixInfo
+    {
+        /// <summary>
+        /// Gets or sets the width of the matrix in LEDs.
+        /// </summary>
+        [JsonPropertyName("w")]
+        public int Width { get; set; }
+
+        /// <summary>
+        /// Gets or sets the height of the matrix in LEDs.
+        /// </summary>
+        [JsonPropertyName("h")]
+        public int Height { get; set; }
     }
 }
 

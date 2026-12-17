@@ -154,6 +154,59 @@ public class WledDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task AMatrixIsLaidOutRowByRow()
+    {
+        // A 3x2 matrix and one LED after it
+        await using TestWled wled = new() { LedCount = 7, MatrixWidth = 3, MatrixHeight = 2 };
+        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), wled));
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        IRGBDevice device = result.Devices.Single();
+        Assert.AreEqual(RGBDeviceType.LedMatrix, device.DeviceInfo.DeviceType);
+        Assert.AreEqual(3, ((WledRGBDeviceInfo)device.DeviceInfo).MatrixWidth);
+        Assert.AreEqual(2, ((WledRGBDeviceInfo)device.DeviceInfo).MatrixHeight);
+        CollectionAssert.AreEqual(new[] { new Point(0, 0), new Point(10, 0), new Point(20, 0), new Point(0, 10), new Point(10, 10), new Point(20, 10), new Point(0, 20) },
+                                  device.Leds.Select(x => x.Location).ToArray());
+        Assert.AreEqual(LedId.LedStripe4, device.Leds.Single(x => x.Location == new Point(0, 10)).Id);
+    }
+
+    [TestMethod]
+    public async Task AMatrixLargerThanTheLedsIsIgnored()
+    {
+        await using TestWled wled = new() { MatrixWidth = 2, MatrixHeight = 2 };
+        await using WledDeviceProvider provider = new(Options(new FakeTimeProvider(), wled));
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        IRGBDevice device = result.Devices.Single();
+        Assert.AreEqual(RGBDeviceType.LedStripe, device.DeviceInfo.DeviceType);
+        Assert.AreEqual(0, ((WledRGBDeviceInfo)device.DeviceInfo).MatrixWidth);
+        CollectionAssert.AreEqual(new[] { new Point(0, 0), new Point(10, 0), new Point(20, 0) }, device.Leds.Select(x => x.Location).ToArray());
+    }
+
+    [TestMethod]
+    public async Task AChangedMatrixGetsANewDevice()
+    {
+        await using TestWled wled = new() { LedCount = 4, MatrixWidth = 2, MatrixHeight = 2 };
+        FakeTimeProvider time = new();
+        await using WledDeviceProvider provider = new(Options(time, wled));
+
+        IRGBDevice device = (await provider.StartAsync()).Devices.Single();
+
+        // The same LEDs in a row
+        await wled.UnplugAsync();
+        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, time, POLL_INTERVAL);
+        wled.MatrixWidth = 4;
+        wled.MatrixHeight = 1;
+        wled.Plug();
+        await WaitUntilAsync(() => provider.Devices.Any(x => x != device), time, POLL_INTERVAL);
+
+        IRGBDevice replaced = provider.Devices.Single();
+        Assert.AreEqual(new Point(30, 0), replaced.Leds.Last().Location);
+    }
+
+    [TestMethod]
     public async Task TheDefinitionOverridesTheNames()
     {
         await using TestWled wled = new();

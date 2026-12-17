@@ -31,7 +31,18 @@ public sealed class WledRGBDevice : RGBDevice<WledRGBDeviceInfo, int>
     protected override void InitializeLeds(LedCollection.Builder leds)
     {
         for (int i = 0; i < _ledCount; i++)
-            leds.Add(LedId.LedStripe1 + i, new Point(i * 10, 0), new Size(10, 10));
+            leds.Add(LedId.LedStripe1 + i, GetLocation(i), new Size(10, 10));
+    }
+
+    // WLED maps the matrix row by row, the LEDs after it are placed in a row below
+    private Point GetLocation(int index)
+    {
+        int width = DeviceInfo.MatrixWidth;
+        int matrixLeds = width * DeviceInfo.MatrixHeight;
+
+        return index < matrixLeds
+                   ? new Point((index % width) * 10, (index / width) * 10)
+                   : new Point((index - matrixLeds) * 10, DeviceInfo.MatrixHeight * 10);
     }
 
     /// <inheritdoc />

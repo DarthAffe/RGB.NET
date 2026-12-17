@@ -16,7 +16,8 @@ You can also override the manufacturer and device model in the definition.
 
 The devices are checked every `DeviceWatchOptions.PollInterval`, devices that are switched off are disconnected and connected again once they answer.  
 Devices are identified by their MAC address, so a device configured twice, for example by name and by IP, is only loaded once.  
-Up to 2048 LEDs per device are supported.
+Up to 2048 LEDs per device are supported.  
+A device set up as 2D matrix in WLED (Settings → 2D Configuration) is a LED matrix, its LEDs are laid out row by row in the size WLED reports and the LEDs after the matrix in a row below it.
 
 # Required SDK
 This provider does not require an additional SDK.

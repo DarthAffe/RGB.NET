@@ -13,6 +13,7 @@ namespace RGB.NET.Devices.WLED;
 /// <remarks>
 /// The hardware key is the MAC address of the device "mac:{12 hex digits}", so it stays the same if its address changes.
 /// Devices that do not report one are keyed by their configured address "address:{address}".
+/// A device set up as 2D matrix in WLED is a <see cref="RGBDeviceType.LedMatrix"/>.
 /// </remarks>
 public sealed record WledDeviceDescriptor : DeviceDescriptor
 {
@@ -48,6 +49,22 @@ public sealed record WledDeviceDescriptor : DeviceDescriptor
     public int LedCount { get; }
 
     /// <summary>
+    /// Gets the width of the 2D matrix in LEDs.
+    /// </summary>
+    /// <remarks>
+    /// 0 if the device is not set up as 2D matrix.
+    /// </remarks>
+    public int MatrixWidth { get; }
+
+    /// <summary>
+    /// Gets the height of the 2D matrix in LEDs.
+    /// </summary>
+    /// <remarks>
+    /// 0 if the device is not set up as 2D matrix.
+    /// </remarks>
+    public int MatrixHeight { get; }
+
+    /// <summary>
     /// Gets the number of LEDs the device reported.
     /// </summary>
     /// <remarks>
@@ -69,13 +86,18 @@ public sealed record WledDeviceDescriptor : DeviceDescriptor
     { }
 
     private WledDeviceDescriptor(string provider, WledDeviceDefinition definition, string? macAddress, WledInfo info, IPEndPoint endPoint)
-        : base(new DeviceId(provider, GetHardwareKey(definition.Address, macAddress)), RGBDeviceType.LedStripe,
+        : base(new DeviceId(provider, GetHardwareKey(definition.Address, macAddress)), IsMatrix(info) ? RGBDeviceType.LedMatrix : RGBDeviceType.LedStripe,
                definition.Manufacturer ?? GetName(info.Brand), definition.Model ?? GetName(info.Name))
     {
         this.Address = definition.Address;
         this.MacAddress = macAddress;
         this.ReportedLedCount = info.Leds.Count;
         this.LedCount = Math.Clamp(info.Leds.Count, 0, MAX_LEDS);
+        if (IsMatrix(info))
+        {
+            MatrixWidth = info.Leds.Matrix!.Width;
+            MatrixHeight = info.Leds.Matrix.Height;
+        }
         this.EndPoint = endPoint;
 
         LedSignature = LedSetSignature.From([.. Enumerable.Range(0, LedCount).Select(x => LedId.LedStripe1 + x)]);
@@ -109,6 +131,10 @@ public sealed record WledDeviceDescriptor : DeviceDescriptor
         // A device without a network interface reports zeros
         return normalized.All(x => x == '0') ? null : normalized;
     }
+
+    // WLED reports the matrix only if 2D is set up, the LEDs after it are no part of it
+    private static bool IsMatrix(WledInfo info)
+        => info.Leds.Matrix is { Width: > 0, Height: > 0 } matrix && (((long)matrix.Width * matrix.Height) <= info.Leds.Count);
 
     private static string GetName(string? name) => string.IsNullOrWhiteSpace(name) ? DEFAULT_NAME : name;
 

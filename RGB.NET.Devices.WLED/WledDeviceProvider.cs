@@ -235,13 +235,15 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
 
     /// <inheritdoc />
     /// <remarks>
-    /// A device that is renamed in WLED or found at another configured address gets a new device, so its device-info fits.
+    /// A device that is renamed in WLED, found at another configured address or whose 2D matrix changed gets a new device, so its device-info and LEDs fit.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, WledDeviceDescriptor descriptor)
         => (device is WledRGBDevice wledDevice)
         && (wledDevice.DeviceInfo.Manufacturer == descriptor.Manufacturer)
         && (wledDevice.DeviceInfo.Model == descriptor.Model)
-        && (wledDevice.DeviceInfo.Address == descriptor.Address);
+        && (wledDevice.DeviceInfo.Address == descriptor.Address)
+        && (wledDevice.DeviceInfo.MatrixWidth == descriptor.MatrixWidth)
+        && (wledDevice.DeviceInfo.MatrixHeight == descriptor.MatrixHeight);
 
     #endregion
 }
