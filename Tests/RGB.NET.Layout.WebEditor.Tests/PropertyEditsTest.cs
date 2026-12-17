@@ -101,6 +101,49 @@ public class PropertyEditsTest
     }
 
     [TestMethod]
+    public void VariantImageTest()
+    {
+        LayoutDocument document = new("Test", LayoutOrigin.Json, """
+                                                                 { "format": 2, "type": "Keyboard", "image": "K1.png",
+                                                                   "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0 } ],
+                                                                   "variants": { "ISO": { "leds": [ { "id": "Keyboard_B", "x": 20, "y": 0 } ] } } }
+                                                                 """, null, null, [], new ImageLibrary());
+
+        // Only for a shown variant
+        Assert.IsNotNull(PropertyEdits.SetVariantImage(document, null, "K1-ISO.png"));
+
+        document.Variant = KeyboardLayoutType.ISO;
+        Assert.IsNull(PropertyEdits.SetVariantImage(document, null, "K1-ISO.png"));
+        Assert.AreEqual("K1-ISO.png", document.View!.Image);
+        Assert.AreEqual("K1.png", document.Layout!.Image);
+
+        // Changing the LEDs of the variant keeps its image
+        document.Select(["Keyboard_B"]);
+        Assert.IsNull(document.Move(Snapping.Units(1, UNIT), 0));
+        Assert.AreEqual("K1-ISO.png", document.Layout!.Variants[KeyboardLayoutType.ISO].Image);
+
+        Assert.IsNull(PropertyEdits.SetVariantImage(document, "White", "K1-ISO-White.png"));
+        Assert.AreEqual("K1-ISO-White.png", document.View!.Images["White"]);
+
+        Assert.IsNull(PropertyEdits.SetVariantImage(document, null, " "));
+        Assert.IsNull(PropertyEdits.SetVariantImage(document, "White", ""));
+        Assert.AreEqual("K1.png", document.View!.Image);
+        Assert.IsTrue(document.Layout!.Variants.ContainsKey(KeyboardLayoutType.ISO));
+    }
+
+    [TestMethod]
+    public void VariantWithOnlyAnImageTest()
+    {
+        LayoutDocument document = new("Test", LayoutOrigin.Json, """{ "format": 2, "image": "K1.png", "variants": { "ISO": { "image": "K1-ISO.png" } } }""",
+                                      null, null, [], new ImageLibrary()) { Variant = KeyboardLayoutType.ISO };
+
+        // Without its image it changes nothing and is gone
+        Assert.IsNull(PropertyEdits.SetVariantImage(document, null, ""));
+        Assert.IsEmpty(document.Layout!.Variants);
+        Assert.AreEqual(KeyboardLayoutType.Unknown, document.Variant);
+    }
+
+    [TestMethod]
     public void DeviceTest()
     {
         LayoutDocument document = Open();

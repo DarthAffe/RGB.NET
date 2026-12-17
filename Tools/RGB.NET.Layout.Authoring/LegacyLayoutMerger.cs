@@ -46,7 +46,8 @@ public static class LegacyLayoutMerger
     /// Converts layout files and merges the files of the same device for different physical layouts.
     /// </summary>
     /// <remarks>
-    /// Files are merged if their names only differ by a suffix like "-ANSI" or "-ISO" and their devices only differ in name, description and author.
+    /// Files are merged if their names only differ by a suffix like "-ANSI" or "-ISO" and their devices only differ in name, description, author and image.
+    /// A different device image becomes the image of the variant, a file without one is not merged into a layout with one.
     /// The file without a suffix or else the first in the order of <see cref="KeyboardLayoutType"/> is the base, the others become variants.
     /// </remarks>
     /// <param name="files">The files to convert, files with the same name in different directories have to be converted separately.</param>
@@ -94,8 +95,11 @@ public static class LegacyLayoutMerger
                 continue;
             }
 
-            variants[type] = GetVariant(baseLayout, layout);
+            LayoutVariant variant = GetVariant(baseLayout, layout);
+            variants[type] = variant;
             sources.Add(file.Name);
+            if (variant.HasImages)
+                notes.Add($"The device image of '{file.Name}' is the image of the variant {type}.");
             notes.AddRange(fileNotes);
             AddAuthor(authors, layout.Author);
 
@@ -144,7 +148,7 @@ public static class LegacyLayoutMerger
         return (file, file.Name, KeyboardLayoutType.Unknown);
     }
 
-    // Variants can only change LEDs
+    // Variants can only change LEDs and the images of the device
     private static string? GetDifference(DeviceLayout a, DeviceLayout b)
     {
         if (a.Type != b.Type) return $"the device type differs ({a.Type} and {b.Type})";
@@ -154,8 +158,7 @@ public static class LegacyLayoutMerger
         if (a.Width != b.Width) return $"the width differs ({Format(a.Width)} and {Format(b.Width)} mm)";
         if (a.Height != b.Height) return $"the height differs ({Format(a.Height)} and {Format(b.Height)} mm)";
         if ((a.Shape != b.Shape) || !string.Equals(a.ShapeData, b.ShapeData, StringComparison.Ordinal)) return "the shape of the device differs";
-        if (!string.Equals(a.Image, b.Image, StringComparison.Ordinal)) return $"the device image differs ('{a.Image}' and '{b.Image}')";
-        if (!SameImages(a.Images, b.Images)) return "the device images differ";
+        if (!SameDeviceImages(a, b) && (b.Image == null) && b.Images.IsEmpty) return $"the device image differs ('{a.Image}' and none)";
         if (!SameData(a.CustomData, b.CustomData)) return "the custom data of the device differs";
 
         return null;
@@ -166,8 +169,12 @@ public static class LegacyLayoutMerger
         Dictionary<string, LedLayout> baseLeds = baseLayout.Leds.ToDictionary(x => x.Id, StringComparer.OrdinalIgnoreCase);
         HashSet<string> ids = new(layout.Leds.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
 
+        // A variant with an image replaces both, the image and the images
+        bool hasImages = !SameDeviceImages(baseLayout, layout);
         return new LayoutVariant
         {
+            Image = hasImages ? layout.Image : null,
+            Images = hasImages ? layout.Images : ImmutableDictionary<string, string>.Empty,
             Leds = [.. layout.Leds.Where(x => !baseLeds.TryGetValue(x.Id, out LedLayout? baseLed) || !SameLed(baseLed, x))],
             RemovedLeds = [.. baseLayout.Leds.Where(x => !ids.Contains(x.Id)).Select(x => x.Id)]
         };
@@ -179,6 +186,8 @@ public static class LegacyLayoutMerger
         && (a.X == b.X) && (a.Y == b.Y) && (a.Width == b.Width) && (a.Height == b.Height)
         && string.Equals(a.Image, b.Image, StringComparison.Ordinal) && SameImages(a.Images, b.Images)
         && SameData(a.CustomData, b.CustomData);
+
+    private static bool SameDeviceImages(DeviceLayout a, DeviceLayout b) => string.Equals(a.Image, b.Image, StringComparison.Ordinal) && SameImages(a.Images, b.Images);
 
     private static bool SameImages(ImmutableDictionary<string, string> a, ImmutableDictionary<string, string> b)
         => (a.Count == b.Count) && a.All(x => b.TryGetValue(x.Key, out string? image) && string.Equals(x.Value, image, StringComparison.Ordinal));

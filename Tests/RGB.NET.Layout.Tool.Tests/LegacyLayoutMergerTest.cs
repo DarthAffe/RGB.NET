@@ -137,16 +137,40 @@ public class LegacyLayoutMergerTest
     {
         ImmutableArray<ConvertedLayout> result = LegacyLayoutMerger.Merge([
             new LegacyLayoutFile("K1-ANSI", Xml(ANSI_LEDS, "<CustomData><DeviceImage>K1-ANSI.png</DeviceImage></CustomData>")),
-            new LegacyLayoutFile("K1-ISO", Xml(ISO_LEDS, "<CustomData><DeviceImage>K1-ISO.png</DeviceImage></CustomData>")),
+            new LegacyLayoutFile("K1-ISO", Xml(ISO_LEDS)),
             new LegacyLayoutFile("K1-ABNT", Xml(ISO_LEDS, model: "K1 ABNT"))
         ]);
 
-        // A variant cannot change the device, each file stays on its own
+        // A variant cannot change the device or leave out its image, each file stays on its own
         CollectionAssert.AreEquivalent(new[] { "K1-ANSI", "K1-ISO", "K1-ABNT" }, result.Select(x => x.Name).ToArray());
         Assert.IsTrue(result.All(x => x.Layout.Variants.IsEmpty));
-        CollectionAssert.AreEqual(new[] { "Not merged into 'K1': the device image differs ('K1-ANSI.png' and 'K1-ISO.png')." }, result.Single(x => x.Name == "K1-ISO").Notes.ToArray());
+        CollectionAssert.AreEqual(new[] { "Not merged into 'K1': the device image differs ('K1-ANSI.png' and none)." }, result.Single(x => x.Name == "K1-ISO").Notes.ToArray());
         CollectionAssert.AreEqual(new[] { "Not merged into 'K1': the model differs ('K1' and 'K1 ABNT')." }, result.Single(x => x.Name == "K1-ABNT").Notes.ToArray());
         Assert.IsEmpty(result.Single(x => x.Name == "K1-ANSI").Notes);
+    }
+
+    [TestMethod]
+    public void DeviceImageOfTheVariantTest()
+    {
+        ConvertedLayout converted = LegacyLayoutMerger.Merge([
+            new LegacyLayoutFile("K1-ANSI", Xml(ANSI_LEDS, "<CustomData><DeviceImage>K1-ANSI.png</DeviceImage></CustomData>")),
+            new LegacyLayoutFile("K1-ISO", Xml(ISO_LEDS, "<CustomData><DeviceImage>K1-ISO.png</DeviceImage></CustomData>"))
+        ]).Single();
+
+        CollectionAssert.AreEqual(new[]
+                                  {
+                                      "Merged 'K1-ANSI', 'K1-ISO' with the variants ISO.",
+                                      "The device image of 'K1-ISO' is the image of the variant ISO."
+                                  }, converted.Notes.ToArray());
+        Assert.AreEqual("K1-ANSI.png", converted.Layout.Image);
+        Assert.AreEqual("K1-ISO.png", converted.Layout.GetVariant(KeyboardLayoutType.ISO).Image);
+
+        // The same image is not repeated
+        converted = LegacyLayoutMerger.Merge([
+            new LegacyLayoutFile("K1-ANSI", Xml(ANSI_LEDS, "<CustomData><DeviceImage>K1.png</DeviceImage></CustomData>")),
+            new LegacyLayoutFile("K1-ISO", Xml(ISO_LEDS, "<CustomData><DeviceImage>K1.png</DeviceImage></CustomData>"))
+        ]).Single();
+        Assert.IsFalse(converted.Layout.Variants[KeyboardLayoutType.ISO].HasImages);
     }
 
     [TestMethod]

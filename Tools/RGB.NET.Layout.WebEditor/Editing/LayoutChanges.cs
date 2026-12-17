@@ -113,11 +113,7 @@ public static class LayoutChanges
         ImmutableArray<LedLayout> leds = [.. layout.Leds.Select(x => changed.Contains(x.Id) && !hidden.Contains(x.Id) ? Change(x, change) : x)];
         ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants = shown == null
                                                                              ? layout.Variants
-                                                                             : layout.Variants.SetItem(variant, new LayoutVariant
-                                                                             {
-                                                                                 Leds = [.. shown.Leds.Select(x => changed.Contains(x.Id) ? Change(x, change) : x)],
-                                                                                 RemovedLeds = shown.RemovedLeds
-                                                                             });
+                                                                             : layout.Variants.SetItem(variant, With(shown, [.. shown.Leds.Select(x => changed.Contains(x.Id) ? Change(x, change) : x)], shown.RemovedLeds));
 
         return Change(layout, x =>
         {
@@ -165,11 +161,7 @@ public static class LayoutChanges
 
         // A removed LED that is added again replaces the one of the layout
         HashSet<string> ids = new(added.Select(x => x.Id), StringComparer.OrdinalIgnoreCase);
-        return WithVariant(layout, variant, new LayoutVariant
-        {
-            Leds = shown.Leds.AddRange(added),
-            RemovedLeds = [.. shown.RemovedLeds.Where(x => !ids.Contains(x))]
-        });
+        return WithVariant(layout, variant, With(shown, shown.Leds.AddRange(added), [.. shown.RemovedLeds.Where(x => !ids.Contains(x))]));
     }
 
     /// <summary>
@@ -193,7 +185,7 @@ public static class LayoutChanges
         {
             // Nothing is left to remove for the variants
             ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants = layout.Variants.ToImmutableDictionary(
-                x => x.Key, x => new LayoutVariant { Leds = x.Value.Leds, RemovedLeds = [.. x.Value.RemovedLeds.Where(id => !removed.Contains(id))] });
+                x => x.Key, x => With(x.Value, x.Value.Leds, [.. x.Value.RemovedLeds.Where(id => !removed.Contains(id))]));
 
             return Change(layout, x =>
             {
@@ -203,11 +195,8 @@ public static class LayoutChanges
         }
 
         HashSet<string> removedFromBase = new(layout.Leds.Select(x => x.Id).Where(removed.Contains), StringComparer.OrdinalIgnoreCase);
-        return WithVariant(layout, variant, new LayoutVariant
-        {
-            Leds = [.. shown.Leds.Where(x => !removed.Contains(x.Id))],
-            RemovedLeds = [.. shown.RemovedLeds.Concat(removedFromBase.Where(x => !shown.RemovedLeds.Contains(x, StringComparer.OrdinalIgnoreCase)))]
-        });
+        return WithVariant(layout, variant, With(shown, [.. shown.Leds.Where(x => !removed.Contains(x.Id))],
+                                                 [.. shown.RemovedLeds.Concat(removedFromBase.Where(x => !shown.RemovedLeds.Contains(x, StringComparer.OrdinalIgnoreCase)))]));
     }
 
     /// <summary>
@@ -241,15 +230,12 @@ public static class LayoutChanges
         {
             case LedSource.Replaced or LedSource.Added:
                 LayoutVariant shown = GetShownVariant(layout, variant)!;
-                return WithVariant(layout, variant, new LayoutVariant { Leds = ReplaceIn(shown.Leds), RemovedLeds = shown.RemovedLeds });
+                return WithVariant(layout, variant, With(shown, ReplaceIn(shown.Leds), shown.RemovedLeds));
 
             case LedSource.Base:
                 ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants = layout.Variants.ToImmutableDictionary(
-                    x => x.Key, x => new LayoutVariant
-                    {
-                        Leds = x.Value.Leds,
-                        RemovedLeds = [.. x.Value.RemovedLeds.SelectMany(removed => string.Equals(removed, id, StringComparison.OrdinalIgnoreCase) ? added.Select(led => led.Id) : [removed])]
-                    });
+                    x => x.Key, x => With(x.Value, x.Value.Leds,
+                                          [.. x.Value.RemovedLeds.SelectMany(removed => string.Equals(removed, id, StringComparison.OrdinalIgnoreCase) ? added.Select(led => led.Id) : [removed])]));
 
                 return Change(layout, x =>
                 {
@@ -279,7 +265,7 @@ public static class LayoutChanges
         string RenameId(string removed) => string.Equals(removed, id, StringComparison.OrdinalIgnoreCase) ? newId : removed;
 
         ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants = layout.Variants.ToImmutableDictionary(
-            x => x.Key, x => new LayoutVariant { Leds = [.. x.Value.Leds.Select(RenameLed)], RemovedLeds = [.. x.Value.RemovedLeds.Select(RenameId)] });
+            x => x.Key, x => With(x.Value, [.. x.Value.Leds.Select(RenameLed)], [.. x.Value.RemovedLeds.Select(RenameId)]));
 
         return Change(layout, x =>
         {
@@ -306,11 +292,7 @@ public static class LayoutChanges
         replaced.ExceptWith(shown.Leds.Select(x => x.Id));
         replaced.ExceptWith(shown.RemovedLeds);
 
-        return WithVariant(layout, variant, new LayoutVariant
-        {
-            Leds = shown.Leds.AddRange(layout.Leds.Where(x => replaced.Contains(x.Id))),
-            RemovedLeds = shown.RemovedLeds
-        });
+        return WithVariant(layout, variant, With(shown, shown.Leds.AddRange(layout.Leds.Where(x => replaced.Contains(x.Id))), shown.RemovedLeds));
     }
 
     /// <summary>
@@ -330,15 +312,25 @@ public static class LayoutChanges
         HashSet<string> restored = new(ids, StringComparer.OrdinalIgnoreCase);
         restored.IntersectWith(layout.Leds.Select(x => x.Id));
 
-        return WithVariant(layout, variant, new LayoutVariant
-        {
-            Leds = [.. shown.Leds.Where(x => !restored.Contains(x.Id))],
-            RemovedLeds = [.. shown.RemovedLeds.Where(x => !restored.Contains(x))]
-        });
+        return WithVariant(layout, variant, With(shown, [.. shown.Leds.Where(x => !restored.Contains(x.Id))], [.. shown.RemovedLeds.Where(x => !restored.Contains(x))]));
     }
 
     private static LayoutVariant? GetShownVariant(DeviceLayout layout, KeyboardLayoutType variant)
         => (variant != KeyboardLayoutType.Unknown) && layout.Variants.TryGetValue(variant, out LayoutVariant? shown) ? shown : null;
+
+    /// <summary>
+    /// Copies a variant with other LEDs, it keeps its images.
+    /// </summary>
+    /// <param name="variant">The variant.</param>
+    /// <param name="leds">The LEDs of the copy.</param>
+    /// <param name="removedLeds">The ids of the LEDs the copy removes.</param>
+    /// <returns>The copy.</returns>
+    public static LayoutVariant With(LayoutVariant variant, ImmutableArray<LedLayout> leds, ImmutableArray<string> removedLeds)
+    {
+        ArgumentNullException.ThrowIfNull(variant);
+
+        return new LayoutVariant { Image = variant.Image, Images = variant.Images, Leds = leds, RemovedLeds = removedLeds };
+    }
 
     private static DeviceLayout WithVariant(DeviceLayout layout, KeyboardLayoutType type, LayoutVariant variant)
         => Change(layout, x => x.Variants = layout.Variants.SetItem(type, variant));

@@ -581,13 +581,13 @@ internal sealed class DeviceLayoutJsonReader
             if (!TryParseEnum(name, out KeyboardLayoutType type))
                 throw CreateError($"'{name}' is not a keyboard layout. Valid layouts are: {string.Join(", ", KEYBOARD_LAYOUTS)}.{NameSuggestions.GetHint(name, KEYBOARD_LAYOUTS)}", nameOffset);
 
-            variants[type] = ReadVariant(ref reader, name);
+            variants[type] = ReadVariant(ref reader, name, type);
         }
 
         return variants;
     }
 
-    private VariantData ReadVariant(ref Utf8JsonReader reader, string name)
+    private VariantData ReadVariant(ref Utf8JsonReader reader, string name, KeyboardLayoutType type)
     {
         VariantData variant = new(name, reader.TokenStartIndex);
         if (reader.TokenType != JsonTokenType.StartObject) throw CreateError($"The variant '{name}' has to be an object.", variant.Offset);
@@ -596,6 +596,7 @@ internal sealed class DeviceLayoutJsonReader
         while (Next(ref reader) == JsonTokenType.PropertyName)
         {
             (string propertyName, long nameOffset) = ReadName(ref reader, names);
+            _locations?.AddProperty(type, propertyName, GetLocation(nameOffset));
             Next(ref reader);
 
             switch (propertyName)

@@ -302,6 +302,7 @@ internal static class LayoutCommands
 
         string directory = Path.GetDirectoryName(Path.GetFullPath(path))!;
         IEnumerable<string> images = [.. Images(layout.Image, layout.Images),
+                                      .. layout.Variants.Values.SelectMany(x => Images(x.Image, x.Images)),
                                       .. layout.Leds.Concat(layout.Variants.Values.SelectMany(x => x.Leds)).SelectMany(x => Images(x.Image, x.Images))];
         return images.Any(x => comparer.Equals(Path.GetFullPath(Path.Combine(directory, x)), output));
 

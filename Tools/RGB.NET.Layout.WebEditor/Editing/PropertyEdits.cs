@@ -416,6 +416,37 @@ public static class PropertyEdits
     }
 
     /// <summary>
+    /// Sets the image of the device for the shown variant.
+    /// </summary>
+    /// <remarks>
+    /// The image and images of a variant replace the ones of the layout. A variant left without images, LEDs and removed LEDs is deleted.
+    /// </remarks>
+    /// <param name="document">The layout.</param>
+    /// <param name="imageSet">The key of the image, like "White". <c>null</c> for the default image.</param>
+    /// <param name="text">The path of the image, empty to remove it.</param>
+    /// <returns>The reason the image cannot be set, <c>null</c> if it was.</returns>
+    public static string? SetVariantImage(LayoutDocument document, string? imageSet, string text)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(text);
+
+        KeyboardLayoutType type = document.Variant;
+        if ((document.Layout is not { } layout) || !layout.Variants.TryGetValue(type, out LayoutVariant? variant)) return "Show a variant to set its image.";
+
+        string? path = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        LayoutVariant changed = new()
+        {
+            Image = imageSet == null ? path : variant.Image,
+            Images = imageSet == null ? variant.Images : path == null ? variant.Images.Remove(imageSet) : variant.Images.SetItem(imageSet, path),
+            Leds = variant.Leds,
+            RemovedLeds = variant.RemovedLeds
+        };
+
+        bool isEmpty = !changed.HasImages && changed.Leds.IsEmpty && changed.RemovedLeds.IsEmpty;
+        return document.ChangeDevice(device => device.Variants = isEmpty ? device.Variants.Remove(type) : device.Variants.SetItem(type, changed));
+    }
+
+    /// <summary>
     /// Sets the outline of the device.
     /// </summary>
     /// <param name="document">The layout.</param>
