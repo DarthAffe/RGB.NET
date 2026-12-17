@@ -919,8 +919,8 @@ public class DeviceUpdateLoopTest
         probe.NextWait();
 
         Assert.HasCount(1, listener.Tagged("rgbnet.device.writes", "device", "metrics:write"));
-        Assert.AreEqual(SLOT_COUNT, listener.OnThread("rgbnet.device.leds.sent", queue.ThreadId).Sum(x => x.Value));
-        CollectionAssert.AreEqual(new[] { 0.002 }, listener.OnThread("rgbnet.device.write.duration", queue.ThreadId).Select(x => x.Value).ToArray());
+        Assert.AreEqual(SLOT_COUNT, listener.Tagged("rgbnet.device.leds.sent", "device", "metrics:write").Sum(x => x.Value));
+        CollectionAssert.AreEqual(new[] { 0.002 }, listener.Tagged("rgbnet.device.write.duration", "device", "metrics:write").Select(x => x.Value).ToArray());
     }
 
     [TestMethod]

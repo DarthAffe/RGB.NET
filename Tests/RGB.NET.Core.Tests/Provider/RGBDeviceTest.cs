@@ -709,7 +709,7 @@ public class RGBDeviceTest
 
         TestMeterListener.Measurement[] changes = listener.OnThread("rgbnet.device.connection.changes");
         CollectionAssert.AreEqual(new[] { "WriteFailures", "Rebound" }, changes.Select(x => x.Tags["reason"]).ToArray());
-        Assert.IsTrue(changes.All(x => (x.Value == 1) && Equals(x.Tags["provider"], "Test")));
+        Assert.IsTrue(changes.All(x => (x.Value == 1) && Equals(x.Tags["provider"], "Test") && Equals(x.Tags["device"], device.Id.ToString())));
     }
 
     [TestMethod]

@@ -497,7 +497,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
             ConnectionState = state;
         }
 
-        RGBNetMetrics.CountConnectionChange(Id, reason);
+        RGBNetMetrics.CountConnectionChange(UpdateQueue, reason);
 
         if (state == DeviceConnectionState.Connected)
             UpdateQueue.Resume();
