@@ -18,9 +18,11 @@ namespace RGB.NET.Layout;
 /// The images that were stored as custom data become <see cref="DeviceLayout.Image"/> and <see cref="LedLayout.Image"/>:
 /// <list type="bullet">
 /// <item>"DeviceImage" in the custom data of the device becomes the image of the device.</item>
-/// <item>"LogicalLayouts" with "LogicalLayout"-elements in the custom data of a LED become its images: the one without a name, else the most used one,
-/// is the image and the others are the images by their name.</item>
+/// <item>"LogicalLayouts" with "LogicalLayout"-elements in the custom data of a LED become its images. The image of the entry without a name is the image of the LED,
+/// else the one of the name most LEDs of the layout have, the first of them if several have as many, so the whole layout shows the same logical layout.
+/// A LED without either gets its most used image. The images of the other names become the images by their name.</item>
 /// </list>
+/// An empty image is no image. If it is the image of the LED, the LED has none. An empty image of another name cannot be saved, that name shows the image of the LED.
 /// Other custom data is kept and saved as JSON data. A LED defined more than once keeps its last definition, the one that was applied.
 /// Layouts without such custom data, like JSON layouts, keep their images.
 /// </remarks>
@@ -54,11 +56,13 @@ public static class LegacyLayoutConverter
     /// Converts the custom data of a layout and tells what was changed.
     /// </summary>
     /// <param name="layout">The layout to convert.</param>
-    /// <param name="notes">The list the notes about LEDs defined more than once are added to.</param>
+    /// <param name="notes">The list the notes about LEDs defined more than once and empty images that are left out are added to.</param>
     /// <returns>The converted layout.</returns>
     internal static DeviceLayout Convert(DeviceLayout layout, List<string> notes)
     {
         (string? image, object? data) = ConvertDeviceData(layout.Image, layout.CustomData);
+        string? defaultName = GetDefaultName(layout.Leds.Concat(layout.Variants.Values.SelectMany(x => x.Leds)));
+        LeftOutImages leftOut = new();
 
         // Saving needs every id once, the last definition is the one that is applied
         List<LedLayout> leds = [];
@@ -68,17 +72,20 @@ public static class LegacyLayoutConverter
         {
             LedLayout led = layout.Leds[i];
             if (ids.Add(led.Id))
-                leds.Add(ConvertLed(led));
+                leds.Add(ConvertLed(led, defaultName, leftOut));
             else
                 duplicates.Add($"The LED '{led.Id}' is defined more than once, the last definition is kept.");
         }
 
         leds.Reverse();
         duplicates.Reverse();
-        notes.AddRange(duplicates);
 
         ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants = layout.Variants.ToImmutableDictionary(
-            x => x.Key, x => new LayoutVariant { Leds = [.. x.Value.Leds.Select(ConvertLed)], RemovedLeds = x.Value.RemovedLeds });
+            x => x.Key, x => new LayoutVariant { Leds = [.. x.Value.Leds.Select(led => ConvertLed(led, defaultName, leftOut))], RemovedLeds = x.Value.RemovedLeds });
+
+        notes.AddRange(duplicates);
+        foreach (string name in leftOut.Names)
+            notes.Add($"The empty image of '{name}' on {leftOut.Counts[name]} LEDs cannot be saved, '{name}' shows the image of these LEDs instead.");
 
         return Copy(layout, image, data, [.. leds], variants, layout.Author);
     }
@@ -96,23 +103,50 @@ public static class LegacyLayoutConverter
         return (string.IsNullOrWhiteSpace(deviceImage.Value) ? null : deviceImage.Value.Trim(), IsEmpty(copy) ? null : copy);
     }
 
-    private static LedLayout ConvertLed(LedLayout led)
+    // The name most LEDs have, the first of them if several have as many
+    private static string? GetDefaultName(IEnumerable<LedLayout> leds)
     {
-        if ((led.Image != null) || !led.Images.IsEmpty || (led.CustomData is not XElement element)) return led;
+        Dictionary<string, int> counts = new(StringComparer.Ordinal);
+        List<string> order = [];
+        foreach (LedLayout led in leds)
+        {
+            if (!TryGetLogicalLayouts(led, out _, out List<(string? Name, string? Image)>? entries)) continue;
 
-        XElement? logicalLayouts = element.Element(LOGICAL_LAYOUTS);
-        if ((logicalLayouts == null) || !TryReadLogicalLayouts(logicalLayouts, out List<(string? Name, string Image)>? entries)) return led;
+            foreach (string name in entries.Select(x => x.Name).OfType<string>().Distinct(StringComparer.Ordinal))
+                if (counts.TryGetValue(name, out int count))
+                    counts[name] = count + 1;
+                else
+                {
+                    counts[name] = 1;
+                    order.Add(name);
+                }
+        }
 
-        // The image without a name is the default, else the one most names use
-        string? image = entries.Where(x => x.Name == null).Select(x => x.Image).FirstOrDefault()
-                     ?? entries.GroupBy(x => x.Image, StringComparer.Ordinal).OrderByDescending(x => x.Count()).Select(x => x.Key).FirstOrDefault();
+        // OrderBy is stable, so the first one wins a tie
+        return order.OrderByDescending(x => counts[x]).FirstOrDefault();
+    }
+
+    private static LedLayout ConvertLed(LedLayout led, string? defaultName, LeftOutImages leftOut)
+    {
+        if (!TryGetLogicalLayouts(led, out XElement? element, out List<(string? Name, string? Image)>? entries)) return led;
+
+        // The entry without a name, else the one of the default name, else the most used image
+        if (!TryGetImage(entries, null, out string? image) && ((defaultName == null) || !TryGetImage(entries, defaultName, out image)))
+            image = entries.Select(x => x.Image).OfType<string>().GroupBy(x => x, StringComparer.Ordinal).OrderByDescending(x => x.Count()).Select(x => x.Key).FirstOrDefault();
 
         // The first entry of a name is the one that was used
         ImmutableDictionary<string, string>.Builder images = ImmutableDictionary.CreateBuilder<string, string>(StringComparer.Ordinal);
         HashSet<string> names = new(StringComparer.Ordinal);
-        foreach ((string? name, string entryImage) in entries)
-            if ((name != null) && names.Add(name) && !string.Equals(entryImage, image, StringComparison.Ordinal))
+        foreach ((string? name, string? entryImage) in entries)
+        {
+            if ((name == null) || !names.Add(name) || string.Equals(entryImage, image, StringComparison.Ordinal)) continue;
+
+            // No image can't be saved for a name, it falls back to the image of the LED
+            if (entryImage == null)
+                leftOut.Add(name);
+            else
                 images.Add(name, entryImage);
+        }
 
         XElement copy = new(element);
         copy.Element(LOGICAL_LAYOUTS)!.Remove();
@@ -132,23 +166,44 @@ public static class LegacyLayoutConverter
         };
     }
 
-    // Only plain entries are converted, anything else stays custom data. Entries without an image show none, so they are left out.
-    private static bool TryReadLogicalLayouts(XElement logicalLayouts, [NotNullWhen(true)] out List<(string? Name, string Image)>? entries)
+    private static bool TryGetLogicalLayouts(LedLayout led, [NotNullWhen(true)] out XElement? element, [NotNullWhen(true)] out List<(string? Name, string? Image)>? entries)
+    {
+        element = led.CustomData as XElement;
+        entries = null;
+        if ((led.Image != null) || !led.Images.IsEmpty || (element == null)) return false;
+
+        XElement? logicalLayouts = element.Element(LOGICAL_LAYOUTS);
+        return (logicalLayouts != null) && TryReadLogicalLayouts(logicalLayouts, out entries);
+    }
+
+    private static bool TryGetImage(List<(string? Name, string? Image)> entries, string? name, out string? image)
+    {
+        foreach ((string? entryName, string? entryImage) in entries)
+            if (string.Equals(entryName, name, StringComparison.Ordinal))
+            {
+                image = entryImage;
+                return true;
+            }
+
+        image = null;
+        return false;
+    }
+
+    // Only plain entries are converted, anything else stays custom data. An empty image is null, the entry shows none.
+    private static bool TryReadLogicalLayouts(XElement logicalLayouts, [NotNullWhen(true)] out List<(string? Name, string? Image)>? entries)
     {
         entries = null;
         if (HasAttributes(logicalLayouts) || !string.IsNullOrWhiteSpace(string.Concat(logicalLayouts.Nodes().OfType<XText>().Select(x => x.Value)))) return false;
 
-        List<(string? Name, string Image)> result = [];
+        List<(string? Name, string? Image)> result = [];
         foreach (XElement entry in logicalLayouts.Elements())
         {
             if ((entry.Name != LOGICAL_LAYOUT) || entry.HasElements || !string.IsNullOrWhiteSpace(entry.Value)) return false;
             if (entry.Attributes().Any(x => !x.IsNamespaceDeclaration && (x.Name != NAME) && (x.Name != IMAGE))) return false;
 
             string? image = entry.Attribute(IMAGE)?.Value.Trim();
-            if (string.IsNullOrEmpty(image)) continue;
-
             string? name = entry.Attribute(NAME)?.Value.Trim();
-            result.Add((string.IsNullOrEmpty(name) ? null : name, image));
+            result.Add((string.IsNullOrEmpty(name) ? null : name, string.IsNullOrEmpty(image) ? null : image));
         }
 
         entries = result;
@@ -188,4 +243,22 @@ public static class LegacyLayoutConverter
         };
 
     #endregion
+
+    // The names whose empty image was left out, in the order they were found
+    private sealed class LeftOutImages
+    {
+        public List<string> Names { get; } = [];
+        public Dictionary<string, int> Counts { get; } = new(StringComparer.Ordinal);
+
+        public void Add(string name)
+        {
+            if (Counts.TryGetValue(name, out int count))
+                Counts[name] = count + 1;
+            else
+            {
+                Counts[name] = 1;
+                Names.Add(name);
+            }
+        }
+    }
 }

@@ -1,4 +1,5 @@
-﻿using System.Collections.Immutable;
+﻿using System;
+using System.Collections.Immutable;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -29,8 +30,13 @@ public class LegacyLayoutConverterTest
         return DeviceLayoutSerializer.Load(stream, "test.xml");
     }
 
-    private static LedLayout ConvertLed(string customData)
-        => LegacyLayoutConverter.Convert(Xml($"""<Led Id="Keyboard_A"><X>0</X><Y>0</Y><CustomData>{customData}</CustomData></Led>""")).Leds.Single();
+    private static LedLayout ConvertLed(string customData) => ConvertLeds(customData).Single();
+
+    // One LED per logical layouts, Keyboard_A, Keyboard_B, ...
+    private static LedLayout[] ConvertLeds(params string[] customData)
+        => [.. LegacyLayoutConverter.Convert(Xml(string.Concat(customData.Select((x, i) => $"""<Led Id="Keyboard_{(char)('A' + i)}"><CustomData>{x}</CustomData></Led>""")))).Leds];
+
+    private static string[] Images(LedLayout led) => [.. led.Images.OrderBy(x => x.Key, StringComparer.Ordinal).Select(x => $"{x.Key}={x.Value}")];
 
     #endregion
 
@@ -69,10 +75,10 @@ public class LegacyLayoutConverterTest
         CollectionAssert.AreEquivalent(new[] { "DE=A_DE.png" }, led.Images.Select(x => $"{x.Key}={x.Value}").ToArray());
         Assert.IsNull(led.CustomData);
 
-        // Else the one most names use
+        // Else the one of the name the layout shows, the first if all LEDs have every name
         led = ConvertLed("""<LogicalLayouts><LogicalLayout Name="US" Image="B.png" /><LogicalLayout Name="DE" Image="A.png" /><LogicalLayout Name="FR" Image="A.png" /></LogicalLayouts>""");
-        Assert.AreEqual("A.png", led.Image);
-        CollectionAssert.AreEquivalent(new[] { "US=B.png" }, led.Images.Select(x => $"{x.Key}={x.Value}").ToArray());
+        Assert.AreEqual("B.png", led.Image);
+        CollectionAssert.AreEqual(new[] { "DE=A.png", "FR=A.png" }, Images(led));
 
         // Empty images show nothing and the first entry of a name was the one that was used
         led = ConvertLed("""<LogicalLayouts><LogicalLayout Name="US" Image="1.png" /><LogicalLayout Name="US" Image="2.png" /><LogicalLayout Name="DE" Image="" /></LogicalLayouts>""");
@@ -83,6 +89,56 @@ public class LegacyLayoutConverterTest
         led = ConvertLed("""<LogicalLayouts><LogicalLayout Image="A.png" /></LogicalLayouts><Color>Red</Color>""");
         Assert.AreEqual("A.png", led.Image);
         Assert.AreEqual("<CustomData><Color>Red</Color></CustomData>", ((XElement)led.CustomData).ToString(SaveOptions.DisableFormatting));
+    }
+
+    [TestMethod]
+    public void TheLayoutShowsOneLogicalLayoutTest()
+    {
+        // The most used image of the first LED would be UK, but every LED shows DE, the first of the names all LEDs have
+        LedLayout[] leds = ConvertLeds("""<LogicalLayouts><LogicalLayout Name="DE" Image="A_DE.png" /><LogicalLayout Name="UK" Image="A.png" /><LogicalLayout Name="FR" Image="A.png" /></LogicalLayouts>""",
+                                       """<LogicalLayouts><LogicalLayout Name="UK" Image="B.png" /><LogicalLayout Name="DE" Image="B_DE.png" /></LogicalLayouts>""");
+
+        Assert.AreEqual("A_DE.png", leds[0].Image);
+        CollectionAssert.AreEqual(new[] { "FR=A.png", "UK=A.png" }, Images(leds[0]));
+        Assert.AreEqual("B_DE.png", leds[1].Image);
+        CollectionAssert.AreEqual(new[] { "UK=B.png" }, Images(leds[1]));
+    }
+
+    [TestMethod]
+    public void TheNameMostLedsHaveIsShownTest()
+    {
+        // A LED without that name keeps its own
+        LedLayout[] leds = ConvertLeds("""<LogicalLayouts><LogicalLayout Name="US" Image="A_US.png" /><LogicalLayout Name="DE" Image="A_DE.png" /></LogicalLayouts>""",
+                                       """<LogicalLayouts><LogicalLayout Name="DE" Image="B_DE.png" /></LogicalLayouts>""",
+                                       """<LogicalLayouts><LogicalLayout Name="FR" Image="C_FR.png" /><LogicalLayout Name="BE" Image="C.png" /><LogicalLayout Name="CH" Image="C.png" /></LogicalLayouts>""");
+
+        Assert.AreEqual("A_DE.png", leds[0].Image);
+        CollectionAssert.AreEqual(new[] { "US=A_US.png" }, Images(leds[0]));
+        Assert.AreEqual("B_DE.png", leds[1].Image);
+        Assert.AreEqual("C.png", leds[2].Image);
+        CollectionAssert.AreEqual(new[] { "FR=C_FR.png" }, Images(leds[2]));
+    }
+
+    [TestMethod]
+    public void EmptyImagesTest()
+    {
+        // An empty image of the name the layout shows, or without a name, is no image
+        LedLayout[] leds = ConvertLeds("""<LogicalLayouts><LogicalLayout Name="US" Image="" /><LogicalLayout Name="DE" Image="A_DE.png" /></LogicalLayouts>""",
+                                       """<LogicalLayouts><LogicalLayout Name="US" Image="" /></LogicalLayouts>""",
+                                       """<LogicalLayouts><LogicalLayout Image="" /><LogicalLayout Name="DE" Image="C_DE.png" /></LogicalLayouts>""");
+
+        Assert.IsNull(leds[0].Image);
+        CollectionAssert.AreEqual(new[] { "DE=A_DE.png" }, Images(leds[0]));
+        Assert.IsNull(leds[1].Image);
+        Assert.IsEmpty(leds[1].Images);
+        Assert.IsNull(leds[1].CustomData);
+        Assert.IsNull(leds[2].Image);
+        CollectionAssert.AreEqual(new[] { "DE=C_DE.png" }, Images(leds[2]));
+
+        // Another name cannot have no image, it shows the image of the LED
+        LedLayout led = ConvertLed("""<LogicalLayouts><LogicalLayout Name="US" Image="A.png" /><LogicalLayout Name="DE" Image="" /></LogicalLayouts>""");
+        Assert.AreEqual("A.png", led.Image);
+        Assert.IsEmpty(led.Images);
     }
 
     [TestMethod]

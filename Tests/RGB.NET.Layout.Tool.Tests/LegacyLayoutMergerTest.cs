@@ -71,6 +71,19 @@ public class LegacyLayoutMergerTest
     }
 
     [TestMethod]
+    public void LeftOutEmptyImagesTest()
+    {
+        const string LEDS = """
+                            <Led Id="Keyboard_A"><CustomData><LogicalLayouts><LogicalLayout Name="US" Image="A.png" /><LogicalLayout Name="DE" Image="" /></LogicalLayouts></CustomData></Led>
+                            <Led Id="Keyboard_B"><CustomData><LogicalLayouts><LogicalLayout Name="US" Image="B.png" /><LogicalLayout Name="DE" Image="" /></LogicalLayouts></CustomData></Led>
+                            """;
+
+        ConvertedLayout converted = LegacyLayoutMerger.Merge([new LegacyLayoutFile("K1", Xml(LEDS))]).Single();
+
+        CollectionAssert.AreEqual(new[] { "The empty image of 'DE' on 2 LEDs cannot be saved, 'DE' shows the image of these LEDs instead." }, converted.Notes.ToArray());
+    }
+
+    [TestMethod]
     public void MergeTest()
     {
         DeviceLayout ansi = Xml(ANSI_LEDS, name: "Test ANSI", author: "First");
