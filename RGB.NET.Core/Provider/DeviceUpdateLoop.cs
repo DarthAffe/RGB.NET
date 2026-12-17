@@ -535,20 +535,25 @@ public sealed class DeviceUpdateLoop
     private bool Write(Entry entry, bool isHeartbeat, long now)
     {
         UpdateQueue queue = entry.Queue;
-        entry.HasWritten = true;
-        entry.LastWrite = now;
 
         UpdateResult result;
         Exception? exception = null;
         try
         {
-            result = queue.Process(isHeartbeat);
+            // Nothing sent is no write, it neither starts the heartbeat nor completes a pass
+            UpdateResult? processed = queue.Process(isHeartbeat);
+            if (processed == null) return false;
+
+            result = processed.Value;
         }
         catch (Exception ex)
         {
             result = UpdateResult.Retry;
             exception = ex;
         }
+
+        entry.HasWritten = true;
+        entry.LastWrite = now;
 
         if (result == UpdateResult.Ok)
         {

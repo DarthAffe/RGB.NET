@@ -142,6 +142,25 @@ public class ControlHandoffTest
     }
 
     [TestMethod]
+    public async Task ResumeDoesNotWriteDevicesThatNeverGotAFrame()
+    {
+        await using TestDeviceProvider provider = await StartAsync(new FakeTimeProvider(), "a", "b");
+        TestDevice a = (TestDevice)provider.Devices[0];
+        TestDevice b = (TestDevice)provider.Devices[1];
+        a.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        a.Commit(false);
+        await TestTime.WaitUntilAsync(() => a.TestQueue.Batches.Count == 1);
+
+        await provider.ReleaseControlAsync();
+        await provider.ResumeControlAsync();
+        await TestTime.WaitUntilAsync(() => a.TestQueue.Batches.Count == 2);
+        await Task.Delay(50);
+
+        Assert.IsTrue(a.TestQueue.Batches[1].IsFlush);
+        Assert.IsEmpty(b.TestQueue.Batches);
+    }
+
+    [TestMethod]
     public async Task TheSdkIsOnlyCalledIfTheControlChanges()
     {
         await using TestDeviceProvider provider = await StartAsync(new FakeTimeProvider(), "a");

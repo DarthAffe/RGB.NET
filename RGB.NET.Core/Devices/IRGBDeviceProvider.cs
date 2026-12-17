@@ -141,7 +141,7 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     /// <remarks>
     /// Suspended devices are connected again. All connected devices are written completely and enumerated again,
     /// so devices that lost their colors or are listed late, like after the system woke up, are covered.
-    /// That is also done if the control is not released.
+    /// That is also done if the control is not released. Devices that never got a frame are not written, their LEDs are left to the device.
     /// </remarks>
     /// <param name="cancellationToken">The token to cancel the operation.</param>
     /// <returns>A task that completes when the control is taken back.</returns>

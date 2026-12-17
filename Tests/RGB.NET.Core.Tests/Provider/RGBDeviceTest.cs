@@ -563,9 +563,8 @@ public class RGBDeviceTest
     {
         TestDevice device = TestDevice.CreateRow(2);
 
-        // A heartbeat before the first commit
-        Assert.AreEqual(UpdateResult.Ok, device.TestQueue.Process(true));
-        CollectionAssert.AreEqual(new[] { BLACK, BLACK }, device.TestQueue.Batches.Single().Colors);
+        Assert.AreEqual(BLACK, device.Leds[0].Output);
+        Assert.AreEqual(BLACK, device.Leds[1].Output);
 
         device.Leds[1].Color = new Core.Color(0.5f, 1, 0, 0);
         device.Commit(false);

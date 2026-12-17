@@ -153,6 +153,7 @@ public abstract class UpdateQueue
     /// </summary>
     /// <remarks>
     /// If the last commit was over transparent, only the LEDs that were driven are sent.
+    /// Before the first commit nothing is sent, the LEDs are left to the device.
     /// </remarks>
     internal abstract void RequestFlush();
 
@@ -161,12 +162,12 @@ public abstract class UpdateQueue
     /// </summary>
     /// <remarks>
     /// Must only be called by one thread at a time. A pending rebind is applied first.
-    /// Nothing is written if there are no changes and it is no heartbeat.
+    /// Nothing is written before the first commit, not even a heartbeat, and nothing if there are no changes and it is no heartbeat.
     /// If the write fails the changes are kept for the next call.
     /// </remarks>
     /// <param name="isHeartbeat">A value indicating whether the batch is a keep-alive.</param>
-    /// <returns>The result of the write.</returns>
-    internal abstract UpdateResult Process(bool isHeartbeat);
+    /// <returns>The result of the write, <c>null</c> if nothing was written.</returns>
+    internal abstract UpdateResult? Process(bool isHeartbeat);
 
     /// <summary>
     /// Tells the loop that there are changes to write.
@@ -202,7 +203,7 @@ public abstract class UpdateQueue
     /// Tells the queue that the device got a new transport.
     /// </summary>
     /// <remarks>
-    /// <see cref="OnRebind"/> is called before the next write, the batch is a flush.
+    /// <see cref="OnRebind"/> is called before the next write, the batch is a flush. Before the first commit nothing is sent.
     /// </remarks>
     internal void Rebind()
     {
@@ -275,6 +276,9 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     private bool _isFlushPending;
     private bool _isRegistered;
     private bool _isOverTransparent;
+
+    // Until the first commit the device keeps what it shows, flushes and heartbeats send nothing
+    private bool _isCommitted;
 
     /// <inheritdoc />
     internal override bool HasPendingUpdate
@@ -361,6 +365,8 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
 
             // A frame that raced a reconfiguration, the next one sends everything anyway
             if ((table.Output != output) || (colors.Length != output.Length)) return 0;
+
+            _isCommitted = true;
 
             ReadOnlySpan<Vector128<float>> next = MemoryMarshal.Cast<Color, Vector128<float>>(colors);
             Span<Vector128<float>> last = MemoryMarshal.Cast<Color, Vector128<float>>(output.AsSpan());
@@ -515,7 +521,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     }
 
     /// <inheritdoc />
-    internal override UpdateResult Process(bool isHeartbeat)
+    internal override UpdateResult? Process(bool isHeartbeat)
     {
         ApplyRebind();
 
@@ -524,7 +530,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
         lock (_lock)
         {
             table = _table;
-            if (!Bitset.Any(table.PendingDirty) && !isHeartbeat) return UpdateResult.Ok;
+            if (!Bitset.Any(table.PendingDirty) && (!isHeartbeat || !_isCommitted)) return null;
 
             isFlush = _isFlushPending;
             _isFlushPending = false;
@@ -657,6 +663,9 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
 
     private void MarkAllDirty(SlotTable table)
     {
+        // Nothing drove the LEDs yet, sending the output would turn them off
+        if (!_isCommitted) return;
+
         // Over transparent, LEDs nothing drove are left to the device
         if (_isOverTransparent)
             Bitset.Or(table.PendingDirty, table.Driven);
@@ -706,7 +715,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
             // The slots are ascending without duplicates, so the last one tells whether they are 0..n-1
             this.IsIdentity = (Slots.Length == 0) || (Slots[^1] == (Slots.Length - 1));
 
-            // A heartbeat before the first flush sends the output the device started with
+            // A heartbeat sends the output a LED started with until the LED is sent
             Entries.AsSpan().Fill(-1);
             for (int entry = 0; entry < Slots.Length; entry++)
             {

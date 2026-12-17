@@ -806,11 +806,38 @@ public class DeviceUpdateLoopTest
         loop.WriteFailed += (_, result, _) => failures.Enqueue(result);
         LoopQueue queue = new(loop) { RebindException = new InvalidOperationException("Not ready.") };
 
+        // A queue that never got a frame is not written after a rebind
+        queue.CommitOnly();
         queue.Rebind();
         queue.NextWrite();
 
         CollectionAssert.AreEqual(new[] { UpdateResult.Retry }, failures.ToArray());
         Assert.AreEqual(2, queue.RebindCount);
+    }
+
+    [TestMethod]
+    public void ARebindThatSendsNothingIsNoWrite()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()) { HeartbeatInterval = TimeSpan.FromSeconds(1) });
+        LoopProbe probe = new(loop);
+        int passes = 0;
+        int successes = 0;
+        loop.PassCompleted = () =>
+        {
+            passes++;
+            return UpdateResult.Ok;
+        };
+        loop.WriteSucceeded += _ => successes++;
+        LoopQueue queue = new(loop);
+
+        // The queue never got a frame, the rebind is applied but nothing is sent
+        queue.Rebind();
+
+        Assert.IsNull(probe.NextWait());
+        Assert.AreEqual(1, queue.RebindCount);
+        Assert.IsEmpty(queue.Writes);
+        Assert.AreEqual(0, passes);
+        Assert.AreEqual(0, successes);
     }
 
     [TestMethod]
