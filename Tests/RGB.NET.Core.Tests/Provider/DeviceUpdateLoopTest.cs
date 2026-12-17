@@ -776,6 +776,121 @@ public class DeviceUpdateLoopTest
     }
 
     [TestMethod]
+    public async Task PendingWritesAreWaitedForWithTheRateLimit()
+    {
+        FakeTimeProvider time = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time) { MinUpdateInterval = TimeSpan.FromMilliseconds(100) });
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+        Assert.IsTrue(loop.WaitForPendingWritesAsync(queue).IsCompleted);
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+        Assert.IsTrue(loop.WaitForPendingWritesAsync(queue).IsCompleted);
+
+        queue.CommitAndSignal();
+        Assert.AreEqual(TimeSpan.FromMilliseconds(100), probe.NextWait());
+        Task written = loop.WaitForPendingWritesAsync(queue);
+        Assert.IsFalse(written.IsCompleted);
+
+        time.Advance(TimeSpan.FromMilliseconds(100));
+        queue.NextWrite();
+        await written.WaitAsync(TEST_TIMEOUT);
+    }
+
+    [TestMethod]
+    public async Task ARunningWriteIsWaitedFor()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        using ManualResetEventSlim gate = new();
+        LoopQueue queue = new(loop) { Gate = gate };
+
+        queue.CommitAndSignal();
+        Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
+
+        Task written = loop.WaitForPendingWritesAsync(queue);
+        await Task.Delay(50);
+        Assert.IsFalse(written.IsCompleted);
+
+        gate.Set();
+        await written.WaitAsync(TEST_TIMEOUT);
+        Assert.HasCount(1, queue.Writes);
+    }
+
+    [TestMethod]
+    public async Task ChangesCommittedDuringAWriteWaitForTheNextOne()
+    {
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        using ManualResetEventSlim gate = new();
+        LoopQueue queue = new(loop) { Gate = gate };
+
+        queue.CommitAndSignal();
+        Assert.IsTrue(queue.Entered.Wait(TEST_TIMEOUT));
+        queue.CommitAndSignal();
+
+        Task written = loop.WaitForPendingWritesAsync(queue);
+        gate.Set();
+        await written.WaitAsync(TEST_TIMEOUT);
+
+        Assert.HasCount(2, queue.Writes);
+    }
+
+    [TestMethod]
+    public async Task AFailedWriteIsNotTriedAgainForTheWait()
+    {
+        FakeTimeProvider time = new();
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", time) { MinUpdateInterval = TimeSpan.FromMilliseconds(100) });
+        LoopProbe probe = new(loop);
+        LoopQueue queue = new(loop);
+
+        queue.CommitAndSignal();
+        queue.NextWrite();
+        Assert.IsNull(probe.NextWait());
+
+        queue.Results.Enqueue(UpdateResult.Retry);
+        queue.CommitAndSignal();
+        probe.NextWait();
+        Task written = loop.WaitForPendingWritesAsync(queue);
+
+        time.Advance(TimeSpan.FromMilliseconds(100));
+        queue.NextWrite();
+        await written.WaitAsync(TEST_TIMEOUT);
+
+        // The retry still sends them
+        Assert.IsTrue(queue.HasPendingUpdate);
+    }
+
+    [TestMethod]
+    public async Task AQueueThatIsNotWrittenAnymoreIsNotWaitedFor()
+    {
+        // Never signaled, so nothing is written
+        DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));
+        LoopQueue paused = new(loop);
+        LoopQueue removed = new(loop);
+        LoopQueue stopped = new(loop);
+        paused.CommitOnly();
+        removed.CommitOnly();
+        stopped.CommitOnly();
+
+        Task pausedWritten = loop.WaitForPendingWritesAsync(paused);
+        Task removedWritten = loop.WaitForPendingWritesAsync(removed);
+        Task stoppedWritten = loop.WaitForPendingWritesAsync(stopped);
+        Assert.IsFalse(pausedWritten.IsCompleted || removedWritten.IsCompleted || stoppedWritten.IsCompleted);
+
+        paused.Pause();
+        await pausedWritten.WaitAsync(TEST_TIMEOUT);
+        Assert.IsTrue(loop.WaitForPendingWritesAsync(paused).IsCompleted);
+
+        await loop.UnregisterAsync(removed);
+        await removedWritten.WaitAsync(TEST_TIMEOUT);
+
+        await loop.StopAsync();
+        await stoppedWritten.WaitAsync(TEST_TIMEOUT);
+        Assert.IsTrue(loop.WaitForPendingWritesAsync(stopped).IsCompleted);
+    }
+
+    [TestMethod]
     public void RebindIsAppliedOnTheLoopThreadBeforeTheNextWrite()
     {
         DeviceUpdateLoop loop = Own(new DeviceUpdateLoop("Test", new FakeTimeProvider()));

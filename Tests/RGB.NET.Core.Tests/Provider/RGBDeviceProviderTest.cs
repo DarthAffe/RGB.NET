@@ -516,6 +516,55 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task PendingColorsAreWrittenBeforeTheStopIfWaitedFor()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time, options => options.MinUpdateInterval = TimeSpan.FromMilliseconds(150))) { Present = [new("a")] };
+        await provider.StartAsync();
+        TestDevice device = (TestDevice)provider.Devices.Single();
+
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        device.Commit(false);
+        await TestTime.WaitUntilAsync(() => device.TestQueue.Batches.Count == 1);
+
+        // Within the rate limit, like the last frame right before the stop
+        device.Leds[0].Color = new Core.Color(1f, 0, 0, 0);
+        device.Commit(false);
+        Task written = provider.WaitForPendingWritesAsync();
+        await Task.Delay(50);
+        Assert.IsFalse(written.IsCompleted);
+
+        time.Advance(TimeSpan.FromMilliseconds(150));
+        await written.WaitAsync(TestTime.TIMEOUT);
+        await provider.StopAsync();
+
+        Assert.HasCount(2, device.TestQueue.Batches);
+        Assert.AreEqual(new Core.Color(1f, 0, 0, 0), device.TestQueue.Batches[1].Changed.Single(x => x.Slot == 0).Color);
+    }
+
+    [TestMethod]
+    public async Task PendingColorsOfASuspendedDeviceAreNotWaitedFor()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time, options => options.MinUpdateInterval = TimeSpan.FromMilliseconds(150))) { Present = [new("a")] };
+        await provider.StartAsync();
+        TestDevice device = (TestDevice)provider.Devices.Single();
+
+        device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+        device.Commit(false);
+        await TestTime.WaitUntilAsync(() => device.TestQueue.Batches.Count == 1);
+
+        device.Leds[0].Color = new Core.Color(1f, 0, 0, 0);
+        device.Commit(false);
+        Task written = provider.WaitForPendingWritesAsync();
+
+        await provider.ReleaseControlAsync();
+        await written.WaitAsync(TestTime.TIMEOUT);
+        Assert.IsTrue(provider.WaitForPendingWritesAsync().IsCompleted);
+        Assert.HasCount(1, device.TestQueue.Batches);
+    }
+
+    [TestMethod]
     public async Task TheTokenOfTheConnectIsCanceledFirstByTheStop()
     {
         CancellationToken token = default;

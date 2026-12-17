@@ -38,6 +38,7 @@ public abstract class UpdateQueue
 
     private int _isDisposed;
     private int _isRebindPending;
+    private long _takeCount;
 
     /// <summary>
     /// Gets the loop writing this queue.
@@ -96,6 +97,14 @@ public abstract class UpdateQueue
     /// A pending rebind counts as a change.
     /// </remarks>
     internal abstract bool HasPendingUpdate { get; }
+
+    /// <summary>
+    /// Gets the number of writes that took the pending changes.
+    /// </summary>
+    /// <remarks>
+    /// Failed writes count as well, their changes are pending again after them.
+    /// </remarks>
+    internal long TakeCount => Volatile.Read(ref _takeCount);
 
     /// <summary>
     /// Gets a bool indicating whether the device got a new transport that <see cref="OnRebind"/> was not called for yet.
@@ -170,6 +179,23 @@ public abstract class UpdateQueue
     internal abstract UpdateResult? Process(bool isHeartbeat);
 
     /// <summary>
+    /// Gets the take that writes everything committed so far.
+    /// </summary>
+    /// <remarks>
+    /// That is the next one if changes are pending, otherwise the last one. It is written once <see cref="TakeCount"/> reached it and the write ended.
+    /// </remarks>
+    /// <returns>The number of the take.</returns>
+    internal abstract long GetPendingTake();
+
+    /// <summary>
+    /// Counts a write that took the pending changes.
+    /// </summary>
+    /// <remarks>
+    /// Only called by <see cref="Process"/>, under the same lock as <see cref="GetPendingTake"/>.
+    /// </remarks>
+    private protected void CountTake() => Volatile.Write(ref _takeCount, _takeCount + 1);
+
+    /// <summary>
     /// Tells the loop that there are changes to write.
     /// </summary>
     internal void Signal() => Loop.Signal();
@@ -181,13 +207,23 @@ public abstract class UpdateQueue
     /// A running write is not waited for, so a hanging device never blocks the caller.
     /// The SDK is not used by this queue anymore once <see cref="DeviceUpdateLoop.WaitForPassAsync"/> of the loop completed.
     /// </remarks>
-    internal void Pause() => IsPaused = true;
+    internal void Pause()
+    {
+        IsPaused = true;
+        Loop.ReleasePendingWrites(this);
+    }
 
     /// <summary>
     /// Gets a task that completes once a running write of this queue ended, the completion of its pass included.
     /// </summary>
     /// <returns>A task that completes once the running write ended, completed already if there is none.</returns>
     internal Task WaitForWriteAsync() => Loop.WaitForWriteAsync(this);
+
+    /// <summary>
+    /// Gets a task that completes once everything committed so far was written.
+    /// </summary>
+    /// <returns>A task that completes once the changes were written, completed already if there are none.</returns>
+    internal Task WaitForPendingWritesAsync() => Loop.WaitForPendingWritesAsync(this);
 
     /// <summary>
     /// Writes this queue again, starting with a fresh count of failed writes.
@@ -502,6 +538,13 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
     }
 
     /// <inheritdoc />
+    internal override long GetPendingTake()
+    {
+        lock (_lock)
+            return Bitset.Any(_table.PendingDirty) ? TakeCount + 1 : TakeCount;
+    }
+
+    /// <inheritdoc />
     internal override void RequestFlush()
     {
         lock (_lock)
@@ -534,6 +577,7 @@ public abstract class UpdateQueue<TKey> : UpdateQueue
 
             isFlush = _isFlushPending;
             _isFlushPending = false;
+            CountTake();
 
             CopyPendingColors(table);
 

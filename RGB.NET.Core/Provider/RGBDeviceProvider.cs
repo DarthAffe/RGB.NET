@@ -1161,6 +1161,23 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     }
 
     /// <inheritdoc />
+    public Task WaitForPendingWritesAsync(CancellationToken cancellationToken = default)
+    {
+        List<Task>? pending = null;
+        lock (_reconcileLock)
+            foreach (DeviceEntry entry in _entries.Values)
+            {
+                if (entry.Device.ConnectionState != DeviceConnectionState.Connected) continue;
+
+                Task written = entry.Device.UpdateQueue.WaitForPendingWritesAsync();
+                if (!written.IsCompleted)
+                    (pending ??= []).Add(written);
+            }
+
+        return pending == null ? Task.CompletedTask : Task.WhenAll(pending).WaitAsync(cancellationToken);
+    }
+
+    /// <inheritdoc />
     /// <remarks>
     /// The provider is <see cref="ProviderState.Stopping"/> first. The watcher stops and the devices are removed right away.
     /// After that the session task and the update-loops end, and the session is disconnected once no write uses the SDK anymore.

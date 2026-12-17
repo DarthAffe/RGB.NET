@@ -111,10 +111,24 @@ public interface IRGBDeviceProvider : IAsyncDisposable, IDisposable
     Task<ProviderStartResult> StartAsync(CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Waits until the colors committed to the connected devices so far were written.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="StopAsync"/> and <see cref="ReleaseControlAsync"/> do not write colors that are still pending, call this before them to send the last frame.
+    /// Each device needs one write at most, its rate limit applies. A failed write is not tried again for it.
+    /// Devices that are not connected are not waited for, and neither are devices that are disconnected, suspended or removed while waiting.
+    /// </remarks>
+    /// <param name="cancellationToken">The token to stop waiting. The colors are written anyway.</param>
+    /// <returns>A task that completes once the colors were written.</returns>
+    /// <exception cref="OperationCanceledException">The caller stopped waiting.</exception>
+    Task WaitForPendingWritesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Stops this provider and removes all its devices.
     /// </summary>
     /// <remarks>
-    /// The devices are removed right away. The SDK is only released once it returned, a hanging SDK keeps the provider <see cref="ProviderState.Stopping"/>.
+    /// The devices are removed right away, colors that are still pending are not written. To send them, await <see cref="WaitForPendingWritesAsync"/> first.
+    /// The SDK is only released once it returned, a hanging SDK keeps the provider <see cref="ProviderState.Stopping"/>.
     /// From a handler of an event of the provider or of its devices await it, do not wait for it, the stop waits for the thread raising the event.
     /// </remarks>
     /// <param name="cancellationToken">The token to stop waiting. The stop itself goes on until it is done.</param>

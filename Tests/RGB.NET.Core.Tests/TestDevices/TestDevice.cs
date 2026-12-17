@@ -49,6 +49,7 @@ internal sealed class TestProvider : IRGBDeviceProvider
     public Func<Task<ProviderStartResult>> StartHandler { get; init; }
 
     public Task<ProviderStartResult> StartAsync(CancellationToken cancellationToken = default) => StartHandler?.Invoke() ?? Task.FromResult(new ProviderStartResult(State, Devices, []));
+    public Task WaitForPendingWritesAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task StopAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task ReleaseControlAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
     public Task ResumeControlAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
