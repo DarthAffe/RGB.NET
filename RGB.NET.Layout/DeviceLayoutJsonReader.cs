@@ -83,7 +83,7 @@ internal sealed class DeviceLayoutJsonReader
     private static readonly string[] DEVICE_PROPERTIES = [SCHEMA, FORMAT_NAME, NAME, DESCRIPTION, AUTHOR, VENDOR, MODEL, MODELS, USB_IDS, TYPE, W, H, UNIT, SHAPE, IMAGE, IMAGES, DATA, LEDS, VARIANTS];
     private static readonly string[] ENTRY_PROPERTIES = [ID, ROW, COLUMN, GRID, RING, X, Y, W, H, SHAPE, IMAGE, IMAGES, DATA, LEDS, FIRST, COUNT, GAP];
     private static readonly string[] ITEM_PROPERTIES = [ID, GAP, W, H, SHAPE, IMAGE, IMAGES, DATA];
-    private static readonly string[] VARIANT_PROPERTIES = [LEDS, REMOVE];
+    private static readonly string[] VARIANT_PROPERTIES = [LEDS, REMOVE, IMAGE, IMAGES];
 
     // The kinds of entries, every entry has exactly one of them
     private static readonly string[] KINDS = [ID, ROW, COLUMN, GRID, RING];
@@ -602,12 +602,14 @@ internal sealed class DeviceLayoutJsonReader
             {
                 case LEDS: variant.Leds = ReadEntries(ref reader); break;
                 case REMOVE: variant.Removed = ReadRemoved(ref reader); break;
+                case IMAGE: variant.Image = ReadText(ref reader, propertyName); break;
+                case IMAGES: variant.Images = ReadImages(ref reader); break;
                 default: throw UnknownProperty(propertyName, nameOffset, $"the variant '{name}'", VARIANT_PROPERTIES);
             }
         }
 
-        if ((variant.Leds.Count == 0) && (variant.Removed.Count == 0))
-            throw CreateError($"The variant '{name}' changes nothing. Add '{LEDS}' or '{REMOVE}'.", variant.Offset);
+        if ((variant.Leds.Count == 0) && (variant.Removed.Count == 0) && (variant.Image == null) && variant.Images.IsEmpty)
+            throw CreateError($"The variant '{name}' changes nothing. Add '{LEDS}', '{REMOVE}' or '{IMAGE}'.", variant.Offset);
 
         return variant;
     }
@@ -931,6 +933,8 @@ internal sealed class DeviceLayoutJsonReader
 
         return new LayoutVariant
         {
+            Image = variant.Image,
+            Images = variant.Images,
             Leds = [.. leds.Select(x => x.Layout)],
             RemovedLeds = [.. variant.Removed.Select(x => x.Id)]
         };
@@ -1271,5 +1275,7 @@ internal sealed class DeviceLayoutJsonReader
         public long Offset { get; } = offset;
         public List<EntryData> Leds { get; set; } = [];
         public List<(string Id, long Offset)> Removed { get; set; } = [];
+        public string? Image { get; set; }
+        public ImmutableDictionary<string, string> Images { get; set; } = ImmutableDictionary<string, string>.Empty;
     }
 }

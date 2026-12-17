@@ -390,6 +390,23 @@ public class LayoutApplyTest
     }
 
     [TestMethod]
+    public void GetVariantReplacesTheImagesTest()
+    {
+        DeviceLayout layout = new()
+        {
+            Image = "ansi.png",
+            Images = ImmutableDictionary<string, string>.Empty.Add("White", "ansi-white.png"),
+            Variants = ImmutableDictionary<KeyboardLayoutType, LayoutVariant>.Empty.Add(KeyboardLayoutType.ISO, new LayoutVariant { Image = "iso.png" })
+        };
+
+        DeviceLayout iso = layout.GetVariant(KeyboardLayoutType.ISO);
+
+        // The named images belong to the image they replace
+        Assert.AreEqual("iso.png", iso.Image);
+        Assert.IsEmpty(iso.Images);
+    }
+
+    [TestMethod]
     [DataRow(KeyboardLayoutType.ISO, 15f, false)]
     [DataRow(KeyboardLayoutType.ANSI, 10f, true)]
     [DataRow(KeyboardLayoutType.Unknown, 10f, true)]

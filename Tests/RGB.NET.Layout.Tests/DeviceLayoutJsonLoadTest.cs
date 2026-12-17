@@ -425,6 +425,38 @@ public class DeviceLayoutJsonLoadTest
     }
 
     [TestMethod]
+    public void VariantImagesTest()
+    {
+        DeviceLayout layout = Load("""
+                                   {
+                                     "format": 2,
+                                     "image": "K1-ANSI.png",
+                                     "images": { "White": "K1-ANSI-White.png" },
+                                     "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0 } ],
+                                     "variants": {
+                                       "ISO": { "image": "K1-ISO.png" },
+                                       "JIS": { "images": { "White": "K1-JIS-White.png" }, "remove": [ "Keyboard_A" ] }
+                                     }
+                                   }
+                                   """);
+
+        // A variant only changing the image is fine, image and images are replaced together
+        Assert.AreEqual("K1-ISO.png", layout.Variants[KeyboardLayoutType.ISO].Image);
+        DeviceLayout iso = layout.GetVariant(KeyboardLayoutType.ISO);
+        Assert.AreEqual("K1-ISO.png", iso.Image);
+        Assert.IsEmpty(iso.Images);
+
+        DeviceLayout jis = layout.GetVariant(KeyboardLayoutType.JIS);
+        Assert.IsNull(jis.Image);
+        Assert.AreEqual("K1-JIS-White.png", jis.Images["White"]);
+        Assert.IsEmpty(jis.Leds);
+
+        DeviceLayout ansi = layout.GetVariant(KeyboardLayoutType.ANSI);
+        Assert.AreEqual("K1-ANSI.png", ansi.Image);
+        Assert.AreEqual("K1-ANSI-White.png", ansi.Images["White"]);
+    }
+
+    [TestMethod]
     public void VariantsTest()
     {
         DeviceLayout layout = Load("""
@@ -716,7 +748,7 @@ public class DeviceLayoutJsonLoadTest
     [DataRow("""{ "Iso": { "remove": [ "Led1" ] } }""", "'Iso' is not a keyboard layout. Valid layouts are: ANSI, ISO, JIS, ABNT, KS. Did you mean 'ISO'?")]
     [DataRow("""{ "Unknown": { "remove": [ "Led1" ] } }""", "There is no variant for 'Unknown' keyboards, they use the LEDs of the layout.")]
     [DataRow("""{ "ISO": [] }""", "The variant 'ISO' has to be an object.")]
-    [DataRow("""{ "ISO": { } }""", "The variant 'ISO' changes nothing. Add 'leds' or 'remove'.")]
+    [DataRow("""{ "ISO": { } }""", "The variant 'ISO' changes nothing. Add 'leds', 'remove' or 'image'.")]
     [DataRow("""{ "ISO": { "remove": "Led1" } }""", "'remove' has to be an array of LED ids.")]
     [DataRow("""{ "ISO": { "remove": [ "Led3" ] } }""", "The variant 'ISO' removes 'Led3', but the layout has no such LED. Did you mean 'Led1'?")]
     [DataRow("""{ "ISO": { "remove": [ "Led1", "LED1" ] } }""", "The variant 'ISO' removes 'LED1' more than once.")]

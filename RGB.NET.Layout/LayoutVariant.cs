@@ -14,6 +14,32 @@ public sealed class LayoutVariant
     #region Properties & Fields
 
     /// <summary>
+    /// Gets the path of the image of the device for this physical layout.
+    /// </summary>
+    /// <remarks>
+    /// If the variant has an image or images, they replace both <see cref="DeviceLayout.Image"/> and <see cref="DeviceLayout.Images"/>.
+    /// A relative path is relative to the directory of the <see cref="DeviceLayout.Source"/>.
+    /// </remarks>
+    public string? Image { get; init; }
+
+    /// <summary>
+    /// Gets images of the device for this physical layout used instead of <see cref="Image"/>, by a name the app chooses.
+    /// </summary>
+    /// <remarks>
+    /// If the variant has an image or images, they replace both <see cref="DeviceLayout.Image"/> and <see cref="DeviceLayout.Images"/>.
+    /// </remarks>
+    public ImmutableDictionary<string, string> Images
+    {
+        get;
+        init => field = value ?? ImmutableDictionary<string, string>.Empty;
+    } = ImmutableDictionary<string, string>.Empty;
+
+    /// <summary>
+    /// Gets a value indicating whether the variant replaces the images of the device.
+    /// </summary>
+    public bool HasImages => (Image != null) || !Images.IsEmpty;
+
+    /// <summary>
     /// Gets the LEDs replacing the LEDs of the layout with the same id or added to it.
     /// </summary>
     public ImmutableArray<LedLayout> Leds

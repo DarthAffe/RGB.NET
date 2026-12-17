@@ -1177,10 +1177,18 @@
     },
     "variant": {
       "type": "object",
-      "description": "The changes for one physical keyboard layout. LEDs in 'remove' are taken out, LEDs in 'leds' replace the LED with the same id or are added.",
+      "description": "The changes for one physical keyboard layout. LEDs in 'remove' are taken out, LEDs in 'leds' replace the LED with the same id or are added. 'image' and 'images' replace the image and the images of the device.",
       "minProperties": 1,
       "additionalProperties": false,
       "properties": {
+        "image": {
+          "$ref": "#/$defs/text",
+          "description": "The path of the image of the device for this physical layout. A relative path is relative to the layout file."
+        },
+        "images": {
+          "$ref": "#/$defs/images",
+          "description": "Images of the device for this physical layout by a name the app chooses, for example per color or language."
+        },
         "leds": {
           "type": "array",
           "items": {

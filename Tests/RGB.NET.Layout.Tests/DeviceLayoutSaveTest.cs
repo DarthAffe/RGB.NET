@@ -340,6 +340,31 @@ public class DeviceLayoutSaveTest
     }
 
     [TestMethod]
+    public void RoundTripVariantImagesTest()
+    {
+        DeviceLayout layout = new()
+        {
+            Image = "K1-ANSI.png",
+            Leds = [new LedLayout { Id = "Led1" }],
+            Variants = ImmutableDictionary<KeyboardLayoutType, LayoutVariant>.Empty
+                                         .Add(KeyboardLayoutType.ISO, new LayoutVariant { Image = "K1-ISO.png" })
+                                         .Add(KeyboardLayoutType.JIS, new LayoutVariant { Images = ImmutableDictionary<string, string>.Empty.Add("White", "K1-JIS-White.png") })
+                                         .Add(KeyboardLayoutType.KS, new LayoutVariant { Image = "K1-ANSI.png" })
+        };
+
+        string json = SaveToString(layout);
+        DeviceLayout loaded = Load(json);
+
+        // The image of the layout changes nothing
+        CollectionAssert.AreEquivalent(new[] { KeyboardLayoutType.ISO, KeyboardLayoutType.JIS }, loaded.Variants.Keys.ToArray());
+        Assert.AreEqual("K1-ISO.png", loaded.GetVariant(KeyboardLayoutType.ISO).Image);
+        Assert.IsNull(loaded.GetVariant(KeyboardLayoutType.JIS).Image);
+        Assert.AreEqual("K1-JIS-White.png", loaded.GetVariant(KeyboardLayoutType.JIS).Images["White"]);
+        Assert.AreEqual("K1-ANSI.png", loaded.GetVariant(KeyboardLayoutType.KS).Image);
+        Assert.AreEqual(1, Count(json, "K1-ANSI.png"));
+    }
+
+    [TestMethod]
     public void VariantChangesNothingTest()
     {
         DeviceLayout layout = new()
@@ -375,6 +400,7 @@ public class DeviceLayoutSaveTest
     [DataRow(11, "There cannot be a variant for 'Unknown' keyboards.")]
     [DataRow(12, "The LED 'Led2' is in the variant 'ISO' more than once.")]
     [DataRow(13, "The USB ids cannot be listed more than once.")]
+    [DataRow(14, "The image of the variant 'ISO' cannot be empty.")]
     public void InvalidLayoutTest(int index, string expectedMessage)
     {
         LedLayout led = new() { Id = "Led1", Width = 1, Height = 1 };
@@ -394,6 +420,7 @@ public class DeviceLayoutSaveTest
             10 => new DeviceLayout { Models = [""] },
             11 => new DeviceLayout { Variants = noVariants.Add(KeyboardLayoutType.Unknown, new LayoutVariant { RemovedLeds = ["Led1"] }) },
             13 => new DeviceLayout { UsbIds = [new UsbId(1, 2), new UsbId(1, 2)] },
+            14 => new DeviceLayout { Variants = noVariants.Add(KeyboardLayoutType.ISO, new LayoutVariant { Image = "" }) },
             _ => new DeviceLayout { Variants = noVariants.Add(KeyboardLayoutType.ISO, new LayoutVariant { Leds = [new LedLayout { Id = "Led2" }, new LedLayout { Id = "Led2" }] }) }
         };
 

@@ -81,7 +81,13 @@ public static class LegacyLayoutConverter
         duplicates.Reverse();
 
         ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants = layout.Variants.ToImmutableDictionary(
-            x => x.Key, x => new LayoutVariant { Leds = [.. x.Value.Leds.Select(led => ConvertLed(led, defaultName, leftOut))], RemovedLeds = x.Value.RemovedLeds });
+            x => x.Key, x => new LayoutVariant
+            {
+                Image = x.Value.Image,
+                Images = x.Value.Images,
+                Leds = [.. x.Value.Leds.Select(led => ConvertLed(led, defaultName, leftOut))],
+                RemovedLeds = x.Value.RemovedLeds
+            });
 
         notes.AddRange(duplicates);
         foreach (string name in leftOut.Names)

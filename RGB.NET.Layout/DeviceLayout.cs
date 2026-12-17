@@ -117,7 +117,7 @@ public sealed class DeviceLayout
     /// Gets the path of the image of the device.
     /// </summary>
     /// <remarks>
-    /// A relative path is relative to the directory of the <see cref="Source"/>.
+    /// A relative path is relative to the directory of the <see cref="Source"/>. A variant can have another one, see <see cref="GetVariant"/>.
     /// </remarks>
     public string? Image { get; init; }
 
@@ -169,6 +169,7 @@ public sealed class DeviceLayout
     /// </summary>
     /// <remarks>
     /// The LEDs of the variant replace the LEDs with the same id and the others are added at the end.
+    /// If the variant has an image or images, they replace the image and the images of the layout.
     /// The returned layout has no variants. If there is no variant for <paramref name="layoutType"/> this layout is returned.
     /// </remarks>
     /// <param name="layoutType">The physical layout of the keyboard.</param>
@@ -212,8 +213,8 @@ public sealed class DeviceLayout
             Width = Width,
             Height = Height,
             Unit = Unit,
-            Image = Image,
-            Images = Images,
+            Image = variant.HasImages ? variant.Image : Image,
+            Images = variant.HasImages ? variant.Images : Images,
             Leds = leds.ToImmutable(),
             CustomData = CustomData
         };
