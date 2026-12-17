@@ -9,7 +9,7 @@ await surface.AddProviderAsync(new LogitechDeviceProvider());
 
 Since the Logitech SDK does not provide device information, devices are found by their HID-definitions.  
 Wireless devices are found through their Lightspeed receiver, which is asked for the devices connected to it.  
-The receiver is asked once while it's plugged in, so a wireless device that's switched on later is found after the receiver is plugged in again or the provider is restarted.  
+The receiver is asked when it's plugged in and on every rescan, so a wireless device that's switched on later is found after `RequestRescan()`, after the receiver is plugged in again or after the provider is restarted.  
 You can add detection for additional devices by adding definitions for them.  
 The definitions are JSON files, the known devices are embedded into the provider. Additional ones are loaded from a file of your own:
 
