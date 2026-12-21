@@ -134,7 +134,7 @@
     },
     "images": {
       "$ref": "#/$defs/images",
-      "description": "Images of the device by a name the app chooses, for example per color or language."
+      "description": "Images of the device by a name the app chooses, for example per color or language. Languages use the logical layout names of RGB.NET keyboards, like \"DE\", \"UK\" or \"US\"."
     },
     "data": {
       "description": "Custom data of the layout for apps. Any JSON value, RGB.NET does not read it."
@@ -603,7 +603,7 @@
         },
         "images": {
           "$ref": "#/$defs/images",
-          "description": "Images of the LED by a name the app chooses, for example the legends of a key per language."
+          "description": "Images of the LED by a name the app chooses, for example the legends of a key per language. Languages use the logical layout names of RGB.NET keyboards, like \"DE\", \"UK\" or \"US\"."
         },
         "data": {
           "description": "Custom data of the LED for apps. Any JSON value, RGB.NET does not read it."
@@ -1111,7 +1111,7 @@
         },
         "images": {
           "$ref": "#/$defs/images",
-          "description": "Images of the LED by a name the app chooses, for example the legends of a key per language."
+          "description": "Images of the LED by a name the app chooses, for example the legends of a key per language. Languages use the logical layout names of RGB.NET keyboards, like \"DE\", \"UK\" or \"US\"."
         },
         "data": {
           "description": "Custom data of the LED for apps. Any JSON value, RGB.NET does not read it."
@@ -1158,7 +1158,7 @@
         },
         "images": {
           "$ref": "#/$defs/images",
-          "description": "Images of the LED by a name the app chooses, for example the legends of a key per language."
+          "description": "Images of the LED by a name the app chooses, for example the legends of a key per language. Languages use the logical layout names of RGB.NET keyboards, like \"DE\", \"UK\" or \"US\"."
         },
         "data": {
           "description": "Custom data of the LED for apps. Any JSON value, RGB.NET does not read it."
@@ -1187,7 +1187,7 @@
         },
         "images": {
           "$ref": "#/$defs/images",
-          "description": "Images of the device for this physical layout by a name the app chooses, for example per color or language."
+          "description": "Images of the device for this physical layout by a name the app chooses, for example per color or language. Languages use the logical layout names of RGB.NET keyboards, like \"DE\", \"UK\" or \"US\"."
         },
         "leds": {
           "type": "array",

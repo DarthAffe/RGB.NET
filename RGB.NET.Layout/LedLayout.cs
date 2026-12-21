@@ -72,6 +72,7 @@ public sealed class LedLayout
     /// </summary>
     /// <remarks>
     /// An example are the legends of a key in different languages.
+    /// Images for a language use the names of <see cref="IKeyboardDeviceInfo.LogicalLayout"/>.
     /// </remarks>
     public ImmutableDictionary<string, string> Images
     {

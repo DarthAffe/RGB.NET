@@ -73,6 +73,7 @@ Layouts are JSON files, comments and trailing commas are allowed:
 - LEDs are single LEDs at a position or groups: rows, columns, grids and rings, listed by id or numbered with `first` and `count`.
 - The shape of the device and its LEDs is `Rectangle`, `Circle` or an SVG path.
 - `image` and `images` of the device and its LEDs are for apps, `data` holds any JSON for apps. It is available as a `JsonElement` in `layout.CustomData`.
+  Images per language use the names of `IKeyboardDeviceInfo.LogicalLayout`, so apps find the legends of a keyboard by its logical layout.
 - `usbIds` lists the USB vendor and product ids of the devices the layout fits, as `"VVVV:PPPP"` in hex.
 - `variants` change the LEDs for keyboards with a specific physical layout, one file covers ANSI and ISO. A variant with an `image` or `images` replaces those of the device.
 - Loading is strict: typos are errors with a suggestion. LED ids this version doesn't know are skipped, so newer layouts keep loading.

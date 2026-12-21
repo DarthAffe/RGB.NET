@@ -133,6 +133,7 @@ The ISO enter is 1.5u x 2u, the lower part is 0.25u narrower on the left:
 
 ## Images and data
 `image` and `images` exist for the device and for every LED, for example the legend of a key. RGB.NET doesn't draw them, apps do.
+Legends per language in `images` use the logical layout names keyboards report: `US` (US international), `NA` (North America), `EU`, `UK`, `BE`, `BR`, `CH`, `CN`, `DE`, `ES`, `FR`, `IT`, `ND` (Nordic), `RU`, `JP`, `KR`, `TW` and `MEX`.
 Paths are relative to the layout file, `check` warns about images that don't exist.
 `data` holds any JSON for apps and is the only place where unknown properties are allowed.
 
