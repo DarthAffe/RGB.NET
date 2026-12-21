@@ -124,6 +124,9 @@ public sealed class DeviceLayout
     /// <summary>
     /// Gets images of the device used instead of <see cref="Image"/>, by a name the app chooses.
     /// </summary>
+    /// <remarks>
+    /// Images for a language use the names of <see cref="IKeyboardDeviceInfo.LogicalLayout"/>.
+    /// </remarks>
     public ImmutableDictionary<string, string> Images
     {
         get;

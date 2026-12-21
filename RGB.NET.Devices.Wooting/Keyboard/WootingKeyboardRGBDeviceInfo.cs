@@ -19,6 +19,9 @@ public sealed class WootingKeyboardRGBDeviceInfo : WootingRGBDeviceInfo, IKeyboa
     /// </summary>
     public WootingLayoutType PhysicalLayout { get; }
 
+    /// <inheritdoc />
+    public string? LogicalLayout => null;
+
     #endregion
 
     #region Constructors

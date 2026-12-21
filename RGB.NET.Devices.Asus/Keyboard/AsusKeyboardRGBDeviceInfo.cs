@@ -14,6 +14,9 @@ public sealed class AsusKeyboardRGBDeviceInfo : AsusRGBDeviceInfo, IKeyboardDevi
     /// <inheritdoc />
     public KeyboardLayoutType Layout => KeyboardLayoutType.Unknown;
 
+    /// <inheritdoc />
+    public string? LogicalLayout => null;
+
     #endregion
 
     #region Constructors

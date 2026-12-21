@@ -209,6 +209,27 @@ public class CorsairDeviceProviderTest
         => Assert.AreEqual(expected, CorsairKeyboardRGBDeviceInfo.GetLayoutType(layout));
 
     [TestMethod]
+    [DataRow(CorsairLogicalKeyboardLayout.US_Int, "US")]
+    [DataRow(CorsairLogicalKeyboardLayout.DE, "DE")]
+    [DataRow(CorsairLogicalKeyboardLayout.MEX, "MEX")]
+    [DataRow(CorsairLogicalKeyboardLayout.Invalid, null)]
+    [DataRow((CorsairLogicalKeyboardLayout)19, null)]
+    public void LogicalLayoutsAreMapped(CorsairLogicalKeyboardLayout layout, string expected)
+        => Assert.AreEqual(expected, CorsairKeyboardRGBDeviceInfo.GetLogicalLayoutName(layout));
+
+    [TestMethod]
+    public void EveryLogicalLayoutHasItsName()
+    {
+        foreach (CorsairLogicalKeyboardLayout layout in Enum.GetValues<CorsairLogicalKeyboardLayout>())
+        {
+            if (layout == CorsairLogicalKeyboardLayout.Invalid) continue;
+
+            string expected = (layout == CorsairLogicalKeyboardLayout.US_Int) ? "US" : layout.ToString();
+            Assert.AreEqual(expected, CorsairKeyboardRGBDeviceInfo.GetLogicalLayoutName(layout), layout.ToString());
+        }
+    }
+
+    [TestMethod]
     public void TheKeyboardKeepsItsLayout()
     {
         CorsairSdkDevice keyboard = Device(CorsairDeviceType.Keyboard, "K70", Leds(CorsairLedGroup.Keyboard, 3))
@@ -217,7 +238,8 @@ public class CorsairDeviceProviderTest
         CorsairKeyboardRGBDeviceInfo info = new(Describe(keyboard).Single(), "Corsair K70");
 
         Assert.AreEqual(KeyboardLayoutType.ISO, info.Layout);
-        Assert.AreEqual(CorsairLogicalKeyboardLayout.DE, info.LogicalLayout);
+        Assert.AreEqual(CorsairLogicalKeyboardLayout.DE, info.CorsairLogicalLayout);
+        Assert.AreEqual("DE", info.LogicalLayout);
         Assert.AreEqual("{TEST-ID}", info.DeviceId);
         Assert.AreEqual(3, info.LedCount);
     }

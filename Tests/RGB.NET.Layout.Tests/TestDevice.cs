@@ -10,6 +10,7 @@ internal sealed class TestDeviceInfo : IKeyboardDeviceInfo
     public string Manufacturer { get; init; } = "Test";
     public string Model { get; init; } = "Test";
     public KeyboardLayoutType Layout { get; init; }
+    public string LogicalLayout { get; init; }
     public UsbId? UsbId { get; init; }
 }
 

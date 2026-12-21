@@ -27,6 +27,7 @@ public sealed class LayoutVariant
     /// </summary>
     /// <remarks>
     /// If the variant has an image or images, they replace both <see cref="DeviceLayout.Image"/> and <see cref="DeviceLayout.Images"/>.
+    /// Images for a language use the names of <see cref="IKeyboardDeviceInfo.LogicalLayout"/>.
     /// </remarks>
     public ImmutableDictionary<string, string> Images
     {

@@ -25,7 +25,10 @@ public sealed class CorsairKeyboardRGBDeviceInfo : CorsairRGBDeviceInfo, IKeyboa
     /// <summary>
     /// Gets the logical layout of the keyboard as set in CUE settings.
     /// </summary>
-    public CorsairLogicalKeyboardLayout LogicalLayout { get; }
+    public CorsairLogicalKeyboardLayout CorsairLogicalLayout { get; }
+
+    /// <inheritdoc />
+    public string? LogicalLayout { get; }
 
     #endregion
 
@@ -41,9 +44,10 @@ public sealed class CorsairKeyboardRGBDeviceInfo : CorsairRGBDeviceInfo, IKeyboa
         : base(descriptor, deviceName)
     {
         this.PhysicalLayout = descriptor.PhysicalLayout;
-        this.LogicalLayout = descriptor.LogicalLayout;
+        this.CorsairLogicalLayout = descriptor.LogicalLayout;
 
         this.Layout = GetLayoutType(PhysicalLayout);
+        this.LogicalLayout = GetLogicalLayoutName(CorsairLogicalLayout);
     }
 
     #endregion
@@ -59,6 +63,30 @@ public sealed class CorsairKeyboardRGBDeviceInfo : CorsairRGBDeviceInfo, IKeyboa
             CorsairPhysicalKeyboardLayout.JP => KeyboardLayoutType.JIS,
             CorsairPhysicalKeyboardLayout.KR => KeyboardLayoutType.KS,
             _ => KeyboardLayoutType.Unknown
+        };
+
+    internal static string? GetLogicalLayoutName(CorsairLogicalKeyboardLayout layout)
+        => layout switch
+        {
+            CorsairLogicalKeyboardLayout.US_Int => "US",
+            CorsairLogicalKeyboardLayout.NA => "NA",
+            CorsairLogicalKeyboardLayout.EU => "EU",
+            CorsairLogicalKeyboardLayout.UK => "UK",
+            CorsairLogicalKeyboardLayout.BE => "BE",
+            CorsairLogicalKeyboardLayout.BR => "BR",
+            CorsairLogicalKeyboardLayout.CH => "CH",
+            CorsairLogicalKeyboardLayout.CN => "CN",
+            CorsairLogicalKeyboardLayout.DE => "DE",
+            CorsairLogicalKeyboardLayout.ES => "ES",
+            CorsairLogicalKeyboardLayout.FR => "FR",
+            CorsairLogicalKeyboardLayout.IT => "IT",
+            CorsairLogicalKeyboardLayout.ND => "ND",
+            CorsairLogicalKeyboardLayout.RU => "RU",
+            CorsairLogicalKeyboardLayout.JP => "JP",
+            CorsairLogicalKeyboardLayout.KR => "KR",
+            CorsairLogicalKeyboardLayout.TW => "TW",
+            CorsairLogicalKeyboardLayout.MEX => "MEX",
+            _ => null
         };
 
     #endregion
