@@ -6,7 +6,7 @@ namespace RGB.NET.Devices.Debug;
 /// <summary>
 /// Represents device information for a <see cref="DebugRGBDevice"/>.
 /// </summary>
-public sealed class DebugRGBDeviceInfo : IRGBDeviceInfo
+public class DebugRGBDeviceInfo : IRGBDeviceInfo
 {
     #region Properties & Fields
 

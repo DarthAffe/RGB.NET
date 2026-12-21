@@ -22,7 +22,7 @@ public sealed class DebugRGBDevice : RGBDevice<DebugRGBDeviceInfo, LedId>
     #region Constructors
 
     internal DebugRGBDevice(DebugDeviceDescriptor descriptor, string deviceName, DebugDeviceUpdateQueue queue)
-        : base(descriptor.Id, new DebugRGBDeviceInfo(descriptor, deviceName), queue)
+        : base(descriptor.Id, descriptor.IsKeyboard ? new DebugKeyboardRGBDeviceInfo(descriptor, deviceName) : new DebugRGBDeviceInfo(descriptor, deviceName), queue)
     {
         this.Layout = descriptor.Layout;
     }

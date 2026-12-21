@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Threading.Tasks;
 using HPPH;
@@ -74,6 +75,65 @@ public class DebugDeviceProviderTest
         await TestTime.AdvanceUntilAsync(time, STEP, () => provider.Devices.Single() != device);
         Assert.AreEqual(DeviceConnectionState.Removed, device.ConnectionState);
         Assert.HasCount(1, provider.Devices.Single().Leds);
+    }
+
+    [TestMethod]
+    public async Task KeyboardsHaveTheirLayouts()
+    {
+        await using DebugDeviceProvider provider = Create(new FakeTimeProvider());
+        DeviceId isoId = provider.SimulateArrive(KeyboardWithIsoVariant(), "iso", KeyboardLayoutType.ISO, "DE");
+        DeviceId ansiId = provider.SimulateArrive(KeyboardWithIsoVariant(), "ansi", KeyboardLayoutType.ANSI);
+        DeviceId plainId = provider.SimulateArrive(Keyboard(), "plain");
+        DeviceId otherId = provider.SimulateArrive(new DeviceLayout { Leds = [Led("Mouse1", 0)] }, "other");
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        IRGBDevice iso = result.Devices.Single(x => x.Id == isoId);
+        IKeyboardDeviceInfo isoInfo = Assert.IsInstanceOfType<IKeyboardDeviceInfo>(iso.DeviceInfo);
+        Assert.AreEqual(KeyboardLayoutType.ISO, isoInfo.Layout);
+        Assert.AreEqual("DE", isoInfo.LogicalLayout);
+        CollectionAssert.AreEqual(new[] { LedId.Keyboard_Escape, LedId.Keyboard_F1, LedId.Keyboard_F2, LedId.Keyboard_NonUsBackslash }, iso.Leds.Select(x => x.Id).ToArray());
+        Assert.AreEqual(new Point(15, 0), iso.Leds[LedId.Keyboard_F1].Location);
+
+        IRGBDevice ansi = result.Devices.Single(x => x.Id == ansiId);
+        IKeyboardDeviceInfo ansiInfo = Assert.IsInstanceOfType<IKeyboardDeviceInfo>(ansi.DeviceInfo);
+        Assert.AreEqual(KeyboardLayoutType.ANSI, ansiInfo.Layout);
+        Assert.IsNull(ansiInfo.LogicalLayout);
+        Assert.HasCount(3, ansi.Leds);
+
+        // Keyboards without layouts are still keyboards, other devices are not
+        IKeyboardDeviceInfo plainInfo = Assert.IsInstanceOfType<IKeyboardDeviceInfo>(result.Devices.Single(x => x.Id == plainId).DeviceInfo);
+        Assert.AreEqual(KeyboardLayoutType.Unknown, plainInfo.Layout);
+        Assert.IsNull(plainInfo.LogicalLayout);
+        Assert.IsNotInstanceOfType<IKeyboardDeviceInfo>(result.Devices.Single(x => x.Id == otherId).DeviceInfo);
+    }
+
+    [TestMethod]
+    public async Task KeyboardsReturningWithOtherLayoutsAreReplaced()
+    {
+        FakeTimeProvider time = new();
+        await using DebugDeviceProvider provider = Create(time);
+        await provider.StartAsync();
+
+        DeviceId id = provider.SimulateArrive(Keyboard(), "keyboard", KeyboardLayoutType.ISO, "DE");
+        await TestTime.AdvanceUntilAsync(time, STEP, () => provider.Devices.Length == 1);
+        IRGBDevice device = provider.Devices[0];
+
+        // The same layouts reuse the known device
+        provider.SimulateDepart(id);
+        await TestTime.AdvanceUntilAsync(time, STEP, () => device.ConnectionState == DeviceConnectionState.Disconnected);
+        provider.SimulateArrive(Keyboard(), "keyboard", KeyboardLayoutType.ISO, "DE");
+        await TestTime.AdvanceUntilAsync(time, STEP, () => device.ConnectionState == DeviceConnectionState.Connected);
+        Assert.AreSame(device, provider.Devices.Single());
+
+        // Another logical layout with the same LEDs replaces it
+        provider.SimulateDepart(id);
+        await TestTime.AdvanceUntilAsync(time, STEP, () => device.ConnectionState == DeviceConnectionState.Disconnected);
+        provider.SimulateArrive(Keyboard(), "keyboard", KeyboardLayoutType.ISO, "UK");
+        await TestTime.AdvanceUntilAsync(time, STEP, () => (provider.Devices.Length == 1) && (provider.Devices[0] != device));
+
+        Assert.AreEqual(DeviceConnectionState.Removed, device.ConnectionState);
+        Assert.AreEqual("UK", ((IKeyboardDeviceInfo)provider.Devices.Single().DeviceInfo).LogicalLayout);
     }
 
     [TestMethod]
@@ -305,6 +365,8 @@ public class DebugDeviceProviderTest
         DeviceId id = new("Debug", "keyboard");
 
         Assert.ThrowsExactly<ArgumentNullException>(() => provider.SimulateArrive(null, "keyboard"));
+        Assert.ThrowsExactly<ArgumentNullException>(() => provider.SimulateArrive(null, "keyboard", KeyboardLayoutType.ISO));
+        Assert.ThrowsExactly<ArgumentException>(() => provider.SimulateArrive(new DeviceLayout { Type = RGBDeviceType.Mouse }, "mouse", KeyboardLayoutType.ISO));
         Assert.ThrowsExactly<ArgumentOutOfRangeException>(() => provider.FailNextWrites(id, -1));
         Assert.ThrowsExactly<ArgumentException>(() => provider.FailNextWrites(id, 1, UpdateResult.Ok));
     }
@@ -324,6 +386,19 @@ public class DebugDeviceProviderTest
                Width = 30,
                Height = 10,
                Leds = [Led("Keyboard_Escape", 0), Led("Keyboard_F1", 10), Led("Keyboard_F2", 20)]
+           };
+
+    private static DeviceLayout KeyboardWithIsoVariant()
+        => new()
+           {
+               Vendor = "Test",
+               Model = "Keyboard",
+               Type = RGBDeviceType.Keyboard,
+               Width = 30,
+               Height = 10,
+               Leds = [Led("Keyboard_Escape", 0), Led("Keyboard_F1", 10), Led("Keyboard_F2", 20)],
+               Variants = ImmutableDictionary<KeyboardLayoutType, LayoutVariant>.Empty
+                                                                                 .Add(KeyboardLayoutType.ISO, new LayoutVariant { Leds = [Led("Keyboard_F1", 15), Led("Keyboard_NonUsBackslash", 30)] })
            };
 
     private static LedLayout Led(string id, float x) => new() { Id = id, X = x, Width = 10, Height = 10 };

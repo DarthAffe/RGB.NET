@@ -59,6 +59,7 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugDeviceProviderO
     /// <remarks>
     /// Devices simulated before the start are found by the first enumeration.
     /// If a device with this key is known and the layout has other LEDs, the device is replaced; otherwise the known device is reused.
+    /// A keyboard has an unknown physical and logical layout, see <see cref="SimulateArrive(DeviceLayout, string, KeyboardLayoutType, string?)"/>.
     /// </remarks>
     /// <param name="layout">The layout the device is built from.</param>
     /// <param name="hardwareKey">The key the device is identified by.</param>
@@ -67,8 +68,34 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugDeviceProviderO
     {
         ArgumentNullException.ThrowIfNull(layout);
 
-        DebugDeviceDescriptor descriptor = new(new DeviceId(Name, hardwareKey), layout);
+        return SimulateArrive(new DebugDeviceDescriptor(new DeviceId(Name, hardwareKey), layout, KeyboardLayoutType.Unknown, null));
+    }
 
+    /// <summary>
+    /// Simulates a keyboard being plugged in.
+    /// </summary>
+    /// <remarks>
+    /// Devices simulated before the start are found by the first enumeration.
+    /// The keyboard is built from the variant of <paramref name="keyboardLayout"/>.
+    /// If a device with this key is known and the variant has other LEDs, the device is replaced.
+    /// A disconnected keyboard that returns with another physical or logical layout is replaced as well; otherwise the known device is reused.
+    /// </remarks>
+    /// <param name="layout">The layout the keyboard is built from.</param>
+    /// <param name="hardwareKey">The key the keyboard is identified by.</param>
+    /// <param name="keyboardLayout">The physical layout of the keyboard.</param>
+    /// <param name="logicalLayout">The logical layout of the keyboard, see <see cref="IKeyboardDeviceInfo.LogicalLayout"/>.</param>
+    /// <returns>The id of the keyboard.</returns>
+    /// <exception cref="ArgumentException">The type of <paramref name="layout"/> is not <see cref="RGBDeviceType.Keyboard"/>.</exception>
+    public DeviceId SimulateArrive(DeviceLayout layout, string hardwareKey, KeyboardLayoutType keyboardLayout, string? logicalLayout = null)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+        if (layout.Type != RGBDeviceType.Keyboard) throw new ArgumentException("The layout is not a keyboard.", nameof(layout));
+
+        return SimulateArrive(new DebugDeviceDescriptor(new DeviceId(Name, hardwareKey), layout, keyboardLayout, logicalLayout));
+    }
+
+    private DeviceId SimulateArrive(DebugDeviceDescriptor descriptor)
+    {
         ChannelWatcher<DebugDeviceDescriptor>? watcher;
         lock (_lock)
         {
@@ -228,8 +255,12 @@ public sealed class DebugDeviceProvider : RGBDeviceProvider<DebugDeviceProviderO
     /// <inheritdoc />
     /// <remarks>
     /// The simulated hardware always works again, so a returning device is reused.
+    /// Only another type or a keyboard with another physical or logical layout gets a new device so its device-info fits.
     /// </remarks>
-    protected override bool TryRebind(RGBDevice device, DebugDeviceDescriptor descriptor) => true;
+    protected override bool TryRebind(RGBDevice device, DebugDeviceDescriptor descriptor)
+        => (device.DeviceInfo.DeviceType == descriptor.DeviceType)
+        && ((device.DeviceInfo is not IKeyboardDeviceInfo keyboard)
+         || ((keyboard.Layout == descriptor.KeyboardLayout) && (keyboard.LogicalLayout == descriptor.LogicalLayout)));
 
     #endregion
 }

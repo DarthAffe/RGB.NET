@@ -26,6 +26,12 @@ ImmutableArray<RecordedWrite> writes = provider.GetWrites(keyboard);
 provider.ClearWrites();
 ```
 
+A keyboard can have a physical and a logical layout, it is built from the variant of the physical layout and reports both in its `IKeyboardDeviceInfo`:
+
+```csharp
+provider.SimulateArrive(layout, "keyboard", KeyboardLayoutType.ISO, "DE");
+```
+
 `GetWrites` needs `DebugDeviceProviderOptions.RecordWrites`, it is off by default since every recorded write allocates.
 To add more than one provider to a surface, give each its own `DebugDeviceProviderOptions.Name`.
 
