@@ -226,10 +226,14 @@ public class DeviceReconcileTest
         provider.DeviceConnectionChanged += (_, args) => states.Enqueue(args);
 
         // Created and departed, and created and replaced, in one batch
+        int forwarded = provider.ForwardedEvents;
         provider.ChannelWatcher.Arrive(new TestDescriptor("b"));
         provider.ChannelWatcher.Depart(new TestDescriptor("b").Id);
         provider.ChannelWatcher.Arrive(new TestDescriptor("c") { LedSignature = LedSetSignature.From(LedId.Keyboard_A) });
         provider.ChannelWatcher.Arrive(new TestDescriptor("c") { LedSignature = LedSetSignature.From(LedId.Keyboard_B) });
+
+        // The debounce only holds a burst together if the whole burst got through before the time moves on
+        await TestTime.WaitUntilAsync(() => provider.ForwardedEvents == (forwarded + 4));
         await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => !changes.IsEmpty);
 
         DevicesChangedEventArgs args = changes.Single();
