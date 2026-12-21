@@ -17,6 +17,9 @@ public sealed class RazerKeyboardRGBDeviceInfo : RazerRGBDeviceInfo, IKeyboardDe
     /// <inheritdoc />
     public KeyboardLayoutType Layout => KeyboardLayoutType.Unknown;
 
+    /// <inheritdoc />
+    public string? LogicalLayout => null;
+
     #endregion
 
     #region Constructors

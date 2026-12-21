@@ -19,6 +19,9 @@ public sealed class CoolerMasterKeyboardRGBDeviceInfo : CoolerMasterRGBDeviceInf
     /// </summary>
     public CoolerMasterPhysicalKeyboardLayout PhysicalLayout { get; }
 
+    /// <inheritdoc />
+    public string? LogicalLayout => null;
+
     #endregion
 
     #region Constructors
