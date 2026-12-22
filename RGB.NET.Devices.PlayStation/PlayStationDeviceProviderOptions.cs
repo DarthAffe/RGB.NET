@@ -25,6 +25,16 @@ public sealed class PlayStationDeviceProviderOptions : RGBDeviceProviderOptions
     /// </example>
     public HidDeviceDefinitions<PlayStationControllerType> DeviceDefinitions { get; set; } = PlayStationDeviceDefinitions.Default;
 
+    /// <summary>
+    /// Gets or sets a bool indicating whether controllers connected by bluetooth are loaded.
+    /// </summary>
+    /// <remarks>
+    /// Writing the lighting over bluetooth switches a controller to its full input reports until it is turned off.
+    /// Games and other applications reading it through DirectInput might not get usable inputs until then, set it to <c>false</c> to prevent that.
+    /// Controllers connected by USB are not affected.
+    /// </remarks>
+    public bool IsBluetoothEnabled { get; set; } = true;
+
     #endregion
 
     #region Methods

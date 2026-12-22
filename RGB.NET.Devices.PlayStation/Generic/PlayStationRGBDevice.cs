@@ -56,5 +56,10 @@ public sealed class PlayStationRGBDevice : RGBDevice<PlayStationRGBDeviceInfo, i
     /// <param name="connection">The new connection to the controller.</param>
     internal void Rebind(PlayStationConnection connection) => _queue.Rebind(connection);
 
+    /// <summary>
+    /// Closes the controller until the next write.
+    /// </summary>
+    internal void CloseConnection() => _queue.CloseConnection();
+
     #endregion
 }

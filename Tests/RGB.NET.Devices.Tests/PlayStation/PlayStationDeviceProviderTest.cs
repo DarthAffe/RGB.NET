@@ -15,7 +15,7 @@ public class PlayStationDeviceProviderTest
 
     private const string DUALSENSE_PATH = @"\\?\hid#vid_054c&pid_0ce6#test";
     private const string DUALSHOCK4_PATH = @"\\?\hid#vid_054c&pid_05c4#test";
-    private const int CONTROLLER_UNAVAILABLE = 16000;
+    private const int HID_DEVICE_DESCRIBE_FAILED = 5000;
 
     private static readonly TimeSpan WAIT_TIMEOUT = TimeSpan.FromSeconds(10);
 
@@ -155,18 +155,50 @@ public class PlayStationDeviceProviderTest
     }
 
     [TestMethod]
-    public async Task AnExclusivelyOpenedControllerIsSkipped()
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task BluetoothControllersAreOnlyLoadedIfEnabled(bool isEnabled)
     {
         using TestHidDeviceList devices = new();
-        devices.Add(new TestPlayStationController(TestPlayStationController.DUALSENSE, DUALSENSE_PATH, TestPlayStationController.DUALSENSE_USB) { IsOpenedExclusively = true });
+        TestPlayStationController bluetooth = new(TestPlayStationController.DUALSHOCK4, DUALSHOCK4_PATH, TestPlayStationController.BLUETOOTH);
+        devices.Add(new TestPlayStationController(TestPlayStationController.DUALSENSE, DUALSENSE_PATH, TestPlayStationController.DUALSENSE_USB));
+        devices.Add(bluetooth);
+        PlayStationDeviceProviderOptions options = Options(new FakeTimeProvider());
+        options.IsBluetoothEnabled = isEnabled;
+        await using PlayStationDeviceProvider provider = new(options);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        PlayStationTransport[] expected = isEnabled ? [PlayStationTransport.Usb, PlayStationTransport.Bluetooth] : [PlayStationTransport.Usb];
+        CollectionAssert.AreEquivalent(expected, result.Devices.Select(x => ((PlayStationRGBDeviceInfo)x.DeviceInfo).Transport).ToArray());
+
+        await provider.StopAsync();
+        Assert.IsEmpty(bluetooth.Reports);
+    }
+
+    [TestMethod]
+    public async Task AnExclusivelyOpenedControllerIsLoadedOnceItIsFree()
+    {
+        using TestHidDeviceList devices = new();
+        TestPlayStationController controller = new(TestPlayStationController.DUALSENSE, DUALSENSE_PATH, TestPlayStationController.DUALSENSE_USB) { IsOpenedExclusively = true };
+        devices.Add(controller);
         TestLogger logger = new();
-        await using PlayStationDeviceProvider provider = new(Options(new FakeTimeProvider()), logger);
+        FakeTimeProvider time = new();
+        await using PlayStationDeviceProvider provider = new(Options(time), logger);
 
         ProviderStartResult result = await provider.StartAsync();
 
         Assert.AreEqual(ProviderState.Ready, result.State);
         Assert.IsEmpty(result.Devices);
-        Assert.AreEqual(1, logger.Count(CONTROLLER_UNAVAILABLE));
+
+        int seen = devices.Enumerations;
+        await WaitUntilAsync(() => devices.Enumerations >= (seen + 2), time);
+        Assert.IsEmpty(provider.Devices);
+        Assert.AreEqual(1, logger.Count(HID_DEVICE_DESCRIBE_FAILED));
+
+        // The device list does not change when the other application closes the controller
+        controller.IsOpenedExclusively = false;
+        await WaitUntilAsync(() => provider.Devices.Length == 1, time);
     }
 
     [TestMethod]
@@ -242,8 +274,60 @@ public class PlayStationDeviceProviderTest
 
         Assert.AreEqual(seen, controller.Reports.Length);
 
+        // Closed, so an application that needs the controller exclusively can open it
+        Assert.AreEqual(0, controller.OpenStreams);
+
         await provider.ResumeControlAsync();
         await WaitUntilAsync(() => LastReportIs(controller, x => x[45] == 255), time);
+    }
+
+    [TestMethod]
+    public async Task AControllerStillInUseWhenTheControlIsResumedReconnectsOnceItIsFree()
+    {
+        using TestHidDeviceList devices = new();
+        TestPlayStationController controller = new(TestPlayStationController.DUALSENSE, DUALSENSE_PATH, TestPlayStationController.DUALSENSE_USB);
+        devices.Add(controller);
+        FakeTimeProvider time = new();
+        await using PlayStationDeviceProvider provider = new(Options(time));
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        IRGBDevice device = provider.Devices.Single();
+        Show(surface, device, Rgb(0, 1, 0));
+        await WaitUntilAsync(() => LastReportIs(controller, x => x[46] == 255), time);
+
+        await provider.ReleaseControlAsync();
+        controller.IsOpenedExclusively = true;
+        await provider.ResumeControlAsync();
+        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, time);
+
+        int seen = controller.Reports.Length;
+        controller.IsOpenedExclusively = false;
+        await WaitUntilAsync(() => controller.Reports.Skip(seen).Any(x => x[46] == 255), time);
+
+        Assert.AreSame(device, provider.Devices.Single());
+        Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
+    }
+
+    [TestMethod]
+    public async Task AReleasedControllerIsNotTurnedOffWhenTheProviderStops()
+    {
+        using TestHidDeviceList devices = new();
+        TestPlayStationController controller = new(TestPlayStationController.DUALSENSE, DUALSENSE_PATH, TestPlayStationController.DUALSENSE_USB);
+        devices.Add(controller);
+        FakeTimeProvider time = new();
+        await using PlayStationDeviceProvider provider = new(Options(time));
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        Show(surface, provider.Devices.Single(), Rgb(0, 1, 0));
+        await WaitUntilAsync(() => LastReportIs(controller, x => x[46] == 255), time);
+
+        await provider.ReleaseControlAsync();
+        int seen = controller.Reports.Length;
+        await provider.StopAsync();
+
+        Assert.AreEqual(seen, controller.Reports.Length);
     }
 
     #endregion

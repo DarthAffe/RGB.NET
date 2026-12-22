@@ -1,9 +1,11 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using HidSharp;
 using Microsoft.Extensions.Logging;
+using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.HID;
 
@@ -19,9 +21,10 @@ namespace RGB.NET.Devices.PlayStation;
 /// They are written directly, no driver or tool is needed.
 /// </para>
 /// <para>
-/// Only the lighting is written, games and Steam keep getting the inputs and driving rumble and the triggers.
+/// Only the lighting is written, rumble and the triggers stay with games and Steam.
+/// Over bluetooth writing it changes the input reports, which can break the inputs of games using DirectInput, see <see cref="PlayStationDeviceProviderOptions.IsBluetoothEnabled"/>.
 /// The controllers can be written by more than one application, the last report wins.
-/// A controller another application opened exclusively, like DS4Windows in exclusive mode, is logged and skipped until it is plugged in again.
+/// A controller another application opened exclusively, like DS4Windows in exclusive mode, is logged and tried again with growing delays.
 /// </para>
 /// </remarks>
 public sealed class PlayStationDeviceProvider : RGBDeviceProvider<PlayStationDeviceProviderOptions, PlayStationDeviceDescriptor>
@@ -40,7 +43,7 @@ public sealed class PlayStationDeviceProvider : RGBDeviceProvider<PlayStationDev
 
     /// <inheritdoc />
     /// <remarks>
-    /// The controllers are shared, so releasing the control only stops writing them. They keep the last colors until another application sets them.
+    /// Released controllers are closed, so another application can open them exclusively. They keep the last colors until it sets them.
     /// </remarks>
     public override bool SupportsControlHandoff => true;
 
@@ -84,18 +87,27 @@ public sealed class PlayStationDeviceProvider : RGBDeviceProvider<PlayStationDev
     private IEnumerable<PlayStationDeviceDescriptor> Describe(HidDevice device, HidDeviceDefinition<PlayStationControllerType> definition)
     {
         // Opening reads the report lengths as well, asking for them on their own fails on some controllers
-        if (!device.TryOpen(out HidStream stream))
-        {
-            Logger.ControllerUnavailable(Name, definition.Model, device.DevicePath);
-            return [];
-        }
-
         int outputReportLength;
-        using (stream)
+        using (HidStream stream = Open(device))
             outputReportLength = stream.Device.GetMaxOutputReportLength();
 
         PlayStationTransport transport = outputReportLength >= BLUETOOTH_REPORT_LENGTH ? PlayStationTransport.Bluetooth : PlayStationTransport.Usb;
+        if ((transport == PlayStationTransport.Bluetooth) && !Options.IsBluetoothEnabled) return [];
+
         return [new PlayStationDeviceDescriptor(Name, definition, device, transport)];
+    }
+
+    // The watcher logs the exception and tries the controller again
+    private static HidStream Open(HidDevice device)
+    {
+        try
+        {
+            return device.Open();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new IOException("The controller cannot be opened. Another application might use it exclusively, like DS4Windows or reWASD in exclusive mode.", ex);
+        }
     }
 
     /// <inheritdoc />
@@ -129,6 +141,18 @@ public sealed class PlayStationDeviceProvider : RGBDeviceProvider<PlayStationDev
 
         playStation.Rebind(CreateConnection(descriptor));
         return true;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The controllers are opened again with the first write after the control is resumed.
+    /// </remarks>
+    protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
+    {
+        foreach (IRGBDevice device in Devices)
+            ((PlayStationRGBDevice)device).CloseConnection();
+
+        return ValueTask.CompletedTask;
     }
 
     #endregion

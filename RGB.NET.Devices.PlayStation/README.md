@@ -16,17 +16,17 @@ Supported are the DualShock 4 (also through the wireless adapter), the DualSense
 
 The player LEDs only turn on or off, any color that is not black turns them on. The mic-mute LED stays with the controller and keeps showing whether the microphone is muted.
 
-The controllers are written at most 30 times per second, `MinUpdateInterval` in the options changes that. When the provider stops they are turned off.
+The controllers are written at most 30 times per second, `MinUpdateInterval` in the options changes that. When the provider stops they are turned off, unless the control is released.
 
 A controller is identified by its device path. Connected by bluetooth instead of USB, or to another USB port, it is another device.
 
 ## Other applications
-Only the lighting is written. Games and Steam keep getting the inputs and driving rumble and the triggers. They can write the lighting as well, the last report wins.
-To leave the lighting to them for a while, release the control with `ReleaseControlAsync`. Until `ResumeControlAsync` the controllers are not written and keep the last colors.
+Only the lighting is written, rumble and the triggers stay with games and Steam. They can write the lighting as well, the last report wins.
+To leave the lighting to them for a while, release the control with `ReleaseControlAsync`. Until `ResumeControlAsync` the controllers are closed and keep the last colors.
 
-- DS4Windows and reWASD in exclusive mode open the controller exclusively. The controller is logged and skipped until it is plugged in again.
+- DS4Windows and reWASD in exclusive mode open the controller exclusively. The controller is logged and tried again with growing delays of up to five minutes, or right away when a HID-device is connected or removed.
 - HidHide hides the controller from applications that are not on its allow-list.
-- Over bluetooth, writing the lighting switches the controller to its full input reports until it is turned off. Applications reading it through DirectInput might not understand them until then.
+- Over bluetooth, writing the lighting switches the controller to its full input reports until it is turned off. This can break the inputs of games and other applications using DirectInput until then. Set `IsBluetoothEnabled` in the options to `false` to only load controllers connected by USB.
 - On Linux the hid-playstation driver sets the lighting and the player LEDs as well.
 
 # Required SDK
