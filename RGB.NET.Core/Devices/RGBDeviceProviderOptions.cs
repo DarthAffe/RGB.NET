@@ -45,6 +45,7 @@ public class RGBDeviceProviderOptions
     /// </summary>
     /// <remarks>
     /// Without retries the session ends, and the provider can be started again.
+    /// The delay only starts over with <see cref="RetryOptions.InitialDelay"/> after a session that lasted at least <see cref="RetryOptions.MaxDelay"/>.
     /// </remarks>
     public RetryOptions SessionRetry { get; set; } = new();
 

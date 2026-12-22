@@ -14,13 +14,16 @@ public static class RectangleExtensions
     /// </summary>
     /// <param name="rect">The rectangle to calculate the intersection for.</param>
     /// <param name="intersectingRect">The intersecting rectangle.</param>
-    /// <returns>The percentage of intersection.</returns>
+    /// <returns>The percentage of intersection, from 0 to 1. Exactly 1 if the rectangle is completely covered.</returns>
     public static float CalculateIntersectPercentage(this Rectangle rect, Rectangle intersectingRect)
     {
         if (rect.IsEmpty || intersectingRect.IsEmpty) return 0;
 
+        // The rounding of the calculation can end up slightly below or above 1
+        if (intersectingRect.Contains(rect)) return 1;
+
         Rectangle intersection = rect.CalculateIntersection(intersectingRect);
-        return (intersection.Size.Width * intersection.Size.Height) / (rect.Size.Width * rect.Size.Height);
+        return Math.Min(1, (intersection.Size.Width * intersection.Size.Height) / (rect.Size.Width * rect.Size.Height));
     }
 
     /// <summary>

@@ -72,6 +72,32 @@ public class RectangleTest
     }
 
     [TestMethod]
+    public void IntersectPercentageOfCoveredRectanglesIsExactlyOne()
+    {
+        // Like the keys of a keyboard, their positions are not exact as float
+        foreach (float offset in new[] { 0, 10.3f, 451.2f })
+            for (int x = 0; x < 20; x++)
+                for (int y = 0; y < 6; y++)
+                {
+                    Rectangle key = new((x * 19.05f) + offset, (y * 19.05f) + offset, 18.2f, 18.2f);
+
+                    Assert.AreEqual(1, key.CalculateIntersectPercentage(new Rectangle(-1000, -1000, 5000, 5000)));
+                    Assert.AreEqual(1, key.CalculateIntersectPercentage(key));
+                }
+    }
+
+    [TestMethod]
+    public void IntersectPercentageOfPartlyCoveredRectangles()
+    {
+        Rectangle rectangle = new(10, 10, 10, 10);
+
+        Assert.AreEqual(0.5f, rectangle.CalculateIntersectPercentage(new Rectangle(0, 0, 15, 100)));
+        Assert.AreEqual(0.25f, rectangle.CalculateIntersectPercentage(new Rectangle(15, 15, 100, 100)));
+        Assert.AreEqual(0, rectangle.CalculateIntersectPercentage(new Rectangle(30, 30, 10, 10)));
+        Assert.AreEqual(0, rectangle.CalculateIntersectPercentage(new Rectangle(0, 0, 0, 0)));
+    }
+
+    [TestMethod]
     public void NormalizeWithZeroOrigin()
     {
         Rectangle normalized = new Rectangle(5, 10, 5, 10).NormalizeTo(new Rectangle(0, 0, 10, 20));

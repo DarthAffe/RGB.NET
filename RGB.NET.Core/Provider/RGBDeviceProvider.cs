@@ -474,10 +474,12 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 ProviderProblem? problem = await ConnectAsync(connectFailures, stopToken).ConfigureAwait(false);
                 if (problem == null)
                 {
+                    long connected = Options.TimeProvider.GetTimestamp();
                     await ReapplyControlReleaseAsync(stopToken).ConfigureAwait(false);
                     SetState(ProviderState.Ready);
 
                     (Exception? reason, bool hasSnapshot) = await WatchSessionAsync(connectFailures, stopToken).ConfigureAwait(false);
+                    TimeSpan duration = Options.TimeProvider.GetElapsedTime(connected);
                     if (hasSnapshot)
                     {
                         // Paused first, so no write uses the SDK while it is disconnected
@@ -500,7 +502,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
                     if (hasSnapshot)
                     {
-                        attempt = 0;
+                        // A service dropping every session right after the connect is not hammered
+                        if (duration >= Options.SessionRetry.MaxDelay)
+                            attempt = 0;
+
                         connectFailures = 0;
                         Logger.SessionLost(reason, Name);
                         SetState(ProviderState.Lost, new ProviderProblem(null, ProviderProblemKind.ServiceUnavailable, $"The provider '{Name}' lost its session.", reason));
@@ -1177,16 +1182,16 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// <inheritdoc />
     public Task WaitForPendingWritesAsync(CancellationToken cancellationToken = default)
     {
+        // Without the lock of the reconciler, it is held while a slow SDK creates a device
         List<Task>? pending = null;
-        lock (_reconcileLock)
-            foreach (DeviceEntry entry in _entries.Values)
-            {
-                if (entry.Device.ConnectionState != DeviceConnectionState.Connected) continue;
+        foreach (IRGBDevice device in Devices)
+        {
+            if (device.ConnectionState != DeviceConnectionState.Connected) continue;
 
-                Task written = entry.Device.UpdateQueue.WaitForPendingWritesAsync();
-                if (!written.IsCompleted)
-                    (pending ??= []).Add(written);
-            }
+            Task written = ((RGBDevice)device).UpdateQueue.WaitForPendingWritesAsync();
+            if (!written.IsCompleted)
+                (pending ??= []).Add(written);
+        }
 
         return pending == null ? Task.CompletedTask : Task.WhenAll(pending).WaitAsync(cancellationToken);
     }
@@ -1202,21 +1207,29 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        // On the thread pool, so even an SDK blocking the stop synchronously cannot keep the caller
-        Task stop = Task.Run(async () =>
+        await RunAndReleaseLifecycleLockAsync(StopCoreAsync).WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Runs the action on the thread pool and releases the lifecycle lock after it. The caller needs to hold the lock.
+    /// </summary>
+    /// <remarks>
+    /// Even an SDK blocking synchronously, in the action or while the reconciler creates a device, cannot keep the caller.
+    /// </remarks>
+    /// <param name="action">The action to run.</param>
+    /// <returns>A task that completes with the action.</returns>
+    private Task RunAndReleaseLifecycleLockAsync(Func<Task> action)
+        => Task.Run(async () =>
         {
             try
             {
-                await StopCoreAsync().ConfigureAwait(false);
+                await action().ConfigureAwait(false);
             }
             finally
             {
                 _lifecycleLock.Release();
             }
         }, CancellationToken.None);
-
-        await stop.WaitAsync(cancellationToken).ConfigureAwait(false);
-    }
 
     private async Task StopCoreAsync()
     {
@@ -1309,46 +1322,44 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     public async Task ReleaseControlAsync(CancellationToken cancellationToken = default)
     {
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+        await RunAndReleaseLifecycleLockAsync(() => ReleaseLockedAsync(cancellationToken)).ConfigureAwait(false);
+    }
+
+    private async Task ReleaseLockedAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfNotStarted();
+        if (!SetControlReleased(true)) return;
+
         try
         {
-            ThrowIfNotStarted();
-            if (!SetControlReleased(true)) return;
-
-            try
+            if (SupportsControlHandoff && _isSessionConnected && !_isSessionReleased)
             {
-                if (SupportsControlHandoff && _isSessionConnected && !_isSessionReleased)
-                {
-                    // The suspended devices are not written anymore once the running passes ended
-                    await WaitForWritesAsync(GetUpdateLoops()).WaitAsync(cancellationToken).ConfigureAwait(false);
+                // The suspended devices are not written anymore once the running passes ended
+                await WaitForWritesAsync(GetUpdateLoops()).WaitAsync(cancellationToken).ConfigureAwait(false);
 
-                    await _sessionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-                    try
+                await _sessionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+                try
+                {
+                    // Checked again, the session might have been lost in the meantime
+                    if (_isSessionConnected && !_isSessionReleased)
                     {
-                        // Checked again, the session might have been lost in the meantime
-                        if (_isSessionConnected && !_isSessionReleased)
-                        {
-                            await ReleaseControlCoreAsync(cancellationToken).ConfigureAwait(false);
-                            _isSessionReleased = true;
-                        }
-                    }
-                    finally
-                    {
-                        _sessionLock.Release();
+                        await ReleaseControlCoreAsync(cancellationToken).ConfigureAwait(false);
+                        _isSessionReleased = true;
                     }
                 }
+                finally
+                {
+                    _sessionLock.Release();
+                }
             }
-            catch
-            {
-                SetControlReleased(false);
-                throw;
-            }
-
-            Logger.ControlReleased(Name);
         }
-        finally
+        catch
         {
-            _lifecycleLock.Release();
+            SetControlReleased(false);
+            throw;
         }
+
+        Logger.ControlReleased(Name);
     }
 
     /// <inheritdoc />
@@ -1358,44 +1369,42 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     public async Task ResumeControlAsync(CancellationToken cancellationToken = default)
     {
         await _lifecycleLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
+        await RunAndReleaseLifecycleLockAsync(() => ResumeLockedAsync(cancellationToken)).ConfigureAwait(false);
+    }
+
+    private async Task ResumeLockedAsync(CancellationToken cancellationToken)
+    {
+        ThrowIfNotStarted();
+
+        bool isReleased;
+        lock (_reconcileLock)
+            isReleased = _isControlReleased;
+
+        if (isReleased)
         {
-            ThrowIfNotStarted();
-
-            bool isReleased;
-            lock (_reconcileLock)
-                isReleased = _isControlReleased;
-
-            if (isReleased)
+            // A session that connected after the release might not have handed over the control yet
+            await _sessionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
             {
-                // A session that connected after the release might not have handed over the control yet
-                await _sessionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
-                try
+                if (_isSessionConnected && _isSessionReleased)
                 {
-                    if (_isSessionConnected && _isSessionReleased)
-                    {
-                        await ResumeControlCoreAsync(cancellationToken).ConfigureAwait(false);
-                        _isSessionReleased = false;
-                    }
+                    await ResumeControlCoreAsync(cancellationToken).ConfigureAwait(false);
+                    _isSessionReleased = false;
                 }
-                finally
-                {
-                    _sessionLock.Release();
-                }
-
-                SetControlReleased(false);
-                Logger.ControlResumed(Name);
             }
-            else
-                FlushConnectedDevices();
+            finally
+            {
+                _sessionLock.Release();
+            }
 
-            // The devices might have changed in the meantime, like after a wake
-            RequestSnapshot();
+            SetControlReleased(false);
+            Logger.ControlResumed(Name);
         }
-        finally
-        {
-            _lifecycleLock.Release();
-        }
+        else
+            FlushConnectedDevices();
+
+        // The devices might have changed in the meantime, like after a wake
+        RequestSnapshot();
     }
 
     /// <inheritdoc />
@@ -1403,14 +1412,14 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private void FlushConnectedDevices()
     {
-        lock (_reconcileLock)
-            foreach (DeviceEntry entry in _entries.Values)
-                if (entry.Device.ConnectionState == DeviceConnectionState.Connected)
-                {
-                    // Not waiting for the next frame, the surface might not render anymore
-                    entry.Device.UpdateQueue.RequestFlush();
-                    entry.Device.UpdateQueue.Signal();
-                }
+        foreach (IRGBDevice device in Devices)
+            if (device.ConnectionState == DeviceConnectionState.Connected)
+            {
+                // Not waiting for the next frame, the surface might not render anymore
+                UpdateQueue queue = ((RGBDevice)device).UpdateQueue;
+                queue.RequestFlush();
+                queue.Signal();
+            }
     }
 
     private void ThrowIfNotStarted()
