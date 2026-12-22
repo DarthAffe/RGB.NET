@@ -22,7 +22,7 @@ internal sealed class NanoleafTarget : StreamTarget
     private volatile Endpoint? _stream;
 
     // What the device showed before the external control started, null if it is not known
-    private NanoleafPreviousState? _previousState;
+    private volatile NanoleafPreviousState? _previousState;
 
     /// <summary>
     /// Gets the endpoint the stream is sent to serialized for sending, <c>null</c> while the external control is not started.
@@ -62,6 +62,7 @@ internal sealed class NanoleafTarget : StreamTarget
         IPEndPoint endPoint = await NanoleafAPI.StartExternalControlAsync(client, apiAddress, cancellationToken).ConfigureAwait(false)
                            ?? new IPEndPoint(IPAddress, NanoleafAPI.STREAM_PORT);
 
+        CountStart();
         if (!endPoint.Equals(_stream?.EndPoint))
             _stream = new Endpoint(endPoint, endPoint.Serialize());
 
@@ -72,10 +73,25 @@ internal sealed class NanoleafTarget : StreamTarget
     /// <inheritdoc />
     internal override async Task RestoreAsync(HttpClient client)
     {
-        if (_previousState == null) return;
+        NanoleafPreviousState? previousState = _previousState;
+        if (previousState == null) return;
 
-        await _previousState.RestoreAsync(client, ApiAddress, CancellationToken.None).ConfigureAwait(false);
+        await previousState.RestoreAsync(client, ApiAddress, CancellationToken.None).ConfigureAwait(false);
         _previousState = null;
+    }
+
+    /// <summary>
+    /// Starts the external control again, called when an effect or color was picked on the device while the provider streams.
+    /// </summary>
+    /// <param name="state">What the device shows, it is shown again when the external control ends.</param>
+    internal void TakeBack(NanoleafPreviousState state)
+    {
+        // Without a stream the control was released meanwhile
+        if (!CloseStream()) return;
+
+        _previousState = state;
+        _logger.ExternalControlTakenBack(_provider, Address);
+        RequestStart();
     }
 
     /// <inheritdoc />

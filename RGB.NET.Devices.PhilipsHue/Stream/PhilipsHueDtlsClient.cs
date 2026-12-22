@@ -8,7 +8,7 @@ namespace RGB.NET.Devices.PhilipsHue;
 /// Represents the DTLS client of the stream, the bridge accepts DTLS 1.2 with a pre-shared key and one cipher suite.
 /// </summary>
 /// <remarks>
-/// The identity is the application key, the key is the client key.
+/// The identity is the id of the application, the key is the client key.
 /// </remarks>
 internal sealed class PhilipsHueDtlsClient : PskTlsClient
 {
@@ -26,10 +26,10 @@ internal sealed class PhilipsHueDtlsClient : PskTlsClient
     /// <summary>
     /// Initializes a new instance of the <see cref="PhilipsHueDtlsClient"/> class.
     /// </summary>
-    /// <param name="applicationKey">The application key.</param>
+    /// <param name="identity">The id of the application, see <see cref="PhilipsHueAPI.GetApplicationIdAsync"/>.</param>
     /// <param name="clientKey">The decoded client key.</param>
-    internal PhilipsHueDtlsClient(string applicationKey, byte[] clientKey)
-        : base(new BcTlsCrypto(), new BasicTlsPskIdentity(applicationKey, clientKey))
+    internal PhilipsHueDtlsClient(string identity, byte[] clientKey)
+        : base(new BcTlsCrypto(), new BasicTlsPskIdentity(identity, clientKey))
     { }
 
     #endregion

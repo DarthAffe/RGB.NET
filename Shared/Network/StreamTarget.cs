@@ -17,12 +17,21 @@ namespace RGB.NET.Devices.Network;
 [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The semaphore is never waited on through its wait handle, so it holds nothing to release.")]
 internal abstract class StreamTarget
 {
+    #region Constants
+
+    // Like the watcher, which disconnects a device after two missed polls
+    private const int MISSES_UNTIL_UNREACHABLE = 2;
+
+    #endregion
+
     #region Properties & Fields
 
     private readonly Lock _lock = new();
     private readonly Action<StreamTarget> _onStartRequested;
 
     private Action? _resend;
+    private int _startCount;
+    private int _missedPolls;
 
     /// <summary>
     /// Gets the configured address of the device.
@@ -75,13 +84,23 @@ internal abstract class StreamTarget
     internal bool IsStartFailureReported { get; set; }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the device answered the last poll.
+    /// Gets or sets the number of starts that failed since the last one that succeeded.
     /// </summary>
-    internal bool IsReachable
+    internal int FailedStarts
     {
         get => Volatile.Read(ref field);
         set => Volatile.Write(ref field, value);
     }
+
+    /// <summary>
+    /// Gets the number of streams started so far, a poll that began before a stream was started does not know about it.
+    /// </summary>
+    internal int StartCount => Volatile.Read(ref _startCount);
+
+    /// <summary>
+    /// Gets a value indicating whether the device is reachable, a single missed poll does not count.
+    /// </summary>
+    internal bool IsReachable => Volatile.Read(ref _missedPolls) < MISSES_UNTIL_UNREACHABLE;
 
     /// <summary>
     /// Gets a value indicating whether a device sends to this target.
@@ -139,6 +158,12 @@ internal abstract class StreamTarget
     }
 
     /// <summary>
+    /// Sets whether the device answered the last poll.
+    /// </summary>
+    /// <param name="isPresent"><c>true</c> if the device answered; otherwise, <c>false</c>.</param>
+    internal void SetPresent(bool isPresent) => Volatile.Write(ref _missedPolls, isPresent ? 0 : Math.Min(_missedPolls + 1, MISSES_UNTIL_UNREACHABLE));
+
+    /// <summary>
     /// Requests the stream to be started again, for example because the device was gone.
     /// </summary>
     internal void RequestStart()
@@ -167,6 +192,11 @@ internal abstract class StreamTarget
             if (_resend == resend)
                 _resend = null;
     }
+
+    /// <summary>
+    /// Counts a stream that was started, called before it is used.
+    /// </summary>
+    protected void CountStart() => Interlocked.Increment(ref _startCount);
 
     /// <summary>
     /// Lets the queue send all colors again, the ones sent while the stream was not started were dropped.

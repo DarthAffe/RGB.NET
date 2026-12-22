@@ -36,8 +36,10 @@ The colors are streamed through the external control of the [Open API](https://n
 The Open API allows no more than 10 frames per second, so the colors are sent at most every 100 ms. The panels fade to every new color within 100 ms.
 
 When the provider takes the control, devices that are off are switched on.  
-When it releases the control or stops, every device shows the effect or color it showed before again and is switched off if it was off. Effects shown from the app without saving them cannot be selected again, those devices keep the last colors.  
-If an effect is selected in the Nanoleaf app while the provider streams, the device shows the effect until the provider releases and resumes the control or the device is switched off and on.
+If the external control cannot be started, it is tried again with the next poll, or with the delays of `DeviceWatchOptions.ReconnectRetry` if the devices are not watched.  
+When the provider releases the control or stops, every device shows the effect or color it showed before again and is switched off if it was off. Effects shown from the app without saving them cannot be selected again, those devices keep the last colors.  
+If an effect or color is picked in the Nanoleaf app while the provider streams, the provider takes the control back with the next poll. The effect is shown again when the provider releases the control or stops. To hand over the devices, use `ReleaseControlAsync`.  
+Effects shown from the app without saving them are not recognized, those devices show the effect until the provider releases and resumes the control.
 
 # Automatic device discovery
 Due to the requirement of an additional dependency and the requirement to pair every device anyway automatic discovery is not part of the provider.

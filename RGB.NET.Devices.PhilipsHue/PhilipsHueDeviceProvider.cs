@@ -45,7 +45,7 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
     private readonly ImmutableArray<(PhilipsHueBridgeDefinition Definition, Uri BaseAddress, byte[] ClientKey)> _definitions;
     private readonly X509Certificate2Collection _roots;
 
-    private readonly StreamControl<PhilipsHueTarget> _control = new();
+    private readonly StreamControl<PhilipsHueTarget> _control;
 
     private readonly ReportedAddresses _unreachable = new();
     private readonly ReportedAddresses _duplicates = new();
@@ -69,6 +69,7 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
     public PhilipsHueDeviceProvider(PhilipsHueDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("PhilipsHue", options ?? new PhilipsHueDeviceProviderOptions(), loggerFactory)
     {
+        _control = new StreamControl<PhilipsHueTarget>(Options);
         _definitions = [.. Options.BridgeDefinitions.Select(x => PhilipsHueAPI.TryGetBaseAddress(x.Address, out Uri baseAddress) && PhilipsHueDeviceProviderOptions.TryDecodeClientKey(x.ClientKey, out byte[] clientKey)
                                                                      ? (x, baseAddress, clientKey)
                                                                      : throw new ArgumentException($"Invalid bridge definition '{x.Address}'."))];
@@ -128,7 +129,7 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
 
         foreach ((DeviceId id, PhilipsHueTarget target) in _control.GetTargets())
         {
-            target.IsReachable = present.TryGetValue(id, out PhilipsHueDeviceDescriptor? descriptor);
+            target.SetPresent(present.TryGetValue(id, out PhilipsHueDeviceDescriptor? descriptor));
             if (descriptor == null) continue;
 
             // The stream goes to the bridge, so it is started again at the new address
@@ -222,7 +223,7 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
     {
         PhilipsHueTarget target = _control.GetOrAdd(descriptor.Id, loopGroup => new PhilipsHueTarget(descriptor, loopGroup, Logger, Name, _control.Start));
         target.Update(descriptor.BaseAddress, descriptor.IPAddress);
-        target.IsReachable = true;
+        target.SetPresent(true);
 
         DeviceUpdateLoop loop = GetUpdateLoop(target.LoopGroup);
         loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
@@ -249,7 +250,7 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
 
     /// <inheritdoc />
     /// <remarks>
-    /// A bridge whose streaming cannot be started is tried again with every poll, it does not fail the resume.
+    /// A bridge whose streaming cannot be started is tried again, it does not fail the resume.
     /// </remarks>
     protected override async ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken) => await _control.ResumeAsync().ConfigureAwait(false);
 

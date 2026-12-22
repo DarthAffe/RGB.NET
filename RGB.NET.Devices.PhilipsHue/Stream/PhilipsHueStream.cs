@@ -39,13 +39,13 @@ internal sealed class PhilipsHueStream : IDisposable
     /// Connects to the bridge at the specified endpoint.
     /// </summary>
     /// <param name="endPoint">The endpoint of the bridge, see <see cref="PhilipsHueAPI.STREAM_PORT"/>.</param>
-    /// <param name="applicationKey">The application key.</param>
+    /// <param name="identity">The id of the application, see <see cref="PhilipsHueAPI.GetApplicationIdAsync"/>.</param>
     /// <param name="clientKey">The decoded client key.</param>
     /// <param name="cancellationToken">The token to cancel the handshake.</param>
     /// <returns>The session.</returns>
     /// <exception cref="TlsException">The handshake failed or timed out.</exception>
     /// <exception cref="OperationCanceledException">The handshake was cancelled.</exception>
-    internal static async Task<PhilipsHueStream> ConnectAsync(IPEndPoint endPoint, string applicationKey, byte[] clientKey, CancellationToken cancellationToken)
+    internal static async Task<PhilipsHueStream> ConnectAsync(IPEndPoint endPoint, string identity, byte[] clientKey, CancellationToken cancellationToken)
     {
         Socket socket = new(endPoint.AddressFamily, SocketType.Dgram, ProtocolType.Udp);
         PhilipsHueDatagramTransport datagrams = new(socket);
@@ -58,7 +58,7 @@ internal sealed class PhilipsHueStream : IDisposable
 
             // The handshake blocks, closing the socket ends it
             await using (cancellationToken.Register(datagrams.Close))
-                transport = await Task.Run(() => new DtlsClientProtocol().Connect(new PhilipsHueDtlsClient(applicationKey, clientKey), datagrams), CancellationToken.None).ConfigureAwait(false);
+                transport = await Task.Run(() => new DtlsClientProtocol().Connect(new PhilipsHueDtlsClient(identity, clientKey), datagrams), CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception ex) when (cancellationToken.IsCancellationRequested)
         {

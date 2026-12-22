@@ -20,6 +20,7 @@ internal sealed class StreamControl<TTarget>
     #region Properties & Fields
 
     private readonly Lock _lock = new();
+    private readonly RGBDeviceProviderOptions _options;
 
     // They outlive the devices, so a device that is gone can still be restored
     private readonly Dictionary<DeviceId, TTarget> _targets = [];
@@ -33,6 +34,19 @@ internal sealed class StreamControl<TTarget>
     /// </summary>
     /// <exception cref="InvalidOperationException">The provider is not connected.</exception>
     internal HttpClient Client => _client ?? throw new InvalidOperationException("The provider is not connected.");
+
+    #endregion
+
+    #region Constructors
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="StreamControl{TTarget}"/> class.
+    /// </summary>
+    /// <param name="options">The options of the provider, they set how a failed start is tried again.</param>
+    internal StreamControl(RGBDeviceProviderOptions options)
+    {
+        this._options = options;
+    }
 
     #endregion
 
@@ -96,7 +110,7 @@ internal sealed class StreamControl<TTarget>
     }
 
     /// <summary>
-    /// Starts the streams of all devices again. A stream that cannot be started is tried again with every poll, it does not fail the resume.
+    /// Starts the streams of all devices again. A stream that cannot be started is tried again, it does not fail the resume.
     /// </summary>
     /// <returns>A task that completes when all starts succeeded or failed.</returns>
     internal async Task ResumeAsync()
@@ -191,23 +205,55 @@ internal sealed class StreamControl<TTarget>
             target.IsStartRequested = false;
 
             if (await target.StartAsync(client, cancellationToken).ConfigureAwait(false))
+            {
                 target.IsStartFailureReported = false;
+                target.FailedStarts = 0;
+            }
             else
-                target.IsStartRequested = true;
+                OnStartFailed(target, null, cancellationToken);
         }
         catch (Exception ex)
         {
-            target.IsStartRequested = true;
-
-            if (cancellationToken.IsCancellationRequested || target.IsStartFailureReported) return;
-
-            target.IsStartFailureReported = true;
-            target.LogStartFailed(ex);
+            OnStartFailed(target, ex, cancellationToken);
         }
         finally
         {
             target.Gate.Release();
         }
+    }
+
+    private void OnStartFailed(StreamTarget target, Exception? exception, CancellationToken cancellationToken)
+    {
+        target.IsStartRequested = true;
+        if (cancellationToken.IsCancellationRequested) return;
+
+        if ((exception != null) && !target.IsStartFailureReported)
+        {
+            target.IsStartFailureReported = true;
+            target.LogStartFailed(exception);
+        }
+
+        int failedStarts = ++target.FailedStarts;
+
+        // While the devices are watched every poll tries it again
+        if (!_options.Watch.Enabled && _options.Watch.ReconnectRetry.Enabled)
+            _ = RetryAsync(target, failedStarts, cancellationToken);
+    }
+
+    private async Task RetryAsync(StreamTarget target, int failedStarts, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await Task.Delay(_options.Watch.ReconnectRetry.GetDelay(failedStarts - 1), _options.TimeProvider, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        // A start that failed since has its own retry
+        if (target.FailedStarts == failedStarts)
+            Start(target);
     }
 
     private async Task StopAllAsync()

@@ -36,6 +36,7 @@ The bridges are asked through the CLIP API version 2 over HTTPS. Their certifica
 The colors are streamed through the Entertainment API, a DTLS session to UDP port 2100 of the bridge. They are sent at most every 20 ms, and every second without changes so the bridge does not end the streaming.
 
 While another application streams to the entertainment area, for example the Hue Sync app, the provider waits until it stops.  
+It checks that with every poll, or with the delays of `DeviceWatchOptions.ReconnectRetry` if the devices are not watched. The same applies if the streaming cannot be started.  
 When the provider releases the control or stops, the streaming is stopped and the lights show what they showed before. If the bridge ends the streaming, it is started again with the next poll.
 
 # Automatic device discovery

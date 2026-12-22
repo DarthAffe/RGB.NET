@@ -355,13 +355,36 @@ public class PhilipsHueDeviceProviderTest
         Assert.AreEqual(new TestHueRequest("PUT", $"/clip/v2/resource/entertainment_configuration/{TestPhilipsHue.CONFIGURATION_ID}", """{"action":"start"}"""), puts[0]);
         Assert.AreEqual(1, bridge.OpenSessions);
 
-        // The colors come with 8 bit, the stream has 16
         SetColors(surface, device, Rgb(0, 0, 1), 1, Rgb(64 / 255f, 128 / 255f, 1));
         byte[] message = bridge.Receive(x => TestPhilipsHue.ChannelsOf(x)[1].R != 0);
 
         Assert.AreEqual(TestPhilipsHue.CONFIGURATION_ID, TestPhilipsHue.ConfigurationIdOf(message));
         CollectionAssert.AreEqual(new[] { (0, (ushort)0, (ushort)0, ushort.MaxValue), (1, (ushort)(64 * 257), (ushort)(128 * 257), ushort.MaxValue), (2, (ushort)0, (ushort)0, ushort.MaxValue) },
                                   TestPhilipsHue.ChannelsOf(message));
+    }
+
+    [TestMethod]
+    public async Task ChangesSmallerThan8BitAreSent()
+    {
+        await using TestPhilipsHue bridge = new();
+        (PhilipsHueDeviceProvider _, RGBSurface surface, IRGBDevice device) = await StartAsync(bridge);
+        await using RGBSurface _ = surface;
+
+        SetColors(surface, device, Rgb(0, 0, 32768f / ushort.MaxValue));
+        bridge.Receive(x => TestPhilipsHue.IsAll(x, 0, 0, 32768));
+
+        SetColors(surface, device, Rgb(0, 0, 32778f / ushort.MaxValue));
+        bridge.Receive(x => TestPhilipsHue.IsAll(x, 0, 0, 32778));
+    }
+
+    [TestMethod]
+    public async Task ABridgeWithoutApplicationIdsGetsTheApplicationKey()
+    {
+        await using TestPhilipsHue bridge = new() { ApplicationId = null };
+        (PhilipsHueDeviceProvider _, RGBSurface surface, IRGBDevice _) = await StartAsync(bridge);
+
+        Assert.AreEqual(1, bridge.OpenSessions);
+        await surface.DisposeAsync();
     }
 
     [TestMethod]
@@ -470,6 +493,28 @@ public class PhilipsHueDeviceProviderTest
 
         Assert.AreEqual(1, logger.Count(20002));
         Assert.AreEqual(HttpStatusCode.ServiceUnavailable, ((HttpRequestException)logger.Entries.First(x => x.EventId == 20002).Exception).StatusCode);
+    }
+
+    [TestMethod]
+    public async Task WithoutWatchingAFailedStartIsTriedAgainAfterADelay()
+    {
+        await using TestPhilipsHue bridge = new() { StartFailures = 1 };
+        bridge.SetStreamedByOtherApplication(true);
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        PhilipsHueDeviceProviderOptions options = Options(time, bridge);
+        options.Watch.Enabled = false;
+        await using PhilipsHueDeviceProvider provider = new(options, logger);
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        // Waiting for the other application is no failure, but it is checked again, too
+        await WaitUntilAsync(() => logger.Count(20003) == 1);
+        bridge.SetStreamedByOtherApplication(false);
+        await WaitUntilAsync(() => bridge.OpenSessions == 1, time, TimeSpan.FromSeconds(1));
+
+        Assert.AreEqual(1, logger.Count(20002));
+        Assert.HasCount(2, bridge.GetActions("start"));
     }
 
     [TestMethod]

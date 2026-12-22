@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 namespace RGB.NET.Devices.Nanoleaf;
 
 /// <summary>
-/// Represents what a Nanoleaf-device showed before the external control started.
+/// Represents what a Nanoleaf-device showed before the external control started or an application picked instead of it.
 /// </summary>
 /// <param name="IsOn">A value indicating whether the device was on.</param>
 /// <param name="Effect">The name of the selected effect.</param>
@@ -20,6 +20,20 @@ internal sealed record NanoleafPreviousState(bool IsOn, string Effect, string Co
 
     internal const string COLOR_MODE_HUE = "hs";
     internal const string COLOR_MODE_TEMPERATURE = "ct";
+
+    private const string EFFECT_COLOR = "*Solid*";
+
+    #endregion
+
+    #region Properties & Fields
+
+    /// <summary>
+    /// Gets a value indicating whether the device shows an effect or color picked by the user instead of the external control.
+    /// </summary>
+    /// <remarks>
+    /// Unsaved effects are not recognized, they are named "*Dynamic*" like the external control of Light Panels. A device that is off is left alone.
+    /// </remarks>
+    internal bool IsPicked => IsOn && (IsSelectable(Effect) || (Effect == EFFECT_COLOR));
 
     #endregion
 

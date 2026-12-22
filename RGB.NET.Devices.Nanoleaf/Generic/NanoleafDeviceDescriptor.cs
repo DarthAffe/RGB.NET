@@ -81,6 +81,11 @@ public sealed record NanoleafDeviceDescriptor : DeviceDescriptor
     /// </summary>
     internal IPAddress IPAddress { get; }
 
+    /// <summary>
+    /// Gets what the device shows.
+    /// </summary>
+    internal NanoleafPreviousState State { get; }
+
     #endregion
 
     #region Constructors
@@ -99,6 +104,7 @@ public sealed record NanoleafDeviceDescriptor : DeviceDescriptor
         this.FirmwareVersion = info.FirmwareVersion ?? "";
         this.ApiAddress = apiAddress;
         this.IPAddress = ipAddress;
+        this.State = NanoleafPreviousState.From(info);
 
         Panels = NanoleafPanel.FromLayout(info.PanelLayout ?? new NanoleafPanelLayout(), MAX_PANELS, out int litCount);
         ReportedPanelCount = litCount;

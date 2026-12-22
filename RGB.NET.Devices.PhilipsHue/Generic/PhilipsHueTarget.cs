@@ -23,7 +23,9 @@ internal sealed class PhilipsHueTarget : StreamTarget
     private readonly byte[] _clientKey;
 
     private PhilipsHueStream? _stream;
-    private int _startCount;
+
+    // Read once, the bridge gives every application key its id
+    private string? _applicationId;
 
     // The streaming was started on the bridge and not stopped since
     private bool _isStarted;
@@ -35,11 +37,6 @@ internal sealed class PhilipsHueTarget : StreamTarget
     /// Gets the id of the entertainment configuration.
     /// </summary>
     internal string ConfigurationId { get; }
-
-    /// <summary>
-    /// Gets the number of sessions opened so far, a poll that started before a session was opened does not know about it.
-    /// </summary>
-    internal int StartCount => Volatile.Read(ref _startCount);
 
     #endregion
 
@@ -94,13 +91,14 @@ internal sealed class PhilipsHueTarget : StreamTarget
         }
 
         _isOtherStreamerReported = false;
+        _applicationId ??= await PhilipsHueAPI.GetApplicationIdAsync(client, baseAddress, _applicationKey, cancellationToken).ConfigureAwait(false);
 
         await PhilipsHueAPI.SetStreamingAsync(client, baseAddress, _applicationKey, ConfigurationId, true, cancellationToken).ConfigureAwait(false);
         _isStarted = true;
 
-        PhilipsHueStream stream = await PhilipsHueStream.ConnectAsync(new IPEndPoint(IPAddress, PhilipsHueAPI.STREAM_PORT), _applicationKey, _clientKey, cancellationToken).ConfigureAwait(false);
+        PhilipsHueStream stream = await PhilipsHueStream.ConnectAsync(new IPEndPoint(IPAddress, PhilipsHueAPI.STREAM_PORT), _applicationId ?? _applicationKey, _clientKey, cancellationToken).ConfigureAwait(false);
+        CountStart();
         Interlocked.Exchange(ref _stream, stream)?.Dispose();
-        Interlocked.Increment(ref _startCount);
         Resend();
 
         Volatile.Write(ref _isLossReported, false);

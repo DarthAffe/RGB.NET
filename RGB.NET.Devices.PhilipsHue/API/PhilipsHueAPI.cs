@@ -41,6 +41,11 @@ internal static class PhilipsHueAPI
     internal const string APPLICATION_KEY_HEADER = "hue-application-key";
 
     /// <summary>
+    /// The header the bridge answers the id of the application in.
+    /// </summary>
+    private const string APPLICATION_ID_HEADER = "hue-application-id";
+
+    /// <summary>
     /// The status of an entertainment configuration an application streams to.
     /// </summary>
     internal const string STATUS_ACTIVE = "active";
@@ -83,7 +88,7 @@ internal static class PhilipsHueAPI
                                          PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30)
                                      };
 
-        return new HttpClient(handler) { Timeout = timeout };
+        return NetworkClient.Create(timeout, handler);
     }
 
     /// <summary>
@@ -103,6 +108,27 @@ internal static class PhilipsHueAPI
 
         string? bridgeId = response.Data?.FirstOrDefault()?.BridgeId;
         return string.IsNullOrWhiteSpace(bridgeId) ? throw new InvalidDataException("The Philips Hue bridge returned no bridge id.") : bridgeId.Trim().ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// Gets the id of the application with the specified key, it identifies the application in the stream.
+    /// </summary>
+    /// <param name="client">The client sending the request.</param>
+    /// <param name="baseAddress">The base address of the API.</param>
+    /// <param name="applicationKey">The application key.</param>
+    /// <param name="cancellationToken">The token to cancel the request.</param>
+    /// <returns>The id, <c>null</c> if the bridge does not tell it.</returns>
+    /// <exception cref="HttpRequestException">The bridge did not answer.</exception>
+    internal static async Task<string?> GetApplicationIdAsync(HttpClient client, Uri baseAddress, string applicationKey, CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, new Uri(baseAddress, "auth/v1"));
+        request.Headers.Add(APPLICATION_KEY_HEADER, applicationKey);
+
+        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode || !response.Headers.TryGetValues(APPLICATION_ID_HEADER, out IEnumerable<string>? values)) return null;
+
+        string? applicationId = values.FirstOrDefault();
+        return string.IsNullOrWhiteSpace(applicationId) ? null : applicationId;
     }
 
     /// <summary>

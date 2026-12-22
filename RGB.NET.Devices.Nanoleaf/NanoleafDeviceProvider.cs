@@ -24,7 +24,8 @@ namespace RGB.NET.Devices.Nanoleaf;
 /// <remarks>
 /// The devices are configured in <see cref="NanoleafDeviceProviderOptions.DeviceDefinitions"/> and checked through the Nanoleaf Open API every <see cref="DeviceWatchOptions.PollInterval"/>.
 /// The colors are streamed through the external control of the Open API. Devices that are off are switched on when it starts.
-/// When the control is released or the provider stops the devices show their previous effect again and are switched off if they were.
+/// If another effect is picked while the provider streams, the external control is started again with the next poll.
+/// When the control is released or the provider stops the devices show their previous effect, or the one picked last, again and are switched off if they were.
 /// </remarks>
 public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDeviceProviderOptions, NanoleafDeviceDescriptor>
 {
@@ -41,7 +42,7 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
     #region Properties & Fields
 
     private readonly ImmutableArray<(NanoleafDeviceDefinition Definition, Uri ApiAddress)> _definitions;
-    private readonly StreamControl<NanoleafTarget> _control = new();
+    private readonly StreamControl<NanoleafTarget> _control;
 
     private readonly ReportedAddresses _unreachable = new();
     private readonly ReportedAddresses _duplicates = new();
@@ -64,6 +65,7 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
     public NanoleafDeviceProvider(NanoleafDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("Nanoleaf", options ?? new NanoleafDeviceProviderOptions(), loggerFactory)
     {
+        _control = new StreamControl<NanoleafTarget>(Options);
         _definitions = [.. Options.DeviceDefinitions.Select(x => NanoleafAPI.TryGetBaseAddress(x.Address, out Uri baseAddress)
                                                                      ? (x, NanoleafAPI.GetApiAddress(baseAddress, x.AuthToken))
                                                                      : throw new ArgumentException($"Invalid device address '{x.Address}'."))];
@@ -76,7 +78,7 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        _control.Connect(new HttpClient { Timeout = Options.RequestTimeout });
+        _control.Connect(NetworkClient.Create(Options.RequestTimeout));
         return ValueTask.CompletedTask;
     }
 
@@ -91,6 +93,9 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
     private async ValueTask<ImmutableArray<NanoleafDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
         HttpClient client = _control.Client;
+
+        // An external control started while the devices are asked is newer than their answers
+        Dictionary<NanoleafTarget, int> startCounts = _control.GetTargets().ToDictionary(x => x.Value, x => x.Value.StartCount);
 
         Task<NanoleafDeviceDescriptor?>[] probes = new Task<NanoleafDeviceDescriptor?>[_definitions.Length];
         for (int i = 0; i < probes.Length; i++)
@@ -116,7 +121,8 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
 
         foreach ((DeviceId id, NanoleafTarget target) in _control.GetTargets())
         {
-            target.IsReachable = present.TryGetValue(id, out NanoleafDeviceDescriptor? descriptor);
+            bool wasReachable = target.IsReachable;
+            target.SetPresent(present.TryGetValue(id, out NanoleafDeviceDescriptor? descriptor));
             if (descriptor == null) continue;
 
             // The stream goes to the device, so it is started again at the new address
@@ -126,6 +132,10 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
             // A start that failed is tried again
             if (target.IsStartRequested && target.HasDevice)
                 _control.Start(target);
+
+            // Another effect was picked, for example in the Nanoleaf app. A device that was gone gets its stream started with the rebind
+            else if (wasReachable && descriptor.State.IsPicked && startCounts.TryGetValue(target, out int startCount) && (startCount == target.StartCount))
+                target.TakeBack(descriptor.State);
         }
 
         return descriptors.DrainToImmutable();
@@ -164,7 +174,7 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
     {
         NanoleafTarget target = _control.GetOrAdd(descriptor.Id, loopGroup => new NanoleafTarget(descriptor, loopGroup, Logger, Name, _control.Start));
         target.Update(descriptor.ApiAddress, descriptor.IPAddress);
-        target.IsReachable = true;
+        target.SetPresent(true);
 
         if (descriptor.ReportedPanelCount > descriptor.PanelCount)
             Logger.TooManyPanels(Name, descriptor.Address, descriptor.ReportedPanelCount, NanoleafDeviceDescriptor.MAX_PANELS);
@@ -196,7 +206,7 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
 
     /// <inheritdoc />
     /// <remarks>
-    /// A device whose external control cannot be started is tried again with every poll, it does not fail the resume.
+    /// A device whose external control cannot be started is tried again, it does not fail the resume.
     /// </remarks>
     protected override async ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken) => await _control.ResumeAsync().ConfigureAwait(false);
 

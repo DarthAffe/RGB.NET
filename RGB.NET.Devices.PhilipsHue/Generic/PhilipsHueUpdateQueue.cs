@@ -31,7 +31,7 @@ internal sealed class PhilipsHueUpdateQueue : UpdateQueue<int>
     /// <param name="target">The streaming to the entertainment configuration.</param>
     /// <param name="channels">The channels of the configuration.</param>
     internal PhilipsHueUpdateQueue(DeviceUpdateLoop loop, PhilipsHueTarget target, ImmutableArray<PhilipsHueChannel> channels)
-        : base(loop)
+        : base(loop, MAX_COLOR_RESOLUTION)
     {
         this._target = target;
 
