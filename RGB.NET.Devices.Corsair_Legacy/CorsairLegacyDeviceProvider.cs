@@ -156,9 +156,16 @@ public sealed class CorsairLegacyDeviceProvider : NativeSdkDeviceProvider<Corsai
     /// Other LEDs or SDK ids of the LEDs give another <see cref="DeviceDescriptor.LedSignature"/>, so such a device is replaced before.
     /// </remarks>
     protected override bool TryRebind(RGBDevice device, CorsairDeviceDescriptor descriptor)
-        => (device is CorsairRGBDevice corsairDevice)
-        && (corsairDevice.DeviceInfo.Model == descriptor.Model)
-        && (corsairDevice.DeviceInfo.CorsairDeviceIndex == descriptor.CorsairDeviceIndex);
+    {
+        if ((device is not CorsairRGBDevice corsairDevice)
+         || (corsairDevice.DeviceInfo.Model != descriptor.Model)
+         || (corsairDevice.DeviceInfo.CorsairDeviceIndex != descriptor.CorsairDeviceIndex))
+            return false;
+
+        // The library of the old session is freed
+        corsairDevice.DeviceQueue.Bind(_sdk ?? throw new InvalidOperationException("The CUE-SDK is not connected."));
+        return true;
+    }
 
     /// <inheritdoc />
     protected override UpdateResult OnUpdatePassCompleted(int group)

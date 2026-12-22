@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
@@ -485,6 +486,26 @@ public class CorsairLegacyDeviceProviderTest
 
         await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received again");
         Assert.AreEqual(ProviderState.Ready, fixture.Provider.State);
+    }
+
+    [TestMethod]
+    public async Task AReboundDeviceUsesTheReloadedSDK()
+    {
+        await using CorsairLegacyFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        CorsairRGBDevice device = (CorsairRGBDevice)fixture.Provider.Devices.Single();
+        _CUESDK oldSdk = GetSdk(device);
+
+        await fixture.LoseSessionAsync();
+        await fixture.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected, "the device is connected again");
+
+        // The fake stays loaded by the test, so writing through the freed library would not fail here
+        Assert.AreSame(device, fixture.Provider.Devices.Single());
+        Assert.IsTrue(oldSdk.Library.IsClosed);
+        Assert.IsFalse(GetSdk(device).Library.IsClosed);
+
+        static _CUESDK GetSdk(CorsairRGBDevice device)
+            => (_CUESDK)typeof(CorsairUpdateQueue).GetField("_sdk", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(device.DeviceQueue)!;
     }
 
     [TestMethod]
