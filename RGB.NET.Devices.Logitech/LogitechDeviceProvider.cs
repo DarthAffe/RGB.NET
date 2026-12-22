@@ -31,6 +31,9 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
 {
     #region Constants
 
+    // The SDK does not tell about a closed G HUB, a heartbeat notices it while the colors do not change
+    private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(5);
+
     private static readonly NativeLibraryCandidates LIBRARY_CANDIDATES = new NativeLibraryCandidates()
                                                                          .With(OSPlatform.Windows, Architecture.X64, "x64/LogitechLedEnginesWrapper.dll")
                                                                          .With(OSPlatform.Windows, Architecture.X86, "x86/LogitechLedEnginesWrapper.dll");
@@ -115,16 +118,30 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
 
     private IEnumerable<LogitechDeviceDescriptor> Describe(HidDevice device, HidDeviceDefinition<LogitechDeviceData> definition)
     {
+        bool isReceiver = (device.VendorID == LogitechDeviceDefinitions.VENDOR_ID) && Options.ReceiverProductIds.Contains(device.ProductID);
+
+        // The same receiver can be connected to a mouse instead of the keyboard it is defined as. Other devices, like the POWERPLAY, contain their receiver
+        bool isWirelessKeyboard = isReceiver && (definition.DeviceType == RGBDeviceType.Keyboard);
+
         // Every device of a kind gets the same id, the watcher only reports the first of them
-        if (definition.ProviderData is not LogitechReceiverData)
+        if ((definition.ProviderData is not LogitechReceiverData) && !isWirelessKeyboard)
             yield return new LogitechDeviceDescriptor(Name, definition);
 
-        if ((device.VendorID != LogitechDeviceDefinitions.VENDOR_ID) || !Options.ReceiverProductIds.Contains(device.ProductID) || !LightspeedReceiver.IsControlInterface(device))
+        if (!isReceiver || !LightspeedReceiver.IsControlInterface(device))
             yield break;
 
-        foreach (int productId in LightspeedReceiver.GetWirelessProductIds(device))
+        List<int> productIds = LightspeedReceiver.GetWirelessProductIds(device);
+        int knownDevices = 0;
+        foreach (int productId in productIds)
             if (Options.WirelessDeviceDefinitions.TryGet(LogitechDeviceDefinitions.VENDOR_ID, productId, out HidDeviceDefinition<LogitechDeviceData>? wireless))
+            {
+                knownDevices++;
                 yield return new LogitechDeviceDescriptor(Name, wireless);
+            }
+
+        // The keyboard is switched off or one of the unknown devices
+        if (isWirelessKeyboard && ((productIds.Count == 0) || (knownDevices < productIds.Count)))
+            yield return new LogitechDeviceDescriptor(Name, definition);
     }
 
     /// <inheritdoc />
@@ -135,6 +152,7 @@ public sealed class LogitechDeviceProvider : NativeSdkDeviceProvider<LogitechDev
 
         // The SDK has one target device for all calls, so all queues share the loop
         DeviceUpdateLoop loop = GetUpdateLoop();
+        loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
 
         return descriptor.Data switch
         {

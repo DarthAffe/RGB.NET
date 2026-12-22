@@ -68,7 +68,7 @@ public static class LogitechDeviceDefinitions
     /// </summary>
     /// <remarks>
     /// They are embedded into the provider.
-    /// Some receivers are defined as the device they come with, they are asked for their wireless devices as well.
+    /// Some receivers are defined as the device they come with, they are asked for their wireless devices as well, see <see cref="LogitechDeviceProviderOptions.ReceiverProductIds"/>.
     /// </remarks>
     public static HidDeviceDefinitions<LogitechDeviceData> Default { get; } = LoadEmbedded(WIRED_RESOURCE);
 

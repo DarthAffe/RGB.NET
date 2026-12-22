@@ -164,6 +164,47 @@ public class RazerDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ADevicePluggedInAgainHasOneEffect()
+    {
+        await using RazerFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+
+        await fixture.UnplugAsync();
+        await fixture.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, "the device is disconnected");
+        fixture.ClearReceived();
+        await fixture.PlugAsync();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received again");
+        await fixture.Provider.WaitForPendingWritesAsync();
+
+        Assert.AreEqual(1, fixture.Sdk.EffectCount);
+    }
+
+    [TestMethod]
+    public async Task ARestartOfSynapseIsNoticedWhileTheColorsDontChange()
+    {
+        await using RazerFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+
+        // Only the heartbeat writes from here on, it finds the lost session and the colors are sent again in the new one
+        fixture.Sdk.IsRunning = false;
+        fixture.Sdk.IsRunning = true;
+        fixture.ClearReceived();
+
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received again");
+        await fixture.Provider.WaitForPendingWritesAsync();
+        Assert.AreEqual(ProviderState.Ready, fixture.Provider.State);
+        Assert.AreEqual(1, fixture.Sdk.EffectCount);
+    }
+
+    [TestMethod]
     [DataRow(RazerError.DllNotFound)]
     [DataRow(RazerError.DllInvalidSignature)]
     public async Task AKnownInitErrorFailsTheStart(RazerError error)

@@ -89,6 +89,7 @@ internal sealed unsafe class RazerUpdateQueue : UpdateQueue<int>
             return GetResult(error);
         }
 
+        // After a lost session the SDK does not know it anymore, which is fine
         if (_lastEffect is Guid lastEffect)
             _sdk.DeleteEffect(lastEffect);
 
@@ -102,12 +103,6 @@ internal sealed unsafe class RazerUpdateQueue : UpdateQueue<int>
             RazerError.ServiceNotActive or RazerError.NotValidState => UpdateResult.SessionLost,
             _ => UpdateResult.Retry
         };
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// The effects of the old session are gone with it, so they are not deleted.
-    /// </remarks>
-    protected override void OnRebind() => _lastEffect = null;
 
     /// <inheritdoc />
     protected override void OnDisposed()
