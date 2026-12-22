@@ -23,7 +23,8 @@ Every channel of a controller is loaded as a LED-stripe. The controllers report 
 You can also override the manufacturer and model in the definition.
 
 Controllers that are unplugged or stop answering are disconnected and connected again once they are back.
-They are looked for when devices are plugged in or out and every `DeviceWatchOptions.FallbackPollInterval`. A port that doesn't answer isn't opened all the time, opening it restarts most Arduinos.  
+They are looked for when devices are plugged in or out and every `DeviceWatchOptions.FallbackPollInterval`. A port that doesn't answer is opened again each time, which restarts most Arduinos.  
+When the provider stops the LEDs are turned off.  
 Up to 2048 LEDs per channel are supported, as far as the RAM of the Arduino allows.  
 `ConnectTimeout` in the options is the time an Arduino may take to answer after its port was opened. Most Arduinos restart at that point, so it includes their boot time.
 

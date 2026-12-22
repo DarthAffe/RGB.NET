@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.IO;
 
@@ -20,6 +21,9 @@ namespace RGB.NET.Devices.WS281X.Protocol;
 internal sealed class FirmwareClient : IDisposable
 {
     #region Constants
+
+    // The time the other answers may take after a refused request
+    private static readonly TimeSpan REFUSED_TIMEOUT = TimeSpan.FromMilliseconds(250);
 
     private static readonly byte[] VERSION_REQUEST = FirmwareProtocol.CreateRequest(FirmwareProtocol.TYPE_VERSION);
     private static readonly byte[] IDENTIFY_REQUEST = FirmwareProtocol.CreateRequest(FirmwareProtocol.TYPE_IDENTIFY);
@@ -65,24 +69,30 @@ internal sealed class FirmwareClient : IDisposable
     /// Asks the firmware for the version of its protocol.
     /// </summary>
     /// <remarks>
-    /// v1 firmware answers as well.
+    /// v1 firmware answers as well. Its prompt can also be part of something else, like a boot message, so it is only trusted if it is answered twice.
     /// </remarks>
     /// <returns>The version of the protocol, 1 for v1 firmware.</returns>
     /// <exception cref="TimeoutException">The firmware did not answer in time.</exception>
     /// <exception cref="IOException">The connection is gone or the firmware refused the request.</exception>
     internal int GetProtocolVersion()
     {
-        _decoder.Reset();
-        _pending.Clear();
+        FirmwareAnswer answer = RequestVersion();
+        if (answer.Type != FirmwareProtocol.TYPE_VERSION)
+            answer = RequestVersion();
 
-        Post(VERSION_REQUEST);
-        FirmwareAnswer answer = Receive(true);
-
-        // Only v1 answers with its prompt
         if (answer.Type != FirmwareProtocol.TYPE_VERSION) return 1;
 
         ThrowIfFailed(answer);
         return answer.Data.Length > 0 ? answer.Data[0] : throw new InvalidDataException("The firmware answered the version request without its version.");
+    }
+
+    private FirmwareAnswer RequestVersion()
+    {
+        _decoder.Reset();
+        _pending.Clear();
+
+        Post(VERSION_REQUEST);
+        return Receive(Timeout, true);
     }
 
     /// <summary>
@@ -96,7 +106,7 @@ internal sealed class FirmwareClient : IDisposable
         if (_pending.Count > 0) throw new InvalidOperationException("The answers of the posted requests have to be awaited first.");
 
         Post(IDENTIFY_REQUEST);
-        FirmwareAnswer answer = Receive(false);
+        FirmwareAnswer answer = Receive(Timeout, false);
         ThrowIfFailed(answer);
 
         return FirmwareProtocol.ParseIdentity(answer.Data);
@@ -120,8 +130,28 @@ internal sealed class FirmwareClient : IDisposable
     internal void PostShow() => Post(SHOW_REQUEST);
 
     /// <summary>
+    /// Shows all LEDs of the specified channels black.
+    /// </summary>
+    /// <param name="channels">The channels the firmware reported.</param>
+    /// <exception cref="TimeoutException">The firmware did not answer in time.</exception>
+    /// <exception cref="IOException">The connection is gone or the firmware refused a request.</exception>
+    internal void TurnOff(ImmutableArray<FirmwareChannel> channels)
+    {
+        for (int i = 0; i < channels.Length; i++)
+            if (channels[i].LedCount > 0)
+                Post(FirmwareProtocol.CreateSet(i, 0, channels[i].LedCount));
+
+        PostShow();
+        WaitForAnswers();
+    }
+
+    /// <summary>
     /// Waits for the answers of all posted requests.
     /// </summary>
+    /// <remarks>
+    /// If a byte got lost, the firmware refuses that request and takes the start of the next one for its end. The next one is never answered then,
+    /// so the refusal is reported without waiting the whole <see cref="Timeout"/> for the rest.
+    /// </remarks>
     /// <exception cref="TimeoutException">The firmware did not answer in time.</exception>
     /// <exception cref="FirmwareException">The firmware refused a request, it is the first one refused.</exception>
     /// <exception cref="IOException">The connection is gone.</exception>
@@ -130,15 +160,19 @@ internal sealed class FirmwareClient : IDisposable
         FirmwareException? refused = null;
         while (_pending.Count > 0)
         {
-            FirmwareAnswer answer = Receive(false);
-            if (answer.Status != FirmwareProtocol.STATUS_OK)
-                refused ??= new FirmwareException(answer.Type, answer.Status);
+            try
+            {
+                FirmwareAnswer answer = Receive(refused == null ? Timeout : REFUSED_TIMEOUT, false);
+                if (answer.Status != FirmwareProtocol.STATUS_OK)
+                    refused ??= new FirmwareException(answer.Type, answer.Status);
+            }
+            catch (TimeoutException) when (refused != null) { }
         }
 
         if (refused != null) throw refused;
     }
 
-    private FirmwareAnswer Receive(bool acceptsV1Prompt)
+    private FirmwareAnswer Receive(TimeSpan timeout, bool acceptsV1Prompt)
     {
         long start = Stopwatch.GetTimestamp();
         try
@@ -158,10 +192,15 @@ internal sealed class FirmwareClient : IDisposable
                     return new FirmwareAnswer(FirmwareProtocol.V1_PROMPT, FirmwareProtocol.STATUS_OK, []);
                 }
 
-                if (Stopwatch.GetElapsedTime(start) > Timeout) throw new TimeoutException("The firmware did not answer in time.");
+                if (Stopwatch.GetElapsedTime(start) > timeout) throw new TimeoutException("The firmware did not answer in time.");
 
-                int read = _transport.Read(_readBuffer);
-                _decoder.Feed(_readBuffer.AsSpan(0, read));
+                // A single read can time out earlier
+                try
+                {
+                    int read = _transport.Read(_readBuffer);
+                    _decoder.Feed(_readBuffer.AsSpan(0, read));
+                }
+                catch (TimeoutException) when (Stopwatch.GetElapsedTime(start) < timeout) { }
             }
         }
         catch

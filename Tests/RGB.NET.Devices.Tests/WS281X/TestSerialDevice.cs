@@ -83,6 +83,18 @@ internal abstract class TestSerialDevice : IDisposable
     /// </summary>
     public int BaudRate { get { lock (_lock) return field; } private set; }
 
+    /// <summary>
+    /// Gets the time a write may take on the open connection.
+    /// </summary>
+    public TimeSpan WriteTimeout
+    {
+        get
+        {
+            lock (_lock)
+                return _connection.WriteTimeout;
+        }
+    }
+
     #endregion
 
     #region Methods
@@ -99,7 +111,7 @@ internal abstract class TestSerialDevice : IDisposable
             _output.Clear();
             OnOpened();
 
-            _connection = new Connection(this) { ReadTimeout = timeout };
+            _connection = new Connection(this, timeout) { WriteTimeout = timeout };
             return _connection;
         }
     }
@@ -202,15 +214,20 @@ internal abstract class TestSerialDevice : IDisposable
         }
     }
 
-    public virtual void Dispose() { }
+    /// <summary>
+    /// Unplugs the device, a provider that is still running cannot reach it anymore.
+    /// </summary>
+    public virtual void Dispose() => IsPluggedIn = false;
 
     #endregion
 
-    private sealed class Connection(TestSerialDevice device) : ISerialConnection
+    private sealed class Connection(TestSerialDevice device, TimeSpan readTimeout) : ISerialConnection
     {
         public bool IsDisposed { get; private set; }
 
-        public TimeSpan ReadTimeout { get; set; }
+        public TimeSpan ReadTimeout { get; set; } = readTimeout;
+
+        public TimeSpan WriteTimeout { get; set; }
 
         public void DiscardInBuffer() => device.DiscardInBuffer(this);
 
@@ -245,6 +262,11 @@ internal sealed class TestArduino : TestSerialDevice
     /// </summary>
     public int WritesMissedWhileBooting { get; set; }
 
+    /// <summary>
+    /// Gets or sets what the Arduino sends for every write it misses while booting, nothing if it is empty.
+    /// </summary>
+    public string BootMessage { get; set; } = string.Empty;
+
     private volatile bool _breaksNextSet;
     /// <summary>
     /// Gets or sets a value indicating whether a color of the next SET arrives broken, so its CRC does not fit.
@@ -253,6 +275,16 @@ internal sealed class TestArduino : TestSerialDevice
     {
         get => _breaksNextSet;
         set => _breaksNextSet = value;
+    }
+
+    private volatile bool _losesByteOfNextSet;
+    /// <summary>
+    /// Gets or sets a value indicating whether a color of the next SET is lost on its way, so the first byte after it is taken as its CRC.
+    /// </summary>
+    public bool LosesByteOfNextSet
+    {
+        get => _losesByteOfNextSet;
+        set => _losesByteOfNextSet = value;
     }
 
     private readonly List<byte[][]> _shows = [];
@@ -297,6 +329,7 @@ internal sealed class TestArduino : TestSerialDevice
         if (_ignoredWrites > 0)
         {
             _ignoredWrites--;
+            Answer(Encoding.ASCII.GetBytes(BootMessage));
             return;
         }
 
@@ -306,6 +339,11 @@ internal sealed class TestArduino : TestSerialDevice
             byte[] broken = data.ToArray();
             broken[^2] ^= 0xFF;
             _firmware.Feed(broken);
+        }
+        else if (_losesByteOfNextSet && (data.Length > 10) && (data[3] == 0x02))
+        {
+            _losesByteOfNextSet = false;
+            _firmware.Feed([.. data[..^2], data[^1]]);
         }
         else
             _firmware.Feed(data);
@@ -333,7 +371,11 @@ internal sealed class TestArduino : TestSerialDevice
     // The host read the answer of SHOW, the Arduino is done
     protected override void OnAnswersTaken() => _isShowing = false;
 
-    public override void Dispose() => _firmware.Dispose();
+    public override void Dispose()
+    {
+        base.Dispose();
+        _firmware.Dispose();
+    }
 
     #endregion
 }

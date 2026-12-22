@@ -7,7 +7,7 @@ namespace RGB.NET.Devices.WS281X;
 /// Represents the configuration of a WS281X-controller.
 /// </summary>
 /// <remarks>
-/// The controllers run one of the sketches of this package, see <see cref="Arduino.ArduinoWS281XDeviceDefinition"/>.
+/// The controllers run the sketch of this package, see <see cref="Arduino.ArduinoWS281XDeviceDefinition"/>.
 /// </remarks>
 // ReSharper disable once InconsistentNaming
 public abstract class WS281XDeviceDefinition

@@ -81,7 +81,7 @@ internal abstract class WS281XController
     internal virtual UpdateResult OnUpdatePassCompleted() => UpdateResult.Ok;
 
     /// <summary>
-    /// Closes the connection.
+    /// Turns the LEDs off and closes the connection.
     /// </summary>
     /// <remarks>
     /// It is called when the provider stops, after its devices are disposed.
