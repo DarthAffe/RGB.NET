@@ -56,10 +56,12 @@ public sealed class LayoutDocument
 
     private readonly ImageLibrary _images;
     private readonly string? _fileName;
-    private readonly string _openedText;
     private readonly List<Snapshot> _undo = [];
     private readonly List<Snapshot> _redo = [];
     private string? _lastMerge;
+
+    // The text of the opened or last downloaded file, null if there is none
+    private string? _savedText;
 
     private KeyboardLayoutType _variant;
     private string? _imageSet;
@@ -88,9 +90,9 @@ public sealed class LayoutDocument
     public string Text { get; private set; }
 
     /// <summary>
-    /// Gets a value indicating whether the layout was changed since it was opened.
+    /// Gets a value indicating whether closing the layout would lose something: it was changed since it was opened or downloaded, or it is new, pasted or converted and was never downloaded.
     /// </summary>
-    public bool IsModified => !string.Equals(Text, _openedText, StringComparison.Ordinal);
+    public bool IsModified => !string.Equals(Text, _savedText, StringComparison.Ordinal);
 
     /// <summary>
     /// Gets a value indicating whether a change in the view wrote the text anew and lost something of it, like comments, the formatting or rings.
@@ -248,7 +250,7 @@ public sealed class LayoutDocument
         Name = name;
         Origin = origin;
         Text = text;
-        _openedText = text;
+        _savedText = (origin == LayoutOrigin.Json) && (fileName != null) ? text : null;
         Note = note;
         ImportProblems = importProblems;
         _fileName = fileName;
@@ -279,8 +281,10 @@ public sealed class LayoutDocument
             // The shown variant replaces the LED of the problem
             Variant = KeyboardLayoutType.Unknown;
 
-        if (problem.Led != null)
-            Select([problem.Led]);
+        if (problem.Led == null) return;
+
+        Select([problem.Led]);
+        ShowSelection();
     }
 
     /// <summary>
@@ -324,6 +328,15 @@ public sealed class LayoutDocument
     public void SelectAll() => Select(View?.Leds.Select(x => x.Id) ?? []);
 
     /// <summary>
+    /// Moves the view to the selected LED if it is not completely visible. Several selected LEDs do not move it.
+    /// </summary>
+    public void ShowSelection()
+    {
+        if (Selection is [{ } led])
+            Viewport.Show(new Rectangle(led.X, led.Y, Math.Max(led.Width, 1), Math.Max(led.Height, 1)));
+    }
+
+    /// <summary>
     /// Gets where a LED of the shown variant is defined.
     /// </summary>
     /// <param name="id">The id of the LED.</param>
@@ -342,7 +355,7 @@ public sealed class LayoutDocument
         ImmutableArray<string> ids = [.. Selection.Select(led => led.Id)];
         if (ids.IsEmpty) return null;
 
-        return Apply(layout => LayoutChanges.Move(layout, _variant, ids, x, y), isStep ? $"move:{string.Join('/', ids)}" : null);
+        return Apply(layout => LayoutChanges.Move(layout, _variant, ids, x, y), isStep ? $"move:{_variant}:{string.Join('/', ids)}" : null);
     }
 
     /// <summary>
@@ -489,6 +502,11 @@ public sealed class LayoutDocument
     }
 
     /// <summary>
+    /// Marks the <see cref="Text"/> as saved, after it was downloaded.
+    /// </summary>
+    public void MarkAsSaved() => _savedText = Text;
+
+    /// <summary>
     /// Undoes the last change.
     /// </summary>
     public void Undo() => Step(_undo, _redo);
@@ -554,8 +572,8 @@ public sealed class LayoutDocument
         {
             text = Write(change(layout));
 
-            // Something of a text the editor did not write is lost, like comments
-            isLost = !string.Equals(Write(layout), Text, StringComparison.Ordinal);
+            // Something of a text the editor did not write is lost, like comments. Other line endings are no loss
+            isLost = !string.Equals(Write(layout).ReplaceLineEndings("\n"), Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {
@@ -599,8 +617,12 @@ public sealed class LayoutDocument
                                           .Concat(Layout.Variants.Values.SelectMany(x => x.Images.Values.Prepend(x.Image)))
                                           .OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
 
-        if (!Variants.Contains(_variant)) _variant = KeyboardLayoutType.Unknown;
-        if ((_imageSet != null) && !ImageSets.Contains(_imageSet)) _imageSet = null;
+        // Kept while the text has errors, they are back once those are fixed
+        if (Layout != null)
+        {
+            if (!Variants.Contains(_variant)) _variant = KeyboardLayoutType.Unknown;
+            if ((_imageSet != null) && !ImageSets.Contains(_imageSet)) _imageSet = null;
+        }
 
         _view = null;
         _scene = null;

@@ -19,6 +19,20 @@ export function download(fileName, text) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+export function confirmMessage(message) {
+    return window.confirm(message);
+}
+
+// The browser asks with a text of its own
+const onBeforeUnload = e => e.preventDefault();
+
+export function warnOnLeave(isEnabled) {
+    if (isEnabled)
+        window.addEventListener('beforeunload', onBeforeUnload);
+    else
+        window.removeEventListener('beforeunload', onBeforeUnload);
+}
+
 // Inputs and the source editor keep their keys, Monaco does not always focus an input
 function isTyping() {
     const element = document.activeElement;

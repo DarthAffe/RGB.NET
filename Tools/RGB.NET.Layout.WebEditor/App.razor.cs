@@ -65,16 +65,19 @@ public partial class App : IAsyncDisposable
     // The shape that is sliced, while it is
     private SliceSession? _slice;
 
+    // The browser asks before the page is left
+    private bool _isUnsaved;
+
     private DotNetObjectReference<App>? _self;
     private IJSObjectReference? _paste;
 
     private LayoutDocument? Active => _session.Active;
 
-    // Editing a shape ends with the selection of its LED, slicing with the layout
+    // Editing a shape ends with the selection of its LED, slicing if another layout is shown or the LED changed
     private EditorTool Tool => _tool switch
     {
         EditorTool.EditShape when Active is not { CanEdit: true, Selection: [_] } => EditorTool.Select,
-        EditorTool.Slice when (_slice == null) || (Active is not { CanEdit: true }) => EditorTool.Select,
+        EditorTool.Slice when _slice?.IsValidFor(Active) != true => EditorTool.Select,
         EditorTool.EditOutline when Active is not { CanEdit: true } => EditorTool.Select,
         _ => _tool
     };
@@ -97,10 +100,17 @@ public partial class App : IAsyncDisposable
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (firstRender)
+        {
+            _self = DotNetObjectReference.Create(this);
+            _paste = await Interop.AttachPasteAsync(_self);
+        }
 
-        _self = DotNetObjectReference.Create(this);
-        _paste = await Interop.AttachPasteAsync(_self);
+        bool isUnsaved = _session.Documents.Any(x => x.IsModified);
+        if (isUnsaved == _isUnsaved) return;
+
+        _isUnsaved = isUnsaved;
+        await Interop.WarnOnLeaveAsync(isUnsaved);
     }
 
     /// <summary>
@@ -168,8 +178,10 @@ public partial class App : IAsyncDisposable
 
     private void Activate(LayoutDocument document) => _session.Activate(document);
 
-    private void Close(LayoutDocument document)
+    private async Task CloseAsync(LayoutDocument document)
     {
+        if (document.IsModified && !await Interop.ConfirmAsync($"Close '{document.Name}'? It was not downloaded in its current state.")) return;
+
         _session.Close(document);
         if (Active == null)
             _tool = EditorTool.Select;
@@ -198,7 +210,7 @@ public partial class App : IAsyncDisposable
 
         if (tool is EditorTool.EditShape or EditorTool.Slice)
         {
-            if (Active is not { CanEdit: true, Selection: [{ } led] }) return;
+            if (Active is not { CanEdit: true, Selection: [{ } led] } document) return;
 
             if (PathEditor.GetOutline(led) == null)
             {
@@ -207,7 +219,7 @@ public partial class App : IAsyncDisposable
             }
 
             if (tool == EditorTool.Slice)
-                _slice = SliceSession.Create(led);
+                _slice = SliceSession.Create(document, led);
         }
 
         if (tool.GetNewLedsKind() is { } kind)
@@ -266,7 +278,7 @@ public partial class App : IAsyncDisposable
     // The pieces replace the sliced LED and are selected
     private void ApplySlice()
     {
-        if ((Active is not { } document) || (_slice is not { } slice)) return;
+        if ((Active is not { } document) || (_slice is not { } slice) || !slice.IsValidFor(document)) return;
 
         ImmutableArray<LedLayout> leds = slice.CreateLeds(out string? error);
         error ??= document.Split(slice.LedId, leds);
@@ -283,6 +295,7 @@ public partial class App : IAsyncDisposable
     {
         _tool = EditorTool.Select;
         _newLeds.Ids = "";
+        Active?.ShowSelection();
         Edited(error);
     }
 
@@ -355,8 +368,10 @@ public partial class App : IAsyncDisposable
 
     private async Task DownloadAsync()
     {
-        if (Active is { } document)
-            await Interop.DownloadAsync(document.FileName, document.Text);
+        if (Active is not { } document) return;
+
+        await Interop.DownloadAsync(document.FileName, document.Text);
+        document.MarkAsSaved();
     }
 
     /// <inheritdoc />

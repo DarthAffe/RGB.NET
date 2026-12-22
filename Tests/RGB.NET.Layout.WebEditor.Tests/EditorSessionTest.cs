@@ -66,6 +66,7 @@ public class EditorSessionTest
         Assert.HasCount(2, document.Layout!.Leds);
         Assert.HasCount(2, document.Scene!.Leds);
         Assert.IsEmpty(document.Problems);
+        Assert.IsFalse(document.IsModified);
     }
 
     [TestMethod]
@@ -86,6 +87,7 @@ public class EditorSessionTest
         Assert.AreEqual("Converted from the XML layouts 'K95-ANSI', 'K95-ISO'.", document.Note);
         CollectionAssert.AreEqual(new[] { KeyboardLayoutType.Unknown, KeyboardLayoutType.ISO }, document.Variants.ToArray());
         Assert.StartsWith("{", document.Text);
+        Assert.IsTrue(document.IsModified);
 
         Assert.AreEqual(38, document.View!.Leds.Single(x => x.Id == "Keyboard_Enter").Width);
         document.Variant = KeyboardLayoutType.ISO;
@@ -189,6 +191,8 @@ public class EditorSessionTest
         Assert.AreEqual("Pasted", document.Name);
         Assert.AreEqual(LayoutOrigin.Json, document.Origin);
 
+        Assert.IsTrue(document.IsModified);
+
         // Without a file the model names the file
         Assert.AreEqual("K1 Pro.json", document.FileName);
 
@@ -217,6 +221,11 @@ public class EditorSessionTest
         Assert.AreEqual("Vendor", document.Layout!.Vendor);
         Assert.Contains(KeyboardLayoutType.ISO, document.Variants);
         Assert.IsEmpty(document.Problems);
+
+        // There is no file of it until it is downloaded
+        Assert.IsTrue(document.IsModified);
+        document.MarkAsSaved();
+        Assert.IsFalse(document.IsModified);
 
         // The comments of the preset stay
         Assert.StartsWith("//", document.Text);

@@ -25,7 +25,7 @@ public class LayoutDocumentTest
 
     #region Helper
 
-    private static LayoutDocument Open(string json = JSON) => new("Test", LayoutOrigin.Json, json, null, null, [], new ImageLibrary());
+    private static LayoutDocument Open(string json = JSON) => new("Test", LayoutOrigin.Json, json, "Test.json", null, [], new ImageLibrary());
 
     private static LedLayout Led(LayoutDocument document, string id) => document.View!.Leds.Single(x => x.Id == id);
 
@@ -122,6 +122,56 @@ public class LayoutDocumentTest
     }
 
     [TestMethod]
+    public void VariantStepsTest()
+    {
+        LayoutDocument document = Open();
+        document.Select(["Keyboard_A"]);
+        document.Move(0, 1, true);
+
+        // A move of the same LED in a variant is a change of its own
+        document.Variant = KeyboardLayoutType.ISO;
+        document.Move(0, 1, true);
+        Assert.AreEqual(2, Led(document, "Keyboard_A").Y);
+
+        document.Undo();
+        Assert.AreEqual(1, Led(document, "Keyboard_A").Y);
+    }
+
+    [TestMethod]
+    public void IsModifiedTest()
+    {
+        LayoutDocument document = Open();
+        document.Select(["Keyboard_A"]);
+        document.Move(1, 0);
+        Assert.IsTrue(document.IsModified);
+
+        // The downloaded text is the saved one, not the opened one
+        document.MarkAsSaved();
+        Assert.IsFalse(document.IsModified);
+        document.Undo();
+        Assert.IsTrue(document.IsModified);
+        document.Redo();
+        Assert.IsFalse(document.IsModified);
+    }
+
+    [TestMethod]
+    public void ShowSelectionTest()
+    {
+        const string ERRORS = """{ "format": 2, "w": 100, "h": 50, "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0 }, { "id": "Keyboard_B", "x": 80, "y": 0, "w": 0 } ] }""";
+        LayoutDocument document = Open(ERRORS);
+        document.Viewport.Resize(100, 100);
+        document.Viewport.Fit(new Rectangle(0, 0, 20, 20));
+        double left = document.Viewport.Left;
+
+        // Selected in the view, it stays where it is
+        document.Select(["Keyboard_B"]);
+        Assert.AreEqual(left, document.Viewport.Left);
+
+        document.Select(document.Problems.Single(x => x.Led == "Keyboard_B"));
+        Assert.IsGreaterThan(left, document.Viewport.Left);
+    }
+
+    [TestMethod]
     public void WrittenTextTest()
     {
         // A text written like the editor writes it loses nothing
@@ -134,6 +184,15 @@ public class LayoutDocumentTest
         document.Move(1, 0);
         Assert.IsTrue(document.IsModified);
         Assert.IsFalse(document.IsRewritten);
+
+        // Neither do other line endings
+        foreach (string lineEnding in new[] { "\n", "\r\n" })
+        {
+            document = Open(written.Text.ReplaceLineEndings(lineEnding));
+            document.Select(["Keyboard_A"]);
+            document.Move(1, 0);
+            Assert.IsFalse(document.IsRewritten);
+        }
     }
 
     [TestMethod]
@@ -251,7 +310,24 @@ public class LayoutDocumentTest
         Assert.AreEqual(JSON, document.Text);
         Assert.IsFalse(document.CanUndo);
 
+        // The shown variant and images are kept while the typed text has errors
+        const string IMAGES = """{ "format": 2, "w": 100, "h": 50, "images": { "DE": "de.png" }, "leds": [], "variants": { "ISO": { "leds": [ { "id": "Keyboard_C", "x": 0, "y": 0 } ] } } }""";
+        document = Open(IMAGES);
+        document.Variant = KeyboardLayoutType.ISO;
+        document.ImageSet = "DE";
+        document.SetText(IMAGES[..^1], true);
+        Assert.IsNull(document.Layout);
+        document.SetText(IMAGES, true);
+        Assert.AreEqual(KeyboardLayoutType.ISO, document.Variant);
+        Assert.AreEqual("DE", document.ImageSet);
+
+        // They are gone if the text does not have them anymore
+        document.SetText("""{ "format": 2, "w": 100, "h": 50, "leds": [] }""", true);
+        Assert.AreEqual(KeyboardLayoutType.Unknown, document.Variant);
+        Assert.IsNull(document.ImageSet);
+
         // A text that is not typed is a change of its own
+        document = Open();
         document.SetText(JSON.Replace("\"w\": 100", "\"w\": 110"));
         document.SetText(JSON.Replace("\"w\": 100", "\"w\": 120"));
         document.Undo();

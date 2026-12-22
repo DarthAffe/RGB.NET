@@ -45,6 +45,19 @@ public sealed class EditorInterop(IJSRuntime js) : IObjectUrls, IAsyncDisposable
     public async ValueTask DownloadAsync(string fileName, string text) => await (await Module).InvokeVoidAsync("download", fileName, text);
 
     /// <summary>
+    /// Asks a question the user answers with OK or Cancel.
+    /// </summary>
+    /// <param name="message">The question.</param>
+    /// <returns><c>true</c> if it was answered with OK.</returns>
+    public async ValueTask<bool> ConfirmAsync(string message) => await (await Module).InvokeAsync<bool>("confirmMessage", message);
+
+    /// <summary>
+    /// Lets the browser ask before the page is left, or stops it from asking.
+    /// </summary>
+    /// <param name="isEnabled"><c>true</c> to ask.</param>
+    public async ValueTask WarnOnLeaveAsync(bool isEnabled) => await (await Module).InvokeVoidAsync("warnOnLeave", isEnabled);
+
+    /// <summary>
     /// Reports pasted text that is not pasted into an input to <c>Paste(string)</c> of the target.
     /// </summary>
     /// <typeparam name="T">The type of the target.</typeparam>

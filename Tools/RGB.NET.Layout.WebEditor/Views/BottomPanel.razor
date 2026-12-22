@@ -28,12 +28,9 @@
     </div>
 
     <div class="panel-body">
-        @if (_isSourceLoaded)
-        {
-            <div class="source-host @(IsShown(BottomTab.Source) ? null : "hidden")">
-                <SourcePane @ref="_source" Document="Document" OnChanged="OnChanged" />
-            </div>
-        }
+        <div class="source-host @(IsShown(BottomTab.Source) ? null : "hidden")">
+            <SourcePane @ref="_source" Document="Document" OnChanged="OnChanged" />
+        </div>
 
         @if (IsShown(BottomTab.Problems))
         {
