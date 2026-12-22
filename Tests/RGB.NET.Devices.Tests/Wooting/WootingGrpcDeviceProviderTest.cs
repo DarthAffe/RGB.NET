@@ -239,6 +239,50 @@ public class WootingGrpcDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task TheControlIsResumedWhileADeviceIsMissing()
+    {
+        await using TestWootingService service = new();
+        service.SetDevices(TestWootingService.Device(1, "SERIAL1"), TestWootingService.Device(2, "SERIAL2"), TestWootingService.Device(3, "SERIAL3"));
+        await using WootingGrpcDeviceProvider provider = new(Options(service));
+        await provider.StartAsync();
+        IRGBDevice unplugged = provider.Devices.Single(x => x.Id.HardwareKey == "serial:SERIAL1");
+
+        service.SetDevices(TestWootingService.Device(2, "SERIAL2"), TestWootingService.Device(3, "SERIAL3"));
+        await WaitUntilAsync(() => unplugged.ConnectionState == DeviceConnectionState.Disconnected);
+        await provider.ReleaseControlAsync();
+
+        // The second one is gone as well, but not reported yet
+        service.LostDevice = 2;
+        await provider.ResumeControlAsync();
+
+        Assert.AreEqual(1, Count(service, "Initialize", 1));
+        Assert.AreEqual(2, Count(service, "Initialize", 2));
+        Assert.AreEqual(2, Count(service, "Initialize", 3));
+        Assert.AreEqual(DeviceConnectionState.Connected, provider.Devices.Single(x => x.Id.HardwareKey == "serial:SERIAL3").ConnectionState);
+    }
+
+    [TestMethod]
+    public async Task EveryWriteHasItsOwnColors()
+    {
+        await using TestWootingService service = new();
+        service.SetDevices(TestWootingService.Device(1, "SERIAL1"));
+        await using WootingGrpcDeviceProvider provider = new(Options(service));
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+        IRGBDevice keyboard = provider.Devices.Single();
+
+        for (byte i = 1; i <= 10; i++)
+        {
+            byte value = i;
+            SetColor(surface, keyboard, Color.FromRgb(value, 0, 0));
+            await WaitUntilAsync(() => LastColors(service, 1)?.Colors[0] == value);
+
+            byte[] colors = LastColors(service, 1)!.Colors;
+            CollectionAssert.AreEqual(new byte[] { value, 0, 0, 0, 0, 0, 0, 0 }, colors[..8]);
+        }
+    }
+
+    [TestMethod]
     public async Task AReleasedControlIsNotTakenByNewDevices()
     {
         await using TestWootingService service = new();

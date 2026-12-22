@@ -19,7 +19,7 @@ namespace RGB.NET.Devices.Wooting;
 /// Represents a device-provider responsible for Wooting devices, using the native Wooting RGB SDK.
 /// </summary>
 /// <remarks>
-/// The SDK only looks for devices while none is connected, so a device plugged in next to a connected one is found after a failed write or a restart.
+/// The SDK only looks for devices while none is connected, so a device plugged in next to a connected one is found after a failed write, a restart or when the control is resumed.
 /// A failed write closes all devices in the SDK, so they are looked for again at once: the ones still there get their new indexes, an unplugged one departs.
 /// The SDK is loaded once per process, so only one provider can be started at a time.
 /// </remarks>
@@ -142,15 +142,21 @@ public sealed class WootingDeviceProvider : NativeSdkDeviceProvider<WootingDevic
 
     /// <inheritdoc />
     /// <remarks>
-    /// The devices show the colors they had before they were written, until the control is resumed.
-    /// Devices that are not rebound in the current session yet are not written, so they are skipped.
+    /// The devices show the colors they had before they were written. The SDK does not open them again until the control is resumed.
     /// </remarks>
     protected override ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
     {
-        foreach (IRGBDevice device in Devices)
-            if (device is WootingRGBDevice { DeviceQueue: WootingNativeUpdateQueue queue })
-                queue.Reset();
+        _sdk?.Release();
+        return ValueTask.CompletedTask;
+    }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The devices get new indexes with the snapshot taken after it.
+    /// </remarks>
+    protected override ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken)
+    {
+        _sdk?.Resume();
         return ValueTask.CompletedTask;
     }
 

@@ -27,6 +27,7 @@ internal sealed class WootingGrpcUpdateQueue : UpdateQueue<int>
 
     private readonly WootingGrpcDeviceProvider _provider;
     private readonly byte[] _colors = new byte[WootingLedMappings.ROWS * WootingLedMappings.COLUMNS * BYTES_PER_LED];
+    private readonly RgbSetColorsRequest _request;
 
     private volatile Binding _binding;
 
@@ -55,6 +56,9 @@ internal sealed class WootingGrpcUpdateQueue : UpdateQueue<int>
     {
         this._provider = provider;
         this._binding = new Binding(serviceId, provider.Session);
+
+        // The request reads the colors when it is sent, the writes of a queue never overlap
+        _request = new RgbSetColorsRequest { Colors = UnsafeByteOperations.UnsafeWrap(_colors) };
     }
 
     #endregion
@@ -81,7 +85,8 @@ internal sealed class WootingGrpcUpdateQueue : UpdateQueue<int>
 
         try
         {
-            _provider.Client.SetColors(new RgbSetColorsRequest { Id = ServiceId, Colors = ByteString.CopyFrom(_colors) }, _provider.CreateCallOptions());
+            _request.Id = ServiceId;
+            _provider.Client.SetColors(_request, _provider.CreateCallOptions());
             return UpdateResult.Ok;
         }
         catch (RpcException ex)

@@ -147,7 +147,8 @@ bool wooting_rgb_reset_rgb(void)
     return true;
 }
 
-// Only answers the request for the active profile, at the position the interface of the keyboard uses
+// Only answers the request for the active profile, at the position the interface of the keyboard uses.
+// The result is the size of the whole answer, no matter how much of it is asked for
 int wooting_usb_send_feature_with_response(uint8_t *buff, size_t len, uint8_t commandId, uint8_t, uint8_t, uint8_t, uint8_t)
 {
     std::lock_guard<std::recursive_mutex> lock(_lock);
@@ -162,11 +163,13 @@ int wooting_usb_send_feature_with_response(uint8_t *buff, size_t len, uint8_t co
         return -1;
     }
 
-    if ((buff == nullptr) || (len < 6) || (commandId != 11)) return -1;
+    // The SDK reads behind the answer if more is asked for
+    const size_t responseSize = device->meta.v2_interface ? 256 : 128;
+    if ((buff == nullptr) || (len < 6) || (len > responseSize) || (commandId != 11)) return -1;
 
     std::memset(buff, 0, len);
     buff[device->meta.v2_interface ? 5 : 4] = device->profile;
-    return static_cast<int>(len);
+    return static_cast<int>(responseSize);
 }
 
 bool wooting_rgb_close(void)
@@ -254,6 +257,16 @@ FAKE_EXPORT int Fake_GetColors(const char *id, uint8_t *colors, int sizeMax)
 
     std::memcpy(colors, device->shown.data(), BUFFER_SIZE);
     return static_cast<int>(BUFFER_SIZE);
+}
+
+// Lets another application write the keyboard, so it does not show its own colors anymore
+FAKE_EXPORT void Fake_WriteFromOutside(const char *id)
+{
+    std::lock_guard<std::recursive_mutex> lock(_lock);
+
+    Device *device = Find(id);
+    if (device != nullptr)
+        device->isReset = false;
 }
 
 // Whether the keyboard shows its own colors again, until the next write

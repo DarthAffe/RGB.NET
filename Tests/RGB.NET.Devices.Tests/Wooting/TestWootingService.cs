@@ -45,6 +45,15 @@ internal sealed class TestWootingService : IAsyncDisposable
     /// </summary>
     public volatile bool RefusesControl;
 
+    /// <summary>
+    /// Sets the id of a device the service lost, but still reports. It fails to give the control over it.
+    /// </summary>
+    public ulong LostDevice
+    {
+        private get => Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
+    }
+
     #endregion
 
     #region Constructors
@@ -137,7 +146,7 @@ internal sealed class TestWootingService : IAsyncDisposable
 
             case RgbInitializeRequest initialize:
                 Calls.Enqueue(new Call(method, initialize.Id, null));
-                if (RefusesControl) throw new RpcException(new Status(StatusCode.NotFound, "Unknown device."));
+                if (RefusesControl || (initialize.Id == LostDevice)) throw new RpcException(new Status(StatusCode.NotFound, "Unknown device."));
 
                 return new RgbInitializeResponse();
 

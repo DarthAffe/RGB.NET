@@ -23,6 +23,7 @@ internal sealed unsafe class FakeWootingRgbSdk : NativeFake
     private readonly delegate* unmanaged[Cdecl]<byte*, int, int, void> _setProfile;
     private readonly delegate* unmanaged[Cdecl]<void> _clearColors;
     private readonly delegate* unmanaged[Cdecl]<byte*, byte*, int, int> _getColors;
+    private readonly delegate* unmanaged[Cdecl]<byte*, void> _writeFromOutside;
     private readonly delegate* unmanaged[Cdecl]<byte*, int> _isReset;
     private readonly delegate* unmanaged[Cdecl]<int> _isOpen;
 
@@ -44,6 +45,7 @@ internal sealed unsafe class FakeWootingRgbSdk : NativeFake
         _setProfile = (delegate* unmanaged[Cdecl]<byte*, int, int, void>)GetExport("Fake_SetProfile");
         _clearColors = (delegate* unmanaged[Cdecl]<void>)GetExport("Fake_ClearColors");
         _getColors = (delegate* unmanaged[Cdecl]<byte*, byte*, int, int>)GetExport("Fake_GetColors");
+        _writeFromOutside = (delegate* unmanaged[Cdecl]<byte*, void>)GetExport("Fake_WriteFromOutside");
         _isReset = (delegate* unmanaged[Cdecl]<byte*, int>)GetExport("Fake_IsReset");
         _isOpen = (delegate* unmanaged[Cdecl]<int>)GetExport("Fake_IsOpen");
 
@@ -106,6 +108,15 @@ internal sealed unsafe class FakeWootingRgbSdk : NativeFake
             colors[i] = Color.FromRgb(buffer[i * 3], buffer[(i * 3) + 1], buffer[(i * 3) + 2]);
 
         return colors;
+    }
+
+    /// <summary>
+    /// Lets another application write the specified keyboard, so it does not show its own colors anymore.
+    /// </summary>
+    public void WriteFromOutside(string id)
+    {
+        fixed (byte* idPtr = Utf8(id))
+            _writeFromOutside(idPtr);
     }
 
     /// <summary>

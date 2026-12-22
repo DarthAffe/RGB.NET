@@ -61,7 +61,11 @@ internal sealed class WootingFixture : ProviderFixture
 
     private void PlugKeyboard() => Sdk.Plug(DEVICE_ID, "Wooting Two HE", WootingDeviceType.Keyboard, WootingLayoutType.ISO);
 
-    protected override void Step() => _time.Advance(TimeSpan.FromSeconds(1));
+    protected override void Step() => Advance();
+
+    public void Advance() => _time.Advance(TimeSpan.FromSeconds(1));
+
+    public void RaiseDevicesChanged() => _devices.RaiseChanged();
 
     public override async Task UnplugAsync()
     {

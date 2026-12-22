@@ -181,13 +181,23 @@ public sealed class WootingGrpcDeviceProvider : RGBDeviceProvider<WootingGrpcDev
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Devices that are not connected are taken over when they return.
+    /// </remarks>
     protected override ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken)
     {
         lock (_controlLock)
         {
             foreach (IRGBDevice device in Devices)
-                if (device is WootingRGBDevice { DeviceQueue: WootingGrpcUpdateQueue { IsBound: true } queue })
-                    Client.Initialize(new RgbInitializeRequest { Id = queue.ServiceId }, CreateCallOptions(cancellationToken));
+                if (device is WootingRGBDevice { ConnectionState: not DeviceConnectionState.Disconnected, DeviceQueue: WootingGrpcUpdateQueue { IsBound: true } queue })
+                {
+                    try
+                    {
+                        Client.Initialize(new RgbInitializeRequest { Id = queue.ServiceId }, CreateCallOptions(cancellationToken));
+                    }
+                    // Unplugged, but not reported yet
+                    catch (RpcException ex) when (ex.StatusCode == StatusCode.NotFound) { }
+                }
 
             _isControlReleased = false;
         }

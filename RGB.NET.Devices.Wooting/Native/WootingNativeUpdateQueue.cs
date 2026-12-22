@@ -54,15 +54,6 @@ internal sealed class WootingNativeUpdateQueue : UpdateQueue<int>
     internal void Bind(WootingNativeDeviceDescriptor descriptor) => _binding = new Binding(descriptor.DeviceIndex, descriptor.Session);
 
     /// <summary>
-    /// Restores the colors the device had before it was written, if its index is from the current session.
-    /// </summary>
-    internal void Reset()
-    {
-        Binding binding = _binding;
-        _sdk.Reset(binding.DeviceIndex, binding.Session);
-    }
-
-    /// <summary>
     /// Reads the index of the profile that is active on the device, if its index is from the current session.
     /// </summary>
     /// <param name="profile">The index of the profile.</param>
@@ -91,7 +82,14 @@ internal sealed class WootingNativeUpdateQueue : UpdateQueue<int>
     }
 
     /// <inheritdoc />
-    protected override void OnDisposed() => Reset();
+    /// <remarks>
+    /// The device shows the colors it had before it was written.
+    /// </remarks>
+    protected override void OnDisposed()
+    {
+        Binding binding = _binding;
+        _sdk.Reset(binding.DeviceIndex, binding.Session);
+    }
 
     #endregion
 

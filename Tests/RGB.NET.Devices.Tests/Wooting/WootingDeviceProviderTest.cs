@@ -319,5 +319,51 @@ public class WootingDeviceProviderTest
         await fixture.WaitUntilAsync(() => !fixture.Sdk.IsReset(WootingFixture.DEVICE_ID), "the keyboard is written again");
     }
 
+    [TestMethod]
+    public async Task AReleasedKeyboardIsLeftToTheOtherApplication()
+    {
+        await using WootingFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+
+        await fixture.Provider.ReleaseControlAsync();
+        fixture.Sdk.WriteFromOutside(WootingFixture.DEVICE_ID);
+
+        // Opening it again would initialize its colors
+        fixture.RaiseDevicesChanged();
+        for (int i = 0; i < 20; i++)
+        {
+            fixture.Advance();
+            await Task.Delay(5);
+        }
+
+        Assert.IsFalse(fixture.Sdk.IsOpen);
+        Assert.AreEqual(DeviceConnectionState.Suspended, device.ConnectionState);
+
+        await fixture.Provider.StopAsync();
+        Assert.IsFalse(fixture.Sdk.IsReset(WootingFixture.DEVICE_ID));
+    }
+
+    [TestMethod]
+    public async Task KeyboardsAreLookedForAgainWhenTheControlIsResumed()
+    {
+        const string SECOND_ID = "KB2";
+
+        await using WootingFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice first = fixture.Provider.Devices.Single();
+
+        await fixture.Provider.ReleaseControlAsync();
+        fixture.Sdk.Plug(SECOND_ID, "Wooting 60HE", WootingDeviceType.KeyboardSixtyPercent, WootingLayoutType.ANSI);
+        await fixture.Provider.ResumeControlAsync();
+
+        await fixture.WaitUntilAsync(() => fixture.Provider.Devices.Length == 2, "the second keyboard is found");
+        Assert.AreSame(first, fixture.Provider.Devices.Single(x => x.DeviceInfo.Model == "Wooting Two HE"));
+
+        first.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, first.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(first), "the first keyboard is written");
+    }
+
     #endregion
 }
