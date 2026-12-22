@@ -13,8 +13,8 @@ namespace RGB.NET.Devices.LIFX;
 /// Represents the update-queue sending the zones of a LIFX-device.
 /// </summary>
 /// <remarks>
-/// The messages are built once and the colors are written into them. Every write sends all of them, without asking for answers.
-/// Strips with extended zones get one message per 82 zones, older strips one per zone. Both buffer the zones and show them with the last message.
+/// The messages are built once and the colors are written into them. Every write sends all zones, without asking for answers.
+/// Strips with extended zones get one message per 82 zones, older strips one per run of zones with the same color. Both buffer the zones and show them with the last message.
 /// Tiles get one Set64 each. Larger tiles are written into their second frame buffer and copied to the visible one, so the frame shows at once.
 /// </remarks>
 [SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The queue is disposed by its device, the socket is released in OnDisposed.")]
@@ -27,6 +27,7 @@ internal sealed class LifxUpdateQueue : UpdateQueue<int>
 
     private readonly byte[][] _packets;
     private readonly byte[][] _preparation;
+    private readonly bool _isLinear;
 
     // The message and the offset in it the color of every zone is written to
     private readonly int[] _zonePackets;
@@ -53,6 +54,7 @@ internal sealed class LifxUpdateQueue : UpdateQueue<int>
         LifxZones zones = descriptor.Zones;
         LifxSerial serial = descriptor.Serial;
 
+        _isLinear = zones.Layout == LifxZoneLayout.Linear;
         _zonePackets = new int[zones.ZoneCount];
         _zoneOffsets = new int[zones.ZoneCount];
 
@@ -62,9 +64,8 @@ internal sealed class LifxUpdateQueue : UpdateQueue<int>
             case LifxZoneLayout.Linear:
                 for (int zone = 0; zone < zones.ZoneCount; zone++)
                 {
-                    byte apply = zone == (zones.ZoneCount - 1) ? LifxMessages.APPLY : LifxMessages.NO_APPLY;
                     Map(zone, packets.Count, LifxMessages.SET_COLOR_ZONES_COLOR_OFFSET);
-                    packets.Add(LifxMessages.CreateSetColorZones(source, serial, zone, apply));
+                    packets.Add(LifxMessages.CreateSetColorZones(source, serial, zone));
                 }
 
                 _preparation = [LifxMessages.CreateSetLightPowerOn(source, serial), LifxMessages.CreateStopMultiZoneEffect(source, serial)];
@@ -158,10 +159,32 @@ internal sealed class LifxUpdateQueue : UpdateQueue<int>
                 Send(packet, address);
 
         // UDP packets can get lost, so every write sends all zones
-        foreach (byte[] packet in _packets)
-            Send(packet, address);
+        if (_isLinear)
+            SendRuns(address);
+        else
+            foreach (byte[] packet in _packets)
+                Send(packet, address);
 
         return UpdateResult.Ok;
+    }
+
+    // Neighboring zones with the same color share the message of the first one
+    private void SendRuns(SocketAddress address)
+    {
+        int start = 0;
+        while (start < _packets.Length)
+        {
+            int end = start;
+            while (((end + 1) < _packets.Length) && GetColor(end + 1).SequenceEqual(GetColor(start)))
+                end++;
+
+            byte[] packet = _packets[start];
+            packet[LifxPacket.HEADER_SIZE + LifxMessages.SET_COLOR_ZONES_END_OFFSET] = (byte)end;
+            packet[LifxPacket.HEADER_SIZE + LifxMessages.SET_COLOR_ZONES_APPLY_OFFSET] = end == (_packets.Length - 1) ? LifxMessages.APPLY : LifxMessages.NO_APPLY;
+            Send(packet, address);
+
+            start = end + 1;
+        }
     }
 
     private void Send(byte[] packet, SocketAddress address)

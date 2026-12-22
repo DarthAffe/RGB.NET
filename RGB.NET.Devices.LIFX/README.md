@@ -30,7 +30,8 @@ Every zone of a device is a LED:
 - Strips like the Lightstrip, Beam, Neon or String have a LED per zone, starting at the controller. Up to 2048 zones are supported.
 - Devices with a matrix like the Tile, Candle, Ceiling or Luna have a LED per zone. The tiles of a chain are placed as set in the LIFX app.
 
-There is no list of products in the provider. A device new to the provider is asked which zones it has, a device without zones needs the whole `RequestTimeout` (1 second by default) for that once.
+A device new to the provider is asked which zones it has, a device without zones needs the whole `RequestTimeout` (1 second by default) for that once.  
+LIFX Switches have no light and are not loaded.
 
 Lights that are off are switched on and firmware effects are stopped when the provider takes control. The devices keep the last colors when the provider stops or releases the control.
 
@@ -38,4 +39,5 @@ Lights that are off are switched on and firmware effects are stopped when the pr
 This provider does not require an additional SDK.
 
 The devices are controlled through the [LIFX LAN protocol](https://lan.developer.lifx.com/) on UDP port 56700. LIFX-devices are only reachable over IPv4.  
-The colors are sent at most every 50 ms, since a device handles only a limited number of messages per second.
+The colors are sent at most every 50 ms, since a device handles only a limited number of messages per second.  
+The first LIFX Z and strips with an old firmware need a message for every color change along the strip, so they are updated every 250 ms (50 ms per zone with less than 5 zones). `MinUpdateInterval` in the options changes both.

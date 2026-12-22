@@ -21,7 +21,7 @@ namespace RGB.NET.Devices.LIFX;
 /// </summary>
 /// <remarks>
 /// The devices are configured in <see cref="LifxDeviceProviderOptions.DeviceDefinitions"/> or found by the search set in <see cref="LifxDeviceProviderOptions.Discovery"/>.
-/// They are checked through the LIFX LAN protocol every <see cref="DeviceWatchOptions.PollInterval"/>. A device new to the provider is asked which zones it has, there is no list of products in the provider.
+/// They are checked through the LIFX LAN protocol every <see cref="DeviceWatchOptions.PollInterval"/>. A device new to the provider is asked which zones it has, only switches are left out by their product.
 /// Lights that are off are switched on and firmware effects are stopped when the provider takes control. The devices keep the last colors when the control is released or the provider stops.
 /// </remarks>
 public sealed class LifxDeviceProvider : RGBDeviceProvider<LifxDeviceProviderOptions, LifxDeviceDescriptor>
@@ -33,6 +33,12 @@ public sealed class LifxDeviceProvider : RGBDeviceProvider<LifxDeviceProviderOpt
 
     // The LAN protocol names no limit, about 20 messages per second and device are what is commonly advised
     private static readonly TimeSpan MIN_UPDATE_INTERVAL = TimeSpan.FromMilliseconds(50);
+
+    // Older strips can need a message per zone. Long ones still get more messages than advised, but do not become too slow
+    private static readonly TimeSpan MAX_LINEAR_UPDATE_INTERVAL = TimeSpan.FromMilliseconds(250);
+
+    // The products with relays in the LIFX product registry (https://github.com/LIFX/products), they have no light
+    private static readonly int[] SWITCH_PRODUCTS = [70, 71, 84, 89, 115, 116, 226];
 
     private static readonly LifxMessageType[] LABEL_ANSWERS = [LifxMessageType.StateLabel];
     private static readonly LifxMessageType[] VERSION_ANSWERS = [LifxMessageType.StateVersion];
@@ -256,16 +262,16 @@ public sealed class LifxDeviceProvider : RGBDeviceProvider<LifxDeviceProviderOpt
     // A device answers the requests of the zones it has, the others are ignored or answered with StateUnhandled
     private async Task<LifxZones> ProbeZonesAsync(LifxClient client, LifxSerial serial, IPEndPoint endPoint, CancellationToken cancellationToken)
     {
-        Task<LifxReply?> version = Request(client, LifxMessageType.GetVersion, serial, endPoint, VERSION_ANSWERS, cancellationToken);
+        // Every device answers it
+        LifxReply version = await Request(client, LifxMessageType.GetVersion, serial, endPoint, VERSION_ANSWERS, cancellationToken).ConfigureAwait(false) ?? throw NoAnswer();
+        int productId = ((version.Header.Type == LifxMessageType.StateVersion) && LifxMessages.TryReadProductId(version.Payload, out int id)) ? id : 0;
+        if (SWITCH_PRODUCTS.Contains(productId)) throw new NotSupportedException("The device is a switch, it has no light.");
+
         Task<LifxReply?> chain = Request(client, LifxMessageType.GetDeviceChain, serial, endPoint, CHAIN_ANSWERS, cancellationToken);
         Task<LifxReply?> extended = Request(client, LifxMessageType.GetExtendedColorZones, serial, endPoint, EXTENDED_ZONES_ANSWERS, cancellationToken);
         Task<LifxReply?> linear = client.RequestAsync(endPoint, LifxMessages.CreateGetColorZones(_source, serial, 0, 0), serial, ZONES_ANSWERS, Options.RequestTimeout, cancellationToken);
 
-        await Task.WhenAll(version, chain, extended, linear).ConfigureAwait(false);
-
-        // Every device answers it, without an answer the others are lost as well and it would be kept as a single zone
-        LifxReply versionReply = await version.ConfigureAwait(false) ?? throw NoAnswer();
-        int productId = ((versionReply.Header.Type == LifxMessageType.StateVersion) && LifxMessages.TryReadProductId(versionReply.Payload, out int id)) ? id : 0;
+        await Task.WhenAll(chain, extended, linear).ConfigureAwait(false);
 
         LifxReply? chainReply = await chain.ConfigureAwait(false);
         if ((chainReply?.Header.Type == LifxMessageType.StateDeviceChain) && LifxMessages.TryReadDeviceChain(chainReply.Payload, out ImmutableArray<LifxTile> tiles))
@@ -398,8 +404,17 @@ public sealed class LifxDeviceProvider : RGBDeviceProvider<LifxDeviceProviderOpt
 
         DeviceUpdateLoop loop = GetUpdateLoop(group);
         loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
+        loop.MinUpdateInterval = Options.MinUpdateInterval ?? GetMinUpdateInterval(descriptor);
 
         return new LifxRGBDevice(descriptor, GetDeviceName(descriptor), new LifxUpdateQueue(loop, target, descriptor, _source));
+    }
+
+    private static TimeSpan GetMinUpdateInterval(LifxDeviceDescriptor descriptor)
+    {
+        if (descriptor.ZoneLayout != LifxZoneLayout.Linear) return MIN_UPDATE_INTERVAL;
+
+        TimeSpan interval = MIN_UPDATE_INTERVAL * descriptor.ZoneCount;
+        return interval < MAX_LINEAR_UPDATE_INTERVAL ? interval : MAX_LINEAR_UPDATE_INTERVAL;
     }
 
     /// <inheritdoc />

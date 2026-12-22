@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
@@ -351,6 +352,30 @@ public class LifxDeviceProviderTest
     }
 
     [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public async Task SwitchesAreNotLoaded(bool isDiscovered)
+    {
+        using TestLifx lifx = new() { ProductId = 70, AnswersUnhandled = true };
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        LifxDeviceProviderOptions options = isDiscovered ? Options(time, definitions: []) : Options(time, lifx);
+        options.Discovery = new LifxDiscoveryOptions { Enabled = isDiscovered, Address = "127.0.0.1", Port = lifx.Port };
+        await using LifxDeviceProvider provider = new(options, logger);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        Assert.IsEmpty(result.Devices);
+
+        // It is only reported once
+        int requestCount = lifx.RequestCount;
+        await WaitUntilAsync(() => lifx.RequestCount > (requestCount + 4), time, POLL_INTERVAL);
+        Assert.IsEmpty(provider.Devices);
+        Assert.AreEqual(1, logger.Count(17000));
+    }
+
+    [TestMethod]
     public async Task ADeviceConfiguredTwiceIsLoadedOnce()
     {
         using TestLifx lifx = new();
@@ -434,20 +459,60 @@ public class LifxDeviceProviderTest
     }
 
     [TestMethod]
-    public async Task LegacyStripsGetOneMessagePerZone()
+    public async Task LegacyStripsGetOneMessagePerRunOfAColor()
     {
-        using TestLifx lifx = new() { Kind = TestLifxKind.LegacyStrip, ZoneCount = 3 };
+        using TestLifx lifx = new() { Kind = TestLifxKind.LegacyStrip, ZoneCount = 80 };
         (LifxDeviceProvider _, RGBSurface surface, IRGBDevice device) = await StartAsync(lifx);
         await using RGBSurface _ = surface;
 
+        // First zone, last zone, color and apply of the messages up to the one showing the frame
+        List<(int, int, (ushort, ushort, ushort, ushort), int)> ReceiveFrame()
+        {
+            List<(int, int, (ushort, ushort, ushort, ushort), int Apply)> messages = [];
+            do
+            {
+                byte[] packet = lifx.Receive(x => (TestLifx.GetType(x) == 501) && (FirstColor(x, 2) != RED));
+                messages.Add((packet[HEADER_SIZE], packet[HEADER_SIZE + 1], FirstColor(packet, 2), packet[HEADER_SIZE + 14]));
+            } while (messages[^1].Apply == 0);
+
+            return messages;
+        }
+
         SetColors(surface, device, Rgb(0, 0, 1));
+        CollectionAssert.AreEqual(new[] { (0, 79, BLUE, 1) }, ReceiveFrame());
 
-        byte[][] packets = [.. Enumerable.Range(0, 3).Select(_ => lifx.Receive(x => (TestLifx.GetType(x) == 501) && (FirstColor(x, 2) == BLUE)))];
-        packets = [.. packets.OrderBy(x => x[HEADER_SIZE])];
+        SetColors(surface, device, Rgb(0, 0, 1), 40, Rgb(0, 1, 0));
+        CollectionAssert.AreEqual(new[] { (0, 39, BLUE, 0), (40, 40, GREEN, 0), (41, 79, BLUE, 1) }, ReceiveFrame());
 
-        CollectionAssert.AreEqual(new byte[] { 0, 1, 2 }, packets.Select(x => x[HEADER_SIZE]).ToArray());
-        CollectionAssert.AreEqual(new byte[] { 0, 1, 2 }, packets.Select(x => x[HEADER_SIZE + 1]).ToArray());
-        CollectionAssert.AreEqual(new byte[] { 0, 0, 1 }, packets.Select(x => x[HEADER_SIZE + 14]).ToArray());
+        SetColors(surface, device, Rgb(0, 0, 1), 79, Rgb(0, 1, 0));
+        CollectionAssert.AreEqual(new[] { (0, 78, BLUE, 0), (79, 79, GREEN, 1) }, ReceiveFrame());
+    }
+
+    [TestMethod]
+    [DataRow(1, 50)]
+    [DataRow(3, 150)]
+    [DataRow(80, 250)]
+    public async Task LegacyStripsAreWrittenLessOften(int zoneCount, int interval)
+    {
+        using TestLifx lifx = new() { Kind = TestLifxKind.LegacyStrip, ZoneCount = zoneCount };
+        FakeTimeProvider time = new();
+        LifxDeviceProviderOptions options = Options(time, lifx);
+        options.MinUpdateInterval = null;
+        await using LifxDeviceProvider provider = new(options);
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+        IRGBDevice device = provider.Devices.Single();
+
+        SetColors(surface, device, Rgb(1, 0, 0));
+        lifx.Receive(x => true);
+
+        SetColors(surface, device, Rgb(0, 0, 1));
+        time.Advance(TimeSpan.FromMilliseconds(interval - 1));
+        await Task.Delay(200);
+        Assert.IsFalse(lifx.ReceiveAvailable().Any(x => (TestLifx.GetType(x) == 501) && (FirstColor(x, 2) == BLUE)));
+
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        lifx.Receive(x => (TestLifx.GetType(x) == 501) && (FirstColor(x, 2) == BLUE));
     }
 
     [TestMethod]
@@ -520,16 +585,42 @@ public class LifxDeviceProviderTest
         byte[] power = lifx.Receive(117);
         CollectionAssert.AreEqual(new byte[] { 255, 255, 0, 0, 0, 0 }, power[HEADER_SIZE..]);
 
-        // Taking the control back prepares the devices again
-        await provider.ReleaseControlAsync();
-        lifx.ReceiveAvailable();
-        await provider.ResumeControlAsync();
+        // The next write repeats it, the first one might have lost packets
         SetColors(surface, device, Rgb(0, 0, 1));
-
-        lifx.Receive(117);
         byte[] effect = lifx.Receive(508);
         Assert.HasCount(HEADER_SIZE + 59, effect);
         Assert.IsTrue(effect[HEADER_SIZE..].All(x => x == 0));
+    }
+
+    [TestMethod]
+    public async Task LightsAreSwitchedOnWithTheFirstThreeWrites()
+    {
+        using TestLifx lifx = new();
+        await using LifxDeviceProvider provider = new(Options(new FakeTimeProvider(), lifx));
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+        IRGBDevice device = provider.Devices.Single();
+
+        // A single packet can get lost
+        void AssertThreeWritesSwitchOn()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                SetColors(surface, device, (i % 2) == 0 ? Rgb(1, 0, 0) : Rgb(0, 1, 0));
+                lifx.Receive(117);
+            }
+
+            SetColors(surface, device, Rgb(0, 0, 1));
+            byte[] next = lifx.Receive(x => (TestLifx.GetType(x) == 117) || (FirstColor(x, 1) == BLUE));
+            Assert.AreEqual(102, TestLifx.GetType(next));
+        }
+
+        AssertThreeWritesSwitchOn();
+
+        // Taking the control back prepares the devices again
+        await provider.ReleaseControlAsync();
+        await provider.ResumeControlAsync();
+        AssertThreeWritesSwitchOn();
     }
 
     [TestMethod]

@@ -36,6 +36,7 @@ internal static class LifxMessages
     internal const int SET_LIGHT_POWER_SIZE = 6;
 
     internal const int SET_COLOR_ZONES_SIZE = 15;
+    internal const int SET_COLOR_ZONES_END_OFFSET = 1;
     internal const int SET_COLOR_ZONES_COLOR_OFFSET = 2;
     internal const int SET_COLOR_ZONES_APPLY_OFFSET = 14;
 
@@ -94,22 +95,21 @@ internal static class LifxMessages
     }
 
     /// <summary>
-    /// Creates a SetColorZones message setting one zone of a strip.
+    /// Creates a SetColorZones message buffering one zone of a strip.
     /// </summary>
     /// <remarks>
     /// The color is at <see cref="SET_COLOR_ZONES_COLOR_OFFSET"/> of the payload, it changes without transition.
+    /// More zones are set with the last one at <see cref="SET_COLOR_ZONES_END_OFFSET"/>, all buffered ones are shown with <see cref="APPLY"/> at <see cref="SET_COLOR_ZONES_APPLY_OFFSET"/>.
     /// </remarks>
     /// <param name="source">The source identifying the provider.</param>
     /// <param name="target">The device.</param>
     /// <param name="zone">The zone, from 0 to 255.</param>
-    /// <param name="apply"><see cref="APPLY"/> to show the zone and all buffered ones, <see cref="NO_APPLY"/> to buffer it.</param>
-    internal static byte[] CreateSetColorZones(uint source, LifxSerial target, int zone, byte apply)
+    internal static byte[] CreateSetColorZones(uint source, LifxSerial target, int zone)
     {
         byte[] packet = LifxPacket.Create(LifxMessageType.SetColorZones, SET_COLOR_ZONES_SIZE, source, target);
         Span<byte> payload = packet.AsSpan(LifxPacket.HEADER_SIZE);
         payload[0] = (byte)zone;
-        payload[1] = (byte)zone;
-        payload[SET_COLOR_ZONES_APPLY_OFFSET] = apply;
+        payload[SET_COLOR_ZONES_END_OFFSET] = (byte)zone;
         return packet;
     }
 
