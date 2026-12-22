@@ -6,12 +6,12 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.PhilipsHue;
 
@@ -61,14 +61,9 @@ internal static class PhilipsHueAPI
     internal static bool TryGetBaseAddress(string? address, out Uri baseAddress)
     {
         baseAddress = null!;
-        if (string.IsNullOrWhiteSpace(address) || address.Contains('/') || address.Contains('?') || address.Contains('#') || address.Contains('@')) return false;
+        if (!NetworkAddress.TryParse(address, DEFAULT_PORT, out string host, out int port)) return false;
 
-        // The scheme has no default port, so a missing port is -1
-        if (!Uri.TryCreate($"hue://{address}/", UriKind.Absolute, out Uri? uri)) return false;
-        if (uri.HostNameType is not (UriHostNameType.Dns or UriHostNameType.IPv4)) return false;
-        if (uri.Port == 0) return false;
-
-        baseAddress = new UriBuilder(Uri.UriSchemeHttps, uri.DnsSafeHost, uri.Port < 0 ? DEFAULT_PORT : uri.Port, "/").Uri;
+        baseAddress = new UriBuilder(Uri.UriSchemeHttps, host, port, "/").Uri;
         return true;
     }
 
@@ -89,21 +84,6 @@ internal static class PhilipsHueAPI
                                      };
 
         return new HttpClient(handler) { Timeout = timeout };
-    }
-
-    /// <summary>
-    /// Resolves the IPv4 address of the host of the specified address.
-    /// </summary>
-    /// <param name="address">The address of the API.</param>
-    /// <param name="cancellationToken">The token to cancel the lookup.</param>
-    /// <returns>The IPv4 address.</returns>
-    /// <exception cref="SocketException">The host name does not resolve to an IPv4 address.</exception>
-    internal static async Task<IPAddress> ResolveAsync(Uri address, CancellationToken cancellationToken)
-    {
-        if (IPAddress.TryParse(address.DnsSafeHost, out IPAddress? ipAddress)) return ipAddress;
-
-        IPAddress[] addresses = await Dns.GetHostAddressesAsync(address.DnsSafeHost, AddressFamily.InterNetwork, cancellationToken).ConfigureAwait(false);
-        return addresses.Length > 0 ? addresses[0] : throw new SocketException((int)SocketError.HostNotFound);
     }
 
     /// <summary>

@@ -9,6 +9,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.Nanoleaf;
 
@@ -47,14 +48,9 @@ internal static class NanoleafAPI
     internal static bool TryGetBaseAddress(string? address, out Uri baseAddress)
     {
         baseAddress = null!;
-        if (string.IsNullOrWhiteSpace(address) || address.Contains('/') || address.Contains('?') || address.Contains('#') || address.Contains('@')) return false;
+        if (!NetworkAddress.TryParse(address, DEFAULT_PORT, out string host, out int port)) return false;
 
-        // The scheme has no default port, so a missing port is -1
-        if (!Uri.TryCreate($"nanoleaf://{address}/", UriKind.Absolute, out Uri? uri)) return false;
-        if (uri.HostNameType is not (UriHostNameType.Dns or UriHostNameType.IPv4)) return false;
-        if (uri.Port == 0) return false;
-
-        baseAddress = new UriBuilder(Uri.UriSchemeHttp, uri.DnsSafeHost, uri.Port < 0 ? DEFAULT_PORT : uri.Port, "/api/v1/").Uri;
+        baseAddress = new UriBuilder(Uri.UriSchemeHttp, host, port, "/api/v1/").Uri;
         return true;
     }
 
@@ -65,21 +61,6 @@ internal static class NanoleafAPI
     /// <param name="authToken">The auth token.</param>
     /// <returns>The address, like "http://192.168.0.42:16021/api/v1/{auth_token}/".</returns>
     internal static Uri GetApiAddress(Uri baseAddress, string authToken) => new(baseAddress, $"{Uri.EscapeDataString(authToken)}/");
-
-    /// <summary>
-    /// Resolves the IPv4 address of the host of the specified address.
-    /// </summary>
-    /// <param name="address">The address of the API.</param>
-    /// <param name="cancellationToken">The token to cancel the lookup.</param>
-    /// <returns>The IPv4 address.</returns>
-    /// <exception cref="SocketException">The host name does not resolve to an IPv4 address.</exception>
-    internal static async Task<IPAddress> ResolveAsync(Uri address, CancellationToken cancellationToken)
-    {
-        if (IPAddress.TryParse(address.DnsSafeHost, out IPAddress? ipAddress)) return ipAddress;
-
-        IPAddress[] addresses = await Dns.GetHostAddressesAsync(address.DnsSafeHost, AddressFamily.InterNetwork, cancellationToken).ConfigureAwait(false);
-        return addresses.Length > 0 ? addresses[0] : throw new SocketException((int)SocketError.HostNotFound);
-    }
 
     /// <summary>
     /// Gets all information about the device.
