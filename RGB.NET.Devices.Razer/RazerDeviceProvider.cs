@@ -130,7 +130,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
         RazerEndpointType endpoints = Options.LoadEmulatorDevices;
         ImmutableArray<RazerDeviceDescriptor>.Builder devices = ImmutableArray.CreateBuilder<RazerDeviceDescriptor>();
 
-        if ((endpoints & (RazerEndpointType.Keyboard | RazerEndpointType.LaptopKeyboard)) != 0)
+        if ((endpoints & RazerEndpointType.Keyboard) != 0)
             devices.Add(new RazerDeviceDescriptor(Name, RGBDeviceType.Keyboard, "Emulator Keyboard", new RazerDeviceData(LedMappings.Keyboard, RazerEndpointType.Keyboard)));
 
         if ((endpoints & RazerEndpointType.Mouse) != 0)
@@ -160,7 +160,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
 
         return descriptor.Endpoint switch
         {
-            RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard => new RazerKeyboardRGBDevice(descriptor, deviceName, queue),
+            RazerEndpointType.Keyboard => new RazerKeyboardRGBDevice(descriptor, deviceName, queue),
             RazerEndpointType.Mouse => new RazerMouseRGBDevice(descriptor, deviceName, queue),
             RazerEndpointType.Headset => new RazerHeadsetRGBDevice(descriptor, deviceName, queue),
             RazerEndpointType.Mousepad => new RazerMousepadRGBDevice(descriptor, deviceName, queue),

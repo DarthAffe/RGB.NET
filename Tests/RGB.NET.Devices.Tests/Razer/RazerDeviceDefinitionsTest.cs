@@ -32,7 +32,7 @@ public class RazerDeviceDefinitionsTest
                                                                {
                                                                  "vendorId": "0x1532",
                                                                  "devices": [
-                                                                   { "productId": "0xFFF0", "type": "Keyboard", "model": "New Blade", "ledMapping": "Blade", "endpoint": "LaptopKeyboard" }
+                                                                   { "productId": "0xFFF0", "type": "Keyboard", "model": "New Blade", "ledMapping": "Blade", "endpoint": "Keyboard" }
                                                                  ]
                                                                }
                                                                """);
@@ -43,7 +43,7 @@ public class RazerDeviceDefinitionsTest
         Assert.IsTrue(definitions.TryGet(RazerDeviceDefinitions.VENDOR_ID, 0xFFF0, out HidDeviceDefinition<RazerDeviceData> blade));
         Assert.AreEqual("New Blade", blade.Model);
         Assert.AreSame(LedMappings.Blade, blade.ProviderData.LedMapping);
-        Assert.AreEqual(RazerEndpointType.LaptopKeyboard, blade.ProviderData.Endpoint);
+        Assert.AreEqual(RazerEndpointType.Keyboard, blade.ProviderData.Endpoint);
     }
 
     [TestMethod]
@@ -115,7 +115,7 @@ public class RazerDeviceDefinitionsTest
     public void KeyboardsAndMiceHaveAMapping()
     {
         foreach (HidDeviceDefinition<RazerDeviceData> definition in RazerDeviceDefinitions.Default)
-            if (definition.ProviderData.Endpoint is RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard or RazerEndpointType.Mouse)
+            if (definition.ProviderData.Endpoint is RazerEndpointType.Keyboard or RazerEndpointType.Mouse)
                 Assert.IsNotEmpty(definition.ProviderData.LedMapping, $"{definition.Model} has no mapping.");
     }
 

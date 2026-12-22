@@ -65,14 +65,14 @@ internal sealed unsafe class _RazerSDK
     /// <summary>
     /// Creates a custom effect for the specified endpoint.
     /// </summary>
-    /// <param name="endpoint">The endpoint, <see cref="RazerEndpointType.LaptopKeyboard"/> is written as <see cref="RazerEndpointType.Keyboard"/>.</param>
+    /// <param name="endpoint">The endpoint.</param>
     /// <param name="effect">The effect struct of the endpoint.</param>
     /// <param name="effectId">Receives the id of the created effect.</param>
     /// <returns>The result of the call.</returns>
     internal RazerError CreateEffect(RazerEndpointType endpoint, void* effect, Guid* effectId)
         => endpoint switch
         {
-            RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard => _createKeyboardEffect(_Defines.KEYBOARD_EFFECT_ID, effect, effectId),
+            RazerEndpointType.Keyboard => _createKeyboardEffect(_Defines.KEYBOARD_EFFECT_ID, effect, effectId),
             RazerEndpointType.Mouse => _createMouseEffect(_Defines.MOUSE_EFFECT_ID, effect, effectId),
             RazerEndpointType.Headset => _createHeadsetEffect(_Defines.HEADSET_EFFECT_ID, effect, effectId),
             RazerEndpointType.Mousepad => _createMousepadEffect(_Defines.MOUSEPAD_EFFECT_ID, effect, effectId),

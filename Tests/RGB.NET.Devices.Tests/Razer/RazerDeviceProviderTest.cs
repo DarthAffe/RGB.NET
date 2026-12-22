@@ -82,7 +82,6 @@ public class RazerDeviceProviderTest
     public void DevicesOfAnEndpointShareTheirId()
     {
         Assert.AreEqual(Descriptor(RazerEndpointType.Keyboard, LedMappings.Keyboard, "A").Id, Descriptor(RazerEndpointType.Keyboard, LedMappings.Keyboard, "B").Id);
-        Assert.AreEqual(Descriptor(RazerEndpointType.Keyboard, LedMappings.Keyboard).Id, Descriptor(RazerEndpointType.LaptopKeyboard, LedMappings.Keyboard).Id);
         Assert.AreNotEqual(Descriptor(RazerEndpointType.Keyboard, LedMappings.Keyboard).Id, Descriptor(RazerEndpointType.Mouse, LedMappings.Mouse).Id);
     }
 
@@ -232,7 +231,6 @@ public class RazerDeviceProviderTest
         Dictionary<RazerEndpointType, int> expected = new()
         {
             [RazerEndpointType.Keyboard] = _Defines.KEYBOARD_MAX_LEDS,
-            [RazerEndpointType.LaptopKeyboard] = _Defines.KEYBOARD_MAX_LEDS,
             [RazerEndpointType.Mouse] = _Defines.MOUSE_MAX_LEDS,
             [RazerEndpointType.Headset] = _Defines.HEADSET_MAX_LEDS,
             [RazerEndpointType.Mousepad] = _Defines.MOUSEPAD_MAX_LEDS,

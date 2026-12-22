@@ -81,6 +81,18 @@ public class CoolerMasterDeviceProviderTest
     }
 
     [TestMethod]
+    public void EveryEUKeyboardHasTheISOKeys()
+    {
+        foreach (CoolerMasterDevicesIndexes deviceIndex in CoolerMasterDeviceDescriptor.SupportedDevices.Where(x => CoolerMasterDeviceDescriptor.GetDeviceType(x) == RGBDeviceType.Keyboard))
+        {
+            LedMapping<(int row, int column)> mapping = Describe(deviceIndex, CoolerMasterPhysicalKeyboardLayout.EU).LedMapping!;
+
+            foreach (LedId ledId in (LedId[])[LedId.Keyboard_Enter, LedId.Keyboard_NonUsTilde, LedId.Keyboard_NonUsBackslash])
+                Assert.Contains(ledId, mapping.LedIds, $"{deviceIndex} has no {ledId}.");
+        }
+    }
+
+    [TestMethod]
     public void TheRightShiftOfTheSK621HasItsOwnKey()
     {
         foreach (CoolerMasterPhysicalKeyboardLayout layout in (CoolerMasterPhysicalKeyboardLayout[])[CoolerMasterPhysicalKeyboardLayout.US, CoolerMasterPhysicalKeyboardLayout.EU])

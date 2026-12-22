@@ -71,7 +71,7 @@ public sealed class RazerDeviceProviderOptions : NativeSdkProviderOptions
     }
 
     internal static bool IsSingleEndpoint(RazerEndpointType endpoint)
-        => endpoint is RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard or RazerEndpointType.Mouse or RazerEndpointType.Headset
+        => endpoint is RazerEndpointType.Keyboard or RazerEndpointType.Mouse or RazerEndpointType.Headset
                     or RazerEndpointType.Mousepad or RazerEndpointType.Keypad or RazerEndpointType.ChromaLink;
 
     #endregion

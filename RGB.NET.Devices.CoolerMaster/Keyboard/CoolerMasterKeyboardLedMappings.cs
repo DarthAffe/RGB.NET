@@ -404,7 +404,7 @@ internal static class CoolerMasterKeyboardLedMappings
                                                                                           { LedId.Keyboard_P, (2,10) },
                                                                                           { LedId.Keyboard_BracketLeft, (2,11) },
                                                                                           { LedId.Keyboard_BracketRight, (2,12) },
-                                                                                          { LedId.Keyboard_Backslash, (2,14) },
+                                                                                          { LedId.Keyboard_Enter, (2,14) },
                                                                                           { LedId.Keyboard_Num7, (2,15) },
                                                                                           { LedId.Keyboard_Num8, (2,16) },
                                                                                           { LedId.Keyboard_Num9, (2,17) },
@@ -3199,6 +3199,7 @@ internal static class CoolerMasterKeyboardLedMappings
                                                                                     { LedId.Keyboard_Custom24, (3, 23) },
 
                                                                                     { LedId.Keyboard_LeftShift, (4, 0) },
+                                                                                    { LedId.Keyboard_NonUsBackslash, (4, 1) },
                                                                                     { LedId.Keyboard_Z, (4, 2) },
                                                                                     { LedId.Keyboard_X, (4, 3) },
                                                                                     { LedId.Keyboard_C, (4, 4) },

@@ -74,7 +74,7 @@ internal sealed unsafe class FakeRzChromaSDK : NativeFake
     {
         int index = endpoint switch
         {
-            RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard => 0,
+            RazerEndpointType.Keyboard => 0,
             RazerEndpointType.Mouse => 1,
             RazerEndpointType.Headset => 2,
             RazerEndpointType.Mousepad => 3,

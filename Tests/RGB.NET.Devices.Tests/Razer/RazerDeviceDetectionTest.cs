@@ -36,7 +36,7 @@ public class RazerDeviceDetectionTest
     [TestMethod]
     public void TheProductIdRuleFitsMostDefinedDevices()
     {
-        int matching = RazerDeviceDefinitions.Default.Count(x => RazerDeviceDetection.GetEndpoint(x.ProductId) == (x.ProviderData.Endpoint == RazerEndpointType.LaptopKeyboard ? RazerEndpointType.Keyboard : x.ProviderData.Endpoint));
+        int matching = RazerDeviceDefinitions.Default.Count(x => RazerDeviceDetection.GetEndpoint(x.ProductId) == x.ProviderData.Endpoint);
 
         Assert.IsGreaterThanOrEqualTo(0.9, matching / (double)RazerDeviceDefinitions.Default.Count, $"Only {matching} of {RazerDeviceDefinitions.Default.Count} devices match.");
     }

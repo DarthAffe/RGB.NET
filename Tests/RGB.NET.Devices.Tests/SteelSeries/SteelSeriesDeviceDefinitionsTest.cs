@@ -123,6 +123,20 @@ public class SteelSeriesDeviceDefinitionsTest
     }
 
     [TestMethod]
+    [DataRow(nameof(LedMappings.KeyboardMappingUk))]
+    [DataRow(nameof(LedMappings.KeyboardTklMappingUk))]
+    [DataRow(nameof(LedMappings.KeyboardNotebookMappingUk))]
+    public void UkKeyboardsHaveTheISOKeys(string name)
+    {
+        LedMapping<SteelSeriesLedId> mapping = (LedMapping<SteelSeriesLedId>)typeof(LedMappings).GetProperty(name)!.GetValue(null)!;
+
+        Assert.AreEqual(SteelSeriesLedId.Return, mapping[LedId.Keyboard_Enter]);
+        Assert.AreEqual(SteelSeriesLedId.Pound, mapping[LedId.Keyboard_NonUsTilde]);
+        Assert.AreEqual(SteelSeriesLedId.NonUsBackslash, mapping[LedId.Keyboard_NonUsBackslash]);
+        Assert.AreEqual("backquote", mapping[LedId.Keyboard_GraveAccentAndTilde].GetAPIName());
+    }
+
+    [TestMethod]
     public void EveryZoneAndDeviceTypeHasAnApiName()
     {
         // The names are looked up by value, a missing one throws when the provider is loaded
