@@ -15,8 +15,24 @@ on:
 permissions:
   contents: read
 
+# Never inserted into a script, it can be anything until it is checked
+env:
+  BUILD_VERSION: ${{ inputs.version }}
+
 jobs:
+  version:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Check the version
+      run: |
+        if ! [[ "$BUILD_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+          echo "::error::The version has to look like 4.0.0 or 4.0.0-prerelease.1."
+          exit 1
+        fi
+
   windows:
+    needs: version
     runs-on: windows-latest
 
     steps:
@@ -30,12 +46,12 @@ jobs:
     - name: Restore dependencies
       run: dotnet restore
     - name: Build
-      run: dotnet build --no-restore --configuration Release -p:Version=${{ inputs.version }} -p:TreatWarningsAsErrors=true -p:RequireNativeFakes=true
+      run: dotnet build --no-restore --configuration Release "-p:Version=$env:BUILD_VERSION" -p:TreatWarningsAsErrors=true -p:RequireNativeFakes=true
     - name: Test
       run: dotnet test --no-build --verbosity normal --configuration Release
     - name: Pack
       if: ${{ inputs.pack }}
-      run: dotnet pack --no-build --configuration Release -p:Version=${{ inputs.version }}
+      run: dotnet pack --no-build --configuration Release "-p:Version=$env:BUILD_VERSION"
     - name: Upload a Build Artifact NET10
       if: ${{ inputs.pack }}
       uses: actions/upload-artifact@v7
@@ -52,6 +68,7 @@ jobs:
         if-no-files-found: error
 
   linux:
+    needs: version
     runs-on: ubuntu-latest
 
     steps:
@@ -65,7 +82,7 @@ jobs:
     - name: Restore dependencies
       run: dotnet restore
     - name: Build
-      run: dotnet build --no-restore --configuration Release -p:Version=${{ inputs.version }} -p:TreatWarningsAsErrors=true -p:RequireNativeFakes=true
+      run: dotnet build --no-restore --configuration Release "-p:Version=$BUILD_VERSION" -p:TreatWarningsAsErrors=true -p:RequireNativeFakes=true
     - name: Test
       run: dotnet test --no-build --verbosity normal --configuration Release
 
@@ -92,7 +109,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
     - name: Setup Arduino CLI
-      uses: arduino/setup-arduino-cli@v2
+      uses: arduino/setup-arduino-cli@b3cda96fddef6af6c56b4c5efb5c47e2357935db # v2.1.0
     - name: Install the core and FastLED
       run: |
         arduino-cli core update-index
