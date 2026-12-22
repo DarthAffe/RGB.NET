@@ -179,6 +179,34 @@ public class DynamicLightingDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task AConnectionClosedRightAfterTheWelcomeIsOpenedAgain()
+    {
+        await using TestDynamicLightingProxy proxy = new();
+        int handle = await proxy.PlugAsync(Keyboard());
+        bool isDropped = false;
+        TestLogger logger = new()
+                            {
+                                Logged = eventId =>
+                                         {
+                                             // Logged before the provider uses the connection
+                                             if ((eventId != 14000) || isDropped) return;
+
+                                             isDropped = true;
+                                             proxy.DropSessions();
+
+                                             // The client reads the end of the pipe on its own thread
+                                             Thread.Sleep(200);
+                                         }
+                            };
+        await using DynamicLightingDeviceProvider provider = new(Options(proxy), logger);
+
+        await provider.StartAsync();
+
+        await WaitUntilAsync(() => proxy.Received.Count(x => (string)JsonNode.Parse(x.Line)!["type"] == "hello") == 2);
+        await WaitUntilAsync(() => (provider.State == ProviderState.Ready) && (proxy.GetOwner(handle) == CLIENT));
+    }
+
+    [TestMethod]
     public async Task ReleasingTheControlGivesTheDevicesBack()
     {
         await using TestDynamicLightingProxy proxy = new();

@@ -81,8 +81,14 @@ public sealed class DynamicLightingDeviceProvider : RGBDeviceProvider<DynamicLig
         }
 
         _stopToken = cancellationToken;
-        _client = client;
         Logger.ProxyConnected(Name, client.ProxyVersion, Options.PipeName);
+
+        // Full fence, otherwise the check below and the one in OnClosed could both miss a close
+        Interlocked.Exchange(ref _client, client);
+
+        // A close before the client was set was not reported
+        if (client.IsClosed)
+            ReportSessionLost(new IOException("The connection to the Dynamic Lighting proxy was closed right after it was opened."));
     }
 
     /// <inheritdoc />
