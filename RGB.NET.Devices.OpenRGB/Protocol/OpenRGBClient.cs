@@ -12,6 +12,7 @@ namespace RGB.NET.Devices.OpenRGB;
 /// <remarks>
 /// A single task reads everything the server sends. Requests are sent one after another, since the protocol matches replies only by their packet id.
 /// Writes are thread safe. A request that is not answered in time, a failed write or a closed connection close the client, which is reported once through the closed callback.
+/// Canceling a request only stops the caller from waiting. The next request is sent once the canceled one is answered.
 /// </remarks>
 internal sealed class OpenRGBClient : IAsyncDisposable
 {
@@ -182,6 +183,23 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     private async Task<byte[]> RequestAsync(uint deviceIndex, OpenRGBCommand command, byte[] data, bool closeOnTimeout, CancellationToken cancellationToken)
     {
         await _requestLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+
+        Task<byte[]> request = SendRequestAsync(deviceIndex, command, data, closeOnTimeout);
+        try
+        {
+            return await request.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Nobody waits for it anymore, a failure closes the connection and is reported by that
+            _ = request.ContinueWith(x => x.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            throw;
+        }
+    }
+
+    // Holds the request lock until the reply arrived, so a late one is not taken for the one of the next request
+    private async Task<byte[]> SendRequestAsync(uint deviceIndex, OpenRGBCommand command, byte[] data, bool closeOnTimeout)
+    {
         try
         {
             PendingRequest pending = new(command);
@@ -193,7 +211,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
             try
             {
                 Send(deviceIndex, command, data);
-                return await pending.Reply.Task.WaitAsync(_requestTimeout, _timeProvider, cancellationToken).ConfigureAwait(false);
+                return await pending.Reply.Task.WaitAsync(_requestTimeout, _timeProvider).ConfigureAwait(false);
             }
             catch (TimeoutException ex)
             {
@@ -202,12 +220,6 @@ internal sealed class OpenRGBClient : IAsyncDisposable
                     Close(ex);
 
                 throw new TimeoutException($"The OpenRGB server did not answer the request {command} within {_requestTimeout}.", ex);
-            }
-            catch (OperationCanceledException ex) when (cancellationToken.IsCancellationRequested)
-            {
-                // The reply is still on its way, like after a timeout
-                Close(ex);
-                throw;
             }
             finally
             {

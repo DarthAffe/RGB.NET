@@ -76,6 +76,14 @@ public class OpenRGBControllerDataTest
     }
 
     [TestMethod]
+    public void TheCurrentColorsAreRead()
+    {
+        byte[] colors = [.. Enumerable.Range(1, 8 * 4).Select(x => (byte)x)];
+
+        CollectionAssert.AreEqual(colors, OpenRGBControllerData.Parse((Keyboard() with { Colors = colors }).Serialize(4), 4).Colors.ToArray());
+    }
+
+    [TestMethod]
     public void TruncatedDataIsRejected()
     {
         byte[] data = Keyboard().Serialize(4);

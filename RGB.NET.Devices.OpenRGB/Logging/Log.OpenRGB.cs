@@ -1,5 +1,6 @@
 ﻿using System;
 using Microsoft.Extensions.Logging;
+using RGB.NET.Core;
 
 namespace RGB.NET.Devices.OpenRGB;
 
@@ -25,4 +26,7 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 7006, Level = LogLevel.Debug, Message = "Provider '{Provider}' failed to connect to the OpenRGB server '{Server}' again.")]
     public static partial void ServerRetryFailed(this ILogger logger, Exception exception, string provider, string server);
+
+    [LoggerMessage(EventId = 7007, Level = LogLevel.Warning, Message = "Device '{Device}' has more LEDs than there are LED ids, {Count} of them are left out.")]
+    public static partial void LedsSkipped(this ILogger logger, DeviceId device, int count);
 }

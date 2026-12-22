@@ -56,6 +56,15 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     public bool IgnoresControllerData { get; set; }
 
     /// <summary>
+    /// Holds back the replies to requests for controller data until it completes, none if it is not set.
+    /// </summary>
+    public Task ControllerDataGate
+    {
+        get => Volatile.Read(ref field);
+        set => Volatile.Write(ref field, value);
+    }
+
+    /// <summary>
     /// A server that is down closes every connection right after accepting it.
     /// </summary>
     public bool IsDown
@@ -180,6 +189,9 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
                             return;
                         }
 
+                        if (ControllerDataGate is { } gate)
+                            await gate.WaitAsync(_cts.Token);
+
                         await SendAsync(connection, deviceIndex, command, Controllers[(int)deviceIndex].Serialize(protocolVersion));
                         break;
                 }
@@ -290,6 +302,11 @@ internal sealed record TestController(int Type, string Name, string Vendor, stri
 {
     public const uint FLAG_HAS_PER_LED_COLOR = 1 << 5;
 
+    /// <summary>
+    /// The current colors, 4 bytes per LED. Black if they are not set.
+    /// </summary>
+    public byte[] Colors { get; init; }
+
     public static TestController Create(int type, string name, string location, string serial, bool hasDirectMode, params TestZone[] zones)
     {
         int ledCount = zones.Sum(x => x.LedCount);
@@ -389,8 +406,9 @@ internal sealed record TestController(int Type, string Name, string Vendor, stri
             writer.Write(0u);
         }
 
-        writer.Write((ushort)LedNames.Length);
-        writer.Write(new byte[LedNames.Length * 4]);
+        byte[] colors = Colors ?? new byte[LedNames.Length * 4];
+        writer.Write((ushort)(colors.Length / 4));
+        writer.Write(colors);
 
         writer.Flush();
         byte[] data = stream.ToArray();

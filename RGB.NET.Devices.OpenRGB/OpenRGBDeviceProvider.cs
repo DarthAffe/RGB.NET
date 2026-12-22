@@ -311,6 +311,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
 
             OpenRGBController controller = previous.TryGetValue(key, out OpenRGBController? known) && known.Matches(data) ? known : new OpenRGBController(key, index, data);
             controller.Index = index;
+            controller.UpdateReportedColors(data);
             controllers.Add(key, controller);
 
             foreach (OpenRGBDeviceDescriptor descriptor in described)
@@ -417,6 +418,9 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
         OpenRGBBinding binding = GetBinding(descriptor.Id);
 
         binding.Current.Controller.ActivateDirectMode(client);
+
+        if (descriptor.SkippedLedCount > 0)
+            Logger.LedsSkipped(descriptor.Id, descriptor.SkippedLedCount);
 
         DeviceUpdateLoop loop = GetUpdateLoop(_serversByKey[descriptor.ServerKey].Group);
         loop.HeartbeatInterval = Options.HeartbeatInterval;

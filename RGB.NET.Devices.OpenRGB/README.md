@@ -23,7 +23,8 @@ Every server is connected on its own: a server that is lost only disconnects its
 The colors are sent again every `HeartbeatInterval` (1 second by default), and the `Direct` mode is set again when the device list changes, a device returns or `ResumeControlAsync` is called. That brings devices back that lost their colors, for example after a wake.
 
 Only devices with a `Direct` mode are loaded and switched to it. Set `OpenRGBDeviceProviderOptions.IncludeDevicesWithoutDirectMode` to load the others as well.  
-LED strips, mainboards and speakers are loaded as a device per zone, see `OpenRGBDeviceProviderOptions.PerZoneDeviceTypes`. Zones split into segments in OpenRGB are loaded as a device per segment.
+LED strips, mainboards and speakers are loaded as a device per zone, see `OpenRGBDeviceProviderOptions.PerZoneDeviceTypes`. Zones split into segments in OpenRGB are loaded as a device per segment.  
+OpenRGB only takes the colors of a whole controller. Zones without a device, for example because of a `DeviceFilter`, are sent with the colors OpenRGB reported when the device list was last read.
 
 # Required SDK
 This provider does not require an additional SDK, but OpenRGB needs to be running with its SDK server enabled.

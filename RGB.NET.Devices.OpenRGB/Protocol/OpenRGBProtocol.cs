@@ -170,14 +170,15 @@ internal static class OpenRGBProtocol
     /// <param name="packet">The packet created by <see cref="CreateUpdateLedsPacket"/>.</param>
     /// <param name="led">The index of the LED in the controller.</param>
     /// <param name="color">The color.</param>
-    public static void SetLedColor(Span<byte> packet, int led, Color color)
-    {
-        Span<byte> target = packet.Slice(HEADER_SIZE + UPDATE_LEDS_PREFIX_SIZE + (led * 4), 4);
-        target[0] = color.R8;
-        target[1] = color.G8;
-        target[2] = color.B8;
-        target[3] = 0;
-    }
+    public static void SetLedColor(Span<byte> packet, int led, Color color) => SetLedColor(packet, led, [color.R8, color.G8, color.B8, 0]);
+
+    /// <summary>
+    /// Writes the color of a LED into an UpdateLeds packet.
+    /// </summary>
+    /// <param name="packet">The packet created by <see cref="CreateUpdateLedsPacket"/>.</param>
+    /// <param name="led">The index of the LED in the controller.</param>
+    /// <param name="color">The 4 bytes of the color as the server reports it.</param>
+    public static void SetLedColor(Span<byte> packet, int led, ReadOnlySpan<byte> color) => color.CopyTo(packet.Slice(HEADER_SIZE + UPDATE_LEDS_PREFIX_SIZE + (led * 4), 4));
 
     #endregion
 }
