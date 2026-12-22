@@ -10,6 +10,16 @@ namespace RGB.NET.Devices.Novation;
 /// </summary>
 internal sealed class LimitedColorUpdateQueue : MidiUpdateQueue
 {
+    #region Constants
+
+    // Control change 0 with the value 0 turns all LEDs off
+    private const uint RESET_MESSAGE = 0xB0;
+
+    // Without blue the closest to a gray or white is both LEDs
+    private const float MIN_SATURATION = 0.25f;
+
+    #endregion
+
     #region Constructors
 
     /// <summary>
@@ -28,6 +38,9 @@ internal sealed class LimitedColorUpdateQueue : MidiUpdateQueue
     #region Methods
 
     /// <inheritdoc />
+    protected override void TurnOff(IMidiOutput output, LaunchpadLayout layout) => output.Send(RESET_MESSAGE);
+
+    /// <inheritdoc />
     /// <remarks>
     /// The conversion uses only a limited amount of colors (3 red, 3 yellow, 3 green).
     /// </remarks>
@@ -43,7 +56,10 @@ internal sealed class LimitedColorUpdateQueue : MidiUpdateQueue
         // The HSV value rounded up to 0..3
         int brightness = ((Math.Max(color.R8, Math.Max(color.G8, color.B8)) * 3) + 254) / 255;
 
-        return color.Hue switch
+        (float hue, float saturation, _) = color.Hsv;
+        if (saturation < MIN_SATURATION) return (byte)(brightness * 17);
+
+        return hue switch
         {
             >= 330 or < 30 => (byte)brightness, // red with brightness 1, 2 or 3
             >= 30 and < 90 => (byte)(brightness * 17), // yellow with brightness 17, 34 or 51

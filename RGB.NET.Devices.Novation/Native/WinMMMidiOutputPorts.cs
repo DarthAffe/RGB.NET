@@ -1,5 +1,8 @@
 ﻿using System;
 using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading;
 using RGB.NET.Core;
 
 namespace RGB.NET.Devices.Novation.Native;
@@ -88,9 +91,52 @@ internal sealed unsafe class WinMMMidiOutputPorts : IMidiOutputPorts
 
     private sealed class Output(MidiOutHandle handle) : IMidiOutput
     {
+        #region Constants
+
+        private static readonly TimeSpan SYSEX_TIMEOUT = TimeSpan.FromSeconds(1);
+
+        #endregion
+
         #region Methods
 
         public uint Send(uint message) => _WinMM.midiOutShortMsg(handle, message);
+
+        public uint SendSysEx(ReadOnlySpan<byte> message)
+        {
+            uint headerSize = (uint)sizeof(_MidiHdr);
+            _MidiHdr* header = (_MidiHdr*)NativeMemory.AllocZeroed(headerSize + (nuint)message.Length);
+            header->lpData = (byte*)(header + 1);
+            header->dwBufferLength = (uint)message.Length;
+            message.CopyTo(new Span<byte>(header->lpData, message.Length));
+
+            uint result = _WinMM.midiOutPrepareHeader(handle, header, headerSize);
+            if (result != _WinMM.MMSYSERR_NOERROR)
+            {
+                NativeMemory.Free(header);
+                return result;
+            }
+
+            result = _WinMM.midiOutLongMsg(handle, header, headerSize);
+
+            // The driver uses the message until it is sent
+            long start = Stopwatch.GetTimestamp();
+            uint unprepared;
+            while (((unprepared = _WinMM.midiOutUnprepareHeader(handle, header, headerSize)) == _WinMM.MIDIERR_STILLPLAYING) && (Stopwatch.GetElapsedTime(start) < SYSEX_TIMEOUT))
+                Thread.Sleep(1);
+
+            if (unprepared == _WinMM.MIDIERR_STILLPLAYING)
+            {
+                _WinMM.midiOutReset(handle);
+                unprepared = _WinMM.midiOutUnprepareHeader(handle, header, headerSize);
+                result = _WinMM.MIDIERR_STILLPLAYING;
+            }
+
+            // Leaking it is better than freeing memory the driver still uses
+            if (unprepared == _WinMM.MMSYSERR_NOERROR)
+                NativeMemory.Free(header);
+
+            return result;
+        }
 
         public void Dispose() => handle.Dispose();
 

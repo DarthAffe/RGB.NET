@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -52,7 +53,7 @@ internal sealed class TestMidiPorts : IMidiOutputPorts
 }
 
 /// <summary>
-/// A MIDI output port recording the short messages sent to it.
+/// A MIDI output port recording the messages sent to it.
 /// </summary>
 internal sealed class TestMidiPort(string name, string interfacePath)
 {
@@ -100,6 +101,20 @@ internal sealed class TestMidiPort(string name, string interfacePath)
         }
     }
 
+    // The system exclusive messages with the number of short messages sent before them
+    private readonly List<(int position, string message)> _sysEx = [];
+    public (int position, string message)[] SysEx
+    {
+        get
+        {
+            lock (_lock)
+                return [.. _sysEx];
+        }
+    }
+
+    // The result of the next system exclusive messages
+    public volatile uint SysExResult;
+
     #endregion
 
     #region Methods
@@ -123,7 +138,10 @@ internal sealed class TestMidiPort(string name, string interfacePath)
     public void ClearMessages()
     {
         lock (_lock)
+        {
             _messages.Clear();
+            _sysEx.Clear();
+        }
     }
 
     /// <summary>
@@ -148,6 +166,17 @@ internal sealed class TestMidiPort(string name, string interfacePath)
         return 0;
     }
 
+    private uint SendSysEx(ReadOnlySpan<byte> message)
+    {
+        if (!IsPluggedIn) return MIDIERR_NODEVICE;
+        if (SysExResult != 0) return SysExResult;
+
+        lock (_lock)
+            _sysEx.Add((_messages.Count, Convert.ToHexString(message)));
+
+        return 0;
+    }
+
     private void Close()
     {
         lock (_lock)
@@ -167,6 +196,8 @@ internal sealed class TestMidiPort(string name, string interfacePath)
         #region Methods
 
         public uint Send(uint message) => _isDisposed ? MMSYSERR_INVALHANDLE : port.Send(message);
+
+        public uint SendSysEx(ReadOnlySpan<byte> message) => _isDisposed ? MMSYSERR_INVALHANDLE : port.SendSysEx(message);
 
         public void Dispose()
         {

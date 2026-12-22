@@ -19,6 +19,7 @@ internal static unsafe partial class _WinMM
     internal const uint MMSYSERR_BADDEVICEID = 2;
     internal const uint MMSYSERR_INVALHANDLE = 5;
     internal const uint MMSYSERR_NODRIVER = 6;
+    internal const uint MIDIERR_STILLPLAYING = 65;
     internal const uint MIDIERR_NODEVICE = 68;
 
     internal const uint CALLBACK_NULL = 0;
@@ -43,6 +44,18 @@ internal static unsafe partial class _WinMM
 
     [LibraryImport(LIBRARY)]
     internal static partial uint midiOutShortMsg(MidiOutHandle hmo, uint dwMsg);
+
+    [LibraryImport(LIBRARY)]
+    internal static partial uint midiOutPrepareHeader(MidiOutHandle hmo, _MidiHdr* pmh, uint cbmh);
+
+    [LibraryImport(LIBRARY)]
+    internal static partial uint midiOutLongMsg(MidiOutHandle hmo, _MidiHdr* pmh, uint cbmh);
+
+    [LibraryImport(LIBRARY)]
+    internal static partial uint midiOutUnprepareHeader(MidiOutHandle hmo, _MidiHdr* pmh, uint cbmh);
+
+    [LibraryImport(LIBRARY)]
+    internal static partial uint midiOutReset(MidiOutHandle hmo);
 
     [LibraryImport(LIBRARY)]
     internal static partial uint midiOutClose(nint hmo);

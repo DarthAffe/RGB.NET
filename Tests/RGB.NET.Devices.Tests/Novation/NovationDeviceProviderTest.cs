@@ -20,6 +20,10 @@ public class NovationDeviceProviderTest
     private const string MK2_PATH = @"\\?\usb#vid_1235&pid_0069&mi_00#7&1&0&0000#{6994ad04-93ef-11d0-a3cc-00a0c9223196}\global";
     private const string PRO_PATH = @"\\?\usb#vid_1235&pid_0051&mi_00#7&2&0&0000#{6994ad04-93ef-11d0-a3cc-00a0c9223196}\global";
 
+    // Names of Windows, the first port of the Pro is used by Ableton Live and the third is its MIDI jack
+    private static readonly string[] PRO_PORTS = ["Launchpad Pro", "MIDIOUT2 (Launchpad Pro)", "MIDIOUT3 (Launchpad Pro)"];
+    private static readonly string[] MINI_MK3_PORTS = ["LPMiniMK3 MIDI", "MIDIOUT2 (LPMiniMK3 MIDI)"];
+
     private const uint RESET_MESSAGE = 0xB0;
 
     private static readonly TimeSpan POLL_INTERVAL = TimeSpan.FromSeconds(2);
@@ -71,7 +75,7 @@ public class NovationDeviceProviderTest
 
     private static NovationDeviceDescriptor[] Describe(TestMidiPorts ports) => [.. NovationDeviceDescriptor.Describe("Novation", ports)];
 
-    private static LaunchpadLayout[] Layouts => [LaunchpadIdMapping.LEGACY, LaunchpadIdMapping.CURRENT, LaunchpadIdMapping.PRO];
+    private static LaunchpadLayout[] Layouts => [LaunchpadIdMapping.LEGACY, LaunchpadIdMapping.MK2, LaunchpadIdMapping.MINI_MK3, LaunchpadIdMapping.PRO];
 
     #endregion
 
@@ -80,7 +84,7 @@ public class NovationDeviceProviderTest
     [TestMethod]
     public void EveryLedOfALayoutHasItsOwnKeyAndButton()
     {
-        CollectionAssert.AreEqual(new[] { 80, 80, 96 }, Layouts.Select(x => x.Leds.Length).ToArray());
+        CollectionAssert.AreEqual(new[] { 80, 80, 80, 96 }, Layouts.Select(x => x.Leds.Length).ToArray());
 
         foreach (LaunchpadLayout layout in Layouts)
         {
@@ -115,21 +119,50 @@ public class NovationDeviceProviderTest
     }
 
     [TestMethod]
+    public void TheRoundButtonsAreControlChanges()
+    {
+        // The square pads are notes
+        foreach (LaunchpadLayout layout in new[] { LaunchpadIdMapping.MINI_MK3, LaunchpadIdMapping.PRO })
+            foreach ((LedId id, NovationLedKey key, _, _) in layout.Leds)
+                Assert.AreEqual(id is >= LedId.LedMatrix1 and <= LedId.LedMatrix64 ? 0x90 : 0xB0, key.Status, id.ToString());
+
+        // The numbers of the programmer mode count the columns from the left and the rows from the bottom
+        foreach ((LedId id, NovationLedKey key, int x, int y) in LaunchpadIdMapping.MINI_MK3.Leds)
+            Assert.AreEqual(((9 - y) * 10) + x + 1, key.Number, id.ToString());
+
+        foreach ((LedId id, NovationLedKey key, int x, int y) in LaunchpadIdMapping.PRO.Leds)
+            Assert.AreEqual(((9 - y) * 10) + x, key.Number, id.ToString());
+    }
+
+    [TestMethod]
     [DataRow("Launchpad S", NovationDevices.LaunchpadS)]
     [DataRow("2- Launchpad S", NovationDevices.LaunchpadS)]
     [DataRow("Launchpad Mini", NovationDevices.LaunchpadMini)]
     [DataRow("Launchpad MK2", NovationDevices.LaunchpadMK2)]
-    [DataRow("launchpad pro", NovationDevices.LaunchpadPro)]
+    [DataRow("launchpad mk2", NovationDevices.LaunchpadMK2)]
     [DataRow("MIDIOUT2 (Launchpad Pro)", NovationDevices.LaunchpadPro)]
+    [DataRow("MIDIOUT2 (2- Launchpad Pro)", NovationDevices.LaunchpadPro)]
+    [DataRow("Launchpad Pro Standalone Port", NovationDevices.LaunchpadPro)]
     [DataRow("Launchpad Open", NovationDevices.LaunchpadCustomFirmware)]
-    [DataRow("LPMiniMK3 MIDI", NovationDevices.LaunchpadMiniMK3)]
+    [DataRow("2- Launchpad Open", NovationDevices.LaunchpadCustomFirmware)]
+    [DataRow("Launchpad Open Standalone Port", NovationDevices.LaunchpadCustomFirmware)]
+    [DataRow("MIDIOUT2 (LPMiniMK3 MIDI)", NovationDevices.LaunchpadMiniMK3)]
+    [DataRow("MIDIOUT2 (2- LPMiniMK3 MIDI)", NovationDevices.LaunchpadMiniMK3)]
+    [DataRow("LPMiniMK3 MIDI In", NovationDevices.LaunchpadMiniMK3)]
     public void DevicesAreFoundByThePortName(string portName, NovationDevices expected)
         => Assert.AreEqual(expected, NovationDeviceDefinition.Find(portName)?.Device);
 
     [TestMethod]
     public void OtherPortsAreSkipped()
     {
-        foreach (string portName in new[] { "", "Microsoft GS Wavetable Synth", "LPX MIDI", "Launchpad X" })
+        foreach (string portName in new[]
+                                    {
+                                        "", "Microsoft GS Wavetable Synth", "LPX MIDI", "Launchpad X",
+                                        // The other ports of launchpads do not take the colors
+                                        "Launchpad Pro", "2- Launchpad Pro", "MIDIOUT3 (Launchpad Pro)", "Launchpad Pro Live Port", "Launchpad Pro MIDI Port",
+                                        "MIDIOUT2 (Launchpad Open)", "MIDIOUT3 (2- Launchpad Open)", "Launchpad Open MIDI Port",
+                                        "LPMiniMK3 MIDI", "2- LPMiniMK3 MIDI", "LPMiniMK3 DAW In"
+                                    })
             Assert.IsNull(NovationDeviceDefinition.Find(portName), portName);
     }
 
@@ -141,7 +174,9 @@ public class NovationDeviceProviderTest
         Assert.AreEqual(NovationColorCapabilities.LimitedRG, NovationDeviceDefinition.Find("Launchpad S")!.ColorCapabilities);
         Assert.AreEqual(NovationColorCapabilities.RGB, NovationDeviceDefinition.Find("Launchpad MK2")!.ColorCapabilities);
         Assert.AreSame(LaunchpadIdMapping.LEGACY, NovationDeviceDefinition.Find("Launchpad Mini")!.Layout);
-        Assert.AreSame(LaunchpadIdMapping.CURRENT, NovationDeviceDefinition.Find("Launchpad MK2")!.Layout);
+        Assert.AreSame(LaunchpadIdMapping.MK2, NovationDeviceDefinition.Find("Launchpad MK2")!.Layout);
+        Assert.AreSame(LaunchpadIdMapping.MINI_MK3, NovationDeviceDefinition.Find(MINI_MK3_PORTS[1])!.Layout);
+        Assert.AreSame(LaunchpadIdMapping.PRO, NovationDeviceDefinition.Find(PRO_PORTS[1])!.Layout);
         Assert.AreSame(LaunchpadIdMapping.PRO, NovationDeviceDefinition.Find("Launchpad Open")!.Layout);
     }
 
@@ -150,21 +185,21 @@ public class NovationDeviceProviderTest
     {
         TestMidiPorts ports = new();
         ports.Add("Microsoft GS Wavetable Synth");
-        ports.Add("Launchpad Pro", PRO_PATH);
-        ports.Add("MIDIOUT2 (Launchpad Pro)", PRO_PATH);
+        foreach (string port in PRO_PORTS)
+            ports.Add(port, PRO_PATH);
         ports.Add("Launchpad MK2", MK2_PATH);
 
         NovationDeviceDescriptor[] descriptors = Describe(ports);
 
-        CollectionAssert.AreEqual(new[] { $"path:{PRO_PATH}/0", $"path:{PRO_PATH}/1", $"path:{MK2_PATH}/0" }, descriptors.Select(x => x.Id.HardwareKey).ToArray());
-        CollectionAssert.AreEqual(new[] { 1, 2, 3 }, descriptors.Select(x => x.PortIndex).ToArray());
-        CollectionAssert.AreEqual(new[] { "Launchpad Pro", "MIDIOUT2 (Launchpad Pro)", "Launchpad MK2" }, descriptors.Select(x => x.PortName).ToArray());
+        CollectionAssert.AreEqual(new[] { $"path:{PRO_PATH}/0", $"path:{MK2_PATH}/0" }, descriptors.Select(x => x.Id.HardwareKey).ToArray());
+        CollectionAssert.AreEqual(new[] { 2, 4 }, descriptors.Select(x => x.PortIndex).ToArray());
+        CollectionAssert.AreEqual(new[] { "MIDIOUT2 (Launchpad Pro)", "Launchpad MK2" }, descriptors.Select(x => x.PortName).ToArray());
         Assert.IsTrue(descriptors.All(x => x.Id.Provider == "Novation"));
 
-        NovationDeviceDescriptor descriptor = descriptors[2];
+        NovationDeviceDescriptor descriptor = descriptors[1];
         Assert.AreEqual((RGBDeviceType.LedMatrix, "Novation", "Launchpad MK2"), (descriptor.DeviceType, descriptor.Manufacturer, descriptor.Model));
         Assert.AreEqual((NovationDevices.LaunchpadMK2, NovationColorCapabilities.RGB), (descriptor.NovationDevice, descriptor.ColorCapabilities));
-        Assert.AreEqual(LaunchpadIdMapping.CURRENT.Signature, descriptor.LedSignature);
+        Assert.AreEqual(LaunchpadIdMapping.MK2.Signature, descriptor.LedSignature);
     }
 
     [TestMethod]
@@ -234,6 +269,10 @@ public class NovationDeviceProviderTest
     [DataRow(0, 85, 0, 16)]
     [DataRow(0, 0, 255, 0)]
     [DataRow(0, 255, 255, 0)]
+    [DataRow(255, 255, 255, 51)]
+    [DataRow(128, 128, 128, 34)]
+    [DataRow(1, 1, 1, 17)]
+    [DataRow(255, 240, 240, 51)]
     public void LimitedColorsAreRedYellowOrGreen(int r, int g, int b, int expected)
         => Assert.AreEqual(expected, LimitedColorUpdateQueue.ConvertColor(Color.FromRgb((byte)r, (byte)g, (byte)b)));
 
@@ -256,6 +295,90 @@ public class NovationDeviceProviderTest
         Assert.AreEqual(72, (int)((byte*)&caps.wTechnology - start));
         Assert.AreEqual(80, (int)((byte*)&caps.dwSupport - start));
         Assert.AreEqual(84, Unsafe.SizeOf<_MidiOutCaps>());
+    }
+
+    [TestMethod]
+    public unsafe void TheHeaderHasTheLayoutOfWinMM()
+    {
+        _MidiHdr header = default;
+        byte* start = (byte*)&header;
+        int pointer = sizeof(nint);
+
+        // The fields are not aligned
+        Assert.AreEqual(pointer + 8, (int)((byte*)&header.dwUser - start));
+        Assert.AreEqual((2 * pointer) + 8, (int)((byte*)&header.dwFlags - start));
+        Assert.AreEqual((2 * pointer) + 12, (int)((byte*)&header.lpNext - start));
+        Assert.AreEqual((4 * pointer) + 12, (int)((byte*)&header.dwOffset - start));
+        Assert.AreEqual((12 * pointer) + 16, Unsafe.SizeOf<_MidiHdr>());
+    }
+
+    [TestMethod]
+    [DataRow("Launchpad Pro", "F000202902102101F7,F000202902102C03F7", "F000202902102C00F7", 96)]
+    [DataRow("Launchpad Open", "F000202902102101F7,F000202902102C03F7", "F000202902102C00F7", 96)]
+    [DataRow("LPMiniMK3 MIDI", "F0002029020D0E01F7", "F0002029020D0E00F7", 80)]
+    public async Task TheProgrammerModeIsOnlyUsedWhileTheColorsAreShown(string name, string start, string stop, int ledCount)
+    {
+        string[] startMessages = start.Split(',');
+        TestMidiPorts ports = new();
+        TestMidiPort[] all = [ports.Add(name, PRO_PATH), ports.Add($"MIDIOUT2 ({name})", PRO_PATH), ports.Add($"MIDIOUT3 ({name})", PRO_PATH)];
+        TestMidiPort port = all[name == "Launchpad Open" ? 0 : 1];
+        FakeTimeProvider time = new();
+        await using NovationDeviceProvider provider = Provider(ports, time);
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        // It is one device and the other ports stay free
+        IRGBDevice device = provider.Devices.Single();
+        Assert.AreEqual(ledCount, device.Leds.Count);
+        CollectionAssert.AreEqual(new[] { port }, all.Where(x => x.IsOpen).ToArray());
+
+        async Task AssertIsShown()
+        {
+            SetColors(surface, device, RED);
+            surface.Update();
+            await WaitUntilAsync(() => AllAre(port, device, 5), time, TimeSpan.Zero);
+            CollectionAssert.AreEqual(startMessages.Select(x => (0, x)).ToArray(), port.SysEx);
+        }
+
+        void AssertIsReturned()
+        {
+            Assert.IsFalse(port.IsOpen);
+            Assert.IsTrue(AllAre(port, device, 0));
+            Assert.AreEqual((port.Messages.Length, stop), port.SysEx.Last());
+            Assert.HasCount(startMessages.Length + 1, port.SysEx);
+            port.ClearMessages();
+        }
+
+        await AssertIsShown();
+        await provider.ReleaseControlAsync();
+        AssertIsReturned();
+
+        await provider.ResumeControlAsync();
+        await AssertIsShown();
+        await provider.StopAsync();
+        AssertIsReturned();
+
+        Assert.IsTrue(all.Where(x => x != port).All(x => x.OpenCount == 0));
+    }
+
+    [TestMethod]
+    public async Task ALaunchpadWhoseModeCannotBeSetIsTriedAgain()
+    {
+        TestMidiPorts ports = new();
+        TestMidiPort pro = ports.Add(PRO_PORTS[1], PRO_PATH);
+        pro.SysExResult = 1;
+        FakeTimeProvider time = new();
+        await using NovationDeviceProvider provider = Provider(ports, time);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.IsEmpty(result.Devices);
+        Assert.AreEqual(ProviderProblemKind.DeviceFailed, result.Problems.Single().Kind);
+        Assert.IsFalse(pro.IsOpen);
+
+        pro.SysExResult = 0;
+        await WaitUntilAsync(() => provider.Devices.Length == 1, time, POLL_INTERVAL);
+        Assert.IsTrue(pro.IsOpen);
     }
 
     [TestMethod]
@@ -291,7 +414,11 @@ public class NovationDeviceProviderTest
         await provider.StopAsync();
         Assert.IsFalse(mk2.IsOpen);
         Assert.IsFalse(s.IsOpen);
-        Assert.AreEqual(RESET_MESSAGE, mk2.Messages.Last());
+
+        // The reset is only known by the first launchpads
+        CollectionAssert.AreEqual(new[] { RESET_MESSAGE }, s.Messages);
+        Assert.IsTrue(AllAre(mk2, devices[0], 0));
+        Assert.HasCount(80, mk2.Messages);
     }
 
     [TestMethod]
@@ -314,7 +441,7 @@ public class NovationDeviceProviderTest
         SetColors(surface, device, RED, (0, Color.FromRgb(250, 0, 0)), (1, GREEN));
         await WaitUntilAsync(() => mk2.Messages.Length > 0, time, TimeSpan.Zero);
 
-        NovationLedKey key = LaunchpadIdMapping.CURRENT.Mapping[device.Leds[1].Id];
+        NovationLedKey key = LaunchpadIdMapping.MK2.Mapping[device.Leds[1].Id];
         CollectionAssert.AreEqual(new[] { key.CreateMessage(21) }, mk2.Messages);
     }
 
@@ -416,10 +543,10 @@ public class NovationDeviceProviderTest
 
         Assert.AreEqual(DeviceConnectionState.Suspended, device.ConnectionState);
         Assert.IsFalse(mk2.IsOpen);
-        Assert.AreEqual(RESET_MESSAGE, mk2.Messages.Last());
+        Assert.IsTrue(AllAre(mk2, device, 0));
 
         // A launchpad plugged in now is left to the other application as well
-        TestMidiPort pro = ports.Add("Launchpad Pro", PRO_PATH);
+        TestMidiPort pro = ports.Add(PRO_PORTS[1], PRO_PATH);
         await WaitUntilAsync(() => provider.Devices.Length == 2, time, POLL_INTERVAL);
         IRGBDevice proDevice = provider.Devices.Single(x => x != device);
         Assert.AreEqual(DeviceConnectionState.Suspended, proDevice.ConnectionState);
@@ -443,7 +570,7 @@ public class NovationDeviceProviderTest
     {
         TestMidiPorts ports = new();
         TestMidiPort mk2 = ports.Add("Launchpad MK2", MK2_PATH);
-        TestMidiPort pro = ports.Add("Launchpad Pro", PRO_PATH);
+        TestMidiPort pro = ports.Add(PRO_PORTS[1], PRO_PATH);
         FakeTimeProvider time = new();
         await using NovationDeviceProvider provider = Provider(ports, time);
         await provider.StartAsync();
