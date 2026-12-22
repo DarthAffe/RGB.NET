@@ -25,7 +25,7 @@ public abstract record DeviceDescriptor(DeviceId Id, RGBDeviceType DeviceType, s
     /// Gets the USB id of the device, if the provider knows it.
     /// </summary>
     /// <remarks>
-    /// A disconnected device whose hardware returns with another USB id is replaced instead of being rebound.
+    /// A device whose hardware is reported with another USB id is replaced instead of being reused.
     /// </remarks>
     public UsbId? UsbId { get; init; }
 }

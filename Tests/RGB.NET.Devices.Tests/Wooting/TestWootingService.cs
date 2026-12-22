@@ -40,6 +40,11 @@ internal sealed class TestWootingService : IAsyncDisposable
     /// </summary>
     public ConcurrentQueue<Call> Calls { get; } = new();
 
+    /// <summary>
+    /// Sets a value indicating whether the service fails to give the control over its devices.
+    /// </summary>
+    public volatile bool RefusesControl;
+
     #endregion
 
     #region Constructors
@@ -132,6 +137,8 @@ internal sealed class TestWootingService : IAsyncDisposable
 
             case RgbInitializeRequest initialize:
                 Calls.Enqueue(new Call(method, initialize.Id, null));
+                if (RefusesControl) throw new RpcException(new Status(StatusCode.NotFound, "Unknown device."));
+
                 return new RgbInitializeResponse();
 
             case RgbSetColorsRequest setColors:

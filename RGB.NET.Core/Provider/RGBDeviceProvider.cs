@@ -242,6 +242,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     /// <remarks>
     /// The device keeps its LEDs, placement and settings. If this returns <c>false</c> the device is removed and a new one is created.
+    /// If it throws, the device stays disconnected and is tried again after a delay, see <see cref="DeviceWatchOptions.ReconnectRetry"/>.
     /// It is never called while a write of the device is still running, or if the <see cref="DeviceDescriptor.UsbId"/> changed. After a successful rebind every LED is sent again, unless the device never got a frame.
     /// </remarks>
     /// <param name="device">The disconnected device.</param>
@@ -656,7 +657,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     // The watcher will not report anything else until it is asked for a fresh snapshot
                     await Task.Delay(Timeout.InfiniteTimeSpan, enumeration.Token).ConfigureAwait(false);
                 }
-                catch (OperationCanceledException) when (enumeration.IsCancellationRequested && !cancellationToken.IsCancellationRequested) { }
+                // Canceled for a fresh snapshot, IO often fails with its own exception then
+                catch (Exception) when (enumeration.IsCancellationRequested && !cancellationToken.IsCancellationRequested) { }
                 finally
                 {
                     lock (_lock)
@@ -866,13 +868,14 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     }
 
     /// <summary>
-    /// Keeps a device disconnected by failed writes away for a delay that grows with every disconnect in a row.
+    /// Keeps a device whose writes or rebind failed away for a delay that grows with every failure in a row.
     /// </summary>
     /// <remarks>
     /// A fresh snapshot brings it back after the delay. The first successful write ends the row.
     /// </remarks>
     /// <param name="id">The id of the device.</param>
-    private void DelayReconnect(DeviceId id)
+    /// <returns>The delay of the device.</returns>
+    private ReconnectDelay DelayReconnect(DeviceId id)
     {
         if (!_reconnectDelays.TryGetValue(id, out ReconnectDelay? delay))
             _reconnectDelays.Add(id, delay = new ReconnectDelay());
@@ -884,14 +887,15 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         if (!retry.Enabled)
         {
             delay.Wait = Timeout.InfiniteTimeSpan;
-            return;
+            return delay;
         }
 
-        TimeSpan wait = retry.GetDelay(delay.Disconnects++);
+        TimeSpan wait = retry.GetDelay(delay.Failures++);
         delay.Start = Options.TimeProvider.GetTimestamp();
         delay.Wait = wait;
         delay.Timer = Options.TimeProvider.CreateTimer(_ => RequestSnapshot(), null, wait, Timeout.InfiniteTimeSpan);
-        Logger.DeviceReconnectDelayed(Name, id, wait, delay.Disconnects);
+        Logger.DeviceReconnectDelayed(Name, id, wait, delay.Failures);
+        return delay;
     }
 
     // Monotonic like the timer, a clock change does not keep the device away
@@ -925,7 +929,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         }
 
         RGBDevice device = entry.Device;
-        if (!IsSameLedSet(entry.Descriptor, descriptor))
+        if (!IsSameLedSet(entry.Descriptor, descriptor) || IsOtherHardware(entry.Descriptor, descriptor))
         {
             RemoveEntry(entry, changes);
             Add(descriptor, changes);
@@ -950,8 +954,14 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         }
         catch (Exception ex)
         {
-            Logger.DeviceRebindFailed(ex, Name, device.Id);
-            isRebound = false;
+            // The hardware might only be busy, a new device would fail the same way
+            int failures = ++DelayReconnect(device.Id).RebindFailures;
+            if (failures == 1)
+                Logger.DeviceRebindFailed(ex, Name, device.Id);
+            else
+                Logger.DeviceRebindFailedAgain(ex, Name, device.Id, failures);
+
+            return;
         }
 
         if (!isRebound)
@@ -973,6 +983,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private static bool IsSameLedSet(TDescriptor known, TDescriptor arrived)
         => (known.LedSignature == null) || (arrived.LedSignature == null) || (known.LedSignature == arrived.LedSignature);
+
+    // Not by the model, for some providers it is a name the user can change
+    private static bool IsOtherHardware(TDescriptor known, TDescriptor arrived)
+        => (known.UsbId != null) && (arrived.UsbId != null) && (known.UsbId != arrived.UsbId);
 
     private void Add(TDescriptor descriptor, Changes changes)
     {
@@ -1665,7 +1679,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private sealed class ReconnectDelay
     {
-        public int Disconnects { get; set; }
+        public int Failures { get; set; }
+        public int RebindFailures { get; set; }
         public long Start { get; set; }
         public TimeSpan Wait { get; set; }
         public ITimer? Timer { get; set; }

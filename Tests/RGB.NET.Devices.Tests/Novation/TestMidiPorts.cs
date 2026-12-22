@@ -78,6 +78,9 @@ internal sealed class TestMidiPort(string name, string interfacePath)
 
     public int OpenCount { get; private set; }
 
+    // The number of times the port was not opened because it is used
+    public int RefusedCount { get; private set; }
+
     public bool IsOpen
     {
         get
@@ -105,7 +108,11 @@ internal sealed class TestMidiPort(string name, string interfacePath)
     {
         lock (_lock)
         {
-            if (IsUsed || (_openOutputs > 0)) throw new RGBDeviceException($"Failed to open the MIDI port '{Name}': The specified device is already in use.");
+            if (IsUsed || (_openOutputs > 0))
+            {
+                RefusedCount++;
+                throw new RGBDeviceException($"Failed to open the MIDI port '{Name}': The specified device is already in use.");
+            }
 
             _openOutputs++;
             OpenCount++;

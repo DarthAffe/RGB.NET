@@ -296,6 +296,68 @@ public class DeviceReconcileTest
     }
 
     [TestMethod]
+    public async Task AConnectedDeviceWhoseHardwareIsSwappedIsReplaced()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time))
+        {
+            Present = [new TestDescriptor("a") { UsbId = new UsbId(0x1234, 0x0001) }],
+            Rebind = (_, _) => true
+        };
+        await provider.StartAsync();
+        IRGBDevice device = provider.Devices.Single();
+
+        // Users can rename some devices and the USB id might be unknown for a moment, both do not mean other hardware
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a") { UsbId = new UsbId(0x1234, 0x0001), Model = "Renamed" });
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a"));
+
+        // Swapped between two snapshots, so the departure is never reported
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a") { UsbId = new UsbId(0x1234, 0x0002) });
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => provider.Devices.Single() != device);
+
+        Assert.AreEqual(DeviceConnectionState.Removed, device.ConnectionState);
+        Assert.AreEqual(DeviceConnectionState.Connected, provider.Devices.Single().ConnectionState);
+        Assert.AreEqual(2, provider.Calls.Count(x => x == "create a"));
+        Assert.DoesNotContain("rebind a", provider.Calls);
+    }
+
+    [TestMethod]
+    public async Task AFailedRebindKeepsTheDeviceAndIsTriedAgainWithAGrowingDelay()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        ConcurrentQueue<DateTimeOffset> rebinds = new();
+        await using TestDeviceProvider provider = new(Options(time), logger) { Present = [new("a")] };
+        provider.Rebind = (_, _) =>
+        {
+            rebinds.Enqueue(time.GetUtcNow());
+            return rebinds.Count > 3 ? true : throw new InvalidOperationException("Used by another application.");
+        };
+        await provider.StartAsync();
+        IRGBDevice device = provider.Devices.Single();
+        ConcurrentQueue<DevicesChangedEventArgs> changes = Record(provider);
+
+        provider.ChannelWatcher.Depart(device.Id);
+        await TestTime.AdvanceUntilAsync(time, DEBOUNCE, () => device.ConnectionState == DeviceConnectionState.Disconnected);
+        provider.ChannelWatcher.Arrive(new TestDescriptor("a"));
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => device.ConnectionState != DeviceConnectionState.Disconnected);
+
+        Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
+        Assert.AreSame(device, provider.Devices.Single());
+        Assert.IsEmpty(changes);
+        Assert.AreEqual(1, provider.Calls.Count(x => x == "create a"));
+
+        DateTimeOffset[] times = [.. rebinds];
+        Assert.HasCount(4, times);
+        for (int i = 1; i < times.Length; i++)
+            Assert.IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(1 << (i - 1)), times[i] - times[i - 1]);
+
+        // Only the first failure in a row is an error
+        Assert.AreEqual(1, logger.Count(2036));
+        Assert.AreEqual(2, logger.Count(2042));
+    }
+
+    [TestMethod]
     public async Task DisconnectedDeviceIsRemovedAfterRemoveAfter()
     {
         FakeTimeProvider time = new();

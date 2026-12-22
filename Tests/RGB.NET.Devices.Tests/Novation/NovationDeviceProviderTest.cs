@@ -373,6 +373,32 @@ public class NovationDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task AReturningLaunchpadUsedByAnotherApplicationIsKept()
+    {
+        TestMidiPorts ports = new();
+        TestMidiPort mk2 = ports.Add("Launchpad MK2", MK2_PATH);
+        FakeTimeProvider time = new();
+        await using NovationDeviceProvider provider = Provider(ports, time);
+        await provider.StartAsync();
+        IRGBDevice device = provider.Devices.Single();
+
+        mk2.IsPluggedIn = false;
+        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, time, POLL_INTERVAL);
+
+        mk2.IsUsed = true;
+        mk2.IsPluggedIn = true;
+        int refused = mk2.RefusedCount;
+        await WaitUntilAsync(() => mk2.RefusedCount >= (refused + 3), time, POLL_INTERVAL);
+        Assert.AreSame(device, provider.Devices.Single());
+        Assert.AreEqual(DeviceConnectionState.Disconnected, device.ConnectionState);
+
+        mk2.IsUsed = false;
+        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected, time, POLL_INTERVAL);
+        Assert.AreSame(device, provider.Devices.Single());
+        Assert.IsTrue(mk2.IsOpen);
+    }
+
+    [TestMethod]
     public async Task TheControlIsReleasedByClosingThePorts()
     {
         TestMidiPorts ports = new();

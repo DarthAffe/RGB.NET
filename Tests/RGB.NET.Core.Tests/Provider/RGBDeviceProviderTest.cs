@@ -739,6 +739,46 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task AProbeFailingBecauseOfARescanKeepsTheSession()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        TaskCompletionSource isProbing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int probes = 0;
+        await using TestDeviceProvider provider = new(Options(time), logger);
+        provider.Watcher = () => new StaticWatcher<TestDescriptor>([new("a")], ProbeAsync, STEP, time);
+
+        await provider.StartAsync();
+        IRGBDevice device = provider.Devices.Single();
+        await TestTime.AdvanceUntilAsync(time, STEP, () => isProbing.Task.IsCompleted);
+        provider.RequestRescan();
+        await TestTime.WaitUntilAsync(() => Volatile.Read(ref probes) >= 3);
+
+        Assert.AreEqual(ProviderState.Ready, provider.State);
+        Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
+        Assert.AreEqual(1, provider.ConnectCount);
+        Assert.AreEqual(0, logger.Entries.Count(x => x.Exception != null));
+
+        // Canceled IO often fails with its own exception
+        async ValueTask<bool> ProbeAsync(TestDescriptor descriptor, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref probes) != 2) return true;
+
+            isProbing.SetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            catch (OperationCanceledException ex)
+            {
+                throw new IOException("The operation was aborted.", ex);
+            }
+
+            return true;
+        }
+    }
+
+    [TestMethod]
     public void OptionsAreCopied()
     {
         RGBDeviceProviderOptions options = Options(new FakeTimeProvider());

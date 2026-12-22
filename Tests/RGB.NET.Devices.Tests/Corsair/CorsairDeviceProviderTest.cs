@@ -349,6 +349,28 @@ public class CorsairDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ADeviceControlledByAnotherClientIsKept()
+    {
+        await using CorsairFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        int requests = fixture.Sdk.ControlRequests;
+
+        fixture.Sdk.RefusesControl = true;
+        fixture.Sdk.TakeControl(CorsairFixture.DEVICE_ID);
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+
+        await fixture.WaitUntilAsync(() => fixture.Sdk.ControlRequests >= (requests + 3), "the control is requested again");
+        Assert.AreSame(device, fixture.Provider.Devices.Single());
+        Assert.AreEqual(DeviceConnectionState.Disconnected, device.ConnectionState);
+
+        fixture.Sdk.RefusesControl = false;
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+        Assert.AreSame(device, fixture.Provider.Devices.Single());
+    }
+
+    [TestMethod]
     public void TheConnectionTimeoutNeedsToBePositive()
     {
         Assert.ThrowsExactly<ArgumentException>(() => new CorsairDeviceProvider(new CorsairDeviceProviderOptions { ConnectionTimeout = TimeSpan.Zero }));

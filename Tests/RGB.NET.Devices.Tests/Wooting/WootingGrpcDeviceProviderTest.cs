@@ -183,6 +183,31 @@ public class WootingGrpcDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task AReturningDeviceTheServiceDoesNotKnowYetIsKept()
+    {
+        await using TestWootingService service = new();
+        service.SetDevices(TestWootingService.Device(1, "SERIAL1"));
+        WootingGrpcDeviceProviderOptions options = Options(service);
+        options.Watch.ReconnectRetry.InitialDelay = TimeSpan.FromMilliseconds(20);
+        await using WootingGrpcDeviceProvider provider = new(options);
+        await provider.StartAsync();
+        IRGBDevice device = provider.Devices.Single();
+
+        service.SetDevices();
+        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected);
+
+        service.RefusesControl = true;
+        service.SetDevices(TestWootingService.Device(2, "SERIAL1"));
+        await WaitUntilAsync(() => Count(service, "Initialize", 2) >= 3);
+        Assert.AreSame(device, provider.Devices.Single());
+        Assert.AreEqual(DeviceConnectionState.Disconnected, device.ConnectionState);
+
+        service.RefusesControl = false;
+        await WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected);
+        Assert.AreSame(device, provider.Devices.Single());
+    }
+
+    [TestMethod]
     public async Task WithoutTheServiceTheProviderIsUnavailable()
     {
         await using TestWootingService service = new();
