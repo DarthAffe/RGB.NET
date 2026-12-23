@@ -23,7 +23,8 @@ namespace RGB.NET.Layout;
 /// <see cref="DeviceLayout.Model"/> or <see cref="DeviceLayout.Models"/>.
 /// Of several JSON layouts that fit, the first by file name wins.
 /// <para>
-/// Loaded files are cached until they change. Files that cannot be loaded are logged once per change and resolve to <c>null</c>.
+/// Loaded files are cached until they change. Files with errors are logged once per change and resolve to <c>null</c>.
+/// Files that cannot be read, for example because another program locks them, resolve to <c>null</c> as well, but are tried again every time. They are logged once until they can be read.
 /// Layouts in the deprecated XML format are logged once per file.
 /// </para>
 /// </remarks>
@@ -53,6 +54,7 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
     private readonly Lock _lock = new();
     private readonly Dictionary<string, CacheEntry> _cache = [];
     private readonly HashSet<string> _legacyFiles = [];
+    private readonly HashSet<string> _unreadableFiles = [];
     private readonly ILogger _logger;
     private readonly bool _hasExtension;
 
@@ -156,11 +158,27 @@ public sealed class FileSystemLayoutResolver : ILayoutResolver
         if (_cache.TryGetValue(path, out CacheEntry? entry) && (entry.LastWriteTime == lastWriteTime))
             return entry.Layout;
 
-        if (!DeviceLayoutSerializer.TryLoad(path, out DeviceLayout? layout, out LayoutError? error, out bool isXml))
-            _logger.LayoutLoadFailed(path, error);
-        else if (isXml && _legacyFiles.Add(path))
-            _logger.LegacyLayoutLoaded(path);
+        DeviceLayout? layout = null;
+        try
+        {
+            layout = DeviceLayoutSerializer.Load(path, out bool isXml);
+            if (isXml && _legacyFiles.Add(path))
+                _logger.LegacyLayoutLoaded(path);
+        }
+        catch (LayoutException ex)
+        {
+            _logger.LayoutLoadFailed(path, ex.Error);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Not cached, unlocking a file does not change it
+            if (_unreadableFiles.Add(path))
+                _logger.LayoutLoadFailed(path, new LayoutError(ex.Message, path, 0, 0));
 
+            return null;
+        }
+
+        _unreadableFiles.Remove(path);
         _cache[path] = new CacheEntry(lastWriteTime, layout);
         return layout;
     }

@@ -374,6 +374,27 @@ public class DeviceLayoutLoadTest
     }
 
     [TestMethod]
+    [DataRow("<X>+3e38</X>", "'X'")]
+    [DataRow("<Y>-3e38</Y>", "'Y'")]
+    [DataRow("<Width>3e38</Width>", "'Width'")]
+    public void InfiniteLedValueTest(string element, string expectedName)
+    {
+        LayoutError error = LoadError($"""
+                                       <Device>
+                                         <Leds>
+                                           <Led Id="Led1"><X>3e38</X><Y>-3e38</Y></Led>
+                                           <Led Id="Led2">
+                                             {element}
+                                           </Led>
+                                         </Leds>
+                                       </Device>
+                                       """);
+
+        Assert.AreEqual((5, 8), (error.Line, error.Position));
+        Assert.Contains(expectedName, error.Message);
+    }
+
+    [TestMethod]
     public void MissingLedIdTest()
     {
         LayoutError error = LoadError("""

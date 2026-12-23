@@ -58,6 +58,8 @@ public class LayoutResolverTest
         return path;
     }
 
+    private static FileStream Lock(string path) => new(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
     private static TestDevice CreateDevice(string manufacturer = "Test", RGBDeviceType type = RGBDeviceType.Keyboard, string model = "Test", string hardwareKey = "test", UsbId? usbId = null)
         => TestDevice.Create(new TestDeviceInfo { Manufacturer = manufacturer, DeviceType = type, Model = model, UsbId = usbId }, hardwareKey);
 
@@ -328,6 +330,53 @@ public class LayoutResolverTest
 
         WriteLayout(path, "Fixed", new DateTime(2026, 1, 2, 0, 0, 0, DateTimeKind.Utc));
         Assert.AreEqual("Fixed", resolver.Resolve(device)?.Name);
+    }
+
+    [TestMethod]
+    public void LockedFileTest()
+    {
+        string path = WriteJsonLayout(Path.Combine("Test", "Keyboard", "Test.json"), "Found");
+
+        TestLogger logger = new();
+        FileSystemLayoutResolver resolver = new(_root, loggerFactory: logger);
+        TestDevice device = CreateDevice();
+
+        using (Lock(path))
+        {
+            Assert.IsNull(resolver.Resolve(device));
+            Assert.IsNull(resolver.Resolve(device));
+            Assert.AreEqual(1, logger.Count(4000));
+        }
+
+        // The file did not change, but it was never read
+        DeviceLayout layout = resolver.Resolve(device);
+        Assert.AreEqual("Found", layout?.Name);
+
+        // A loaded layout is cached, so a lock does not matter until the file changes
+        using (Lock(path))
+            Assert.AreSame(layout, resolver.Resolve(device));
+
+        File.SetLastWriteTimeUtc(path, new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+        // It worked in between, so it is logged again
+        using (Lock(path))
+            Assert.IsNull(resolver.Resolve(device));
+
+        Assert.AreEqual(2, logger.Count(4000));
+        Assert.AreEqual("Found", resolver.Resolve(device)?.Name);
+    }
+
+    [TestMethod]
+    public void LockedFileDoesNotStopTheSearchTest()
+    {
+        string locked = WriteJsonLayout(Path.Combine("Test", "Keyboard", "A.json"), "A", models: ["Test"]);
+        WriteJsonLayout(Path.Combine("Test", "Keyboard", "B.json"), "B", models: ["Test"]);
+
+        FileSystemLayoutResolver resolver = new(_root);
+        using (Lock(locked))
+            Assert.AreEqual("B", resolver.Resolve(CreateDevice())?.Name);
+
+        Assert.AreEqual("A", resolver.Resolve(CreateDevice())?.Name);
     }
 
     [TestMethod]

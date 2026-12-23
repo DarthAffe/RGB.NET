@@ -57,7 +57,7 @@ internal static class LayoutValues
             '-' => lastPosition - size - gap,
             _ => (lastPosition + lastSize) - size - gap
         };
-        return true;
+        return float.IsFinite(position);
     }
 
     /// <summary>
@@ -80,7 +80,7 @@ internal static class LayoutValues
         if (!TryParseNumber(text, out float units)) return false;
 
         size = unitSize * units;
-        return true;
+        return float.IsFinite(size);
     }
 
     /// <summary>
