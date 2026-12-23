@@ -93,7 +93,7 @@ public static class LegacyLayoutConverter
         foreach (string name in leftOut.Names)
             notes.Add($"The empty image of '{name}' on {leftOut.Counts[name]} LEDs cannot be saved, '{name}' shows the image of these LEDs instead.");
 
-        return Copy(layout, image, data, [.. leds], variants, layout.Author);
+        return Copy(layout, image, layout.Images, data, [.. leds], variants, layout.Author);
     }
 
     private static (string? Image, object? Data) ConvertDeviceData(string? image, object? data)
@@ -157,19 +157,7 @@ public static class LegacyLayoutConverter
         XElement copy = new(element);
         copy.Element(LOGICAL_LAYOUTS)!.Remove();
 
-        return new LedLayout
-        {
-            Id = led.Id,
-            Shape = led.Shape,
-            ShapeData = led.ShapeData,
-            X = led.X,
-            Y = led.Y,
-            Width = led.Width,
-            Height = led.Height,
-            Image = image,
-            Images = images.ToImmutable(),
-            CustomData = IsEmpty(copy) ? null : copy
-        };
+        return Copy(led, image, images.ToImmutable(), IsEmpty(copy) ? null : copy);
     }
 
     private static bool TryGetLogicalLayouts(LedLayout led, [NotNullWhen(true)] out XElement? element, [NotNullWhen(true)] out List<(string? Name, string? Image)>? entries)
@@ -221,9 +209,42 @@ public static class LegacyLayoutConverter
     private static bool IsEmpty(XElement element) => !element.HasElements && !HasAttributes(element) && string.IsNullOrWhiteSpace(element.Value);
 
     /// <summary>
+    /// Copies a layout with changed image paths.
+    /// </summary>
+    internal static DeviceLayout MapImages(DeviceLayout layout, Func<string, string> map)
+    {
+        ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants = layout.Variants.ToImmutableDictionary(
+            x => x.Key, x => new LayoutVariant { Image = MapImage(x.Value.Image), Images = MapAll(x.Value.Images), Leds = MapLeds(x.Value.Leds), RemovedLeds = x.Value.RemovedLeds });
+
+        return Copy(layout, MapImage(layout.Image), MapAll(layout.Images), layout.CustomData, MapLeds(layout.Leds), variants, layout.Author);
+
+        string? MapImage(string? image) => image == null ? null : map(image);
+
+        ImmutableDictionary<string, string> MapAll(ImmutableDictionary<string, string> images) => images.ToImmutableDictionary(x => x.Key, x => map(x.Value), images.KeyComparer);
+
+        ImmutableArray<LedLayout> MapLeds(ImmutableArray<LedLayout> leds)
+            => [.. leds.Select(x => ((x.Image == null) && x.Images.IsEmpty) ? x : Copy(x, MapImage(x.Image), MapAll(x.Images), x.CustomData))];
+    }
+
+    private static LedLayout Copy(LedLayout led, string? image, ImmutableDictionary<string, string> images, object? data)
+        => new()
+        {
+            Id = led.Id,
+            Shape = led.Shape,
+            ShapeData = led.ShapeData,
+            X = led.X,
+            Y = led.Y,
+            Width = led.Width,
+            Height = led.Height,
+            Image = image,
+            Images = images,
+            CustomData = data
+        };
+
+    /// <summary>
     /// Copies a layout with other images, custom data, LEDs, variants and author.
     /// </summary>
-    internal static DeviceLayout Copy(DeviceLayout layout, string? image, object? data, ImmutableArray<LedLayout> leds,
+    internal static DeviceLayout Copy(DeviceLayout layout, string? image, ImmutableDictionary<string, string> images, object? data, ImmutableArray<LedLayout> leds,
                                       ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants, string? author)
         => new()
         {
@@ -242,7 +263,7 @@ public static class LegacyLayoutConverter
             Height = layout.Height,
             Unit = layout.Unit,
             Image = image,
-            Images = layout.Images,
+            Images = images,
             Leds = leds,
             Variants = variants,
             CustomData = data

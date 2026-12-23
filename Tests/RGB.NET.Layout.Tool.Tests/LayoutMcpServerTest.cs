@@ -253,9 +253,54 @@ public class LayoutMcpServerTest
         Assert.IsTrue(DeviceLayoutSerializer.Load(Path.Combine(_root, "K1.json")).Variants.ContainsKey(KeyboardLayoutType.ISO));
 
         Assert.AreEqual("Give either files or text to convert.", await CallError("convert"));
-        Assert.AreEqual("The layout is already in the JSON format.", await CallError("convert", ("text", VALID)));
+        Assert.AreEqual("text: error: The layout is already in the JSON format.", await CallError("convert", ("text", VALID)));
         Assert.AreEqual("vendor, model and map are only used with from kle.", await CallError("convert", ("text", XML), ("model", "K2")));
         Assert.AreEqual("'csv' is not a format to convert from, it is either xml or kle.", await CallError("convert", ("from", "csv"), ("text", XML)));
+    }
+
+    [TestMethod]
+    public async Task ConvertErrorsTest()
+    {
+        const string BAD_UNIT = "<Device><LedUnitWidth>0</LedUnitWidth><Leds><Led Id=\"Keyboard_A\" /></Leds></Device>";
+
+        // One broken file does not hide the others
+        string good = Write("Good.xml", XML);
+        string bad = Write("Bad.xml", BAD_UNIT);
+        string missing = Path.Combine(_root, "Missing.xml");
+        string output = Path.Combine(_root, "Out");
+
+        string text = await CallText("convert", ("files", new[] { bad, missing, good }), ("output", output));
+        Assert.Contains($"{missing}: error: The file does not exist.\n", text);
+        Assert.Contains($"{bad}: error: The width of the unit has to be a finite number bigger than 0.\n", text);
+        Assert.Contains($"Good.xml -> {Path.Combine(output, "Good.json")}", text);
+        Assert.IsTrue(File.Exists(Path.Combine(output, "Good.json")));
+
+        // It only fails if nothing was converted
+        Assert.AreEqual($"{bad}: error: The width of the unit has to be a finite number bigger than 0.", await CallError("convert", ("files", new[] { bad })));
+        Assert.AreEqual("text: error: The width of the unit has to be a finite number bigger than 0.", await CallError("convert", ("text", BAD_UNIT)));
+        Assert.AreEqual($"{missing}: error: The file does not exist.", await CallError("convert", ("files", new[] { missing })));
+        Assert.AreEqual("There are no files to convert.", await CallError("convert", ("files", new[] { output })));
+
+        // Existing files are kept, written ones are reported
+        string other = Write("Other.xml", XML);
+        text = await CallText("convert", ("files", new[] { good, other }), ("output", output));
+        Assert.Contains($"{Path.Combine(output, "Good.json")}: error: The file exists already. Use force to overwrite it.\n", text);
+        Assert.Contains($"Other.xml -> {Path.Combine(output, "Other.json")}", text);
+    }
+
+    [TestMethod]
+    public async Task ConvertDirectoriesTest()
+    {
+        Directory.CreateDirectory(Path.Combine(_root, "A"));
+        Directory.CreateDirectory(Path.Combine(_root, "B"));
+        string ansi = Write(Path.Combine("A", "K1-ANSI.xml"), XML.Replace("</Device>", "<CustomData><DeviceImage>../K1.png</DeviceImage></CustomData></Device>"));
+        string iso = Write(Path.Combine("B", "K1-ISO.xml"), XML.Replace("</Device>", "<CustomData><DeviceImage>ISO.png</DeviceImage></CustomData></Device>"));
+
+        // Merged even from different directories, every image is relative to its own file
+        await CallText("convert", ("files", new[] { ansi, iso }), ("output", _root));
+        DeviceLayout layout = DeviceLayoutSerializer.Load(Path.Combine(_root, "K1.json"));
+        Assert.AreEqual("K1.png", layout.Image);
+        Assert.AreEqual("B/ISO.png", layout.Variants[KeyboardLayoutType.ISO].Image);
     }
 
     [TestMethod]

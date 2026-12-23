@@ -277,6 +277,32 @@ public class LayoutCheckerTest
     }
 
     [TestMethod]
+    public void AbsoluteImagesTest()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"RGB.NET.Layout.Tool.Tests.{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string image = Path.Combine(directory, "Device.png").Replace('\\', '/');
+            File.WriteAllBytes(image, []);
+
+            string path = Path.Combine(directory, "Layout.json");
+            File.WriteAllText(path, $$"""{ "format": 2, "image": "{{image}}", "images": { "DE": "//localhost/missing/Device.png" } }""");
+
+            // Reported even if it exists, so nothing is opened
+            CollectionAssert.AreEqual(new[]
+                                      {
+                                          $"The image '{image}' has an absolute path and is not looked up. Use a path relative to the layout file.",
+                                          "The image '//localhost/missing/Device.png' has an absolute path and is not looked up. Use a path relative to the layout file."
+                                      }, LayoutChecker.Check(path).Problems.Select(x => x.Message).ToArray());
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
     public void FormatTest()
     {
         Assert.AreEqual("a.json(3,4): error: Invalid", new LayoutProblem(LayoutProblemSeverity.Error, "Invalid", "a.json", 3, 4).ToString());

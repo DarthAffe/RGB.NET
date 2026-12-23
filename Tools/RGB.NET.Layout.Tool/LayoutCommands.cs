@@ -19,8 +19,6 @@ internal static class LayoutCommands
     #region Constants
 
     private static readonly string[] LAYOUT_PATTERNS = ["*.json", "*.xml"];
-    private static readonly string[] XML_PATTERNS = ["*.xml"];
-    private static readonly string[] KLE_PATTERNS = ["*.json", "*.txt"];
 
     private const string FROM_XML = "xml";
     private const string FROM_KLE = "kle";
@@ -93,7 +91,7 @@ internal static class LayoutCommands
 
         string fileName = LayoutFiles.GetFileName(string.IsNullOrWhiteSpace(model) ? preset.Name : model);
         string path = outputPath == null ? fileName : Directory.Exists(outputPath) ? Path.Combine(outputPath, fileName) : outputPath;
-        if (!Write(path, force, x => File.WriteAllText(x, preset.Create(vendor, model)), error)) return 1;
+        if (!Write(path, preset.Create(vendor, model), force, error)) return 1;
 
         output.WriteLine($"Created {path} from the preset {preset.Name}. Fit it to the device as its comments describe, then look at it with check and render.");
         return 0;
@@ -296,7 +294,7 @@ internal static class LayoutCommands
 
     private static bool IsImageOf(DeviceLayout layout, string path, string? deviceImage, string outputPath)
     {
-        StringComparer comparer = OperatingSystem.IsLinux() ? StringComparer.Ordinal : StringComparer.OrdinalIgnoreCase;
+        StringComparer comparer = OutputFile.PathComparer;
         string output = Path.GetFullPath(outputPath);
         if ((deviceImage != null) && comparer.Equals(Path.GetFullPath(deviceImage), output)) return true;
 
@@ -348,7 +346,7 @@ internal static class LayoutCommands
                 return 0;
             }
 
-            return Write(path, result.GetValue(force), x => File.WriteAllText(x, LayoutSchema.Text), result.InvocationConfiguration.Error) ? 0 : 1;
+            return Write(path, LayoutSchema.Text, result.GetValue(force), result.InvocationConfiguration.Error) ? 0 : 1;
         });
         return command;
     }
@@ -409,7 +407,7 @@ internal static class LayoutCommands
         }
 
         foreach (LayoutGuideFile file in LayoutGuide.Files)
-            if (!Write(Path.Combine(root, file.Path), true, x => File.WriteAllText(x, file.Text), error))
+            if (!Write(Path.Combine(root, file.Path), file.Text, true, error))
                 return 1;
 
         output.WriteLine($"Wrote the skill to {root}: {string.Join(", ", LayoutGuide.Files.Select(x => x.Path))}.");
@@ -459,9 +457,22 @@ internal static class LayoutCommands
         {
             TextWriter outputWriter = result.InvocationConfiguration.Output;
             TextWriter error = result.InvocationConfiguration.Error;
+            LayoutConvertOptions options = new()
+            {
+                Paths = result.GetValue(files)!,
+                OutputDirectory = result.GetValue(output),
+                Force = result.GetValue(force),
+                OptionPrefix = OutputFile.COMMAND_OPTION
+            };
+
             if (result.GetValue(from) == FROM_KLE)
-                return ConvertKle(result.GetValue(files)!, result.GetValue(output), result.GetValue(force), result.GetValue(map), result.GetValue(vendor), result.GetValue(model),
-                                  outputWriter, error);
+            {
+                IReadOnlyDictionary<string, string> legends = ImmutableDictionary<string, string>.Empty;
+                if ((result.GetValue(map) is { } mapPath) && !TryReadMap(mapPath, out legends, error)) return 1;
+
+                KleImportOptions importOptions = new() { Vendor = result.GetValue(vendor), Model = result.GetValue(model), Map = legends };
+                return WriteResults(LayoutConverter.ConvertKle(options, importOptions), outputWriter, error);
+            }
 
             if ((result.GetValue(map) != null) || (result.GetValue(vendor) != null) || (result.GetValue(model) != null))
             {
@@ -469,116 +480,26 @@ internal static class LayoutCommands
                 return 1;
             }
 
-            return Convert(result.GetValue(files)!, result.GetValue(output), result.GetValue(force), outputWriter, error);
+            return WriteResults(LayoutConverter.ConvertXml(options), outputWriter, error);
         });
         return command;
     }
 
-    private static int Convert(string[] paths, string? outputDirectory, bool force, TextWriter output, TextWriter error)
+    private static int WriteResults(IReadOnlyList<LayoutConvertResult> results, TextWriter output, TextWriter error)
     {
-        List<LayoutProblem> problems = [];
-        List<string> files = GetFiles(paths, XML_PATTERNS, problems);
-        int errors = problems.Count;
-        foreach (LayoutProblem problem in problems)
-            error.WriteLine(problem);
-
-        // Only files of the same directory are merged
-        foreach (IGrouping<string, string> directory in files.GroupBy(x => Path.GetDirectoryName(Path.GetFullPath(x)) ?? string.Empty))
+        foreach (LayoutConvertResult result in results)
         {
-            List<LegacyLayoutFile> layouts = [];
-            foreach (string file in directory)
-            {
-                if (!LayoutFiles.TryLoad(file, out DeviceLayout? layout, out LayoutError? loadError, out bool isXml))
-                {
-                    error.WriteLine(ToProblem(loadError));
-                    errors++;
-                }
-                else if (!isXml)
-                {
-                    error.WriteLine($"{file}: error: The layout is already in the JSON format.");
-                    errors++;
-                }
-                else
-                    layouts.Add(new LegacyLayoutFile(Path.GetFileNameWithoutExtension(file), layout));
-            }
-
-            string target = outputDirectory ?? directory.Key;
-            foreach (ConvertedLayout converted in LegacyLayoutMerger.Merge(layouts))
-                if (!Save(converted, target, force, output, error))
-                    errors++;
-        }
-
-        return errors > 0 ? 1 : 0;
-    }
-
-    private static bool Save(ConvertedLayout converted, string directory, bool force, TextWriter output, TextWriter error)
-    {
-        string path = Path.Combine(directory, converted.Name + ".json");
-        if (!Save(converted.Layout, path, force, error)) return false;
-
-        output.WriteLine($"{string.Join(", ", converted.Sources.Select(x => x + ".xml"))} -> {path}");
-        foreach (string note in converted.Notes)
-            output.WriteLine($"  {note}");
-
-        return true;
-    }
-
-    private static int ConvertKle(string[] paths, string? outputDirectory, bool force, string? mapPath, string? vendor, string? model, TextWriter output, TextWriter error)
-    {
-        IReadOnlyDictionary<string, string> map = ImmutableDictionary<string, string>.Empty;
-        if ((mapPath != null) && !TryReadMap(mapPath, out map, error)) return 1;
-
-        List<LayoutProblem> problems = [];
-        List<string> files = GetFiles(paths, KLE_PATTERNS, problems);
-        int errors = problems.Count;
-        foreach (LayoutProblem problem in problems)
-            error.WriteLine(problem);
-
-        KleImportOptions options = new() { Vendor = vendor, Model = model, Map = map };
-        foreach (string file in files)
-        {
-            // The downloaded JSON of KLE is a .json as well
-            string fileName = LayoutFiles.GetFileName(string.IsNullOrWhiteSpace(model) ? Path.GetFileNameWithoutExtension(file) : model);
-            string path = Path.Combine(outputDirectory ?? Path.GetDirectoryName(Path.GetFullPath(file)) ?? string.Empty, fileName);
-            if (string.Equals(Path.GetFullPath(path), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
-            {
-                error.WriteLine($"{path}: error: The layout would overwrite the KLE file. Use --output or --model.");
-                errors++;
-                continue;
-            }
-
-            string text;
-            try
-            {
-                text = File.ReadAllText(file);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                error.WriteLine($"{file}: error: {ex.Message}");
-                errors++;
-                continue;
-            }
-
-            KleImportResult result = KleImporter.Import(text, file, options);
             foreach (LayoutProblem problem in result.Problems)
                 (problem.Severity == LayoutProblemSeverity.Error ? error : output).WriteLine(problem);
 
-            if (result.Layout == null)
-            {
-                errors++;
-                continue;
-            }
+            if (result.Target == null) continue;
 
-            if (!Save(result.Layout, path, force, error))
-            {
-                errors++;
-                continue;
-            }
-
-            output.WriteLine($"{file} -> {path}");
+            output.WriteLine($"{result.Sources} -> {result.Target}");
+            foreach (string note in result.Notes)
+                output.WriteLine($"  {note}");
         }
 
-        return errors > 0 ? 1 : 0;
+        return results.Any(x => x.HasErrors) ? 1 : 0;
     }
 
     private static bool TryReadMap(string path, out IReadOnlyDictionary<string, string> map, TextWriter error)
@@ -589,7 +510,15 @@ internal static class LayoutCommands
             using JsonDocument document = JsonDocument.Parse(File.ReadAllText(path), new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
             if ((document.RootElement.ValueKind == JsonValueKind.Object) && document.RootElement.EnumerateObject().All(x => x.Value.ValueKind == JsonValueKind.String))
             {
-                map = document.RootElement.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()!, StringComparer.Ordinal);
+                Dictionary<string, string> legends = new(StringComparer.Ordinal);
+                foreach (JsonProperty legend in document.RootElement.EnumerateObject())
+                    if (!legends.TryAdd(legend.Name, legend.Value.GetString()!))
+                    {
+                        error.WriteLine($"{path}: error: The map has the legend '{legend.Name}' more than once.");
+                        return false;
+                    }
+
+                map = legends;
                 return true;
             }
         }
@@ -598,38 +527,24 @@ internal static class LayoutCommands
             error.WriteLine($"{path}: error: {ex.Message}");
             return false;
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or InvalidOperationException)
         {
-            // Reported below
+            // Reported below, text with half a surrogate pair is an InvalidOperationException
         }
 
         error.WriteLine($"{path}: error: The map has to be a JSON object with legends and LED ids, like {{ \"Fn\": \"Keyboard_Function\" }}.");
         return false;
     }
 
-    private static bool Save(DeviceLayout layout, string path, bool force, TextWriter error) => Write(path, force, x => DeviceLayoutSerializer.Save(layout, x), error);
-
     #endregion
 
-    private static bool Write(string path, bool force, Action<string> write, TextWriter error)
+    private static bool Write(string path, string text, bool force, TextWriter error)
     {
-        if (!force && File.Exists(path))
-        {
-            error.WriteLine($"{path}: error: The file exists already. Use --force to overwrite it.");
-            return false;
-        }
+        LayoutProblem? problem = OutputFile.Write(path, text, force, OutputFile.COMMAND_OPTION);
+        if (problem != null)
+            error.WriteLine(problem);
 
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-            write(path);
-            return true;
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
-        {
-            error.WriteLine($"{path}: error: {ex.Message}");
-            return false;
-        }
+        return problem == null;
     }
 
     // Unknown options would be taken as files by an argument with more values
@@ -642,7 +557,7 @@ internal static class LayoutCommands
         });
 
     // Directories are searched for the patterns, not recursively
-    private static List<string> GetFiles(string[] paths, string[] patterns, List<LayoutProblem> problems)
+    internal static List<string> GetFiles(IReadOnlyList<string> paths, string[] patterns, List<LayoutProblem> problems)
     {
         List<string> files = [];
         foreach (string path in paths)
@@ -659,7 +574,7 @@ internal static class LayoutCommands
         return files;
     }
 
-    private static LayoutProblem ToProblem(LayoutError error) => new(LayoutProblemSeverity.Error, error.Message, error.Source, error.Line, error.Position);
+    internal static LayoutProblem ToProblem(LayoutError error) => new(LayoutProblemSeverity.Error, error.Message, error.Source, error.Line, error.Position);
 
     internal static bool TryParseLayoutType(string text, out KeyboardLayoutType type)
     {

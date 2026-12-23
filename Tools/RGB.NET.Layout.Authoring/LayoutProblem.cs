@@ -62,7 +62,7 @@ public enum LayoutProblemKind
     Overlap,
 
     /// <summary>
-    /// An image does not exist.
+    /// An image does not exist or is not looked up because of its absolute path.
     /// </summary>
     MissingImage,
 

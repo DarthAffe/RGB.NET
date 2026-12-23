@@ -25,6 +25,9 @@ public static class LayoutChecker
     /// <summary>
     /// Checks the specified layout file. Images are looked up relative to its directory.
     /// </summary>
+    /// <remarks>
+    /// Images with an absolute path are reported without looking them up, a layout from somebody else could use them to contact another computer.
+    /// </remarks>
     /// <param name="path">The path to the layout file.</param>
     /// <returns>The layout and the problems found.</returns>
     public static LayoutCheckResult Check(string path)
@@ -42,7 +45,7 @@ public static class LayoutChecker
         }
 
         string directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty;
-        return Check(content, path, image => File.Exists(Path.Combine(directory, image)));
+        return Check(content, path, image => !Path.IsPathRooted(image) && File.Exists(Path.Combine(directory, image)));
     }
 
     /// <summary>
@@ -255,7 +258,11 @@ public static class LayoutChecker
             if ((image == null) || (imageExists == null) || !_images.Add(image)) return;
 
             if (!imageExists(image))
-                Add(LayoutProblemKind.MissingImage, $"The image '{image}' does not exist.", location, led, variant);
+                Add(LayoutProblemKind.MissingImage,
+                    Path.IsPathRooted(image)
+                        ? $"The image '{image}' has an absolute path and is not looked up. Use a path relative to the layout file."
+                        : $"The image '{image}' does not exist.",
+                    location, led, variant);
         }
 
         private (int Line, int Position) GetPropertyLocation(string name) => locations.TryGetProperty(name, out (int Line, int Position) location) ? location : (0, 0);

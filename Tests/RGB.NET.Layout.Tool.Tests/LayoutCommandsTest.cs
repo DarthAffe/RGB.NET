@@ -297,7 +297,7 @@ public class LayoutCommandsTest
     public void ConvertKleTest()
     {
         string kle = Write("Keyboard.json", """[["Esc", "?!"]]""");
-        Assert.AreEqual((1, "", $"{kle}: error: The layout would overwrite the KLE file. Use --output or --model.\n"), Run("convert", "--from", "kle", kle));
+        Assert.AreEqual((1, "", $"{kle}: error: The layout would overwrite the KLE file. Use another --output or --model.\n"), Run("convert", "--from", "kle", kle));
 
         // The model is the name of the file
         string map = Write("Map.json", """{ "?!": "Keyboard_Function" } // Fn on this one""");
@@ -416,6 +416,114 @@ public class LayoutCommandsTest
 
                          """.ReplaceLineEndings("\n"), error);
         Assert.IsFalse(File.Exists(Path.Combine(_root, "Valid.json")));
+    }
+
+    [TestMethod]
+    public void ConvertKeepsWrittenLayoutsTest()
+    {
+        const string LEDS = """<Led Id="Keyboard_A"><X>0</X><Y>0</Y></Led>""";
+        string output = Path.Combine(_root, "Out");
+        string target = Path.Combine(output, "K1.json");
+
+        // Not even with --force
+        string first = Write("First.txt", """["A"]""");
+        string second = Write("Second.txt", """["B"]""");
+        (int code, string text, string error) = Run("convert", "--from", "kle", first, second, "--model", "K1", "-o", output, "--force");
+        Assert.AreEqual((1, $"{first} -> {target}\n"), (code, text));
+        Assert.AreEqual($"{target}: error: The layout of '{second}' is not written, '{first}' was converted to the same file. Convert them one after the other with different outputs or names.\n", error);
+        Assert.AreEqual("Keyboard_A", DeviceLayoutSerializer.Load(target).Leds[0].Id);
+
+        // The same names in two directories
+        Directory.CreateDirectory(Path.Combine(_root, "A"));
+        Directory.CreateDirectory(Path.Combine(_root, "B"));
+        string a = Write(Path.Combine("A", "K1.xml"), Xml("A", LEDS));
+        string b = Write(Path.Combine("B", "K1.xml"), Xml("B", LEDS));
+        (code, text, error) = Run("convert", a, b, "-o", output, "--force");
+        Assert.AreEqual((1, $"K1.xml -> {target}\n"), (code, text));
+        Assert.StartsWith($"{target}: error: The layout of '{b}' is not written, '{a}' was converted to the same file.", error);
+        Assert.AreEqual("A", DeviceLayoutSerializer.Load(target).Name);
+
+        // A file named twice is converted once
+        Assert.AreEqual((0, $"K1.xml -> {target}\n", ""), Run("convert", a, Path.Combine(_root, "A"), "-o", output, "--force"));
+    }
+
+    [TestMethod]
+    public void ConvertKeepsKleFilesTest()
+    {
+        string first = Write("First.json", """["A"]""");
+        string second = Write("Second.json", """["B"]""");
+
+        // The layout of the first file would be the second one
+        (int code, string output, string error) = Run("convert", "--from", "kle", first, second, "--model", "Second", "--force");
+        Assert.AreEqual((1, ""), (code, output));
+        Assert.StartsWith($"{second}: error: The layout would overwrite the KLE file.", error);
+        Assert.AreEqual("""["B"]""", File.ReadAllText(second));
+    }
+
+    [TestMethod]
+    public void ConvertImagesTest()
+    {
+        string absolute = Path.Combine(_root, "Absolute.png");
+        string source = Path.Combine(_root, "Source");
+        Directory.CreateDirectory(Path.Combine(source, "Images"));
+        File.WriteAllText(Path.Combine(source, "Images", "K1.png"), "");
+
+        Write(Path.Combine("Source", "K1.xml"), $"""
+                                                 <Device>
+                                                   <Leds>
+                                                     <Led Id="Keyboard_A"><CustomData><LogicalLayouts><LogicalLayout Image="A.png" /><LogicalLayout Name="DE" Image="../DE/A.png" /></LogicalLayouts></CustomData></Led>
+                                                     <Led Id="Keyboard_B"><CustomData><LogicalLayouts><LogicalLayout Image="https://example.com/B.png" /></LogicalLayouts></CustomData></Led>
+                                                     <Led Id="Keyboard_C"><CustomData><LogicalLayouts><LogicalLayout Image="{absolute}" /></LogicalLayouts></CustomData></Led>
+                                                   </Leds>
+                                                   <CustomData><DeviceImage>Images/K1.png</DeviceImage></CustomData>
+                                                 </Device>
+                                                 """);
+
+        string output = Path.Combine(_root, "Out");
+        Assert.AreEqual((0, $"K1.xml -> {Path.Combine(output, "K1.json")}\n", ""), Run("convert", source, "-o", output));
+
+        DeviceLayout layout = DeviceLayoutSerializer.Load(Path.Combine(output, "K1.json"));
+        Assert.AreEqual("../Source/Images/K1.png", layout.Image);
+        Assert.AreEqual("../Source/A.png", layout.Leds[0].Image);
+        Assert.AreEqual("../DE/A.png", layout.Leds[0].Images["DE"]);
+        Assert.AreEqual("https://example.com/B.png", layout.Leds[1].Image);
+        Assert.AreEqual(absolute, layout.Leds[2].Image);
+        Assert.DoesNotContain("K1.png", Run("check", Path.Combine(output, "K1.json")).Output);
+
+        // Nothing changes in the same directory
+        Assert.AreEqual(0, Run("convert", source).Code);
+        Assert.AreEqual("Images/K1.png", DeviceLayoutSerializer.Load(Path.Combine(source, "K1.json")).Image);
+    }
+
+    [TestMethod]
+    [OSCondition(OperatingSystems.Windows)]
+    public void ConvertImagesToAnotherDriveTest()
+    {
+        const string LEDS = """<Led Id="Keyboard_A"><X>0</X><Y>0</Y></Led>""";
+        string file = Write("K1.xml", $"<Device><Leds>{LEDS}</Leds><CustomData><DeviceImage>K1.png</DeviceImage></CustomData></Device>");
+        string withoutImages = Write("K2.xml", $"<Device><Leds>{LEDS}</Leds></Device>");
+
+        // The same directory with a prefix has another root, like another drive
+        string output = $@"\\?\{Path.Combine(_root, "Out")}";
+        (int code, string text, string error) = Run("convert", file, withoutImages, "-o", output);
+
+        Assert.AreEqual((0, ""), (code, error));
+        Assert.EndsWith($"\n{file}: warning: The images are on another drive than the output, so their paths are not changed. Copy them to the output, they have to be relative to the layout.\n", text);
+        Assert.AreEqual("K1.png", DeviceLayoutSerializer.Load(Path.Combine(_root, "Out", "K1.json")).Image);
+    }
+
+    [TestMethod]
+    public void ConvertMapErrorsTest()
+    {
+        string kle = Write("Keyboard.txt", """["Esc"]""");
+
+        string map = Write("Map.json", """{ "Fn": "Keyboard_Function", "Fn": "Keyboard_Escape" }""");
+        Assert.AreEqual((1, "", $"{map}: error: The map has the legend 'Fn' more than once.\n"), Run("convert", "--from", "kle", kle, "--map", map));
+
+        map = Write("Map.json", """{ "\uD800": "Keyboard_Function" }""");
+        (int code, _, string error) = Run("convert", "--from", "kle", kle, "--map", map);
+        Assert.AreEqual(1, code);
+        Assert.StartsWith($"{map}: error: The map has to be a JSON object with legends and LED ids", error);
     }
 
     #endregion
