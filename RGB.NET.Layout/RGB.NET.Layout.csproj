@@ -18,5 +18,6 @@
   <ItemGroup>
     <!-- The authoring tools are released with the same version and point to the LEDs of a layout -->
     <InternalsVisibleTo Include="RGB.NET.Layout.Authoring" />
+    <InternalsVisibleTo Include="RGB.NET.Layout.WebEditor" />
   </ItemGroup>
 </Project>

@@ -238,9 +238,7 @@ public sealed class EditorSession(IObjectUrls urls)
     {
         try
         {
-            using MemoryStream stream = new();
-            DeviceLayoutSerializer.Save(layout, stream);
-            return Encoding.UTF8.GetString(stream.ToArray());
+            return LayoutFiles.ToText(layout);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {

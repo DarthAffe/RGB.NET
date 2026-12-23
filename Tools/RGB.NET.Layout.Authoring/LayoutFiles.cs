@@ -7,7 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 namespace RGB.NET.Layout.Authoring;
 
 /// <summary>
-/// Loads layout files and tells their format.
+/// Loads layout files and tells their format, content and name.
 /// </summary>
 public static class LayoutFiles
 {
@@ -38,6 +38,20 @@ public static class LayoutFiles
     /// <exception cref="LayoutException">The content is not a valid layout.</exception>
     public static DeviceLayout Load(ReadOnlyMemory<byte> content, string? source, out bool isXml)
         => DeviceLayoutSerializer.Load(content, source, null, out isXml);
+
+    /// <summary>
+    /// Gets the content of the JSON layout file a layout is saved as.
+    /// </summary>
+    /// <param name="layout">The layout.</param>
+    /// <returns>The content of the file.</returns>
+    /// <exception cref="ArgumentException">The layout contains a value a layout file cannot hold.</exception>
+    /// <exception cref="NotSupportedException">The custom data of the layout or of a LED cannot be saved.</exception>
+    public static string ToText(DeviceLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(layout);
+
+        return DeviceLayoutJsonWriter.Write(layout);
+    }
 
     /// <summary>
     /// Gets the name of the layout file of a model, like the <see cref="FileSystemLayoutResolver"/> looks for it.

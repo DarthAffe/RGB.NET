@@ -44,6 +44,24 @@ public class LayoutChangesTest
     #region Tests
 
     [TestMethod]
+    public void KeepsOtherPropertiesTest()
+    {
+        DeviceLayout layout = Load() with { Name = "Test", Source = "test.json", CustomData = "device", Image = "Device.png", UsbIds = [new UsbId(0x1234, 0x0001)] };
+        LedLayout led = Led(layout, "Keyboard_A") with { CustomData = "led", Image = "A.png" };
+        LayoutVariant variant = layout.Variants[ISO] with { Image = "ISO.png" };
+        layout = layout with { Leds = layout.Leds.SetItem(0, led), Variants = layout.Variants.SetItem(ISO, variant) };
+
+        DeviceLayout moved = LayoutChanges.Move(layout, ISO, ["Keyboard_A", "Keyboard_D"], 5, 0);
+        Assert.AreEqual(layout with { Leds = moved.Leds, Variants = moved.Variants }, moved);
+        Assert.AreEqual(led with { X = 5 }, moved.Leds[0]);
+        Assert.AreEqual(variant with { Leds = moved.Variants[ISO].Leds }, moved.Variants[ISO]);
+
+        DeviceLayout renamed = LayoutChanges.Rename(layout, "Keyboard_A", "Keyboard_E");
+        Assert.AreEqual(layout with { Leds = renamed.Leds, Variants = renamed.Variants }, renamed);
+        Assert.AreEqual(led with { Id = "Keyboard_E" }, renamed.Leds[0]);
+    }
+
+    [TestMethod]
     public void SourceTest()
     {
         DeviceLayout layout = Load();
@@ -65,14 +83,14 @@ public class LayoutChangesTest
         DeviceLayout layout = Load();
 
         // The LEDs are changed where they are defined
-        DeviceLayout changed = LayoutChanges.ChangeLeds(layout, ISO, ["Keyboard_A", "Keyboard_B"], x => x.Height = 5);
+        DeviceLayout changed = LayoutChanges.ChangeLeds(layout, ISO, ["Keyboard_A", "Keyboard_B"], x => x with { Height = 5 });
         Assert.AreEqual(5, Led(changed, "Keyboard_A").Height);
         Assert.AreEqual(Led(layout, "Keyboard_B").Height, Led(changed, "Keyboard_B").Height);
         Assert.AreEqual(5, VariantLed(changed, "Keyboard_B").Height);
         Assert.AreSame(VariantLed(layout, "Keyboard_D"), VariantLed(changed, "Keyboard_D"));
 
         // The layout itself has no variant LEDs
-        changed = LayoutChanges.ChangeLeds(layout, BASE, ["Keyboard_B", "Keyboard_D"], x => x.Height = 5);
+        changed = LayoutChanges.ChangeLeds(layout, BASE, ["Keyboard_B", "Keyboard_D"], x => x with { Height = 5 });
         Assert.AreEqual(5, Led(changed, "Keyboard_B").Height);
         Assert.AreSame(layout.Variants[ISO], changed.Variants[ISO]);
 

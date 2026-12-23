@@ -171,15 +171,7 @@ public sealed class PathEditor
     {
         ArgumentNullException.ThrowIfNull(led);
 
-        ShapeOutline? outline = led.Shape switch
-        {
-            Shape.Circle => ShapeOutline.Ellipse,
-            Shape.Custom when (led.ShapeData != null) && ShapeOutline.TryParse(led.ShapeData, out ShapeOutline? parsed, out _) => parsed,
-            Shape.Custom => null,
-            _ => ShapeOutline.Rectangle
-        };
-
-        return outline is { Figures.IsEmpty: false } ? outline.Transform(led.Width, led.Height, led.X, led.Y) : null;
+        return GetOutline(led.Shape, led.ShapeData)?.Transform(led.Width, led.Height, led.X, led.Y);
     }
 
     /// <summary>
@@ -204,18 +196,24 @@ public sealed class PathEditor
     {
         ArgumentNullException.ThrowIfNull(layout);
 
-        ShapeOutline? outline = layout.Shape switch
+        Rectangle bounds = LayoutDrawing.GetBounds(layout);
+        double width = layout.Width > 0 ? layout.Width : Math.Max(bounds.Location.X + bounds.Size.Width, 1);
+        double height = layout.Height > 0 ? layout.Height : Math.Max(bounds.Location.Y + bounds.Size.Height, 1);
+        return GetOutline(layout.Shape, layout.ShapeData)?.Transform(width, height, 0, 0);
+    }
+
+    // In 0 to 1 of the size
+    private static ShapeOutline? GetOutline(Shape shape, string? data)
+    {
+        ShapeOutline? outline = shape switch
         {
             Shape.Circle => ShapeOutline.Ellipse,
-            Shape.Custom when (layout.ShapeData != null) && ShapeOutline.TryParse(layout.ShapeData, out ShapeOutline? parsed, out _) => parsed,
+            Shape.Custom when (data != null) && ShapeOutline.TryParse(data, out ShapeOutline? parsed, out _) => parsed,
             Shape.Custom => null,
             _ => ShapeOutline.Rectangle
         };
 
-        Rectangle bounds = LayoutDrawing.GetBounds(layout);
-        double width = layout.Width > 0 ? layout.Width : Math.Max(bounds.Location.X + bounds.Size.Width, 1);
-        double height = layout.Height > 0 ? layout.Height : Math.Max(bounds.Location.Y + bounds.Size.Height, 1);
-        return outline is { Figures.IsEmpty: false } ? outline.Transform(width, height, 0, 0) : null;
+        return outline is { Figures.IsEmpty: false } ? outline : null;
     }
 
     /// <summary>
@@ -248,22 +246,17 @@ public sealed class PathEditor
         string path = outline.Transform(1 / width, 1 / height, 0, 0).ToString();
         string? error = document.ChangeDevice(device =>
         {
-            device.Width = (float)width;
-            device.Height = (float)height;
-            device.Shape = Shape.Custom;
-            device.ShapeData = path;
-
-            if ((offsetX == 0) && (offsetY == 0)) return;
+            DeviceLayout changed = device with { Width = (float)width, Height = (float)height, Shape = Shape.Custom, ShapeData = path };
+            if ((offsetX == 0) && (offsetY == 0)) return changed;
 
             Size unit = device.Unit;
-            LedLayout Move(LedLayout led) => LayoutChanges.Change(led, x =>
-            {
-                x.X = Snapping.Clean(led.X + offsetX, unit.Width);
-                x.Y = Snapping.Clean(led.Y + offsetY, unit.Height);
-            });
+            LedLayout Move(LedLayout led) => led with { X = Snapping.Clean(led.X + offsetX, unit.Width), Y = Snapping.Clean(led.Y + offsetY, unit.Height) };
 
-            device.Leds = [.. device.Leds.Select(Move)];
-            device.Variants = device.Variants.ToImmutableDictionary(x => x.Key, x => LayoutChanges.With(x.Value, [.. x.Value.Leds.Select(Move)], x.Value.RemovedLeds));
+            return changed with
+            {
+                Leds = [.. device.Leds.Select(Move)],
+                Variants = device.Variants.ToImmutableDictionary(x => x.Key, x => x.Value with { Leds = [.. x.Value.Leds.Select(Move)] })
+            };
         });
 
         // Everything stays where it is on the screen
@@ -297,14 +290,14 @@ public sealed class PathEditor
         if (document.Selection is not [{ } led] || !string.Equals(led.Id, ledId, StringComparison.OrdinalIgnoreCase)) return "Select the LED to change its shape.";
         if (outline.FitToBounds() is not { } fit) return "The shape has no width or no height.";
 
-        return document.ChangeSelection(draft =>
+        return document.ChangeSelection(x => x with
         {
-            draft.X = (float)fit.Box.X;
-            draft.Y = (float)fit.Box.Y;
-            draft.Width = (float)fit.Box.Width;
-            draft.Height = (float)fit.Box.Height;
-            draft.Shape = Shape.Custom;
-            draft.ShapeData = fit.Path.ToString();
+            X = (float)fit.Box.X,
+            Y = (float)fit.Box.Y,
+            Width = (float)fit.Box.Width,
+            Height = (float)fit.Box.Height,
+            Shape = Shape.Custom,
+            ShapeData = fit.Path.ToString()
         });
     }
 

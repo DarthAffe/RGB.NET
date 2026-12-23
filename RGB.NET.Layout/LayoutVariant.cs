@@ -9,7 +9,10 @@ namespace RGB.NET.Layout;
 /// <summary>
 /// Represents the changes of a <see cref="DeviceLayout"/> for keyboards with a specific <see cref="KeyboardLayoutType"/>.
 /// </summary>
-public sealed class LayoutVariant
+/// <remarks>
+/// Changed copies are created using <c>with</c>. Collections are not compared by their content.
+/// </remarks>
+public sealed record LayoutVariant
 {
     #region Properties & Fields
 

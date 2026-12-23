@@ -9,7 +9,10 @@ namespace RGB.NET.Layout;
 /// <summary>
 /// Represents the layout of a <see cref="Led"/>.
 /// </summary>
-public sealed class LedLayout
+/// <remarks>
+/// Changed copies are created using <c>with</c>. Collections and custom data are not compared by their content.
+/// </remarks>
+public sealed record LedLayout
 {
     #region Properties & Fields
 

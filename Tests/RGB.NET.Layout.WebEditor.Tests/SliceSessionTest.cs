@@ -86,7 +86,7 @@ public class SliceSessionTest
         Assert.IsFalse(slice.IsValidFor(null));
 
         // Other changes do not matter
-        document.ChangeDevice(x => x.Name = "Test");
+        document.ChangeDevice(x => x with { Name = "Test" });
         Assert.IsTrue(slice.IsValidFor(document));
 
         // The cuts do not fit a LED that changed

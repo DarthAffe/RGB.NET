@@ -123,8 +123,7 @@ public static class LegacyLayoutMerger
         }
 
         notes.Insert(0, $"Merged {string.Join(", ", sources.Select(x => $"'{x}'"))} with the variants {string.Join(", ", variants.Keys.Order())}.");
-        DeviceLayout merged = LegacyLayoutConverter.Copy(baseLayout, baseLayout.Image, baseLayout.Images, baseLayout.CustomData, baseLayout.Leds,
-                                                          variants.ToImmutableDictionary(), authors.Count == 0 ? null : string.Join(", ", authors));
+        DeviceLayout merged = baseLayout with { Variants = variants.ToImmutableDictionary(), Author = authors.Count == 0 ? null : string.Join(", ", authors) };
 
         result.Add(new ConvertedLayout(baseName, merged, [.. sources], [.. notes]));
     }
@@ -196,13 +195,10 @@ public static class LegacyLayoutMerger
         => string.Equals(a.Id, b.Id, StringComparison.Ordinal)
         && (a.Shape == b.Shape) && string.Equals(a.ShapeData, b.ShapeData, StringComparison.Ordinal)
         && (a.X == b.X) && (a.Y == b.Y) && (a.Width == b.Width) && (a.Height == b.Height)
-        && string.Equals(a.Image, b.Image, StringComparison.Ordinal) && SameImages(a.Images, b.Images)
+        && LayoutImages.AreSame(a.Image, a.Images, b.Image, b.Images)
         && SameData(a.CustomData, b.CustomData);
 
-    private static bool SameDeviceImages(DeviceLayout a, DeviceLayout b) => string.Equals(a.Image, b.Image, StringComparison.Ordinal) && SameImages(a.Images, b.Images);
-
-    private static bool SameImages(ImmutableDictionary<string, string> a, ImmutableDictionary<string, string> b)
-        => (a.Count == b.Count) && a.All(x => b.TryGetValue(x.Key, out string? image) && string.Equals(x.Value, image, StringComparison.Ordinal));
+    private static bool SameDeviceImages(DeviceLayout a, DeviceLayout b) => LayoutImages.AreSame(a.Image, a.Images, b.Image, b.Images);
 
     private static bool SameData(object? a, object? b)
         => (a, b) switch

@@ -593,13 +593,7 @@ public partial class LayoutView : IAsyncDisposable
 
             case DragKind.Resize when drag.HasChange:
                 Rectangle bounds = drag.Bounds;
-                error = Document.ChangeSelection(led =>
-                {
-                    led.X = bounds.Location.X;
-                    led.Y = bounds.Location.Y;
-                    led.Width = bounds.Size.Width;
-                    led.Height = bounds.Size.Height;
-                });
+                error = Document.ChangeSelection(led => led with { X = bounds.Location.X, Y = bounds.Location.Y, Width = bounds.Size.Width, Height = bounds.Size.Height });
                 break;
 
             case DragKind.Box:

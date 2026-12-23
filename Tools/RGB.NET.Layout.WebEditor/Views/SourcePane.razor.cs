@@ -14,13 +14,6 @@ namespace RGB.NET.Layout.WebEditor.Views;
 /// </summary>
 public partial class SourcePane : IAsyncDisposable
 {
-    #region Constants
-
-    // Like the "$schema" of layouts, Monaco only uses it as a name
-    private const string SCHEMA_URI = "https://raw.githubusercontent.com/DarthAffe/RGB.NET/master/RGB.NET.Layout/DeviceLayout.v2.schema.json";
-
-    #endregion
-
     #region Properties & Fields
 
     [Inject]
@@ -66,7 +59,7 @@ public partial class SourcePane : IAsyncDisposable
             {
                 _shownDocument = Document;
                 _shownText = Document.Text;
-                IJSObjectReference editor = await Interop.AttachSourceAsync(_element, _self, Document.Text, LayoutSchema.Text, SCHEMA_URI);
+                IJSObjectReference editor = await Interop.AttachSourceAsync(_element, _self, Document.Text, LayoutSchema.Text, LayoutSchema.Url);
 
                 // Hidden while Monaco was loading
                 if (_isDisposed)

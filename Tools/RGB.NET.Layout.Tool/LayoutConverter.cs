@@ -295,9 +295,7 @@ internal sealed class LayoutConverter
         string text;
         try
         {
-            using MemoryStream stream = new();
-            DeviceLayoutSerializer.Save(layout, stream);
-            text = Encoding.UTF8.GetString(stream.ToArray());
+            text = LayoutFiles.ToText(layout);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {

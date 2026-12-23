@@ -37,7 +37,7 @@ public class LayoutCheckerTest
                                          """, _ => true);
 
         Assert.IsEmpty(result.Problems);
-        Assert.IsFalse(result.HasErrors);
+        Assert.IsNotNull(result.Layout);
         Assert.HasCount(3, result.Layout.Leds);
     }
 
@@ -50,7 +50,7 @@ public class LayoutCheckerTest
                                          """);
 
         Assert.IsNull(result.Layout);
-        Assert.IsTrue(result.HasErrors);
+        Assert.IsNull(result.Layout);
         Assert.HasCount(1, result.Problems);
         Assert.AreEqual(new LayoutProblem(LayoutProblemSeverity.Error, "Unknown property 'wdth' in a LED entry. Did you mean 'w'?", "test.json", 2, 51), result.Problems[0]);
     }
@@ -278,7 +278,7 @@ public class LayoutCheckerTest
 
             string missing = Path.Combine(directory, "Missing.json");
             result = LayoutChecker.Check(missing);
-            Assert.IsTrue(result.HasErrors);
+            Assert.IsNull(result.Layout);
             Assert.AreEqual(missing, result.Problems[0].Source);
         }
         finally

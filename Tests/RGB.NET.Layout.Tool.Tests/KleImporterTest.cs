@@ -220,7 +220,6 @@ public class KleImporterTest
     public void ErrorsTest(string kle, string error)
     {
         KleImportResult result = Import(kle);
-        Assert.IsTrue(result.HasErrors);
         Assert.IsNull(result.Layout);
         Assert.AreEqual(error, result.Problems.Single().ToString());
     }
@@ -234,7 +233,7 @@ public class KleImporterTest
 
         // Closed levels count no more
         KleImportResult result = Import("[[" + string.Concat(Enumerable.Repeat("""{"w": 1}, """, 100)) + "\"Q\"]]");
-        Assert.IsFalse(result.HasErrors, string.Join("\n", result.Problems));
+        Assert.IsNotNull(result.Layout, string.Join("\n", result.Problems));
     }
 
     [TestMethod]

@@ -274,7 +274,7 @@ public class LayoutDocumentTest
         document.Select(["Keyboard_A"]);
 
         // What cannot be written is not changed
-        string error = document.ChangeSelection(x => x.Width = -1);
+        string error = document.ChangeSelection(x => x with { Width = -1 });
         Assert.AreEqual("The width of the LED 'Keyboard_A' has to be a finite number and cannot be negative.", error);
         Assert.AreEqual(JSON, document.Text);
         Assert.IsFalse(document.CanUndo);
@@ -282,7 +282,7 @@ public class LayoutDocumentTest
         // A layout with errors cannot be changed
         LayoutDocument broken = Open("""{ "format": 2, "leds": [ { "id": "Keyboard_A" } ] }""");
         Assert.IsFalse(broken.CanEdit);
-        Assert.IsNotNull(broken.ChangeDevice(x => x.Name = "Test"));
+        Assert.IsNotNull(broken.ChangeDevice(x => x with { Name = "Test" }));
         Assert.IsNotNull(broken.Add([new LedLayout { Id = "Keyboard_B" }]));
         Assert.IsNull(broken.Delete());
     }

@@ -13,8 +13,9 @@ namespace RGB.NET.Layout;
 /// </summary>
 /// <remarks>
 /// Positions and sizes are resolved, so the layout does not depend on the file format it was loaded from.
+/// Changed copies are created using <c>with</c>. Collections and custom data are not compared by their content, so two layouts loaded from the same file are not equal.
 /// </remarks>
-public sealed class DeviceLayout
+public sealed record DeviceLayout
 {
     #region Constants
 
@@ -200,26 +201,12 @@ public sealed class DeviceLayout
             if (replaced.Remove(led.Id, out LedLayout? added))
                 leds.Add(added);
 
-        return new DeviceLayout
+        return this with
         {
-            Source = Source,
-            Name = Name,
-            Description = Description,
-            Author = Author,
-            Vendor = Vendor,
-            Model = Model,
-            Models = Models,
-            UsbIds = UsbIds,
-            Type = Type,
-            Shape = Shape,
-            ShapeData = ShapeData,
-            Width = Width,
-            Height = Height,
-            Unit = Unit,
             Image = variant.HasImages ? variant.Image : Image,
             Images = variant.HasImages ? variant.Images : Images,
             Leds = leds.ToImmutable(),
-            CustomData = CustomData
+            Variants = ImmutableDictionary<KeyboardLayoutType, LayoutVariant>.Empty
         };
     }
 

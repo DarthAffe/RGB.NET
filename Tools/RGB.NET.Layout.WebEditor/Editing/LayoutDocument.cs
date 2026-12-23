@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
-using System.IO;
 using System.Linq;
 using System.Text;
 using RGB.NET.Core;
@@ -361,9 +360,9 @@ public sealed class LayoutDocument
     /// <summary>
     /// Changes the selected LEDs.
     /// </summary>
-    /// <param name="change">Changes a LED.</param>
+    /// <param name="change">Creates the changed copy of a LED.</param>
     /// <returns>The reason the LEDs cannot be changed, <c>null</c> if they were.</returns>
-    public string? ChangeSelection(Action<LedDraft> change)
+    public string? ChangeSelection(Func<LedLayout, LedLayout> change)
     {
         ArgumentNullException.ThrowIfNull(change);
 
@@ -376,13 +375,13 @@ public sealed class LayoutDocument
     /// <summary>
     /// Changes the values of the layout, not its LEDs.
     /// </summary>
-    /// <param name="change">Changes the values.</param>
+    /// <param name="change">Creates the changed copy of the layout.</param>
     /// <returns>The reason the layout cannot be changed, <c>null</c> if it was.</returns>
-    public string? ChangeDevice(Action<DeviceDraft> change)
+    public string? ChangeDevice(Func<DeviceLayout, DeviceLayout> change)
     {
         ArgumentNullException.ThrowIfNull(change);
 
-        return Apply(layout => LayoutChanges.Change(layout, change));
+        return Apply(change);
     }
 
     /// <summary>
@@ -570,10 +569,10 @@ public sealed class LayoutDocument
         bool isLost;
         try
         {
-            text = Write(change(layout));
+            text = LayoutFiles.ToText(change(layout));
 
             // Something of a text the editor did not write is lost, like comments. Other line endings are no loss
-            isLost = !string.Equals(Write(layout).ReplaceLineEndings("\n"), Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
+            isLost = !string.Equals(LayoutFiles.ToText(layout).ReplaceLineEndings("\n"), Text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException)
         {
@@ -587,13 +586,6 @@ public sealed class LayoutDocument
         }
 
         return null;
-    }
-
-    private static string Write(DeviceLayout layout)
-    {
-        using MemoryStream stream = new();
-        DeviceLayoutSerializer.Save(layout, stream);
-        return Encoding.UTF8.GetString(stream.ToArray());
     }
 
     /// <summary>

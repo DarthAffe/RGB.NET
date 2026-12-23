@@ -175,5 +175,53 @@ public class LegacyLayoutConverterTest
         Assert.AreEqual("Device.png", converted.Image);
         Assert.AreSame(layout.Leds[0], converted.Leds.Single());
     }
+    [TestMethod]
+    public void KeepsEveryPropertyTest()
+    {
+        ImmutableDictionary<string, string> images = ImmutableDictionary<string, string>.Empty.Add("DE", "DE.png");
+        LedLayout led = new() { Id = "Keyboard_A", Shape = Shape.Circle, ShapeData = "M0,0", X = 1, Y = 2, Width = 3, Height = 4, Image = "A.png", Images = images, CustomData = "led" };
+        LayoutVariant variant = new() { Image = "ISO.png", Images = images, Leds = [led], RemovedLeds = ["Keyboard_B"] };
+        DeviceLayout layout = new()
+        {
+            Source = "test.json",
+            Name = "Name",
+            Description = "Description",
+            Author = "Author",
+            Vendor = "Vendor",
+            Model = "Model",
+            Models = ["Model 2"],
+            UsbIds = [new UsbId(0x1234, 0x0001)],
+            Type = RGBDeviceType.Keyboard,
+            Shape = Shape.Custom,
+            ShapeData = "M0,0 L1,1 Z",
+            Width = 100,
+            Height = 50,
+            Unit = new Size(19, 19),
+            Image = "Device.png",
+            Images = images,
+            CustomData = "device",
+            Leds = [led],
+            Variants = ImmutableDictionary<KeyboardLayoutType, LayoutVariant>.Empty.Add(KeyboardLayoutType.ISO, variant)
+        };
+
+        // Nothing to convert, only the collections are new
+        DeviceLayout converted = LegacyLayoutConverter.Convert(layout);
+        LayoutVariant convertedVariant = converted.Variants[KeyboardLayoutType.ISO];
+        Assert.AreEqual(layout with { Leds = converted.Leds, Variants = converted.Variants }, converted);
+        Assert.AreEqual(variant with { Leds = convertedVariant.Leds }, convertedVariant);
+        Assert.AreEqual(led, converted.Leds.Single());
+        Assert.AreEqual(led, convertedVariant.Leds.Single());
+
+        // A converted LED keeps the rest
+        LedLayout legacy = led with
+        {
+            Image = null,
+            Images = ImmutableDictionary<string, string>.Empty,
+            CustomData = XElement.Parse("""<CustomData><LogicalLayouts><LogicalLayout Image="B.png" /></LogicalLayouts></CustomData>""")
+        };
+        LedLayout convertedLed = LegacyLayoutConverter.Convert(layout with { Leds = [legacy] }).Leds.Single();
+        Assert.AreEqual(led with { Image = "B.png", Images = convertedLed.Images, CustomData = null }, convertedLed);
+    }
+
     #endregion
 }
