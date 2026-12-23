@@ -1,4 +1,5 @@
-﻿using System.Collections.Concurrent;
+﻿using System;
+using System.Collections.Concurrent;
 
 namespace RGB.NET.Devices.Network;
 
@@ -9,7 +10,7 @@ internal sealed class ReportedAddresses
 {
     #region Properties & Fields
 
-    private readonly ConcurrentDictionary<string, bool> _addresses = new();
+    private readonly ConcurrentDictionary<string, bool> _addresses = new(StringComparer.OrdinalIgnoreCase);
 
     #endregion
 
@@ -27,6 +28,11 @@ internal sealed class ReportedAddresses
     /// </summary>
     /// <param name="address">The address.</param>
     internal void Remove(string address) => _addresses.TryRemove(address, out _);
+
+    /// <summary>
+    /// Removes all addresses.
+    /// </summary>
+    internal void Clear() => _addresses.Clear();
 
     #endregion
 }

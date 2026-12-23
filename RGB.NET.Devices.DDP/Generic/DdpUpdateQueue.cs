@@ -61,7 +61,7 @@ internal sealed class DdpUpdateQueue : UpdateQueue<int>
         }
 
         // UDP packets can get lost, so every write sends all LEDs
-        _frame.Send(_socket, endpoint.Address);
+        _receiver.Send(_frame, _socket, endpoint.Address);
 
         return UpdateResult.Ok;
     }

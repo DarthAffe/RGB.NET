@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Threading;
@@ -7,7 +8,7 @@ using System.Threading.Tasks;
 namespace RGB.NET.Devices.Network;
 
 /// <summary>
-/// Contains helpers for the configured addresses of network-devices, which are only driven over IPv4.
+/// Contains helpers for the configured addresses of network-devices.
 /// </summary>
 internal static class NetworkAddress
 {
@@ -44,12 +45,24 @@ internal static class NetworkAddress
     /// <param name="cancellationToken">The token to cancel the lookup.</param>
     /// <returns>The IPv4 address.</returns>
     /// <exception cref="SocketException">The host name does not resolve to an IPv4 address.</exception>
-    internal static async Task<IPAddress> ResolveAsync(string host, CancellationToken cancellationToken)
+    internal static Task<IPAddress> ResolveAsync(string host, CancellationToken cancellationToken) => ResolveAsync(host, AddressFamily.InterNetwork, cancellationToken);
+
+    /// <summary>
+    /// Resolves the IP address of the specified host. An IPv4 address is preferred.
+    /// </summary>
+    /// <param name="host">The host name or IP address.</param>
+    /// <param name="addressFamily">The kind of address to look for, <see cref="AddressFamily.Unspecified"/> for any.</param>
+    /// <param name="cancellationToken">The token to cancel the lookup.</param>
+    /// <returns>The IP address.</returns>
+    /// <exception cref="SocketException">The host name does not resolve to such an address.</exception>
+    internal static async Task<IPAddress> ResolveAsync(string host, AddressFamily addressFamily, CancellationToken cancellationToken)
     {
         if (IPAddress.TryParse(host, out IPAddress? ipAddress)) return ipAddress;
 
-        IPAddress[] addresses = await Dns.GetHostAddressesAsync(host, AddressFamily.InterNetwork, cancellationToken).ConfigureAwait(false);
-        return addresses.Length > 0 ? addresses[0] : throw new SocketException((int)SocketError.HostNotFound);
+        IPAddress[] addresses = await Dns.GetHostAddressesAsync(host, addressFamily, cancellationToken).ConfigureAwait(false);
+        return addresses.FirstOrDefault(x => x.AddressFamily == AddressFamily.InterNetwork)
+            ?? addresses.FirstOrDefault()
+            ?? throw new SocketException((int)SocketError.HostNotFound);
     }
 
     #endregion

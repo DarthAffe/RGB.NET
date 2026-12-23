@@ -123,10 +123,10 @@ public class LifxDeviceProviderTest
     [TestMethod]
     public void AddressesDefaultToThePortOfTheProtocol()
     {
-        Assert.IsTrue(LifxAddress.TryParse("lifx-desk.local", out string host, out int port));
+        Assert.IsTrue(new LifxDeviceDefinition("lifx-desk.local").TryParseAddress(out string host, out int port));
         Assert.AreEqual(("lifx-desk.local", 56700), (host, port));
 
-        Assert.IsTrue(LifxAddress.TryParse("192.168.0.42:56701", out host, out port));
+        Assert.IsTrue(new LifxDeviceDefinition("192.168.0.42:56701").TryParseAddress(out host, out port));
         Assert.AreEqual(("192.168.0.42", 56701), (host, port));
     }
 

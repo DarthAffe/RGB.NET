@@ -8,7 +8,7 @@
 
   <!-- The handling of addresses and streams is shared between the network providers -->
   <ItemGroup>
-    <Compile Include="..\Shared\Network\*.cs" Link="Network\%(Filename)%(Extension)" />
+    <Compile Include="..\Shared\Network\Network*.cs;..\Shared\Network\ReportedAddresses.cs;..\Shared\Network\Stream*.cs" Link="Network\%(Filename)%(Extension)" />
   </ItemGroup>
 
   <ItemGroup>

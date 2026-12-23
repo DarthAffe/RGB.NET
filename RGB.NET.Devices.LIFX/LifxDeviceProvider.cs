@@ -12,6 +12,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.LIFX;
 
@@ -64,8 +65,8 @@ public sealed class LifxDeviceProvider : RGBDeviceProvider<LifxDeviceProviderOpt
     private readonly Dictionary<LifxSerial, LifxZones> _zones = [];
     private readonly Dictionary<LifxSerial, IPEndPoint> _discovered = [];
 
-    private readonly HashSet<string> _unreachable = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _duplicates = new(StringComparer.Ordinal);
+    private readonly ReportedAddresses _unreachable = new();
+    private readonly ReportedAddresses _duplicates = new();
     private bool _isDiscoveryFailing;
 
     private volatile LifxClient? _client;
@@ -88,7 +89,7 @@ public sealed class LifxDeviceProvider : RGBDeviceProvider<LifxDeviceProviderOpt
     public LifxDeviceProvider(LifxDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("LIFX", options ?? new LifxDeviceProviderOptions(), loggerFactory)
     {
-        _definitions = [.. Options.DeviceDefinitions.Select(x => LifxAddress.TryParse(x.Address, out string host, out int port) ? (x, host, port) : throw new ArgumentException($"Invalid device address '{x.Address}'."))];
+        _definitions = [.. Options.DeviceDefinitions.Select(x => x.TryParseAddress(out string host, out int port) ? (x, host, port) : throw new ArgumentException($"Invalid device address '{x.Address}'."))];
 
         if (Options.Discovery.Enabled)
             _discoveryEndPoint = new IPEndPoint(IPAddress.Parse(Options.Discovery.Address), Options.Discovery.Port);
@@ -188,7 +189,7 @@ public sealed class LifxDeviceProvider : RGBDeviceProvider<LifxDeviceProviderOpt
     {
         try
         {
-            IPEndPoint endPoint = await LifxAddress.ResolveAsync(host, port, cancellationToken).ConfigureAwait(false);
+            IPEndPoint endPoint = new(await NetworkAddress.ResolveAsync(host, cancellationToken).ConfigureAwait(false), port);
 
             // Asked for all devices, the answer tells the serial number of the one at the address
             LifxReply label = await client.RequestAsync(endPoint, LifxPacket.Create(LifxMessageType.GetLabel, 0, _source, default), default, LABEL_ANSWERS, Options.RequestTimeout, cancellationToken).ConfigureAwait(false)
@@ -197,9 +198,7 @@ public sealed class LifxDeviceProvider : RGBDeviceProvider<LifxDeviceProviderOpt
 
             LifxDeviceDescriptor descriptor = await DescribeAsync(client, label.Header.Target, endPoint, definition.Address, definition, LifxMessages.ReadLabel(label.Payload), cancellationToken).ConfigureAwait(false);
 
-            lock (_lock)
-                _unreachable.Remove(definition.Address);
-
+            _unreachable.Remove(definition.Address);
             return descriptor;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -216,9 +215,7 @@ public sealed class LifxDeviceProvider : RGBDeviceProvider<LifxDeviceProviderOpt
         {
             LifxDeviceDescriptor descriptor = await DescribeAsync(client, serial, endPoint, address, null, null, cancellationToken).ConfigureAwait(false);
 
-            lock (_lock)
-                _unreachable.Remove(address);
-
+            _unreachable.Remove(address);
             return descriptor;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
@@ -356,21 +353,13 @@ public sealed class LifxDeviceProvider : RGBDeviceProvider<LifxDeviceProviderOpt
 
     private void ReportUnreachable(Exception exception, string address)
     {
-        bool isNew;
-        lock (_lock)
-            isNew = _unreachable.Add(address);
-
-        if (isNew)
+        if (_unreachable.Add(address))
             Logger.DeviceUnreachable(exception, Name, address);
     }
 
     private void ReportDuplicate(LifxDeviceDescriptor first, LifxDeviceDescriptor duplicate)
     {
-        bool isNew;
-        lock (_lock)
-            isNew = _duplicates.Add(duplicate.Address);
-
-        if (isNew)
+        if (_duplicates.Add(duplicate.Address))
             Logger.DuplicateDevice(Name, first.Id.ToString(), first.Address, duplicate.Address);
     }
 

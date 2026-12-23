@@ -21,7 +21,8 @@ You can also configure the port, the device type, manufacturer and model in the 
 
 Devices of the same universe are sent together in one packet, so they can't share channels.  
 The host names are resolved every `DeviceWatchOptions.PollInterval`. Devices whose receiver doesn't resolve are disconnected until it does again.  
-The universes are sent at least once per second. If the control is released or the provider stops, the receivers are told that the universes aren't sent anymore.
+The universes are sent at least once per second, every device at most 44 times per second like the fastest DMX does. `MinUpdateInterval` in the options changes the limit.  
+If the control is released or the provider stops, the receivers are told that the universes aren't sent anymore.
 
 # Required SDK
 This provider does not require an additional SDK.

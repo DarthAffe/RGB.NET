@@ -1,4 +1,6 @@
 ﻿using System.Net;
+using System.Net.Sockets;
+using System.Threading;
 
 namespace RGB.NET.Devices.DDP;
 
@@ -11,6 +13,9 @@ namespace RGB.NET.Devices.DDP;
 internal sealed class DdpReceiver
 {
     #region Properties & Fields
+
+    private readonly Lock _sendLock = new();
+    private byte _sequence;
 
     private volatile Endpoint? _current;
 
@@ -56,6 +61,22 @@ internal sealed class DdpReceiver
     {
         if (!endPoint.Equals(_current?.EndPoint))
             _current = new Endpoint(endPoint, endPoint.Serialize());
+    }
+
+    /// <summary>
+    /// Sends the frame of a device.
+    /// </summary>
+    /// <remarks>
+    /// The receiver counts the packets of all its devices, which are written by different threads.
+    /// </remarks>
+    /// <param name="frame">The frame.</param>
+    /// <param name="socket">The UDP socket of the device.</param>
+    /// <param name="address">The serialized endpoint of the receiver.</param>
+    /// <exception cref="SocketException">A packet could not be sent.</exception>
+    internal void Send(DdpFrame frame, Socket socket, SocketAddress address)
+    {
+        lock (_sendLock)
+            frame.Send(socket, address, ref _sequence);
     }
 
     #endregion

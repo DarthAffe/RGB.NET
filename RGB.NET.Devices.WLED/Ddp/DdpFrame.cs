@@ -41,7 +41,6 @@ internal sealed class DdpFrame
     #region Properties & Fields
 
     private readonly byte[][] _packets;
-    private byte _sequence;
 
     #endregion
 
@@ -94,14 +93,15 @@ internal sealed class DdpFrame
     /// </summary>
     /// <param name="socket">The UDP socket sending the packets.</param>
     /// <param name="address">The serialized endpoint of the receiver.</param>
+    /// <param name="sequence">The sequence number of the last packet sent to the receiver, 0 before the first one.</param>
     /// <exception cref="SocketException">A packet could not be sent.</exception>
-    internal void Send(Socket socket, SocketAddress address)
+    internal void Send(Socket socket, SocketAddress address, ref byte sequence)
     {
         foreach (byte[] packet in _packets)
         {
             // The sequence runs from 1 to 15, 0 means it is not used
-            _sequence = (byte)((_sequence % 15) + 1);
-            packet[1] = _sequence;
+            sequence = (byte)((sequence % 15) + 1);
+            packet[1] = sequence;
 
             socket.SendTo(packet, SocketFlags.None, address);
         }

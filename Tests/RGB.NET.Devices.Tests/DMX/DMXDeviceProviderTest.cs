@@ -42,7 +42,8 @@ public class DMXDeviceProviderTest
                Cid = CID,
                TimeProvider = time,
                Watch = { PollInterval = POLL_INTERVAL, Debounce = TimeSpan.Zero },
-               SessionRetry = { Enabled = false }
+               SessionRetry = { Enabled = false },
+               MinUpdateInterval = TimeSpan.Zero
            };
 
     // The fake time is moved on while waiting to let polls and heartbeats happen
@@ -326,6 +327,31 @@ public class DMXDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ADeviceIsSentAtMost44TimesPerSecond()
+    {
+        using TestE131Receiver receiver = new();
+        FakeTimeProvider time = new();
+        DMXDeviceProviderOptions options = Options(time, Definition(receiver, 0));
+        options.MinUpdateInterval = null;
+        await using DMXDeviceProvider provider = new(options);
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+        IRGBDevice device = provider.Devices.Single();
+
+        SetColor(surface, device, Rgb(1, 0, 0));
+        await receiver.ReceiveAsync();
+
+        // 44 updates per second are one every 22.7 ms
+        SetColor(surface, device, Rgb(0, 0, 1));
+        time.Advance(TimeSpan.FromMilliseconds(22));
+        await Task.Delay(200);
+        Assert.IsFalse(receiver.HasPacket);
+
+        time.Advance(TimeSpan.FromMilliseconds(1));
+        await receiver.ReceiveAsync(x => TestE131Receiver.Channel(x, 2) == 255);
+    }
+
+    [TestMethod]
     public async Task AHeartbeatKeepsTheReceiversListening()
     {
         using TestE131Receiver receiver = new();
@@ -395,13 +421,26 @@ public class DMXDeviceProviderTest
     {
         using TestE131Receiver receiver = new();
         using TestE131Receiver unresolved = new();
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
         // .invalid never resolves
-        await using DMXDeviceProvider provider = new(Options(new FakeTimeProvider(), Definition(unresolved, 0, hostname: "dmx-node.invalid"), Definition(receiver, 0)));
+        await using DMXDeviceProvider provider = new(Options(time, Definition(unresolved, 0, hostname: "dmx-node.invalid"), Definition(unresolved, 0, 2, "DMX-Node.invalid"), Definition(receiver, 0)), logger);
 
         ProviderStartResult result = await provider.StartAsync();
 
         Assert.AreEqual(ProviderState.Ready, result.State);
         Assert.AreEqual($"DMX:address:{ADDRESS}:{receiver.Port}:1:0", result.Devices.Single().Id.ToString());
+        Assert.AreEqual(1, logger.Count(10000));
+
+        // Only the first failure is logged
+        time.Advance(POLL_INTERVAL);
+        await Task.Delay(200);
+        Assert.AreEqual(1, logger.Count(10000));
+
+        // Until the provider is started again
+        await provider.StopAsync();
+        await provider.StartAsync();
+        Assert.AreEqual(2, logger.Count(10000));
     }
 
     #endregion
