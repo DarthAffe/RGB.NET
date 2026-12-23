@@ -270,7 +270,8 @@ public class WootingDeviceProviderTest
 
         // Like a queue of a device described in an older session, the SDK would keep the keyboard of the last write selected
         _WootingSDK sdk = (_WootingSDK)typeof(WootingDeviceProvider).GetField("_sdk", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(fixture.Provider)!;
-        Assert.IsFalse(sdk.Write(1, sdk.Session, new byte[_WootingSDK.COLOR_BUFFER_SIZE]));
+        sdk.GetDevices(out int session);
+        Assert.IsFalse(sdk.Write(1, session, new byte[_WootingSDK.COLOR_BUFFER_SIZE]));
 
         Assert.IsTrue(fixture.HasReceived(device));
     }

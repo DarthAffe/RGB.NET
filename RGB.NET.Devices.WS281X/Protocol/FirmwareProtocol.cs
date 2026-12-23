@@ -3,6 +3,8 @@ using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.IO;
 using System.Text;
+using RGB.NET.Core;
+using RGB.NET.Core.Provider;
 
 // The protocol is shared with RGB.NET.Devices.PicoPi, which compiles these files as well
 #if RGBNET_PICOPI
@@ -152,6 +154,26 @@ internal static class FirmwareProtocol
     /// There are three bytes per LED in the order red, green, blue.
     /// </remarks>
     internal static Span<byte> GetColors(byte[] setFrame) => setFrame.AsSpan(HEADER_SIZE + SET_HEADER_SIZE, setFrame.Length - HEADER_SIZE - SET_HEADER_SIZE - CRC_SIZE);
+
+    /// <summary>
+    /// Writes the changed colors into a frame created by <see cref="CreateSet"/> and seals it.
+    /// </summary>
+    /// <param name="setFrame">The frame, starting with the first LED of the channel.</param>
+    /// <param name="changed">The changed LEDs, their key is the index on the channel.</param>
+    internal static void WriteColors(byte[] setFrame, ReadOnlySpan<LedUpdate<int>> changed)
+    {
+        Span<byte> colors = GetColors(setFrame);
+        foreach (LedUpdate<int> update in changed)
+        {
+            int offset = update.Key * 3;
+            Color color = update.Color;
+            colors[offset] = color.R8;
+            colors[offset + 1] = color.G8;
+            colors[offset + 2] = color.B8;
+        }
+
+        Seal(setFrame);
+    }
 
     /// <summary>
     /// Writes the CRC of a frame whose payload was changed.

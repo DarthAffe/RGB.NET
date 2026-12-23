@@ -55,7 +55,7 @@ public abstract record WootingDeviceDescriptor : DeviceDescriptor
 
         LedMapping = WootingLedMappings.Get(wootingDeviceType);
         if (LedMapping != null)
-            LedSignature = LedSetSignature.From([.. LedMapping.LedIds]);
+            LedSignature = LedSetSignature.From(LedMapping);
     }
 
     #endregion

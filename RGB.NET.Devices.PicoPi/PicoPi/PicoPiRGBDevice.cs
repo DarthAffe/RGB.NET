@@ -1,5 +1,6 @@
 ﻿using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.PicoPi.Protocol;
 
 namespace RGB.NET.Devices.PicoPi;
 
@@ -28,15 +29,10 @@ public sealed class PicoPiRGBDevice : RGBDevice<PicoPiRGBDeviceInfo, int>
     #region Methods
 
     /// <inheritdoc />
-    protected override void InitializeLeds(LedCollection.Builder leds)
-    {
-        for (int i = 0; i < DeviceInfo.LedCount; i++)
-            if (LedMappings.StripeMapping.TryGetValue(i, out LedId id))
-                leds.Add(id, new Point(i * 10, 0), new Size(10, 10));
-    }
+    protected override void InitializeLeds(LedCollection.Builder leds) => StripeLeds.Add(leds, DeviceInfo.LedCount);
 
     /// <inheritdoc />
-    protected override bool TryResolveKey(LedId id, out int key) => LedMappings.StripeMapping.TryGetValue(id, out key) && (key >= 0) && (key < DeviceInfo.LedCount);
+    protected override bool TryResolveKey(LedId id, out int key) => StripeLeds.TryGetIndex(id, DeviceInfo.LedCount, out key);
 
     /// <summary>
     /// Writes the device through the specified connection from now on.

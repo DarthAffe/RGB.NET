@@ -9,62 +9,68 @@ namespace RGB.NET.Devices.Razer;
 /// </summary>
 public abstract class RazerRGBDevice : RGBDevice<RazerRGBDeviceInfo, int>
 {
+    #region Properties & Fields
+
+    private readonly LedMapping<int> _ledMapping;
+    private readonly LedGrid _grid;
+
+    #endregion
+
     #region Constructors
 
-    private protected RazerRGBDevice(RazerDeviceDescriptor descriptor, RazerRGBDeviceInfo info, RazerUpdateQueue queue)
+    private protected RazerRGBDevice(RazerDeviceDescriptor descriptor, RazerRGBDeviceInfo info, RazerUpdateQueue queue, LedGrid grid)
         : base(descriptor.Id, info, queue)
-    { }
+    {
+        this._ledMapping = descriptor.LedMapping;
+        this._grid = grid;
+    }
 
     #endregion
 
     #region Methods
 
-    /// <summary>
-    /// Adds the LEDs of an endpoint without a mapping of its own, like a mousepad or a headset.
-    /// </summary>
+    /// <inheritdoc />
     /// <remarks>
-    /// An empty mapping adds every LED of the grid, numbered from <paramref name="first"/>. Otherwise only the mapped LEDs are added, at their place in the grid.
+    /// The mapped LEDs are added at their place in the grid of the endpoint. If the mapping is empty, every LED of the grid is added on endpoints that number them.
     /// </remarks>
-    /// <param name="leds">The builder to add the LEDs to.</param>
-    /// <param name="ledMapping">The mapping of the device.</param>
-    /// <param name="first">The id of the first LED if the mapping is empty.</param>
-    /// <param name="rows">The number of rows of the grid.</param>
-    /// <param name="columns">The number of columns of the grid.</param>
-    /// <param name="size">The size of a LED.</param>
-    private protected static void AddGrid(LedCollection.Builder leds, LedMapping<int> ledMapping, LedId first, int rows, int columns, float size)
+    protected override void InitializeLeds(LedCollection.Builder leds)
     {
-        for (int row = 0; row < rows; row++)
-            for (int column = 0; column < columns; column++)
-            {
-                int index = (row * columns) + column;
-
-                LedId id;
-                if (ledMapping.Count == 0)
-                    id = first + index;
-                else if (!ledMapping.TryGetValue(index, out id))
-                    continue;
-
-                leds.Add(id, new Point(column * size, row * size), new Size(size, size));
-            }
+        for (int row = 0; row < _grid.Rows; row++)
+            for (int column = 0; column < _grid.Columns; column++)
+                if (TryGetLedId((row * _grid.Columns) + column, out LedId id))
+                    leds.Add(id, new Point(column * _grid.LedSize, row * _grid.LedSize), new Size(_grid.LedSize));
     }
 
-    /// <summary>
-    /// Gets the index in the grid of the specified LED added by <see cref="AddGrid"/>.
-    /// </summary>
-    /// <param name="ledMapping">The mapping of the device.</param>
-    /// <param name="id">The id of the LED.</param>
-    /// <param name="first">The id of the first LED if the mapping is empty.</param>
-    /// <param name="count">The number of LEDs of the grid.</param>
-    /// <param name="index">The index of the LED if it is part of the grid.</param>
-    /// <returns><c>true</c> if the LED is part of the grid; otherwise, <c>false</c>.</returns>
-    private protected static bool TryGetGridIndex(LedMapping<int> ledMapping, LedId id, LedId first, int count, out int index)
+    private bool TryGetLedId(int index, out LedId id)
     {
-        if (ledMapping.Count > 0)
-            return ledMapping.TryGetValue(id, out index) && (index >= 0) && (index < count);
+        if ((_ledMapping.Count > 0) || (_grid.FirstLed == null)) return _ledMapping.TryGetValue(index, out id);
 
-        index = id - first;
-        return (index >= 0) && (index < count);
+        id = _grid.FirstLed.Value + index;
+        return true;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The key is the index of the LED in the grid.
+    /// </remarks>
+    protected override bool TryResolveKey(LedId id, out int key)
+    {
+        if ((_ledMapping.Count == 0) && (_grid.FirstLed != null))
+            key = id - _grid.FirstLed.Value;
+        else if (!_ledMapping.TryGetValue(id, out key))
+            return false;
+
+        return (key >= 0) && (key < (_grid.Rows * _grid.Columns));
     }
 
     #endregion
+
+    /// <summary>
+    /// Represents the LEDs of an endpoint.
+    /// </summary>
+    /// <param name="Rows">The number of rows.</param>
+    /// <param name="Columns">The number of columns.</param>
+    /// <param name="LedSize">The width and height of a LED.</param>
+    /// <param name="FirstLed">The id the LEDs are numbered from if the mapping of the device is empty, <c>null</c> if the endpoint needs a mapping.</param>
+    private protected sealed record LedGrid(int Rows, int Columns, float LedSize, LedId? FirstLed = null);
 }

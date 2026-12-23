@@ -38,7 +38,7 @@ public sealed record RazerDeviceDescriptor : DeviceDescriptor
         this.LedMapping = data.LedMapping;
 
         if (data.LedMapping.Count > 0)
-            LedSignature = LedSetSignature.From([.. data.LedMapping.LedIds]);
+            LedSignature = LedSetSignature.From(data.LedMapping);
     }
 
     #endregion

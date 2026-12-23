@@ -56,16 +56,13 @@ internal sealed unsafe class _WootingSDK
     private bool _isReleased;
     private ImmutableArray<WootingSdkDevice> _devices = [];
 
+    // The indexes of the devices are only valid in the session they were found in, the SDK gives new ones when it looks for the devices again
+    private int _session;
+
     /// <summary>
     /// Gets the library the functions are loaded from.
     /// </summary>
     internal NativeLibraryHandle Library { get; }
-
-    private volatile int _session;
-    /// <summary>
-    /// Gets the number of the current session. The indexes of the devices are only valid in the session they were found in, the SDK gives new ones when it looks for the devices again.
-    /// </summary>
-    internal int Session => _session;
 
     #endregion
 

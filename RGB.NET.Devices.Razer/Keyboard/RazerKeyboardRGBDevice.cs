@@ -1,7 +1,6 @@
 ﻿// ReSharper disable MemberCanBePrivate.Global
 // ReSharper disable UnusedMember.Global
 
-using RGB.NET.Core;
 using RGB.NET.Devices.Razer.Native;
 
 namespace RGB.NET.Devices.Razer;
@@ -12,36 +11,11 @@ namespace RGB.NET.Devices.Razer;
 /// </summary>
 public sealed class RazerKeyboardRGBDevice : RazerRGBDevice
 {
-    #region Properties & Fields
-
-    private readonly LedMapping<int> _ledMapping;
-
-    #endregion
-
     #region Constructors
 
     internal RazerKeyboardRGBDevice(RazerDeviceDescriptor descriptor, string deviceName, RazerUpdateQueue queue)
-        : base(descriptor, new RazerKeyboardRGBDeviceInfo(descriptor, deviceName), queue)
-    {
-        this._ledMapping = descriptor.LedMapping;
-    }
-
-    #endregion
-
-    #region Methods
-
-    /// <inheritdoc />
-    protected override void InitializeLeds(LedCollection.Builder leds)
-    {
-        for (int row = 0; row < _Defines.KEYBOARD_MAX_ROW; row++)
-            for (int column = 0; column < _Defines.KEYBOARD_MAX_COLUMN; column++)
-                if (_ledMapping.TryGetValue((row * _Defines.KEYBOARD_MAX_COLUMN) + column, out LedId id))
-                    leds.Add(id, new Point(column * 19, row * 19), new Size(19, 19));
-    }
-
-    /// <inheritdoc />
-    protected override bool TryResolveKey(LedId id, out int key)
-        => _ledMapping.TryGetValue(id, out key) && (key >= 0) && (key < _Defines.KEYBOARD_MAX_LEDS);
+        : base(descriptor, new RazerKeyboardRGBDeviceInfo(descriptor, deviceName), queue, new LedGrid(_Defines.KEYBOARD_MAX_ROW, _Defines.KEYBOARD_MAX_COLUMN, 19))
+    { }
 
     #endregion
 }

@@ -29,11 +29,6 @@ internal sealed class ArduinoController : WS281XController
 
     private static readonly byte[] PING = FirmwareProtocol.CreateRequest(FirmwareProtocol.TYPE_VERSION);
 
-    /// <summary>
-    /// The highest number of LEDs of a channel, limited by the stripe <see cref="LedId"/>s.
-    /// </summary>
-    internal const int MAX_LEDS = (LedId.LedStripe2048 - LedId.LedStripe1) + 1;
-
     #endregion
 
     #region Properties & Fields
@@ -136,10 +131,10 @@ internal sealed class ArduinoController : WS281XController
             int ledCount = identity.Channels[i].LedCount;
             if (ledCount == 0) continue;
 
-            if (ledCount > MAX_LEDS)
+            if (ledCount > StripeLeds.MAX_LEDS)
             {
-                Context.Logger.TooManyLeds(Context.Provider, Definition.Address, i + 1, ledCount, MAX_LEDS);
-                ledCount = MAX_LEDS;
+                Context.Logger.TooManyLeds(Context.Provider, Definition.Address, i + 1, ledCount, StripeLeds.MAX_LEDS);
+                ledCount = StripeLeds.MAX_LEDS;
             }
 
             channels.Add(new WS281XChannel(i + 1, ledCount));

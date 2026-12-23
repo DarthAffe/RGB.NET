@@ -4,6 +4,7 @@ using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Provider;
 
 namespace RGB.NET.Core.Tests.TestDevices;
@@ -153,6 +154,16 @@ internal sealed class TestDevice : RGBDevice<TestDeviceInfo, int>
             for (int i = 0; i < ledCount; i++)
                 leds.Add(LedId.Keyboard_Escape + i, new Point(i * 10, 0), new Size(10, 10));
         }, isSendable, hardwareKey, colorResolution, deviceType);
+
+    /// <summary>
+    /// Changes the connection state and raises the events, like the provider does.
+    /// </summary>
+    public void SetConnectionState(DeviceConnectionState state, ConnectionChangeReason reason, Exception exception = null)
+    {
+        DeviceConnectionChangedEventArgs args = ChangeConnectionState(state, reason, exception);
+        if (args != null)
+            RaiseConnectionChanged(args, ex => throw new AssertFailedException("A handler failed.", ex));
+    }
 
     protected override void InitializeLeds(LedCollection.Builder leds) => _initializeLeds(leds);
 

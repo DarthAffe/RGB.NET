@@ -208,7 +208,7 @@ public class HidDeviceWatcherTest
         CollectionAssert.AreEqual(new[] { "b" }, await reader.NextSnapshotAsync());
         Assert.IsTrue(reader.IsPending);
 
-        (int eventId, LogLevel level, Exception exception) = logger.Entries.Single();
+        (int eventId, LogLevel level, _, Exception exception) = logger.Entries.Single();
         Assert.AreEqual(5000, eventId);
         Assert.AreEqual(LogLevel.Warning, level);
         Assert.IsInstanceOfType<InvalidOperationException>(exception);
@@ -394,7 +394,7 @@ public class HidDeviceWatcherTest
         await ChangeAsync(reader, 1);
         CollectionAssert.AreEqual(new[] { "a" }, await reader.NextSnapshotAsync());
 
-        (int eventId, LogLevel level, _) = logger.Entries.Single();
+        (int eventId, LogLevel level, _, _) = logger.Entries.Single();
         Assert.AreEqual(5005, eventId);
         Assert.AreEqual(LogLevel.Information, level);
     }

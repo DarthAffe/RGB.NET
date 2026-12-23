@@ -146,6 +146,40 @@ public class RazerDeviceProviderTest
     }
 
     [TestMethod]
+    [DataRow(RazerEndpointType.Headset, LedId.Headset1, 1, 5, 10)]
+    [DataRow(RazerEndpointType.Mousepad, LedId.Mousepad1, 1, 20, 10)]
+    [DataRow(RazerEndpointType.Keypad, LedId.Keypad1, 4, 5, 19)]
+    [DataRow(RazerEndpointType.ChromaLink, LedId.Custom1, 1, 5, 10)]
+    public async Task AnEndpointWithoutMappingHasEveryLedOfItsGrid(RazerEndpointType endpoint, LedId first, int rows, int columns, int size)
+    {
+        await using RazerFixture fixture = new(endpoint);
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        IRGBDevice device = fixture.Provider.Devices.Single(x => ((RazerRGBDeviceInfo)x.DeviceInfo).EndpointType == endpoint);
+        CollectionAssert.AreEqual(Enumerable.Range(0, rows * columns).Select(x => (first + x, new Point((x % columns) * size, (x / columns) * size), new Size(size))).ToArray(),
+                                  device.Leds.Select(x => (x.Id, x.Location, x.Size)).ToArray());
+
+        // Every LED has its own key
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+    }
+
+    [TestMethod]
+    [DataRow(RazerEndpointType.Keyboard, 24, 19)]
+    [DataRow(RazerEndpointType.Mouse, 7, 10)]
+    public async Task AMappedEndpointHasTheMappedLedsAtTheirPlaceInTheGrid(RazerEndpointType endpoint, int columns, int size)
+    {
+        LedMapping<int> mapping = endpoint == RazerEndpointType.Keyboard ? LedMappings.Keyboard : LedMappings.Mouse;
+        await using RazerFixture fixture = new(endpoint);
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        IRGBDevice device = fixture.Provider.Devices.Single(x => ((RazerRGBDeviceInfo)x.DeviceInfo).EndpointType == endpoint);
+        CollectionAssert.AreEqual(mapping.OrderBy(x => x.mapping).Select(x => (x.ledId, new Point((x.mapping % columns) * size, (x.mapping / columns) * size), new Size(size))).ToArray(),
+                                  device.Leds.Select(x => (x.Id, x.Location, x.Size)).ToArray());
+    }
+
+    [TestMethod]
     public async Task AReplacedEffectIsDeleted()
     {
         await using RazerFixture fixture = new();

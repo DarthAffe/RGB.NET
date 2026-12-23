@@ -18,11 +18,6 @@ internal sealed class WootingNativeUpdateQueue : UpdateQueue<int>
 
     private volatile Binding _binding;
 
-    /// <summary>
-    /// Gets the index of the device in the SDK.
-    /// </summary>
-    internal byte DeviceIndex => _binding.DeviceIndex;
-
     #endregion
 
     #region Constructors

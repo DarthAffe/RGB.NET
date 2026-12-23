@@ -88,7 +88,7 @@ public sealed record CoolerMasterDeviceDescriptor : DeviceDescriptor
 
         // An unknown layout does not replace a known one
         if (LedMapping != null)
-            LedSignature = LedSetSignature.From([.. LedMapping.LedIds]);
+            LedSignature = LedSetSignature.From(LedMapping);
     }
 
     #endregion

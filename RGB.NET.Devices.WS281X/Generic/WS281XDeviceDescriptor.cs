@@ -1,6 +1,6 @@
-﻿using System.Linq;
-using RGB.NET.Core;
+﻿using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.WS281X.Protocol;
 
 namespace RGB.NET.Devices.WS281X;
 
@@ -54,7 +54,7 @@ public sealed record WS281XDeviceDescriptor : DeviceDescriptor
         this.Channel = channel.Channel;
         this.LedCount = channel.LedCount;
 
-        LedSignature = LedSetSignature.From([.. Enumerable.Range(0, LedCount).Select(x => LedId.LedStripe1 + x)]);
+        LedSignature = LedSetSignature.From([.. StripeLeds.GetIds(LedCount)]);
     }
 
     #endregion

@@ -7,6 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Devices.WS281X;
 using RGB.NET.Devices.WS281X.Arduino;
+using RGB.NET.Devices.WS281X.Protocol;
 
 namespace RGB.NET.Devices.Tests.WS281X;
 
@@ -431,7 +432,7 @@ public class WS281XDeviceProviderTest
 
         ProviderStartResult result = await provider.StartAsync();
 
-        Assert.AreEqual(ArduinoController.MAX_LEDS, result.Devices.Single().Leds.Count);
+        Assert.AreEqual(StripeLeds.MAX_LEDS, result.Devices.Single().Leds.Count);
         Assert.AreEqual(1, logger.Count(9003));
     }
 

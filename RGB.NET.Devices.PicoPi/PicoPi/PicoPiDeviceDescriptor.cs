@@ -1,6 +1,6 @@
-﻿using System.Collections.Generic;
-using RGB.NET.Core;
+﻿using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.PicoPi.Protocol;
 using RGB.NET.HID;
 
 namespace RGB.NET.Devices.PicoPi;
@@ -61,26 +61,7 @@ public sealed record PicoPiDeviceDescriptor : DeviceDescriptor
         this.Connection = connection;
         UsbId = definition.UsbId;
 
-        LedSignature = LedSetSignature.From([.. GetLedIds(ledCount)]);
-    }
-
-    #endregion
-
-    #region Methods
-
-    /// <summary>
-    /// Gets the LEDs of a channel with the specified number of LEDs, in the order of their offset.
-    /// </summary>
-    /// <remarks>
-    /// LEDs after the stripe ids do not get one.
-    /// </remarks>
-    /// <param name="ledCount">The number of leds of the channel.</param>
-    /// <returns>The ids of the mapped leds.</returns>
-    internal static IEnumerable<LedId> GetLedIds(int ledCount)
-    {
-        for (int i = 0; i < ledCount; i++)
-            if (LedMappings.StripeMapping.TryGetValue(i, out LedId id))
-                yield return id;
+        LedSignature = LedSetSignature.From([.. StripeLeds.GetIds(ledCount)]);
     }
 
     #endregion

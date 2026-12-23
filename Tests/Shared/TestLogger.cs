@@ -1,16 +1,22 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Collections.Immutable;
 using System.Linq;
 using Microsoft.Extensions.Logging;
 
-namespace RGB.NET.Devices.Tests;
+namespace RGB.NET.Tests;
 
 /// <summary>
 /// A logger factory whose loggers keep the entries, so tests can check what was logged.
 /// </summary>
 internal sealed class TestLogger : ILogger, ILoggerFactory
 {
-    public ConcurrentQueue<(int EventId, LogLevel Level, Exception Exception)> Entries { get; } = new();
+    public ConcurrentQueue<(int EventId, LogLevel Level, string Message, Exception Exception)> Entries { get; } = new();
+
+    /// <summary>
+    /// Gets the entries that are at least errors as text, to show them if there should not be any.
+    /// </summary>
+    public ImmutableArray<string> Errors => [.. Entries.Where(x => x.Level >= LogLevel.Error).Select(x => $"{x.EventId}: {x.Message} {x.Exception}")];
 
     /// <summary>
     /// Gets or sets what is called with the id of every logged event, on the thread that logs it.
@@ -23,7 +29,7 @@ internal sealed class TestLogger : ILogger, ILoggerFactory
 
     public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
     {
-        Entries.Enqueue((eventId.Id, logLevel, exception));
+        Entries.Enqueue((eventId.Id, logLevel, formatter(state, exception), exception));
         Logged?.Invoke(eventId.Id);
     }
 

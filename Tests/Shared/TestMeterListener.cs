@@ -6,7 +6,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using RGB.NET.Core;
 
-namespace RGB.NET.Integration.Tests;
+namespace RGB.NET.Tests;
 
 /// <summary>
 /// Records the measurements of the RGB.NET meter while it is alive.

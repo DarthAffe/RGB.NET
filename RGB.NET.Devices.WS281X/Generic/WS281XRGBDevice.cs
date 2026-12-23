@@ -1,5 +1,6 @@
 ﻿using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.WS281X.Protocol;
 
 namespace RGB.NET.Devices.WS281X;
 
@@ -35,18 +36,10 @@ public sealed class WS281XRGBDevice : RGBDevice<WS281XRGBDeviceInfo, int>
     #region Methods
 
     /// <inheritdoc />
-    protected override void InitializeLeds(LedCollection.Builder leds)
-    {
-        for (int i = 0; i < _ledCount; i++)
-            leds.Add(LedId.LedStripe1 + i, new Point(i * 10, 0), new Size(10, 10));
-    }
+    protected override void InitializeLeds(LedCollection.Builder leds) => StripeLeds.Add(leds, _ledCount);
 
     /// <inheritdoc />
-    protected override bool TryResolveKey(LedId id, out int key)
-    {
-        key = id - LedId.LedStripe1;
-        return (key >= 0) && (key < _ledCount);
-    }
+    protected override bool TryResolveKey(LedId id, out int key) => StripeLeds.TryGetIndex(id, _ledCount, out key);
 
     #endregion
 }

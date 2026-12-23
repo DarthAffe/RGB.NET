@@ -245,7 +245,7 @@ public class LayoutResolverTest
         Assert.AreEqual("Json", resolver.Resolve(CreateDevice(type: RGBDeviceType.Mouse))?.Name);
 
         Assert.AreEqual(1, logger.Count(4001));
-        Assert.IsTrue(logger.Entries.TryPeek(out (int EventId, LogLevel Level, string Message) entry));
+        Assert.IsTrue(logger.Entries.TryPeek(out (int EventId, LogLevel Level, string Message, Exception Exception) entry));
         Assert.AreEqual(LogLevel.Information, entry.Level);
         Assert.Contains(path, entry.Message);
         Assert.Contains("rgbnet-layout convert", entry.Message);
@@ -324,7 +324,7 @@ public class LayoutResolverTest
 
         // Logged once per change of the file
         Assert.AreEqual(1, logger.Count(4000));
-        Assert.IsTrue(logger.Entries.TryPeek(out (int EventId, LogLevel Level, string Message) entry));
+        Assert.IsTrue(logger.Entries.TryPeek(out (int EventId, LogLevel Level, string Message, Exception Exception) entry));
         Assert.AreEqual(LogLevel.Warning, entry.Level);
         Assert.Contains($"{path}(1,10)", entry.Message);
 
