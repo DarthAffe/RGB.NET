@@ -117,6 +117,22 @@ public class CorsairLegacyDeviceProviderTest
     }
 
     [TestMethod]
+    public void AChannelStartsBehindAllLedsOfTheChannelsBeforeIt()
+    {
+        // The SDK does not list the devices of the first channel and only one of the second
+        CorsairSdkDevice controller = Device(CorsairDeviceType.CommanderPro, "Commander PRO", Leds(CorsairLedId.CustomDeviceChannel1Led1, 42),
+                                             new CorsairChannel(10, []),
+                                             new CorsairChannel(20, [new CorsairChannelDevice(CorsairChannelDeviceType.FanSP, 8)]),
+                                             Channel((CorsairChannelDeviceType.Strip, 5), (CorsairChannelDeviceType.Strip, 5)));
+
+        CorsairDeviceDescriptor[] descriptors = Describe(controller);
+
+        CollectionAssert.AreEqual(new[] { ("id:{TEST-ID}", 0, 2), ("id:{TEST-ID}/ch1/0", 12, 8), ("id:{TEST-ID}/ch2/0", 32, 5), ("id:{TEST-ID}/ch2/1", 37, 5) },
+                                  descriptors.Select(x => (x.Id.HardwareKey, x.LedOffset, x.Leds.Length)).ToArray());
+        Assert.AreEqual(CorsairLedId.CustomDeviceChannel1Led1 + 32, descriptors[2].LedMapping[LedId.LedStripe1]);
+    }
+
+    [TestMethod]
     public void OnlyDIYDevicesAreSplit()
     {
         CorsairSdkDevice keyboard = Device(CorsairDeviceType.Keyboard, "K95", Leds(CorsairLedId.Escape, 4), Channel((CorsairChannelDeviceType.Strip, 2)));

@@ -19,17 +19,24 @@ internal sealed record AsusSdkDevice(string Name, AsusDeviceType Type, int Light
     /// </summary>
     public IAuraSyncDevice? Device { get; init; }
 
+    /// <summary>
+    /// Gets the collection the SDK-device is from, <c>null</c> if it was not read from the SDK.
+    /// </summary>
+    public IAuraSyncDeviceCollection? Devices { get; init; }
+
     #endregion
 
     #region Methods
 
     /// <summary>
-    /// Reads the specified device from the SDK.
+    /// Reads the device at the specified index from the SDK.
     /// </summary>
-    /// <param name="device">The SDK-device.</param>
+    /// <param name="devices">The devices of the SDK.</param>
+    /// <param name="index">The index of the device.</param>
     /// <returns>The device.</returns>
-    internal static AsusSdkDevice Read(IAuraSyncDevice device)
+    internal static AsusSdkDevice Read(IAuraSyncDeviceCollection devices, int index)
     {
+        IAuraSyncDevice device = devices.get_Item(index);
         AsusDeviceType type = (AsusDeviceType)device.get_Type();
 
         ImmutableArray<ushort> keyCodes = [];
@@ -45,7 +52,7 @@ internal sealed record AsusSdkDevice(string Name, AsusDeviceType Type, int Light
             keyCodes = codes.MoveToImmutable();
         }
 
-        return new AsusSdkDevice(device.get_Name() ?? string.Empty, type, device.get_Lights().get_Count(), keyCodes) { Device = device };
+        return new AsusSdkDevice(device.get_Name() ?? string.Empty, type, device.get_Lights().get_Count(), keyCodes) { Device = device, Devices = devices };
     }
 
     /// <summary>

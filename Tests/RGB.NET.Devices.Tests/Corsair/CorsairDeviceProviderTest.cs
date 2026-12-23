@@ -115,6 +115,22 @@ public class CorsairDeviceProviderTest
     }
 
     [TestMethod]
+    public void AChannelStartsBehindAllLedsOfTheChannelsBeforeIt()
+    {
+        // The SDK does not list the devices of the first channel and only one of the second
+        CorsairSdkDevice controller = Device(CorsairDeviceType.FanLedController, "Commander CORE", Leds(CorsairLedGroup.DIY_Channel1, 42),
+                                             new CorsairChannel(10, []),
+                                             new CorsairChannel(20, [new CorsairChannelDevice(CorsairChannelDeviceType.FanSP, 8)]),
+                                             Channel((CorsairChannelDeviceType.Strip, 5), (CorsairChannelDeviceType.Strip, 5)));
+
+        CorsairDeviceDescriptor[] descriptors = Describe(controller);
+
+        CollectionAssert.AreEqual(new[] { ("serial:SERIAL1", 0, 2), ("serial:SERIAL1/ch1/0", 12, 8), ("serial:SERIAL1/ch2/0", 32, 5), ("serial:SERIAL1/ch2/1", 37, 5) },
+                                  descriptors.Select(x => (x.Id.HardwareKey, x.LedOffset, x.Leds.Length)).ToArray());
+        Assert.AreEqual(new CorsairLedId(CorsairLedGroup.DIY_Channel1, 33), descriptors[2].LedMapping[LedId.LedStripe1]);
+    }
+
+    [TestMethod]
     public void MissingLedsDontBreakTheDescription()
     {
         // The SDK reports more leds than it has positions for

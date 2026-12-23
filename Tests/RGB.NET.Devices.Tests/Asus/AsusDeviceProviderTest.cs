@@ -10,6 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.Asus;
+using RGB.NET.Devices.Asus.Native;
 using RGB.NET.Devices.Tests.Contract;
 
 namespace RGB.NET.Devices.Tests.Asus;
@@ -293,6 +294,18 @@ public class AsusDeviceProviderTest
 
         // Only the keys are written, the lights of the keyboard are not used
         await fixture.WaitUntilAsync(() => fixture.Sdk.CountShown("Keyboard", ProviderFixture.COLOR) == 2, "the keys are written");
+    }
+
+    [TestMethod]
+    public void ADeviceKeepsTheCollectionItIsFrom()
+    {
+        using FakeAuraSdk fake = new();
+        fake.AddDevice(AsusDeviceType.MB_RGB, "Mainboard", 5);
+        IAuraSyncDeviceCollection devices = _AuraSdk.Create().Enumerate(0);
+
+        AsusDeviceDescriptor descriptor = Describe(AsusSdkDevice.Read(devices, 0)).Single();
+
+        Assert.AreSame(devices, descriptor.Devices);
     }
 
     [TestMethod]

@@ -140,9 +140,10 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
         if (deviceLedCount > 0)
             yield return new CorsairDeviceDescriptor(provider, key, device, GetDeviceType(device.Type), model, null, 0, GetLeds(device, 0, deviceLedCount));
 
-        int offset = Math.Max(0, deviceLedCount);
+        int channelOffset = Math.Max(0, deviceLedCount);
         for (int channel = 0; channel < device.Channels.Length; channel++)
         {
+            int offset = channelOffset;
             ImmutableArray<CorsairChannelDevice> channelDevices = device.Channels[channel].Devices;
             for (int index = 0; (index < channelDevices.Length) && (offset < device.LedCount); index++)
             {
@@ -152,6 +153,9 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
                 yield return new CorsairDeviceDescriptor(provider, $"{key}/ch{channel}/{index}", device, deviceType, channelModel, type, offset, GetLeds(device, offset, ledCount));
                 offset += ledCount;
             }
+
+            // Not every device of a channel is listed
+            channelOffset += device.Channels[channel].LedCount;
         }
     }
 
