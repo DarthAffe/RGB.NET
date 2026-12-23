@@ -85,6 +85,19 @@ public class LayoutCheckerTest
     }
 
     [TestMethod]
+    public void StackedLedsTest()
+    {
+        // Every LED is reported once, not every pair
+        LayoutCheckResult result = Check($$"""{ "format": 2, "leds": [ {{string.Join(", ", Enumerable.Range(1, 144).Select(x => $$"""{ "id": "LedStripe{{x}}", "x": 0, "y": 0 }"""))}} ] }""");
+
+        Assert.HasCount(143, result.Problems);
+        CollectionAssert.AllItemsAreUnique(result.Problems.Select(x => x.Led).ToArray());
+        Assert.AreEqual("The LED 'LedStripe2' overlaps 'LedStripe1'.", result.Problems[0].Message);
+        Assert.AreEqual("The LED 'LedStripe3' overlaps 'LedStripe1' and 1 other.", result.Problems[1].Message);
+        Assert.AreEqual("The LED 'LedStripe144' overlaps 'LedStripe1' and 142 others.", result.Problems[^1].Message);
+    }
+
+    [TestMethod]
     public void ShapesOverlapTest()
     {
         // The boxes overlap at the corner, the circles do not
@@ -218,14 +231,12 @@ public class LayoutCheckerTest
 
         CollectionAssert.AreEqual(new[]
                                   {
-                                      "test.json(5,13): warning: The LED 'Keyboard_C' overlaps 'Keyboard_A'.",
-                                      "test.json(5,13): warning: The LED 'Keyboard_C' overlaps 'Keyboard_B'.",
-                                      "test.json(8,13): warning: The LED 'Keyboard_B' overlaps 'Keyboard_A' in the variant 'ISO'.",
-                                      "test.json(8,13): warning: The LED 'Keyboard_B' overlaps 'Keyboard_C' in the variant 'ISO'.",
+                                      "test.json(5,13): warning: The LED 'Keyboard_C' overlaps 'Keyboard_A' and 1 other.",
+                                      "test.json(8,13): warning: The LED 'Keyboard_B' overlaps 'Keyboard_A' and 1 other in the variant 'ISO'.",
                                       "test.json(9,13): warning: 'Keyboard_Escap' in the variant 'ISO' is not a LED id of this version of RGB.NET, the LED is skipped when the layout is applied. Did you mean 'Keyboard_Escape'?"
                                   }, result.Problems.Select(x => x.ToString()).ToArray());
 
-        Assert.AreEqual(KeyboardLayoutType.ISO, result.Problems[2].Variant);
+        Assert.AreEqual(KeyboardLayoutType.ISO, result.Problems[1].Variant);
     }
 
     [TestMethod]

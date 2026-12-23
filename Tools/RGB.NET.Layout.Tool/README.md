@@ -6,6 +6,7 @@
 ```
 dotnet tool install -g RGB.NET.Layout.Tool
 ```
+`render` runs on Windows (x64, x86, ARM64), macOS (x64, ARM64) and Linux (x64, ARM64, ARM32, also with musl like Alpine). The other commands need only .NET.
 
 ## Commands
 - `rgbnet-layout new [preset] [--model K1] [--vendor Name] [-o file] [--force]` creates a layout from a preset: `keyboard` (full-size), `keyboard-tkl`, `keyboard-60`,

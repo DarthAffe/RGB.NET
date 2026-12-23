@@ -36,11 +36,13 @@
     <InternalsVisibleTo Include="RGB.NET.Layout.Tool.Tests" />
   </ItemGroup>
 
-  <!-- The natives of Skia come with symbols of 100 MB per platform, nobody debugs them through the tool. Android cannot run dotnet tools. -->
+  <!-- The natives of Skia come with symbols of 100 MB per platform, nobody debugs them through the tool. Android cannot run dotnet tools
+       and there is no .NET SDK of Microsoft for RISC-V and LoongArch. The README lists the platforms that are left. -->
   <Target Name="RemoveUnusedNatives" AfterTargets="ComputeResolvedFilesToPublishList">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb' And $([System.String]::Copy('%(RelativePath)').StartsWith('runtimes'))" />
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(RelativePath)').Contains('linux-bionic'))" />
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="$([System.String]::Copy('%(RelativePath)').Contains('riscv64')) Or $([System.String]::Copy('%(RelativePath)').Contains('loongarch64'))" />
     </ItemGroup>
   </Target>
 

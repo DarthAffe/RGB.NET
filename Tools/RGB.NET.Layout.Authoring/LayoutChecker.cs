@@ -163,31 +163,50 @@ public static class LayoutChecker
         private void CheckOverlaps(KeyboardLayoutType variant, IReadOnlyList<LedLayout> leds, HashSet<string> ids, string where)
         {
             for (int i = 0; i < leds.Count; i++)
-                for (int j = i + 1; j < leds.Count; j++)
+            {
+                LedLayout led = leds[i];
+                if (!ids.Contains(led.Id)) continue;
+
+                string? first = null;
+                int others = 0;
+                for (int j = 0; j < leds.Count; j++)
                 {
-                    LedLayout first = leds[i];
-                    LedLayout second = leds[j];
+                    // The boxes are compared first, that is the cheapest and nearly every other LED is somewhere else
+                    LedLayout other = leds[j];
+                    if ((i == j) || !BoxesOverlap(led, other)) continue;
 
                     // A LED defined twice is reported as that
-                    if (string.Equals(first.Id, second.Id, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (string.Equals(led.Id, other.Id, StringComparison.OrdinalIgnoreCase)) continue;
 
-                    // Reported at the later LED, which has to be one of the checked ones
-                    (LedLayout led, LedLayout other) = ids.Contains(second.Id) ? (second, first) : (first, second);
-                    if (!ids.Contains(led.Id) || !Overlap(led, other)) continue;
+                    // Two checked LEDs are reported at the later one
+                    if (((j > i) && ids.Contains(other.Id)) || !ShapesOverlap(led, other)) continue;
 
-                    Add(LayoutProblemKind.Overlap, $"The LED '{led.Id}' overlaps '{other.Id}'{where}.", GetLedLocation(variant, led.Id), led.Id, variant);
+                    if (first == null)
+                        first = other.Id;
+                    else
+                        others++;
                 }
+
+                if (first == null) continue;
+
+                string more = others == 0 ? string.Empty : $" and {others} other{(others == 1 ? string.Empty : "s")}";
+                Add(LayoutProblemKind.Overlap, $"The LED '{led.Id}' overlaps '{first}'{more}{where}.", GetLedLocation(variant, led.Id), led.Id, variant);
+            }
         }
 
-        private bool Overlap(LedLayout a, LedLayout b)
+        private static bool BoxesOverlap(LedLayout a, LedLayout b)
+            => ((Math.Min(a.X + a.Width, b.X + b.Width) - Math.Max(a.X, b.X)) > TOLERANCE)
+            && ((Math.Min(a.Y + a.Height, b.Y + b.Height) - Math.Max(a.Y, b.Y)) > TOLERANCE);
+
+        // For LEDs whose boxes overlap
+        private bool ShapesOverlap(LedLayout a, LedLayout b)
         {
+            if ((a.Shape == Shape.Rectangle) && (b.Shape == Shape.Rectangle)) return true;
+
             float left = Math.Max(a.X, b.X);
             float right = Math.Min(a.X + a.Width, b.X + b.Width);
             float top = Math.Max(a.Y, b.Y);
             float bottom = Math.Min(a.Y + a.Height, b.Y + b.Height);
-            if (((right - left) <= TOLERANCE) || ((bottom - top) <= TOLERANCE)) return false;
-
-            if ((a.Shape == Shape.Rectangle) && (b.Shape == Shape.Rectangle)) return true;
 
             // Points in the middle of a grid over the shared area, so shapes that only touch do not overlap
             for (int i = 0; i < SAMPLES; i++)
