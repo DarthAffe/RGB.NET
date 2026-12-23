@@ -8,7 +8,6 @@ using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Runtime.CompilerServices;
 using System.Threading;
-using System.Threading.Channels;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -25,7 +24,7 @@ namespace RGB.NET.Core.Provider;
 /// </remarks>
 /// <typeparam name="TOptions">The type of the options of the provider.</typeparam>
 /// <typeparam name="TDescriptor">The type of the descriptors the watcher of the provider reports.</typeparam>
-public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvider<TOptions>
+public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvider<TOptions>, IReconciledProvider<TDescriptor>
     where TOptions : RGBDeviceProviderOptions
     where TDescriptor : DeviceDescriptor
 {
@@ -44,21 +43,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private readonly ILoggerFactory _loggerFactory;
     private readonly Dictionary<int, DeviceUpdateLoop> _updateLoops = [];
 
-    // Devices whose queue waits for a running write before it is released
-    private readonly List<Task> _pendingDisposals = [];
-
     private readonly Dictionary<DeviceId, (string BaseName, string Name)> _deviceNames = [];
     private readonly HashSet<string> _usedDeviceNames = [];
 
-    // All changes to the devices happen one after another (reconciler and Remove)
-    private readonly Lock _reconcileLock = new();
-    private readonly Dictionary<DeviceId, DeviceEntry> _entries = [];
-
-    private readonly Dictionary<DeviceId, int> _createFailures = [];
-
-    // Devices disconnected by failed writes, by id so a replaced device keeps it
-    private readonly Dictionary<DeviceId, ReconnectDelay> _reconnectDelays = [];
-    private readonly HashSet<DeviceId> _reportedDuplicates = [];
+    private readonly DeviceReconciler<TDescriptor> _reconciler;
 
     private TaskCompletionSource? _startSignal;
     private readonly List<ProviderProblem> _startProblems = [];
@@ -68,14 +56,10 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
 
     private CancellationTokenSource? _stopCts;
     private Task? _sessionTask;
-    private Task? _reconcileTask;
-    private volatile Channel<ReconcileItem>? _reconcileChannel;
 
     private TaskCompletionSource<Exception?>? _sessionEnded;
     private CancellationTokenSource? _watchEnumeration;
     private volatile bool _isSessionConnected;
-
-    private bool _isControlReleased;
 
     // Whether the SDK of the current session handed over the control, changed under the lifecycle lock
     private bool _isSessionReleased;
@@ -99,7 +83,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     public ProviderProblem? Problem => _problem;
 
     /// <inheritdoc />
-    public ImmutableArray<IRGBDevice> Devices { get; private set; } = [];
+    public ImmutableArray<IRGBDevice> Devices => _reconciler.Devices;
 
     /// <inheritdoc />
     /// <remarks>
@@ -181,6 +165,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         this.Options = copy;
         this._loggerFactory = loggerFactory ?? NullLoggerFactory.Instance;
         this.Logger = _loggerFactory.CreateLogger(GetType());
+        this._reconciler = new DeviceReconciler<TDescriptor>(this, copy, Logger);
 
         _optionsProblems = [.. problems.Select(x => new ProviderProblem(null, ProviderProblemKind.InvalidConfiguration, $"The provider '{name}' skipped a definition: {x.Message}"))];
         foreach (OptionsProblem problem in problems)
@@ -389,13 +374,13 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         if (result == UpdateResult.SessionLost)
             ReportSessionLost();
         else if ((queue.Device != null) && ((result == UpdateResult.DeviceGone) || (consecutiveFailures >= Options.Watch.FailuresUntilDisconnected)))
-            Post(new WriteFailedItem(queue.Device, result));
+            _reconciler.ReportWriteFailed(queue.Device, result);
     }
 
     private void OnWriteSucceeded(UpdateQueue queue)
     {
         if (queue.Device != null)
-            Post(new WriteSucceededItem(queue.Device));
+            _reconciler.ReportWriteSucceeded(queue.Device);
     }
 
     /// <inheritdoc />
@@ -427,9 +412,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             _stopCts = new CancellationTokenSource();
             CancellationToken stopToken = _stopCts.Token;
 
-            Channel<ReconcileItem> channel = Channel.CreateUnbounded<ReconcileItem>(new UnboundedChannelOptions { SingleReader = true });
-            _reconcileChannel = channel;
-            _reconcileTask = Task.Run(() => RunReconcilerAsync(channel, stopToken), CancellationToken.None);
+            _reconciler.Start(stopToken);
             _sessionTask = Task.Run(() => RunSessionAsync(stopToken), CancellationToken.None);
         }
         finally
@@ -483,9 +466,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                     if (hasSnapshot)
                     {
                         // Paused first, so no write uses the SDK while it is disconnected
-                        SessionLostItem sessionLost = new(reason);
-                        if (Post(sessionLost))
-                            await sessionLost.Handled.Task.WaitAsync(stopToken).ConfigureAwait(false);
+                        await _reconciler.ReportSessionLostAsync(reason).WaitAsync(stopToken).ConfigureAwait(false);
                     }
 
                     // A stop leaves the waiting and the disconnect to the teardown
@@ -653,7 +634,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                         if (isFirst)
                             hasSnapshot.Value = true;
 
-                        Post(new WatcherItem(deviceEvent, isFirst));
+                        _reconciler.ReportWatcherEvent(deviceEvent, isFirst);
 
                         // Without watching every snapshot ends the enumeration
                         if (!Options.Watch.Enabled && (deviceEvent is DeviceEvent<TDescriptor>.Snapshot)) break;
@@ -711,423 +692,6 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
             _ = _watchEnumeration?.CancelAsync();
     }
 
-    private bool Post(ReconcileItem item) => _reconcileChannel?.Writer.TryWrite(item) ?? false;
-
-    private async Task RunReconcilerAsync(Channel<ReconcileItem> channel, CancellationToken stopToken)
-    {
-        ChannelReader<ReconcileItem> reader = channel.Reader;
-        List<ReconcileItem> batch = [];
-        try
-        {
-            while (await reader.WaitToReadAsync(stopToken).ConfigureAwait(false))
-            {
-                if (!reader.TryRead(out ReconcileItem? first)) continue;
-
-                // A replug reports a burst of changes, the first snapshot of a session is applied right away
-                if ((first is WatcherItem { IsFirst: false }) && (Options.Watch.Debounce > TimeSpan.Zero))
-                    await Task.Delay(Options.Watch.Debounce, Options.TimeProvider, stopToken).ConfigureAwait(false);
-
-                batch.Add(first);
-                while (reader.TryRead(out ReconcileItem? item))
-                    batch.Add(item);
-
-                Reconcile(batch);
-                batch.Clear();
-            }
-        }
-        catch (OperationCanceledException) when (stopToken.IsCancellationRequested) { }
-        catch (Exception ex)
-        {
-            Logger.ProviderFailed(ex, Name);
-        }
-        finally
-        {
-            channel.Writer.TryComplete();
-            while (reader.TryRead(out ReconcileItem? item))
-                Complete(item);
-        }
-    }
-
-    private void Reconcile(List<ReconcileItem> batch)
-    {
-        try
-        {
-            Changes changes = new();
-            bool isFirstSnapshot = false;
-            lock (_reconcileLock)
-            {
-                foreach (ReconcileItem item in batch)
-                {
-                    try
-                    {
-                        Apply(item, changes);
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.ReconcileFailed(ex, Name);
-                    }
-
-                    if (item is WatcherItem { IsFirst: true })
-                        isFirstSnapshot = true;
-                }
-
-                PublishDevices(changes);
-            }
-
-            Raise(changes);
-
-            if (isFirstSnapshot)
-                CompleteStart();
-        }
-        finally
-        {
-            foreach (ReconcileItem item in batch)
-                Complete(item);
-        }
-    }
-
-    private static void Complete(ReconcileItem item) => (item as SessionLostItem)?.Handled.TrySetResult();
-
-    private void Apply(ReconcileItem item, Changes changes)
-    {
-        switch (item)
-        {
-            case WatcherItem { Event: DeviceEvent<TDescriptor>.Snapshot snapshot } snapshotItem:
-                if (snapshotItem.IsFirst)
-                {
-                    _createFailures.Clear();
-                    _reportedDuplicates.Clear();
-                    ClearReconnectDelays();
-                }
-
-                HashSet<DeviceId> present = [];
-                foreach (TDescriptor descriptor in snapshot.Present)
-                {
-                    if (!present.Add(descriptor.Id))
-                    {
-                        // Once per session, polling watchers report it with every poll
-                        if (_reportedDuplicates.Add(descriptor.Id))
-                            Logger.DuplicateDeviceId(Name, descriptor.Id);
-
-                        continue;
-                    }
-
-                    Arrive(descriptor, changes);
-                }
-
-                foreach (DeviceEntry entry in _entries.Values.ToArray())
-                    if (!present.Contains(entry.Device.Id))
-                        Disconnect(entry, ConnectionChangeReason.Departed, null, changes);
-
-                if (_createFailures.Count > 0)
-                    foreach (DeviceId id in _createFailures.Keys.ToArray())
-                        if (!present.Contains(id))
-                            _createFailures.Remove(id);
-
-                // A device that was gone might work again once it returns
-                if (_reconnectDelays.Count > 0)
-                    foreach (DeviceId id in _reconnectDelays.Keys.ToArray())
-                        if (!present.Contains(id))
-                            RemoveReconnectDelay(id);
-                break;
-
-            case WatcherItem { Event: DeviceEvent<TDescriptor>.Arrived arrived }:
-                Arrive(arrived.Descriptor, changes);
-                break;
-
-            case WatcherItem { Event: DeviceEvent<TDescriptor>.Departed departed }:
-                _createFailures.Remove(departed.Id);
-                RemoveReconnectDelay(departed.Id);
-                if (_entries.TryGetValue(departed.Id, out DeviceEntry? departedEntry))
-                    Disconnect(departedEntry, ConnectionChangeReason.Departed, null, changes);
-                break;
-
-            case SessionLostItem sessionLost:
-                foreach (DeviceEntry entry in _entries.Values)
-                    Disconnect(entry, ConnectionChangeReason.SessionLost, sessionLost.Reason, changes);
-                break;
-
-            case WriteFailedItem writeFailed:
-                if (!_entries.TryGetValue(writeFailed.Device.Id, out DeviceEntry? failedEntry) || (failedEntry.Device != writeFailed.Device)) break;
-
-                if (writeFailed.Result == UpdateResult.DeviceGone)
-                    Disconnect(failedEntry, ConnectionChangeReason.Departed, null, changes);
-                else if (Disconnect(failedEntry, ConnectionChangeReason.WriteFailures, null, changes))
-                    DelayReconnect(failedEntry.Device.Id);
-                break;
-
-            case WriteSucceededItem writeSucceeded:
-                // A write that was still running at the disconnect does not count, its delay would be gone without bringing it back
-                if (_entries.TryGetValue(writeSucceeded.Device.Id, out DeviceEntry? succeededEntry) && (succeededEntry.Device == writeSucceeded.Device)
-                 && (succeededEntry.Device.ConnectionState == DeviceConnectionState.Connected))
-                    RemoveReconnectDelay(writeSucceeded.Device.Id);
-                break;
-
-            case RemoveDueItem removeDue:
-                if ((removeDue.Entry.RemoveGeneration == removeDue.Generation)
-                 && (removeDue.Entry.Device.ConnectionState == DeviceConnectionState.Disconnected)
-                 && _entries.ContainsKey(removeDue.Entry.Device.Id))
-                    RemoveEntry(removeDue.Entry, changes);
-                break;
-        }
-    }
-
-    /// <summary>
-    /// Keeps a device whose writes or rebind failed away for a delay that grows with every failure in a row.
-    /// </summary>
-    /// <remarks>
-    /// A fresh snapshot brings it back after the delay. The first successful write ends the row.
-    /// </remarks>
-    /// <param name="id">The id of the device.</param>
-    /// <returns>The delay of the device.</returns>
-    private ReconnectDelay DelayReconnect(DeviceId id)
-    {
-        if (!_reconnectDelays.TryGetValue(id, out ReconnectDelay? delay))
-            _reconnectDelays.Add(id, delay = new ReconnectDelay());
-
-        delay.Timer?.Dispose();
-        delay.Timer = null;
-
-        RetryOptions retry = Options.Watch.ReconnectRetry;
-        if (!retry.Enabled)
-        {
-            delay.Wait = Timeout.InfiniteTimeSpan;
-            return delay;
-        }
-
-        TimeSpan wait = retry.GetDelay(delay.Failures++);
-        delay.Start = Options.TimeProvider.GetTimestamp();
-        delay.Wait = wait;
-        delay.Timer = Options.TimeProvider.CreateTimer(_ => RequestSnapshot(), null, wait, Timeout.InfiniteTimeSpan);
-        Logger.DeviceReconnectDelayed(Name, id, wait, delay.Failures);
-        return delay;
-    }
-
-    // Monotonic like the timer, a clock change does not keep the device away
-    private bool IsReconnectDelayed(DeviceId id)
-        => _reconnectDelays.TryGetValue(id, out ReconnectDelay? delay)
-        && ((delay.Wait == Timeout.InfiniteTimeSpan) || (Options.TimeProvider.GetElapsedTime(delay.Start) < delay.Wait));
-
-    private void RemoveReconnectDelay(DeviceId id)
-    {
-        if (_reconnectDelays.Remove(id, out ReconnectDelay? delay))
-            delay.Timer?.Dispose();
-    }
-
-    private void ClearReconnectDelays()
-    {
-        foreach (ReconnectDelay delay in _reconnectDelays.Values)
-            delay.Timer?.Dispose();
-
-        _reconnectDelays.Clear();
-    }
-
-    private void Arrive(TDescriptor descriptor, Changes changes)
-    {
-        // Not even a replacement, it would fail the same way
-        if (IsReconnectDelayed(descriptor.Id)) return;
-
-        if (!_entries.TryGetValue(descriptor.Id, out DeviceEntry? entry))
-        {
-            Add(descriptor, changes);
-            return;
-        }
-
-        RGBDevice device = entry.Device;
-        if (!IsSameLedSet(entry.Descriptor, descriptor) || IsOtherHardware(entry.Descriptor, descriptor))
-        {
-            RemoveEntry(entry, changes);
-            Add(descriptor, changes);
-            return;
-        }
-
-        if (device.ConnectionState != DeviceConnectionState.Disconnected) return;
-
-        // A write from before the disconnect might still use the old transport, a fresh snapshot after it brings the device back
-        Task write = device.UpdateQueue.WaitForWriteAsync();
-        if (!write.IsCompleted)
-        {
-            _ = write.ContinueWith(_ => RequestSnapshot(), CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
-            return;
-        }
-
-        bool isRebound;
-        try
-        {
-            // Another USB id is other hardware, the device-info and layout would not fit it
-            isRebound = (entry.Descriptor.UsbId == descriptor.UsbId) && TryRebind(device, descriptor);
-        }
-        catch (Exception ex)
-        {
-            // The hardware might only be busy, a new device would fail the same way
-            int failures = ++DelayReconnect(device.Id).RebindFailures;
-            if (failures == 1)
-                Logger.DeviceRebindFailed(ex, Name, device.Id);
-            else
-                Logger.DeviceRebindFailedAgain(ex, Name, device.Id, failures);
-
-            return;
-        }
-
-        if (!isRebound)
-        {
-            RemoveEntry(entry, changes);
-            Add(descriptor, changes);
-            return;
-        }
-
-        entry.Descriptor = descriptor;
-        CancelRemoveTimer(entry);
-        device.UpdateQueue.Rebind();
-
-        ConnectionChangeReason reason = entry.DisconnectReason == ConnectionChangeReason.SessionLost ? ConnectionChangeReason.SessionRestored : ConnectionChangeReason.Rebound;
-        DeviceConnectionState state = _isControlReleased ? DeviceConnectionState.Suspended : DeviceConnectionState.Connected;
-        changes.AddConnectionChange(device.ChangeConnectionState(state, reason));
-        Logger.DeviceReconnected(Name, device.Id, reason);
-    }
-
-    private static bool IsSameLedSet(TDescriptor known, TDescriptor arrived)
-        => (known.LedSignature == null) || (arrived.LedSignature == null) || (known.LedSignature == arrived.LedSignature);
-
-    // Not by the model, for some providers it is a name the user can change
-    private static bool IsOtherHardware(TDescriptor known, TDescriptor arrived)
-        => (known.UsbId != null) && (arrived.UsbId != null) && (known.UsbId != arrived.UsbId);
-
-    private void Add(TDescriptor descriptor, Changes changes)
-    {
-        RGBDevice? device = TryCreateDevice(descriptor);
-        if (device == null) return;
-
-        // Not published yet, so it starts suspended without an event
-        if (_isControlReleased)
-            device.ChangeConnectionState(DeviceConnectionState.Suspended, ConnectionChangeReason.ControlReleased);
-
-        _entries.Add(device.Id, new DeviceEntry(device, descriptor));
-        changes.Added.Add(device);
-    }
-
-    private bool Disconnect(DeviceEntry entry, ConnectionChangeReason reason, Exception? exception, Changes changes)
-    {
-        RGBDevice device = entry.Device;
-        if ((device.ConnectionState != DeviceConnectionState.Connected) && (device.ConnectionState != DeviceConnectionState.Suspended)) return false;
-
-        DeviceConnectionChangedEventArgs? args = device.ChangeConnectionState(DeviceConnectionState.Disconnected, reason, exception);
-        if (args == null) return false;
-
-        entry.DisconnectReason = reason;
-        changes.AddConnectionChange(args);
-        StartRemoveTimer(entry);
-
-        Logger.DeviceDisconnected(exception, Name, device.Id, reason);
-        return true;
-    }
-
-    private void RemoveEntry(DeviceEntry entry, Changes changes)
-    {
-        RGBDevice device = entry.Device;
-        CancelRemoveTimer(entry);
-        _entries.Remove(device.Id);
-
-        changes.AddConnectionChange(device.ChangeConnectionState(DeviceConnectionState.Removed, ConnectionChangeReason.Removed));
-        changes.Removed.Add(device);
-        Logger.DeviceRemoved(Name, device.Id);
-    }
-
-    private void StartRemoveTimer(DeviceEntry entry)
-    {
-        CancelRemoveTimer(entry);
-
-        TimeSpan removeAfter = Options.Watch.RemoveAfter;
-        if (removeAfter == Timeout.InfiniteTimeSpan) return;
-
-        int generation = entry.RemoveGeneration;
-        entry.RemoveTimer = Options.TimeProvider.CreateTimer(_ => Post(new RemoveDueItem(entry, generation)), null, removeAfter, Timeout.InfiniteTimeSpan);
-    }
-
-    private static void CancelRemoveTimer(DeviceEntry entry)
-    {
-        entry.RemoveGeneration++;
-        entry.RemoveTimer?.Dispose();
-        entry.RemoveTimer = null;
-    }
-
-    private void PublishDevices(Changes changes)
-    {
-        // Consumers get them with their current state, their earlier changes are not raised
-        changes.Unannounced.UnionWith(changes.Added);
-
-        // Created and replaced in the same batch, it was never visible
-        foreach (RGBDevice device in changes.Added.Intersect(changes.Removed).ToArray())
-        {
-            changes.Added.Remove(device);
-            changes.Removed.Remove(device);
-            changes.Disposals.Add(device);
-        }
-
-        changes.Disposals.AddRange(changes.Removed);
-        if ((changes.Added.Count == 0) && (changes.Removed.Count == 0)) return;
-
-        lock (_lock)
-            Devices = Devices.RemoveRange(changes.Removed).AddRange(changes.Added);
-    }
-
-    private void Raise(Changes changes)
-    {
-        foreach (DeviceConnectionChangedEventArgs args in changes.ConnectionChanges)
-        {
-            if (changes.Unannounced.Contains(args.Device.Implementation)) continue;
-
-            args.Device.Implementation.RaiseConnectionChanged(args, ex => Logger.ProviderEventHandlerFailed(ex, Name, nameof(IRGBDevice.ConnectionChanged)));
-            RaiseEvent(DeviceConnectionChanged, args, nameof(DeviceConnectionChanged));
-        }
-
-        if ((changes.Added.Count > 0) || (changes.Removed.Count > 0))
-            RaiseEvent(DevicesChanged, new DevicesChangedEventArgs([.. changes.Added], [.. changes.Removed]), nameof(DevicesChanged));
-
-        foreach (RGBDevice device in changes.Disposals)
-            DisposeDevice(device);
-    }
-
-    private RGBDevice? TryCreateDevice(TDescriptor descriptor)
-    {
-        RGBDevice? device = null;
-        try
-        {
-            if (descriptor.Id.Provider != Name) throw new InvalidOperationException($"The device id '{descriptor.Id}' does not belong to the provider '{Name}'.");
-            if (!IsLoaded(descriptor)) return null;
-
-            device = CreateDevice(descriptor);
-            if (device.Id != descriptor.Id) throw new InvalidOperationException($"The device created for '{descriptor.Id}' has the id '{device.Id}'.");
-
-            device.Provider = this;
-            device.Initialize();
-
-            _createFailures.Remove(descriptor.Id);
-            Logger.DeviceAdded(Name, device.Id);
-            return device;
-        }
-        catch (Exception ex)
-        {
-            // Polling watchers report it every few seconds, only the first failure in a row is an error
-            int failures = _createFailures.GetValueOrDefault(descriptor.Id) + 1;
-            _createFailures[descriptor.Id] = failures;
-            if (failures == 1)
-                Logger.DeviceCreateFailed(ex, Name, descriptor.Id);
-            else
-                Logger.DeviceCreateFailedAgain(ex, Name, descriptor.Id, failures);
-
-            AddStartProblem(new ProviderProblem(descriptor.Id, ProviderProblemKind.DeviceFailed, $"Failed to create the device '{descriptor.Id}': {ex.Message}", ex));
-
-            if (device != null)
-                DisposeDevice(device);
-
-            return null;
-        }
-    }
-
-    private bool IsLoaded(TDescriptor descriptor)
-        => ((Options.DeviceTypes & descriptor.DeviceType) != 0) && (Options.DeviceFilter?.Invoke(descriptor) ?? true);
-
     private DeviceUpdateLoop[] GetUpdateLoops()
     {
         lock (_lock)
@@ -1139,28 +703,12 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     /// </summary>
     /// <remarks>
     /// The queues have to be paused or removed before. Waits for the running passes of the specified loops and for the devices that are still disposed.
-    /// Never called under <see cref="_reconcileLock"/>, a hanging write must not block the devices of the other loops.
+    /// Never called while the reconciler changes the devices, a hanging write must not block the devices of the other loops.
     /// </remarks>
     /// <param name="loops">The loops of the provider.</param>
     /// <returns>A task that completes once the SDK is idle.</returns>
     private Task WaitForWritesAsync(DeviceUpdateLoop[] loops)
-    {
-        List<Task> pending = [];
-        lock (_lock)
-        {
-            _pendingDisposals.RemoveAll(x => x.IsCompleted);
-            pending.AddRange(_pendingDisposals);
-        }
-
-        foreach (DeviceUpdateLoop loop in loops)
-        {
-            Task pass = loop.WaitForPassAsync();
-            if (!pass.IsCompleted)
-                pending.Add(pass);
-        }
-
-        return pending.Count == 0 ? Task.CompletedTask : Task.WhenAll(pending);
-    }
+        => Task.WhenAll([_reconciler.WaitForDisposalsAsync(), .. loops.Select(x => x.WaitForPassAsync())]);
 
     private async Task DisconnectAsync()
     {
@@ -1238,25 +786,8 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         SetState(ProviderState.Stopping);
         await _stopCts!.CancelAsync().ConfigureAwait(false);
 
-        // Nothing changes the devices after this
-        _reconcileChannel?.Writer.TryComplete();
-        _reconcileChannel = null;
-        await _reconcileTask!.ConfigureAwait(false);
-
         // Before anything that might wait for a hanging SDK, the devices are not written anymore anyway
-        Changes changes = new();
-        lock (_reconcileLock)
-        {
-            foreach (DeviceEntry entry in _entries.Values.ToArray())
-                RemoveEntry(entry, changes);
-
-            PublishDevices(changes);
-            _createFailures.Clear();
-            ClearReconnectDelays();
-            _isControlReleased = false;
-        }
-
-        Raise(changes);
+        await _reconciler.StopAsync().ConfigureAwait(false);
 
         // A connect that ignores the token keeps the stop here
         await _sessionTask.ConfigureAwait(false);
@@ -1283,35 +814,9 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         _stopCts.Dispose();
         _stopCts = null;
         _sessionTask = null;
-        _reconcileTask = null;
 
         SetState(ProviderState.Stopped);
         Logger.ProviderStopped(Name);
-    }
-
-    // Does not wait for a running write, the teardown does
-    private void DisposeDevice(RGBDevice device)
-    {
-        Task disposal = DisposeDeviceAsync(device);
-        if (disposal.IsCompleted) return;
-
-        lock (_lock)
-        {
-            _pendingDisposals.RemoveAll(x => x.IsCompleted);
-            _pendingDisposals.Add(disposal);
-        }
-    }
-
-    private async Task DisposeDeviceAsync(RGBDevice device)
-    {
-        try
-        {
-            await device.DisposeAsync().ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            Logger.DeviceDisposeFailed(ex, Name, device.Id);
-        }
     }
 
     /// <inheritdoc />
@@ -1328,7 +833,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     private async Task ReleaseLockedAsync(CancellationToken cancellationToken)
     {
         ThrowIfNotStarted();
-        if (!SetControlReleased(true)) return;
+        if (!_reconciler.SetControlReleased(true)) return;
 
         try
         {
@@ -1355,7 +860,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         }
         catch
         {
-            SetControlReleased(false);
+            _reconciler.SetControlReleased(false);
             throw;
         }
 
@@ -1376,11 +881,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         ThrowIfNotStarted();
 
-        bool isReleased;
-        lock (_reconcileLock)
-            isReleased = _isControlReleased;
-
-        if (isReleased)
+        if (_reconciler.IsControlReleased)
         {
             // A session that connected after the release might not have handed over the control yet
             await _sessionLock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -1397,7 +898,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
                 _sessionLock.Release();
             }
 
-            SetControlReleased(false);
+            _reconciler.SetControlReleased(false);
             Logger.ControlResumed(Name);
         }
         else
@@ -1428,53 +929,15 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         if (_sessionTask == null) throw new InvalidOperationException($"The provider '{Name}' is not started.");
     }
 
-    /// <summary>
-    /// Suspends the connected devices or connects the suspended ones again with a full flush.
-    /// </summary>
-    /// <param name="isReleased">A value indicating whether the control is released.</param>
-    /// <returns><c>true</c> if the control changed; <c>false</c> if it already was in that state.</returns>
-    private bool SetControlReleased(bool isReleased)
-    {
-        Changes changes = new();
-        lock (_reconcileLock)
-        {
-            if (_isControlReleased == isReleased) return false;
-            _isControlReleased = isReleased;
-
-            foreach (DeviceEntry entry in _entries.Values)
-            {
-                RGBDevice device = entry.Device;
-                if (isReleased && (device.ConnectionState == DeviceConnectionState.Connected))
-                    changes.AddConnectionChange(device.ChangeConnectionState(DeviceConnectionState.Suspended, ConnectionChangeReason.ControlReleased));
-                else if (!isReleased && (device.ConnectionState == DeviceConnectionState.Suspended))
-                {
-                    device.UpdateQueue.RequestFlush();
-                    changes.AddConnectionChange(device.ChangeConnectionState(DeviceConnectionState.Connected, ConnectionChangeReason.ControlResumed));
-                }
-            }
-        }
-
-        Raise(changes);
-        return true;
-    }
-
     private async Task ReapplyControlReleaseAsync(CancellationToken stopToken)
     {
-        if (!SupportsControlHandoff) return;
-
-        lock (_reconcileLock)
-            if (!_isControlReleased)
-                return;
+        if (!SupportsControlHandoff || !_reconciler.IsControlReleased) return;
 
         // Checked again under the lifecycle lock, so a resume cannot come in between
         await _lifecycleLock.WaitAsync(stopToken).ConfigureAwait(false);
         try
         {
-            bool isReleased;
-            lock (_reconcileLock)
-                isReleased = _isControlReleased;
-
-            if (!isReleased) return;
+            if (!_reconciler.IsControlReleased) return;
 
             await _sessionLock.WaitAsync(stopToken).ConfigureAwait(false);
             try
@@ -1512,18 +975,7 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     {
         ArgumentNullException.ThrowIfNull(device);
 
-        Changes changes = new();
-        lock (_reconcileLock)
-        {
-            if (!_entries.TryGetValue(device.Id, out DeviceEntry? entry) || (entry.Device != device)
-             || (device.ConnectionState != DeviceConnectionState.Disconnected)) return false;
-
-            RemoveEntry(entry, changes);
-            PublishDevices(changes);
-        }
-
-        Raise(changes);
-        return true;
+        return _reconciler.Remove(device);
     }
 
     private void SetState(ProviderState state, ProviderProblem? problem = null)
@@ -1560,6 +1012,18 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
         lock (_lock)
             _startSignal?.TrySetResult();
     }
+
+    RGBDevice IReconciledProvider<TDescriptor>.CreateDevice(TDescriptor descriptor) => CreateDevice(descriptor);
+
+    bool IReconciledProvider<TDescriptor>.TryRebind(RGBDevice device, TDescriptor descriptor) => TryRebind(device, descriptor);
+
+    void IReconciledProvider<TDescriptor>.AddStartProblem(ProviderProblem problem) => AddStartProblem(problem);
+
+    void IReconciledProvider<TDescriptor>.CompleteStart() => CompleteStart();
+
+    void IReconciledProvider<TDescriptor>.RaiseDevicesChanged(DevicesChangedEventArgs args) => RaiseEvent(DevicesChanged, args, nameof(DevicesChanged));
+
+    void IReconciledProvider<TDescriptor>.RaiseDeviceConnectionChanged(DeviceConnectionChangedEventArgs args) => RaiseEvent(DeviceConnectionChanged, args, nameof(DeviceConnectionChanged));
 
     private static ProviderProblemKind GetProblemKind(Exception? exception)
         => exception switch
@@ -1676,57 +1140,4 @@ public abstract class RGBDeviceProvider<TOptions, TDescriptor> : IRGBDeviceProvi
     }
 
     #endregion
-
-    private sealed class DeviceEntry(RGBDevice device, TDescriptor descriptor)
-    {
-        public RGBDevice Device { get; } = device;
-        public TDescriptor Descriptor { get; set; } = descriptor;
-        public ConnectionChangeReason DisconnectReason { get; set; }
-        public ITimer? RemoveTimer { get; set; }
-        public int RemoveGeneration { get; set; }
-    }
-
-    private sealed class ReconnectDelay
-    {
-        public int Failures { get; set; }
-        public int RebindFailures { get; set; }
-        public long Start { get; set; }
-        public TimeSpan Wait { get; set; }
-        public ITimer? Timer { get; set; }
-    }
-
-    /// <summary>
-    /// Collects what a reconcile pass changed to raise the events after the lock is released.
-    /// </summary>
-    private sealed class Changes
-    {
-        public List<RGBDevice> Added { get; } = [];
-        public List<RGBDevice> Removed { get; } = [];
-        public List<RGBDevice> Disposals { get; } = [];
-        public List<DeviceConnectionChangedEventArgs> ConnectionChanges { get; } = [];
-
-        // Created in this batch, not known to the consumers before it
-        public HashSet<RGBDevice> Unannounced { get; } = [];
-
-        public void AddConnectionChange(DeviceConnectionChangedEventArgs? args)
-        {
-            if (args != null)
-                ConnectionChanges.Add(args);
-        }
-    }
-
-    private abstract record ReconcileItem;
-
-    private sealed record WatcherItem(DeviceEvent<TDescriptor> Event, bool IsFirst) : ReconcileItem;
-
-    private sealed record SessionLostItem(Exception? Reason) : ReconcileItem
-    {
-        public TaskCompletionSource Handled { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    }
-
-    private sealed record WriteFailedItem(RGBDevice Device, UpdateResult Result) : ReconcileItem;
-
-    private sealed record WriteSucceededItem(RGBDevice Device) : ReconcileItem;
-
-    private sealed record RemoveDueItem(DeviceEntry Entry, int Generation) : ReconcileItem;
 }
