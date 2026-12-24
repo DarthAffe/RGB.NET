@@ -61,14 +61,13 @@ internal static class LightspeedReceiver
     /// Gets the product ids of the wireless devices connected to the receiver.
     /// </summary>
     /// <param name="device">The control interface of the receiver.</param>
-    /// <returns>The product ids, empty if the interface cannot be opened.</returns>
-    /// <exception cref="IOException">The receiver did not answer.</exception>
+    /// <returns>The product ids.</returns>
+    /// <exception cref="IOException">The receiver cannot be opened or did not answer.</exception>
+    /// <exception cref="UnauthorizedAccessException">The receiver is used exclusively by another program.</exception>
     /// <exception cref="TimeoutException">The receiver did not answer in time.</exception>
     internal static List<int> GetWirelessProductIds(HidDevice device)
     {
-        if (!device.TryOpen(out HidStream stream)) return [];
-
-        using (stream)
+        using (HidStream stream = device.Open())
         {
             stream.ReadTimeout = TIMEOUT;
             stream.WriteTimeout = TIMEOUT;

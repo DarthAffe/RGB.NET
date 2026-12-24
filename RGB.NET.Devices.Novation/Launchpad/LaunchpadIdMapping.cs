@@ -93,7 +93,8 @@ internal static class LaunchpadIdMapping
         (LedId.Custom16, 0x90, 0x78, 8, 8), //Scene8
     ]);
 
-    internal static readonly LaunchpadLayout CURRENT = new(
+    // The square pads of the MK2 and the Mini MK3
+    private static readonly (LedId id, byte status, byte number, int x, int y)[] GRID =
     [
         (LedId.LedMatrix1, 0x90, 81, 0, 1),
         (LedId.LedMatrix2, 0x90, 82, 1, 1),
@@ -158,7 +159,12 @@ internal static class LaunchpadIdMapping
         (LedId.LedMatrix61, 0x90, 15, 4, 8),
         (LedId.LedMatrix62, 0x90, 16, 5, 8),
         (LedId.LedMatrix63, 0x90, 17, 6, 8),
-        (LedId.LedMatrix64, 0x90, 18, 7, 8),
+        (LedId.LedMatrix64, 0x90, 18, 7, 8)
+    ];
+
+    internal static readonly LaunchpadLayout MK2 = new(
+    [
+        .. GRID,
 
         (LedId.Custom1, 0xB0, 104, 0, 0), // Up
         (LedId.Custom2, 0xB0, 105, 1, 0), // Down
@@ -179,6 +185,31 @@ internal static class LaunchpadIdMapping
         (LedId.Custom16, 0x90, 19, 8, 8), //Scene8
     ]);
 
+    // The numbers of the programmer mode
+    internal static readonly LaunchpadLayout MINI_MK3 = new(
+    [
+        .. GRID,
+
+        (LedId.Custom1, 0xB0, 91, 0, 0), // Up
+        (LedId.Custom2, 0xB0, 92, 1, 0), // Down
+        (LedId.Custom3, 0xB0, 93, 2, 0), // Left
+        (LedId.Custom4, 0xB0, 94, 3, 0), // Right
+        (LedId.Custom5, 0xB0, 95, 4, 0), // Session
+        (LedId.Custom6, 0xB0, 96, 5, 0), // Drums
+        (LedId.Custom7, 0xB0, 97, 6, 0), // Keys
+        (LedId.Custom8, 0xB0, 98, 7, 0), // User
+
+        (LedId.Custom9, 0xB0, 89, 8, 1), //Scene1
+        (LedId.Custom10, 0xB0, 79, 8, 2), //Scene2
+        (LedId.Custom11, 0xB0, 69, 8, 3), //Scene3
+        (LedId.Custom12, 0xB0, 59, 8, 4), //Scene4
+        (LedId.Custom13, 0xB0, 49, 8, 5), //Scene5
+        (LedId.Custom14, 0xB0, 39, 8, 6), //Scene6
+        (LedId.Custom15, 0xB0, 29, 8, 7), //Scene7
+        (LedId.Custom16, 0xB0, 19, 8, 8), //Scene8
+    ]);
+
+    // The numbers of the programmer layout, the custom firmware uses the same
     internal static readonly LaunchpadLayout PRO = new(
     [
         (LedId.LedMatrix1, 0x90, 81, 1, 1),
@@ -255,31 +286,31 @@ internal static class LaunchpadIdMapping
         (LedId.Custom7, 0xB0, 97, 7, 0), // Device
         (LedId.Custom8, 0xB0, 98, 8, 0), // User
 
-        (LedId.Custom9, 0x90, 89, 9, 1), // Scene1
-        (LedId.Custom10, 0x90, 79, 9, 2), // Scene2
-        (LedId.Custom11, 0x90, 69, 9, 3), // Scene3
-        (LedId.Custom12, 0x90, 59, 9, 4), // Scene4
-        (LedId.Custom13, 0x90, 49, 9, 5), // Scene5
-        (LedId.Custom14, 0x90, 39, 9, 6), // Scene6
-        (LedId.Custom15, 0x90, 29, 9, 7), // Scene7
-        (LedId.Custom16, 0x90, 19, 9, 8), // Scene8
+        (LedId.Custom9, 0xB0, 89, 9, 1), // Scene1
+        (LedId.Custom10, 0xB0, 79, 9, 2), // Scene2
+        (LedId.Custom11, 0xB0, 69, 9, 3), // Scene3
+        (LedId.Custom12, 0xB0, 59, 9, 4), // Scene4
+        (LedId.Custom13, 0xB0, 49, 9, 5), // Scene5
+        (LedId.Custom14, 0xB0, 39, 9, 6), // Scene6
+        (LedId.Custom15, 0xB0, 29, 9, 7), // Scene7
+        (LedId.Custom16, 0xB0, 19, 9, 8), // Scene8
 
-        (LedId.Custom17, 0x90, 80, 0, 1), // Shift
-        (LedId.Custom18, 0x90, 70, 0, 2), // Click
-        (LedId.Custom19, 0x90, 60, 0, 3), // Undo
-        (LedId.Custom20, 0x90, 50, 0, 4), // Delete
-        (LedId.Custom21, 0x90, 40, 0, 5), // Quantise
-        (LedId.Custom22, 0x90, 30, 0, 6), // Duplicate
-        (LedId.Custom23, 0x90, 20, 0, 7), // Double
-        (LedId.Custom24, 0x90, 10, 0, 8), // Record
+        (LedId.Custom17, 0xB0, 80, 0, 1), // Shift
+        (LedId.Custom18, 0xB0, 70, 0, 2), // Click
+        (LedId.Custom19, 0xB0, 60, 0, 3), // Undo
+        (LedId.Custom20, 0xB0, 50, 0, 4), // Delete
+        (LedId.Custom21, 0xB0, 40, 0, 5), // Quantise
+        (LedId.Custom22, 0xB0, 30, 0, 6), // Duplicate
+        (LedId.Custom23, 0xB0, 20, 0, 7), // Double
+        (LedId.Custom24, 0xB0, 10, 0, 8), // Record
 
-        (LedId.Custom25, 0x90, 1, 1, 9), // Record Arm
-        (LedId.Custom26, 0x90, 2, 2, 9), // Track Select
-        (LedId.Custom27, 0x90, 3, 3, 9), // Mute
-        (LedId.Custom28, 0x90, 4, 4, 9), // Solo
-        (LedId.Custom29, 0x90, 5, 5, 9), // Volume
-        (LedId.Custom30, 0x90, 6, 6, 9), // Pan
-        (LedId.Custom31, 0x90, 7, 7, 9), // Sends
-        (LedId.Custom32, 0x90, 8, 8, 9), // Stop Clip
+        (LedId.Custom25, 0xB0, 1, 1, 9), // Record Arm
+        (LedId.Custom26, 0xB0, 2, 2, 9), // Track Select
+        (LedId.Custom27, 0xB0, 3, 3, 9), // Mute
+        (LedId.Custom28, 0xB0, 4, 4, 9), // Solo
+        (LedId.Custom29, 0xB0, 5, 5, 9), // Volume
+        (LedId.Custom30, 0xB0, 6, 6, 9), // Pan
+        (LedId.Custom31, 0xB0, 7, 7, 9), // Sends
+        (LedId.Custom32, 0xB0, 8, 8, 9), // Stop Clip
     ]);
 }

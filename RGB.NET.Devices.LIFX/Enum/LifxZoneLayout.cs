@@ -11,7 +11,7 @@ public enum LifxZoneLayout
     SingleZone,
 
     /// <summary>
-    /// The zones are in a line and are set one message per zone, like the first LIFX Z.
+    /// The zones are in a line and are set one message per color, like the first LIFX Z.
     /// </summary>
     Linear,
 

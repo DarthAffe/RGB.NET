@@ -195,7 +195,7 @@ internal sealed class PicoPiConnection
             try
             {
                 if (Board.OnClosed(this) && (_client != null))
-                    TurnOff(_client);
+                    _client.TurnOff(Channels);
             }
             catch (Exception ex) when (ex is IOException or TimeoutException) { }
             finally
@@ -204,16 +204,6 @@ internal sealed class PicoPiConnection
                 _isPosted = false;
             }
         }
-    }
-
-    private void TurnOff(FirmwareClient client)
-    {
-        for (int i = 0; i < Channels.Length; i++)
-            if (Channels[i].LedCount > 0)
-                client.Post(FirmwareProtocol.CreateSet(i, 0, Channels[i].LedCount));
-
-        client.PostShow();
-        client.WaitForAnswers();
     }
 
     /// <summary>

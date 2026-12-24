@@ -1,6 +1,7 @@
 ﻿using System;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Novation.Native;
 
 namespace RGB.NET.Devices.Novation;
 
@@ -153,6 +154,14 @@ internal sealed class RGBColorUpdateQueue : MidiUpdateQueue
     #endregion
 
     #region Methods
+
+    /// <inheritdoc />
+    protected override void TurnOff(IMidiOutput output, LaunchpadLayout layout)
+    {
+        foreach ((_, NovationLedKey key, _, _) in layout.Leds)
+            if (output.Send(key.CreateMessage(0)) != _WinMM.MMSYSERR_NOERROR)
+                return;
+    }
 
     /// <inheritdoc />
     /// <remarks>

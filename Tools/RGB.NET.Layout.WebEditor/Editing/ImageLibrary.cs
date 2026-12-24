@@ -67,18 +67,6 @@ public sealed class ImageLibrary
         return _byName.GetValueOrDefault(GetName(path));
     }
 
-    /// <summary>
-    /// Removes every image.
-    /// </summary>
-    /// <returns>The URLs of the removed images.</returns>
-    public IReadOnlyList<string> Clear()
-    {
-        List<string> urls = [.. _byPath.Values.Distinct(StringComparer.Ordinal)];
-        _byPath.Clear();
-        _byName.Clear();
-        return urls;
-    }
-
     // "./Images\Key.png" is "Images/Key.png"
     private static string Normalize(string path)
     {

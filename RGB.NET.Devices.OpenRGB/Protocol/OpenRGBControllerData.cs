@@ -20,8 +20,10 @@ namespace RGB.NET.Devices.OpenRGB;
 /// <param name="Modes">The modes.</param>
 /// <param name="Zones">The zones. Their LEDs follow each other in <paramref name="LedNames"/>.</param>
 /// <param name="LedNames">The names of all LEDs of the controller.</param>
+/// <param name="Colors">The current colors of the LEDs, 4 bytes per LED like in an UpdateLeds packet.</param>
 internal sealed record OpenRGBControllerData(int Type, string Name, string Vendor, string Description, string Version, string Serial, string Location,
-                                             int ActiveMode, ImmutableArray<OpenRGBModeData> Modes, ImmutableArray<OpenRGBZoneData> Zones, ImmutableArray<string> LedNames)
+                                             int ActiveMode, ImmutableArray<OpenRGBModeData> Modes, ImmutableArray<OpenRGBZoneData> Zones, ImmutableArray<string> LedNames,
+                                             ImmutableArray<byte> Colors)
 {
     #region Methods
 
@@ -64,11 +66,13 @@ internal sealed record OpenRGBControllerData(int Type, string Name, string Vendo
             reader.ReadUInt32(); // Value of the LED, only used by the server
         }
 
-        // The current colors are not needed, but they have to be skipped
-        reader.Skip(reader.ReadUInt16() * 4);
+        int colorSize = reader.ReadUInt16() * 4;
+        int colorStart = reader.Position;
+        reader.Skip(colorSize);
+        ImmutableArray<byte> colors = [.. reader.Slice(colorStart)];
 
         return new OpenRGBControllerData(type, name, vendor, description, version, serial, location, activeMode,
-                                         modes.MoveToImmutable(), zones.MoveToImmutable(), ledNames.MoveToImmutable());
+                                         modes.MoveToImmutable(), zones.MoveToImmutable(), ledNames.MoveToImmutable(), colors);
     }
 
     private static OpenRGBModeData ReadMode(ref Reader reader, uint protocolVersion)

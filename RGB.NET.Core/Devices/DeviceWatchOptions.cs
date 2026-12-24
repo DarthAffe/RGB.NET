@@ -55,10 +55,10 @@ public sealed class DeviceWatchOptions
     public int FailuresUntilDisconnected { get; set; } = 3;
 
     /// <summary>
-    /// Gets or sets how a device disconnected by failed writes is connected again.
+    /// Gets or sets how a device whose writes failed, or that could not be connected again, is retried.
     /// </summary>
     /// <remarks>
-    /// The delay grows with every disconnect in a row and starts over after a successful write, so a device that is present but cannot be written
+    /// The delay grows with every failure in a row and starts over after a successful write, so a device that is present but cannot be written
     /// does not flap. Until the delay passed, the device is not connected again, even if it is reported.
     /// If disabled, it is only connected again after it departed and arrived again or the session reconnected.
     /// </remarks>

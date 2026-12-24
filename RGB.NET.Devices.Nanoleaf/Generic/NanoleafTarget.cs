@@ -1,103 +1,33 @@
 ﻿using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Net;
+using System.Net.Http;
 using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.Nanoleaf;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the external control of a Nanoleaf-device: where its API is, where the stream goes and what the device showed before.
 /// </summary>
-/// <remarks>
-/// It outlives the device. A device whose address changed is asked at the new one, a device that returns gets its external control started again.
-/// The start and the end of the external control are run one after the other through <see cref="Gate"/>.
-/// </remarks>
-[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The semaphore is never waited on through its wait handle, so it holds nothing to release.")]
-internal sealed class NanoleafTarget
+internal sealed class NanoleafTarget : StreamTarget
 {
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
-    private readonly Action<NanoleafTarget> _onStartRequested;
+    private readonly ILogger _logger;
+    private readonly string _provider;
 
     private volatile Endpoint? _stream;
-    private Action? _resend;
 
-    /// <summary>
-    /// Gets the configured address of the device.
-    /// </summary>
-    internal string Address { get; }
-
-    /// <summary>
-    /// Gets the address of the API of the device with its auth token.
-    /// </summary>
-    internal Uri ApiAddress
-    {
-        get => Volatile.Read(ref field);
-        private set => Volatile.Write(ref field, value);
-    }
-
-    /// <summary>
-    /// Gets the IPv4 address of the device.
-    /// </summary>
-    internal IPAddress IPAddress
-    {
-        get => Volatile.Read(ref field);
-        private set => Volatile.Write(ref field, value);
-    }
-
-    /// <summary>
-    /// Gets the gate the start and the end of the external control pass one after the other.
-    /// </summary>
-    internal SemaphoreSlim Gate { get; } = new(1, 1);
-
-    /// <summary>
-    /// Gets or sets what the device showed before the external control started, <c>null</c> if it is not known.
-    /// </summary>
-    /// <remarks>
-    /// Only used while <see cref="Gate"/> is held.
-    /// </remarks>
-    internal NanoleafPreviousState? PreviousState { get; set; }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the external control has to be started.
-    /// </summary>
-    internal bool IsStartRequested
-    {
-        get => Volatile.Read(ref field);
-        set => Volatile.Write(ref field, value);
-    } = true;
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the device answered the last poll.
-    /// </summary>
-    internal bool IsReachable
-    {
-        get => Volatile.Read(ref field);
-        set => Volatile.Write(ref field, value);
-    }
-
-    /// <summary>
-    /// Gets a value indicating whether a device sends to this target.
-    /// </summary>
-    internal bool HasDevice
-    {
-        get
-        {
-            lock (_lock)
-                return _resend != null;
-        }
-    }
+    // What the device showed before the external control started, null if it is not known
+    private volatile NanoleafPreviousState? _previousState;
 
     /// <summary>
     /// Gets the endpoint the stream is sent to serialized for sending, <c>null</c> while the external control is not started.
     /// </summary>
     internal SocketAddress? StreamAddress => _stream?.Address;
-
-    /// <summary>
-    /// Gets the endpoint the stream is sent to, <c>null</c> while the external control is not started.
-    /// </summary>
-    internal IPEndPoint? StreamEndPoint => _stream?.EndPoint;
 
     #endregion
 
@@ -106,88 +36,72 @@ internal sealed class NanoleafTarget
     /// <summary>
     /// Initializes a new instance of the <see cref="NanoleafTarget"/> class.
     /// </summary>
-    /// <param name="address">The configured address of the device.</param>
-    /// <param name="apiAddress">The address of the API of the device with its auth token.</param>
-    /// <param name="ipAddress">The IPv4 address of the device.</param>
+    /// <param name="descriptor">The descriptor of the device.</param>
+    /// <param name="loopGroup">The group of the update-loop writing the device.</param>
+    /// <param name="logger">The logger of the provider.</param>
+    /// <param name="provider">The name of the provider.</param>
     /// <param name="onStartRequested">Called when the external control has to be started again.</param>
-    internal NanoleafTarget(string address, Uri apiAddress, IPAddress ipAddress, Action<NanoleafTarget> onStartRequested)
+    internal NanoleafTarget(NanoleafDeviceDescriptor descriptor, int loopGroup, ILogger logger, string provider, Action<StreamTarget> onStartRequested)
+        : base(descriptor.Address, loopGroup, descriptor.ApiAddress, descriptor.IPAddress, onStartRequested)
     {
-        this.Address = address;
-        this.ApiAddress = apiAddress;
-        this.IPAddress = ipAddress;
-        this._onStartRequested = onStartRequested;
+        this._logger = logger;
+        this._provider = provider;
     }
 
     #endregion
 
     #region Methods
 
-    /// <summary>
-    /// Sets the addresses of the device.
-    /// </summary>
-    /// <param name="apiAddress">The address of the API of the device with its auth token.</param>
-    /// <param name="ipAddress">The IPv4 address of the device.</param>
-    /// <returns><c>true</c> if an address changed; otherwise, <c>false</c>.</returns>
-    internal bool Update(Uri apiAddress, IPAddress ipAddress)
+    /// <inheritdoc />
+    internal override async Task<bool> StartAsync(HttpClient client, CancellationToken cancellationToken)
     {
-        if ((apiAddress == ApiAddress) && ipAddress.Equals(IPAddress)) return false;
+        Uri apiAddress = ApiAddress;
+        _previousState ??= NanoleafPreviousState.From(await NanoleafAPI.GetInfoAsync(client, apiAddress, cancellationToken).ConfigureAwait(false));
 
-        ApiAddress = apiAddress;
-        IPAddress = ipAddress;
-        return true;
-    }
+        await NanoleafAPI.SetPowerAsync(client, apiAddress, true, cancellationToken).ConfigureAwait(false);
+        IPEndPoint endPoint = await NanoleafAPI.StartExternalControlAsync(client, apiAddress, cancellationToken).ConfigureAwait(false)
+                           ?? new IPEndPoint(IPAddress, NanoleafAPI.STREAM_PORT);
 
-    /// <summary>
-    /// Requests the external control to be started again, for example because the device was gone.
-    /// </summary>
-    internal void RequestStart()
-    {
-        IsStartRequested = true;
-        _onStartRequested(this);
-    }
-
-    /// <summary>
-    /// Sets the endpoint the stream is sent to and lets the device send all colors again.
-    /// </summary>
-    /// <param name="endPoint">The endpoint.</param>
-    internal void StartStream(IPEndPoint endPoint)
-    {
+        CountStart();
         if (!endPoint.Equals(_stream?.EndPoint))
             _stream = new Endpoint(endPoint, endPoint.Serialize());
 
-        Action? resend;
-        lock (_lock)
-            resend = _resend;
-
-        // The colors sent while the external control was not started were dropped
-        resend?.Invoke();
+        Resend();
+        return true;
     }
 
-    /// <summary>
-    /// Stops sending the stream.
-    /// </summary>
-    internal void StopStream() => _stream = null;
-
-    /// <summary>
-    /// Sets the queue that sends to this target.
-    /// </summary>
-    /// <param name="resend">Lets the queue send all colors again.</param>
-    internal void Attach(Action resend)
+    /// <inheritdoc />
+    internal override async Task RestoreAsync(HttpClient client)
     {
-        lock (_lock)
-            _resend = resend;
+        NanoleafPreviousState? previousState = _previousState;
+        if (previousState == null) return;
+
+        await previousState.RestoreAsync(client, ApiAddress, CancellationToken.None).ConfigureAwait(false);
+        _previousState = null;
     }
 
     /// <summary>
-    /// Removes the queue that sends to this target, if no other queue was attached since.
+    /// Starts the external control again, called when an effect or color was picked on the device while the provider streams.
     /// </summary>
-    /// <param name="resend">The action the queue was attached with.</param>
-    internal void Detach(Action resend)
+    /// <param name="state">What the device shows, it is shown again when the external control ends.</param>
+    internal void TakeBack(NanoleafPreviousState state)
     {
-        lock (_lock)
-            if (_resend == resend)
-                _resend = null;
+        // Without a stream the control was released meanwhile
+        if (!CloseStream()) return;
+
+        _previousState = state;
+        _logger.ExternalControlTakenBack(_provider, Address);
+        RequestStart();
     }
+
+    /// <inheritdoc />
+    internal override bool CloseStream() => Interlocked.Exchange(ref _stream, null) != null;
+
+    /// <inheritdoc />
+    internal override void LogStartFailed(Exception exception) => _logger.ExternalControlFailed(exception, _provider, Address);
+
+    /// <inheritdoc />
+    internal override void LogRestoreFailed(Exception exception) => _logger.RestoreFailed(exception, _provider, Address);
 
     #endregion
 

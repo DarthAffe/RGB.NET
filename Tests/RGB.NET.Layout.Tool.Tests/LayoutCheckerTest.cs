@@ -37,7 +37,7 @@ public class LayoutCheckerTest
                                          """, _ => true);
 
         Assert.IsEmpty(result.Problems);
-        Assert.IsFalse(result.HasErrors);
+        Assert.IsNotNull(result.Layout);
         Assert.HasCount(3, result.Layout.Leds);
     }
 
@@ -50,7 +50,7 @@ public class LayoutCheckerTest
                                          """);
 
         Assert.IsNull(result.Layout);
-        Assert.IsTrue(result.HasErrors);
+        Assert.IsNull(result.Layout);
         Assert.HasCount(1, result.Problems);
         Assert.AreEqual(new LayoutProblem(LayoutProblemSeverity.Error, "Unknown property 'wdth' in a LED entry. Did you mean 'w'?", "test.json", 2, 51), result.Problems[0]);
     }
@@ -82,6 +82,19 @@ public class LayoutCheckerTest
 
         // Less than 0.01 mm is rounding
         Assert.IsEmpty(Check("""{ "format": 2, "leds": [ { "id": "Keyboard_A", "x": 0, "y": 0, "w": 10 }, { "id": "Keyboard_B", "x": 9.995, "y": 0 } ] }""").Problems);
+    }
+
+    [TestMethod]
+    public void StackedLedsTest()
+    {
+        // Every LED is reported once, not every pair
+        LayoutCheckResult result = Check($$"""{ "format": 2, "leds": [ {{string.Join(", ", Enumerable.Range(1, 144).Select(x => $$"""{ "id": "LedStripe{{x}}", "x": 0, "y": 0 }"""))}} ] }""");
+
+        Assert.HasCount(143, result.Problems);
+        CollectionAssert.AllItemsAreUnique(result.Problems.Select(x => x.Led).ToArray());
+        Assert.AreEqual("The LED 'LedStripe2' overlaps 'LedStripe1'.", result.Problems[0].Message);
+        Assert.AreEqual("The LED 'LedStripe3' overlaps 'LedStripe1' and 1 other.", result.Problems[1].Message);
+        Assert.AreEqual("The LED 'LedStripe144' overlaps 'LedStripe1' and 142 others.", result.Problems[^1].Message);
     }
 
     [TestMethod]
@@ -218,14 +231,12 @@ public class LayoutCheckerTest
 
         CollectionAssert.AreEqual(new[]
                                   {
-                                      "test.json(5,13): warning: The LED 'Keyboard_C' overlaps 'Keyboard_A'.",
-                                      "test.json(5,13): warning: The LED 'Keyboard_C' overlaps 'Keyboard_B'.",
-                                      "test.json(8,13): warning: The LED 'Keyboard_B' overlaps 'Keyboard_A' in the variant 'ISO'.",
-                                      "test.json(8,13): warning: The LED 'Keyboard_B' overlaps 'Keyboard_C' in the variant 'ISO'.",
+                                      "test.json(5,13): warning: The LED 'Keyboard_C' overlaps 'Keyboard_A' and 1 other.",
+                                      "test.json(8,13): warning: The LED 'Keyboard_B' overlaps 'Keyboard_A' and 1 other in the variant 'ISO'.",
                                       "test.json(9,13): warning: 'Keyboard_Escap' in the variant 'ISO' is not a LED id of this version of RGB.NET, the LED is skipped when the layout is applied. Did you mean 'Keyboard_Escape'?"
                                   }, result.Problems.Select(x => x.ToString()).ToArray());
 
-        Assert.AreEqual(KeyboardLayoutType.ISO, result.Problems[2].Variant);
+        Assert.AreEqual(KeyboardLayoutType.ISO, result.Problems[1].Variant);
     }
 
     [TestMethod]
@@ -267,8 +278,34 @@ public class LayoutCheckerTest
 
             string missing = Path.Combine(directory, "Missing.json");
             result = LayoutChecker.Check(missing);
-            Assert.IsTrue(result.HasErrors);
+            Assert.IsNull(result.Layout);
             Assert.AreEqual(missing, result.Problems[0].Source);
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [TestMethod]
+    public void AbsoluteImagesTest()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), $"RGB.NET.Layout.Tool.Tests.{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string image = Path.Combine(directory, "Device.png").Replace('\\', '/');
+            File.WriteAllBytes(image, []);
+
+            string path = Path.Combine(directory, "Layout.json");
+            File.WriteAllText(path, $$"""{ "format": 2, "image": "{{image}}", "images": { "DE": "//localhost/missing/Device.png" } }""");
+
+            // Reported even if it exists, so nothing is opened
+            CollectionAssert.AreEqual(new[]
+                                      {
+                                          $"The image '{image}' has an absolute path and is not looked up. Use a path relative to the layout file.",
+                                          "The image '//localhost/missing/Device.png' has an absolute path and is not looked up. Use a path relative to the layout file."
+                                      }, LayoutChecker.Check(path).Problems.Select(x => x.Message).ToArray());
         }
         finally
         {

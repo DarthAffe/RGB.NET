@@ -26,7 +26,9 @@ internal sealed unsafe class _WootingSDK
     internal const int COLOR_BUFFER_SIZE = WootingLedMappings.ROWS * WootingLedMappings.COLUMNS * 3;
 
     private const byte GET_CURRENT_KEYBOARD_PROFILE_INDEX = 11;
-    private const int FEATURE_RESPONSE_SIZE = 256;
+
+    // Only the start of the response is needed. The SDK copies as much as it is asked for, older devices only have 128 bytes
+    private const int FEATURE_RESPONSE_SIZE = 16;
 
     #endregion
 
@@ -51,18 +53,16 @@ internal sealed unsafe class _WootingSDK
 
     private bool _isConnected;
     private bool _areDevicesClosed;
+    private bool _isReleased;
     private ImmutableArray<WootingSdkDevice> _devices = [];
+
+    // The indexes of the devices are only valid in the session they were found in, the SDK gives new ones when it looks for the devices again
+    private int _session;
 
     /// <summary>
     /// Gets the library the functions are loaded from.
     /// </summary>
     internal NativeLibraryHandle Library { get; }
-
-    private volatile int _session;
-    /// <summary>
-    /// Gets the number of the current session. The indexes of the devices are only valid in the session they were found in, the SDK gives new ones when it looks for the devices again.
-    /// </summary>
-    internal int Session => _session;
 
     #endregion
 
@@ -107,6 +107,7 @@ internal sealed unsafe class _WootingSDK
         {
             _isConnected = true;
             _areDevicesClosed = false;
+            _isReleased = false;
             _devices = [];
             _session++;
         }
@@ -116,14 +117,14 @@ internal sealed unsafe class _WootingSDK
     /// Gets the connected devices. The SDK only looks for devices while none is connected, so devices plugged in later are only found in the next session
     /// or after a write failed.
     /// </summary>
-    /// <returns>The devices with RGB, the last known ones if the session is not connected.</returns>
+    /// <returns>The devices with RGB, the last known ones if the session is not connected or the devices are released.</returns>
     /// <param name="session">The session the indexes of the devices are from.</param>
     internal ImmutableArray<WootingSdkDevice> GetDevices(out int session)
     {
         lock (_lock)
         {
             session = _session;
-            if (!_isConnected) return _devices;
+            if (!_isConnected || _isReleased) return _devices;
 
             // The SDK looks for the closed devices again and gives them new indexes
             if (_areDevicesClosed)
@@ -221,7 +222,7 @@ internal sealed unsafe class _WootingSDK
 
             _selectDevice(deviceIndex);
             fixed (byte* response = _featureResponse)
-                if (_sendFeatureWithResponse(response, FEATURE_RESPONSE_SIZE, GET_CURRENT_KEYBOARD_PROFILE_INDEX, 0, 0, 0, 0) == FEATURE_RESPONSE_SIZE)
+                if (_sendFeatureWithResponse(response, FEATURE_RESPONSE_SIZE, GET_CURRENT_KEYBOARD_PROFILE_INDEX, 0, 0, 0, 0) > 0)
                 {
                     profile = _featureResponse[device.V2Interface ? 5 : 4];
                     return true;
@@ -247,6 +248,34 @@ internal sealed unsafe class _WootingSDK
     }
 
     /// <summary>
+    /// Restores the colors of all devices and closes them until <see cref="Resume"/> is called.
+    /// </summary>
+    /// <remarks>
+    /// Closing them later would restore the colors again, even if another application wrote them in the meantime.
+    /// </remarks>
+    internal void Release()
+    {
+        lock (_lock)
+        {
+            if (!_isConnected) return;
+
+            _close();
+
+            _areDevicesClosed = true;
+            _isReleased = true;
+        }
+    }
+
+    /// <summary>
+    /// Lets the next <see cref="GetDevices"/> look for the released devices again.
+    /// </summary>
+    internal void Resume()
+    {
+        lock (_lock)
+            _isReleased = false;
+    }
+
+    /// <summary>
     /// Restores the colors of all devices and closes them. The session ends.
     /// </summary>
     internal void Close()
@@ -257,6 +286,7 @@ internal sealed unsafe class _WootingSDK
 
             _isConnected = false;
             _areDevicesClosed = false;
+            _isReleased = false;
             _devices = [];
         }
     }

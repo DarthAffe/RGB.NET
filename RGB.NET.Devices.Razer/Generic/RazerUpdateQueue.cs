@@ -40,7 +40,7 @@ internal sealed unsafe class RazerUpdateQueue : UpdateQueue<int>
 
         // diogotr7: the keyboard effect is followed by the "keys" of the Keyboard::v2 struct, they stay 0 but the SDK expects the size
         int ledCount = GetLedCount(endpoint);
-        int length = endpoint is RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard ? ledCount * 2 : ledCount;
+        int length = endpoint == RazerEndpointType.Keyboard ? ledCount * 2 : ledCount;
         _effect = (uint*)NativeMemory.AllocZeroed((nuint)length, sizeof(uint));
     }
 
@@ -56,7 +56,7 @@ internal sealed unsafe class RazerUpdateQueue : UpdateQueue<int>
     internal static int GetLedCount(RazerEndpointType endpoint)
         => endpoint switch
         {
-            RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard => _Defines.KEYBOARD_MAX_LEDS,
+            RazerEndpointType.Keyboard => _Defines.KEYBOARD_MAX_LEDS,
             RazerEndpointType.Mouse => _Defines.MOUSE_MAX_LEDS,
             RazerEndpointType.Headset => _Defines.HEADSET_MAX_LEDS,
             RazerEndpointType.Mousepad => _Defines.MOUSEPAD_MAX_LEDS,
@@ -89,6 +89,7 @@ internal sealed unsafe class RazerUpdateQueue : UpdateQueue<int>
             return GetResult(error);
         }
 
+        // After a lost session the SDK does not know it anymore, which is fine
         if (_lastEffect is Guid lastEffect)
             _sdk.DeleteEffect(lastEffect);
 
@@ -102,12 +103,6 @@ internal sealed unsafe class RazerUpdateQueue : UpdateQueue<int>
             RazerError.ServiceNotActive or RazerError.NotValidState => UpdateResult.SessionLost,
             _ => UpdateResult.Retry
         };
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// The effects of the old session are gone with it, so they are not deleted.
-    /// </remarks>
-    protected override void OnRebind() => _lastEffect = null;
 
     /// <inheritdoc />
     protected override void OnDisposed()

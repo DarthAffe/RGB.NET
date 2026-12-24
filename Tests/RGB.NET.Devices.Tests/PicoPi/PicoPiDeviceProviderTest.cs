@@ -124,11 +124,11 @@ public class PicoPiDeviceProviderTest
         Assert.AreEqual(2048, LedMappings.MAX_LEDS_PER_CHANNEL);
         Assert.AreEqual(LedMappings.MAX_LEDS_PER_CHANNEL, LedMappings.StripeMapping.Count);
 
-        CollectionAssert.AreEqual(Enumerable.Range(0, 3).Select(x => LedId.LedStripe1 + x).ToArray(), PicoPiDeviceDescriptor.GetLedIds(3).ToArray());
-        Assert.AreEqual(LedId.LedStripe2048, PicoPiDeviceDescriptor.GetLedIds(LedMappings.MAX_LEDS_PER_CHANNEL).Last());
+        CollectionAssert.AreEqual(Enumerable.Range(0, 3).Select(x => LedId.LedStripe1 + x).ToArray(), StripeLeds.GetIds(3).ToArray());
+        Assert.AreEqual(LedId.LedStripe2048, StripeLeds.GetIds(LedMappings.MAX_LEDS_PER_CHANNEL).Last());
 
         // LEDs after the stripe ids stay black
-        Assert.AreEqual(LedMappings.MAX_LEDS_PER_CHANNEL, PicoPiDeviceDescriptor.GetLedIds(LedMappings.MAX_LEDS_PER_CHANNEL + 10).Count());
+        Assert.AreEqual(LedMappings.MAX_LEDS_PER_CHANNEL, StripeLeds.GetIds(LedMappings.MAX_LEDS_PER_CHANNEL + 10).Count());
     }
 
     [TestMethod]

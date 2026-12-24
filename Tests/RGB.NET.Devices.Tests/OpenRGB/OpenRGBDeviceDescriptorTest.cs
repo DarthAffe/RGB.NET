@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System;
+using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
@@ -169,6 +170,30 @@ public class OpenRGBDeviceDescriptorTest
 
         Assert.AreEqual(Describe(controller).Single().LedSignature, Describe(controller).Single().LedSignature);
         Assert.AreNotEqual(Describe(controller).Single().LedSignature, Describe(TestController.Create(6, "Vendor Mouse", "HID: /dev/hidraw2", "", true, new TestZone("Body", 3))).Single().LedSignature);
+    }
+
+    [TestMethod]
+    public void LedsBeyondTheIdsOfTheTypeGetGeneralOnes()
+    {
+        OpenRGBDeviceDescriptor descriptor = Describe(TestController.Create(5, "Vendor Keyboard", "HID: /dev/hidraw1", "", true, new TestZone("Keys", 128 + 1024 + 1))).Single();
+
+        Assert.AreEqual(LedId.Keyboard_Custom128, descriptor.Leds[127].Id);
+        Assert.AreEqual(LedId.Custom1, descriptor.Leds[128].Id);
+        Assert.AreEqual(LedId.Custom1024, descriptor.Leds[128 + 1023].Id);
+        Assert.AreEqual(LedId.Unknown1, descriptor.Leds[128 + 1024].Id);
+        Assert.AreEqual(0, descriptor.SkippedLedCount);
+    }
+
+    [TestMethod]
+    public void LedsWithoutAnIdLeftAreSkipped()
+    {
+        // Unknown types start with the general ids
+        OpenRGBDeviceDescriptor descriptor = Describe(TestController.Create(11, "Vendor Matrix", "HID: /dev/hidraw1", "", true, new TestZone("Matrix", 3000))).Single();
+
+        Assert.HasCount(2048, descriptor.Leds);
+        Assert.AreEqual(LedId.Unknown1024, descriptor.Leds[^1].Id);
+        Assert.AreEqual(3000 - 2048, descriptor.SkippedLedCount);
+        Assert.IsTrue(descriptor.Leds.All(x => Enum.IsDefined(x.Id)));
     }
 
     [TestMethod]

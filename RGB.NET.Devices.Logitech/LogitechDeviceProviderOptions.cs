@@ -40,7 +40,8 @@ public sealed class LogitechDeviceProviderOptions : NativeSdkProviderOptions
     /// Gets or sets the product ids of the Lightspeed receivers that are asked for their wireless devices.
     /// </summary>
     /// <remarks>
-    /// A receiver can be part of the <see cref="DeviceDefinitions"/> as well, as the keyboard it comes with.
+    /// A receiver can be part of the <see cref="DeviceDefinitions"/> as well, as the device it comes with.
+    /// If that is a keyboard, it is not loaded while the receiver only reports other devices that are part of the <see cref="WirelessDeviceDefinitions"/>.
     /// </remarks>
     public ImmutableArray<int> ReceiverProductIds { get; set; } = LogitechDeviceDefinitions.Receivers;
 

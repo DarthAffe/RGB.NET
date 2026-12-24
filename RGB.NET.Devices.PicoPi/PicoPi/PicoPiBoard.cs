@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+﻿using System.Linq;
 using System.Threading;
 using RGB.NET.Core.Provider;
 
@@ -16,7 +16,9 @@ internal sealed class PicoPiBoard(int group)
     #region Properties & Fields
 
     private readonly Lock _lock = new();
-    private readonly List<PicoPiConnection> _connections = [];
+
+    // Replaced under the lock when a connection is opened or closed, a pass reads it without the lock
+    private volatile PicoPiConnection[] _connections = [];
 
     /// <summary>
     /// Gets the group of the update-loop of the Pico.
@@ -34,7 +36,7 @@ internal sealed class PicoPiBoard(int group)
     internal void OnOpened(PicoPiConnection connection)
     {
         lock (_lock)
-            _connections.Add(connection);
+            _connections = [.. _connections, connection];
     }
 
     /// <summary>
@@ -46,8 +48,8 @@ internal sealed class PicoPiBoard(int group)
     {
         lock (_lock)
         {
-            _connections.Remove(connection);
-            return _connections.Count == 0;
+            _connections = [.. _connections.Where(x => x != connection)];
+            return _connections.Length == 0;
         }
     }
 
@@ -60,12 +62,8 @@ internal sealed class PicoPiBoard(int group)
     /// <returns>The result of the pass, the last failure if one failed.</returns>
     internal UpdateResult Flush()
     {
-        PicoPiConnection[] connections;
-        lock (_lock)
-            connections = [.. _connections];
-
         UpdateResult result = UpdateResult.Ok;
-        foreach (PicoPiConnection connection in connections)
+        foreach (PicoPiConnection connection in _connections)
         {
             UpdateResult completed = connection.Complete();
             if (completed != UpdateResult.Ok)

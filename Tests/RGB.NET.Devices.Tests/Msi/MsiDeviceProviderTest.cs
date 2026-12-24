@@ -183,6 +183,34 @@ public class MsiDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ARescanOnlySetsTheStyleOfNewDevices()
+    {
+        await using MsiFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        Assert.AreEqual(6, fixture.Sdk.GetStyleChanges(MsiFixture.DEVICE_TYPE));
+
+        fixture.Sdk.AddDevice("MSI_VGA", 3);
+        fixture.Provider.RequestRescan();
+        await fixture.WaitUntilAsync(() => fixture.Provider.Devices.Length == 2, "the graphics card is loaded");
+
+        Assert.AreEqual(6, fixture.Sdk.GetStyleChanges(MsiFixture.DEVICE_TYPE));
+        Assert.AreEqual(3, fixture.Sdk.CountStyle("MSI_VGA", "Steady"));
+    }
+
+    [TestMethod]
+    public async Task ADeviceThatIsBackGetsItsStyleAgain()
+    {
+        await using MsiFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+
+        await fixture.UnplugAsync();
+        await fixture.PlugAsync();
+        await fixture.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected, "the device is connected again");
+        Assert.AreEqual(6, fixture.Sdk.CountStyle(MsiFixture.DEVICE_TYPE, "Steady"));
+    }
+
+    [TestMethod]
     public async Task WithoutMsiCenterTheProviderIsUnavailable()
     {
         await using MsiFixture fixture = new();

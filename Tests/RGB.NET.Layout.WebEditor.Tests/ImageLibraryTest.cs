@@ -45,10 +45,6 @@ public class ImageLibraryTest
         Assert.AreEqual("blob:1", images.Add(@"keys\escape.png", "blob:3"));
         Assert.AreEqual("blob:3", images.Resolve("Keys/Escape.png"));
         CollectionAssert.AreEqual(new[] { "Keys/Escape.png", "Other/Escape.png" }, images.Paths.ToArray());
-
-        CollectionAssert.AreEquivalent(new[] { "blob:2", "blob:3" }, images.Clear().ToArray());
-        Assert.AreEqual(0, images.Count);
-        Assert.IsNull(images.Resolve("Escape.png"));
     }
 
     #endregion

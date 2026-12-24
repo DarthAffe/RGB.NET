@@ -81,19 +81,13 @@ public static class LegacyLayoutConverter
         duplicates.Reverse();
 
         ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants = layout.Variants.ToImmutableDictionary(
-            x => x.Key, x => new LayoutVariant
-            {
-                Image = x.Value.Image,
-                Images = x.Value.Images,
-                Leds = [.. x.Value.Leds.Select(led => ConvertLed(led, defaultName, leftOut))],
-                RemovedLeds = x.Value.RemovedLeds
-            });
+            x => x.Key, x => x.Value with { Leds = [.. x.Value.Leds.Select(led => ConvertLed(led, defaultName, leftOut))] });
 
         notes.AddRange(duplicates);
         foreach (string name in leftOut.Names)
             notes.Add($"The empty image of '{name}' on {leftOut.Counts[name]} LEDs cannot be saved, '{name}' shows the image of these LEDs instead.");
 
-        return Copy(layout, image, data, [.. leds], variants, layout.Author);
+        return layout with { Image = image, CustomData = data, Leds = [.. leds], Variants = variants };
     }
 
     private static (string? Image, object? Data) ConvertDeviceData(string? image, object? data)
@@ -157,19 +151,7 @@ public static class LegacyLayoutConverter
         XElement copy = new(element);
         copy.Element(LOGICAL_LAYOUTS)!.Remove();
 
-        return new LedLayout
-        {
-            Id = led.Id,
-            Shape = led.Shape,
-            ShapeData = led.ShapeData,
-            X = led.X,
-            Y = led.Y,
-            Width = led.Width,
-            Height = led.Height,
-            Image = image,
-            Images = images.ToImmutable(),
-            CustomData = IsEmpty(copy) ? null : copy
-        };
+        return led with { Image = image, Images = images.ToImmutable(), CustomData = IsEmpty(copy) ? null : copy };
     }
 
     private static bool TryGetLogicalLayouts(LedLayout led, [NotNullWhen(true)] out XElement? element, [NotNullWhen(true)] out List<(string? Name, string? Image)>? entries)
@@ -221,32 +203,22 @@ public static class LegacyLayoutConverter
     private static bool IsEmpty(XElement element) => !element.HasElements && !HasAttributes(element) && string.IsNullOrWhiteSpace(element.Value);
 
     /// <summary>
-    /// Copies a layout with other images, custom data, LEDs, variants and author.
+    /// Copies a layout with changed image paths.
     /// </summary>
-    internal static DeviceLayout Copy(DeviceLayout layout, string? image, object? data, ImmutableArray<LedLayout> leds,
-                                      ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants, string? author)
-        => new()
-        {
-            Source = layout.Source,
-            Name = layout.Name,
-            Description = layout.Description,
-            Author = author,
-            Vendor = layout.Vendor,
-            Model = layout.Model,
-            Models = layout.Models,
-            UsbIds = layout.UsbIds,
-            Type = layout.Type,
-            Shape = layout.Shape,
-            ShapeData = layout.ShapeData,
-            Width = layout.Width,
-            Height = layout.Height,
-            Unit = layout.Unit,
-            Image = image,
-            Images = layout.Images,
-            Leds = leds,
-            Variants = variants,
-            CustomData = data
-        };
+    internal static DeviceLayout MapImages(DeviceLayout layout, Func<string, string> map)
+    {
+        ImmutableDictionary<KeyboardLayoutType, LayoutVariant> variants = layout.Variants.ToImmutableDictionary(
+            x => x.Key, x => x.Value with { Image = MapImage(x.Value.Image), Images = MapAll(x.Value.Images), Leds = MapLeds(x.Value.Leds) });
+
+        return layout with { Image = MapImage(layout.Image), Images = MapAll(layout.Images), Leds = MapLeds(layout.Leds), Variants = variants };
+
+        string? MapImage(string? image) => image == null ? null : map(image);
+
+        ImmutableDictionary<string, string> MapAll(ImmutableDictionary<string, string> images) => images.ToImmutableDictionary(x => x.Key, x => map(x.Value), images.KeyComparer);
+
+        ImmutableArray<LedLayout> MapLeds(ImmutableArray<LedLayout> leds)
+            => [.. leds.Select(x => x with { Image = MapImage(x.Image), Images = MapAll(x.Images) })];
+    }
 
     #endregion
 

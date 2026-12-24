@@ -190,6 +190,112 @@ public class OpenRGBDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ZonesWithoutADeviceKeepTheirColors()
+    {
+        TestController board = Mainboard() with { Colors = [9, 9, 9, 0, 9, 9, 9, 0, 1, 2, 3, 0, 4, 5, 6, 0] };
+        await using TestOpenRGBServer server = new() { Controllers = [board] };
+        OpenRGBDeviceProviderOptions options = Options(server);
+        options.DeviceFilter = x => x.Model != "Board Header 2";
+        await using OpenRGBDeviceProvider provider = new(options);
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        SetColor(surface, provider.Devices.Single(), Rgb(1, 0, 0));
+        TestOpenRGBServer.Packet packet = await server.WaitForPacketAsync(x => (x.Command == TestOpenRGBServer.UPDATE_LEDS) && (x.Data[6] == 255));
+        CollectionAssert.AreEqual(new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 1, 2, 3, 0, 4, 5, 6, 0 }, packet.Data.AsSpan(6).ToArray());
+
+        // Changed by someone else, the colors of the device stay the ones of the last frame
+        server.Controllers = [board with { Colors = [9, 9, 9, 0, 9, 9, 9, 0, 7, 7, 7, 0, 8, 8, 8, 0] }];
+        await server.SendDeviceListUpdatedAsync();
+        packet = await server.WaitForPacketAsync(x => (x.Command == TestOpenRGBServer.UPDATE_LEDS) && (x.Data[^4] == 8));
+        CollectionAssert.AreEqual(new byte[] { 255, 0, 0, 0, 255, 0, 0, 0, 7, 7, 7, 0, 8, 8, 8, 0 }, packet.Data.AsSpan(6).ToArray());
+    }
+
+    [TestMethod]
+    public async Task ARescanWhileTheControllersAreReadKeepsTheConnection()
+    {
+        await using TestOpenRGBServer server = new() { Controllers = [Keyboard()] };
+        await using OpenRGBDeviceProvider provider = new(Options(server));
+        await provider.StartAsync();
+        IRGBDevice keyboard = provider.Devices.Single();
+        ConcurrentQueue<ProviderState> states = new();
+        provider.StateChanged += (_, args) => states.Enqueue(args.NewState);
+
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.ControllerDataGate = gate.Task;
+        provider.RequestRescan();
+        await WaitUntilAsync(() => server.Packets.Count(x => x.Command == TestOpenRGBServer.REQUEST_CONTROLLER_DATA) == 2);
+
+        server.Controllers = [Keyboard(), Mouse()];
+        provider.RequestRescan();
+        await Task.Delay(50);
+        gate.SetResult();
+        await WaitUntilAsync(() => provider.Devices.Length == 2);
+
+        Assert.AreSame(keyboard, provider.Devices[0]);
+        Assert.AreEqual(DeviceConnectionState.Connected, keyboard.ConnectionState);
+        Assert.AreEqual(1, server.ConnectionCount);
+        Assert.IsEmpty(states);
+        Assert.IsEmpty(server.Violations);
+    }
+
+    [TestMethod]
+    [DataRow(true)]
+    [DataRow(false)]
+    public async Task AControllerRemovedWhileTheControllersAreReadKeepsTheConnection(bool isReported)
+    {
+        await using TestOpenRGBServer server = new() { Controllers = [Keyboard(), Mouse()] };
+        OpenRGBDeviceProviderOptions options = Options(server);
+        // Without a report only the missing answer shows it
+        options.RequestTimeout = isReported ? TimeSpan.FromSeconds(30) : TimeSpan.FromMilliseconds(500);
+        await using OpenRGBDeviceProvider provider = new(options);
+        await provider.StartAsync();
+        IRGBDevice keyboard = provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Keyboard);
+        IRGBDevice mouse = provider.Devices.Single(x => x.DeviceInfo.DeviceType == RGBDeviceType.Mouse);
+        ConcurrentQueue<ProviderState> states = new();
+        provider.StateChanged += (_, args) => states.Enqueue(args.NewState);
+
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.ControllerDataGate = gate.Task;
+        provider.RequestRescan();
+        await WaitUntilAsync(() => server.Packets.Count(x => x.Command == TestOpenRGBServer.REQUEST_CONTROLLER_DATA) == 3);
+
+        // The count still included the mouse
+        server.Controllers = [Keyboard()];
+        if (isReported)
+            await server.SendDeviceListUpdatedAsync();
+        gate.SetResult();
+        await WaitUntilAsync(() => mouse.ConnectionState == DeviceConnectionState.Disconnected);
+
+        Assert.AreEqual(DeviceConnectionState.Connected, keyboard.ConnectionState);
+        Assert.AreEqual(1, server.ConnectionCount);
+        Assert.IsEmpty(states);
+        Assert.IsEmpty(server.Violations);
+    }
+
+    [TestMethod]
+    public async Task ABurstOfDeviceListsIsReadOnlyAFewTimes()
+    {
+        await using TestOpenRGBServer server = new() { Controllers = [Keyboard()] };
+        await using OpenRGBDeviceProvider provider = new(Options(server));
+        await provider.StartAsync();
+
+        TaskCompletionSource gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        server.ControllerDataGate = gate.Task;
+        server.Controllers = [Keyboard(), Mouse()];
+        for (int i = 0; i < 50; i++)
+            await server.SendDeviceListUpdatedAsync();
+
+        gate.SetResult();
+        await WaitUntilAsync(() => provider.Devices.Length == 2);
+        await Task.Delay(100);
+
+        Assert.IsLessThan(20, server.Packets.Count(x => x.Command == TestOpenRGBServer.REQUEST_CONTROLLER_COUNT));
+        Assert.AreEqual(1, server.ConnectionCount);
+        Assert.IsEmpty(server.Violations);
+    }
+
+    [TestMethod]
     public async Task ANewDeviceListIsLoadedRightAway()
     {
         await using TestOpenRGBServer server = new() { Controllers = [Keyboard()] };

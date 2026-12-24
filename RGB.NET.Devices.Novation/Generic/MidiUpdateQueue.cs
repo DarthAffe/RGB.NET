@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Immutable;
 using System.Threading;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
@@ -15,13 +16,6 @@ namespace RGB.NET.Devices.Novation;
 /// </remarks>
 internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
 {
-    #region Constants
-
-    // Control change 0 with the value 0 turns all LEDs off
-    private const uint RESET_MESSAGE = 0xB0;
-
-    #endregion
-
     #region Properties & Fields
 
     private readonly Lock _lock = new();
@@ -31,6 +25,7 @@ internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
     private readonly short[] _velocities = new short[256];
 
     private IMidiOutput? _output;
+    private NovationDeviceDefinition? _definition;
 
     /// <summary>
     /// Gets the id of the device this queue is performing updates for.
@@ -63,13 +58,13 @@ internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
     #region Methods
 
     /// <summary>
-    /// Opens the port of the specified description.
+    /// Opens the port of the specified description and prepares the device to show colors.
     /// </summary>
     /// <remarks>
     /// A port that is opened already is closed without a reset, since it is usually gone.
     /// </remarks>
     /// <param name="descriptor">The description of the device.</param>
-    /// <exception cref="RGBDeviceException">The port cannot be opened.</exception>
+    /// <exception cref="RGBDeviceException">The port cannot be opened or the device cannot be prepared.</exception>
     internal void Open(NovationDeviceDescriptor descriptor)
     {
         lock (_lock)
@@ -77,13 +72,22 @@ internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
             _output?.Dispose();
             _output = null;
 
-            _output = _ports.Open(descriptor.PortIndex, descriptor.PortName);
+            IMidiOutput output = _ports.Open(descriptor.PortIndex, descriptor.PortName);
+            uint result = SendAll(output, descriptor.Definition.StartMessages);
+            if (result != _WinMM.MMSYSERR_NOERROR)
+            {
+                output.Dispose();
+                throw new RGBDeviceException($"Failed to set the mode of the device at the MIDI port '{descriptor.PortName}' (MMRESULT {result}).");
+            }
+
+            _output = output;
+            _definition = descriptor.Definition;
             _velocities.AsSpan().Fill(-1);
         }
     }
 
     /// <summary>
-    /// Turns all LEDs off and closes the port.
+    /// Turns all LEDs off, returns the device to its normal operation and closes the port.
     /// </summary>
     /// <remarks>
     /// Other applications can use it afterwards.
@@ -92,13 +96,32 @@ internal abstract class MidiUpdateQueue : UpdateQueue<NovationLedKey>
     {
         lock (_lock)
         {
-            if (_output == null) return;
+            if ((_output == null) || (_definition == null)) return;
 
-            _output.Send(RESET_MESSAGE);
+            TurnOff(_output, _definition.Layout);
+            SendAll(_output, _definition.StopMessages);
             _output.Dispose();
             _output = null;
         }
     }
+
+    private static uint SendAll(IMidiOutput output, ImmutableArray<byte[]> messages)
+    {
+        foreach (byte[] message in messages)
+        {
+            uint result = output.SendSysEx(message);
+            if (result != _WinMM.MMSYSERR_NOERROR) return result;
+        }
+
+        return _WinMM.MMSYSERR_NOERROR;
+    }
+
+    /// <summary>
+    /// Turns all LEDs off.
+    /// </summary>
+    /// <param name="output">The port of the device.</param>
+    /// <param name="layout">The LEDs of the device.</param>
+    protected abstract void TurnOff(IMidiOutput output, LaunchpadLayout layout);
 
     /// <summary>
     /// Gets the velocity showing the specified color on the device.

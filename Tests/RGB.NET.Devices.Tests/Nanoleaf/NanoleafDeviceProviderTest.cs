@@ -447,6 +447,148 @@ public class NanoleafDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task WithoutWatchingAFailedStartIsTriedAgainAfterADelay()
+    {
+        await using TestNanoleaf nanoleaf = new() { ExternalControlFailures = 2 };
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        NanoleafDeviceProviderOptions options = Options(time, nanoleaf);
+        options.Watch.Enabled = false;
+        await using NanoleafDeviceProvider provider = new(options, logger);
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        // The delay grows, 1 and 2 seconds by default
+        await WaitUntilAsync(() => logger.Count(18003) == 1);
+        await Task.Delay(100);
+        time.Advance(TimeSpan.FromSeconds(1));
+        await WaitUntilAsync(() => nanoleaf.ExternalControlStarts == 2);
+        await Task.Delay(100);
+        time.Advance(TimeSpan.FromSeconds(1));
+        await Task.Delay(100);
+        Assert.AreEqual(2, nanoleaf.ExternalControlStarts);
+
+        time.Advance(TimeSpan.FromSeconds(1));
+        await WaitUntilAsync(() => nanoleaf.IsStreaming);
+        SetColors(surface, provider.Devices.Single(), Rgb(1, 0, 0));
+        nanoleaf.Receive(x => TestNanoleaf.IsAll(x, 255, 0, 0));
+
+        Assert.AreEqual(1, logger.Count(18003));
+    }
+
+    [TestMethod]
+    [DataRow("*ExtControl*")]
+    [DataRow("*Dynamic*")]
+    public async Task AnEffectPickedInTheAppIsReplacedByTheStream(string streamingEffect)
+    {
+        await using TestNanoleaf nanoleaf = new() { StreamingEffect = streamingEffect };
+        FakeTimeProvider time = new();
+        (NanoleafDeviceProvider provider, RGBSurface surface, IRGBDevice device) = await StartAsync(nanoleaf, time);
+        await using RGBSurface _ = surface;
+
+        // What the device names while it streams is not picked
+        int polls = nanoleaf.GetRequests("GET", $"{API}/").Length;
+        await WaitUntilAsync(() => nanoleaf.GetRequests("GET", $"{API}/").Length > (polls + 3), time, POLL_INTERVAL);
+        Assert.AreEqual(1, nanoleaf.ExternalControlStarts);
+
+        nanoleaf.PickEffect("Flames");
+        await WaitUntilAsync(() => nanoleaf.IsStreaming, time, POLL_INTERVAL);
+        SetColors(surface, device, Rgb(0, 0, 1));
+        nanoleaf.Receive(x => TestNanoleaf.IsAll(x, 0, 0, 255));
+        Assert.AreEqual(2, nanoleaf.ExternalControlStarts);
+
+        // The effect picked last is the one shown again
+        await provider.ReleaseControlAsync();
+        Assert.AreEqual("Flames", nanoleaf.Effect);
+    }
+
+    [TestMethod]
+    public async Task AColorPickedInTheAppIsReplacedByTheStream()
+    {
+        await using TestNanoleaf nanoleaf = new();
+        FakeTimeProvider time = new();
+        (NanoleafDeviceProvider _, RGBSurface surface, IRGBDevice _) = await StartAsync(nanoleaf, time);
+
+        nanoleaf.PickColor(120, 80);
+        await WaitUntilAsync(() => nanoleaf.IsStreaming, time, POLL_INTERVAL);
+
+        await surface.DisposeAsync();
+        Assert.AreEqual(new TestRequest("PUT", $"{API}/state", """{"hue":{"value":120},"sat":{"value":80}}"""), nanoleaf.Requests.Last());
+    }
+
+    [TestMethod]
+    public async Task ADeviceSwitchedOffInTheAppIsNotSwitchedOn()
+    {
+        await using TestNanoleaf nanoleaf = new();
+        FakeTimeProvider time = new();
+        (NanoleafDeviceProvider _, RGBSurface surface, IRGBDevice _) = await StartAsync(nanoleaf, time);
+        await using RGBSurface _ = surface;
+
+        nanoleaf.IsOn = false;
+        nanoleaf.PickEffect("Flames");
+        int polls = nanoleaf.GetRequests("GET", $"{API}/").Length;
+        await WaitUntilAsync(() => nanoleaf.GetRequests("GET", $"{API}/").Length > (polls + 3), time, POLL_INTERVAL);
+        Assert.IsFalse(nanoleaf.IsOn);
+
+        nanoleaf.IsOn = true;
+        await WaitUntilAsync(() => nanoleaf.IsStreaming, time, POLL_INTERVAL);
+    }
+
+    [TestMethod]
+    public async Task AnAnswerOlderThanTheStartDoesNotRestartTheExternalControl()
+    {
+        TaskCompletionSource start = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using TestNanoleaf nanoleaf = new() { ExternalControlDelay = start.Task };
+        FakeTimeProvider time = new();
+        await using NanoleafDeviceProvider provider = new(Options(time, nanoleaf));
+        await provider.StartAsync();
+        await WaitUntilAsync(() => nanoleaf.ExternalControlStarts == 1);
+
+        // The device answers the poll while the start is running, the answer comes after it
+        await Task.Delay(100);
+        TaskCompletionSource answer = nanoleaf.HoldInfo();
+        time.Advance(POLL_INTERVAL);
+        await WaitUntilAsync(() => nanoleaf.IsInfoHeld);
+
+        start.SetResult();
+        await WaitUntilAsync(() => nanoleaf.IsStreaming);
+        await Task.Delay(100);
+        answer.SetResult();
+
+        int polls = nanoleaf.GetRequests("GET", $"{API}/").Length;
+        await WaitUntilAsync(() => nanoleaf.GetRequests("GET", $"{API}/").Length > (polls + 1), time, POLL_INTERVAL);
+        Assert.AreEqual(1, nanoleaf.ExternalControlStarts);
+    }
+
+    [TestMethod]
+    public async Task TheEffectIsShownAgainAfterAMissedPoll()
+    {
+        await using TestNanoleaf nanoleaf = new();
+        FakeTimeProvider time = new();
+        (NanoleafDeviceProvider _, RGBSurface surface, IRGBDevice _) = await StartAsync(nanoleaf, time);
+
+        await Task.Delay(100);
+        nanoleaf.InfoFailures = 1;
+        time.Advance(POLL_INTERVAL);
+        await WaitUntilAsync(() => nanoleaf.InfoFailures == 0);
+        await Task.Delay(100);
+
+        await surface.DisposeAsync();
+        Assert.AreEqual("Northern Lights", nanoleaf.Effect);
+    }
+
+    [TestMethod]
+    public async Task AnInfoLargerThanDevicesSendIsNotRead()
+    {
+        await using TestNanoleaf nanoleaf = new() { Name = new string('x', 1024 * 1024) };
+        TestLogger logger = new();
+        await using NanoleafDeviceProvider provider = new(Options(new FakeTimeProvider(), nanoleaf), logger);
+
+        Assert.IsEmpty((await provider.StartAsync()).Devices);
+        Assert.AreEqual(1, logger.Count(18000));
+    }
+
+    [TestMethod]
     public async Task AMovedPanelReplacesTheDevice()
     {
         await using TestNanoleaf nanoleaf = new();

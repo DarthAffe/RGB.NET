@@ -463,19 +463,6 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     }
 
     /// <summary>
-    /// Changes the <see cref="ConnectionState"/> and raises <see cref="ConnectionChanged"/>.
-    /// </summary>
-    /// <param name="state">The new state.</param>
-    /// <param name="reason">The reason of the change.</param>
-    /// <param name="exception">The exception that caused the change, if there is one.</param>
-    internal void SetConnectionState(DeviceConnectionState state, ConnectionChangeReason reason, Exception? exception = null)
-    {
-        DeviceConnectionChangedEventArgs? args = ChangeConnectionState(state, reason, exception);
-        if (args != null)
-            RaiseConnectionChanged(args);
-    }
-
-    /// <summary>
     /// Changes the <see cref="ConnectionState"/> without raising <see cref="ConnectionChanged"/>.
     /// </summary>
     /// <remarks>
@@ -511,19 +498,10 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
     /// Raises <see cref="ConnectionChanged"/>.
     /// </summary>
     /// <param name="args">The args of the change.</param>
-    /// <param name="onHandlerFailed">Called for every handler that throws. If <c>null</c> the exception is not caught.</param>
-    internal void RaiseConnectionChanged(DeviceConnectionChangedEventArgs args, Action<Exception>? onHandlerFailed = null)
+    /// <param name="onHandlerFailed">Called for every handler that throws.</param>
+    internal void RaiseConnectionChanged(DeviceConnectionChangedEventArgs args, Action<Exception> onHandlerFailed)
     {
         using ProviderEventScope.Scope scope = ProviderEventScope.Enter();
-
-        EventHandler<DeviceConnectionChangedEventArgs>? handler = ConnectionChanged;
-        if (onHandlerFailed == null)
-        {
-            // ReSharper disable once ExplicitCallerInfoArgument
-            OnPropertyChanged(nameof(ConnectionState));
-            handler?.Invoke(this, args);
-            return;
-        }
 
         try
         {
@@ -535,9 +513,7 @@ public abstract class RGBDevice : AbstractBindable, IRGBDevice
             onHandlerFailed(ex);
         }
 
-        if (handler == null) return;
-
-        foreach (EventHandler<DeviceConnectionChangedEventArgs> invocation in Delegate.EnumerateInvocationList(handler))
+        foreach (EventHandler<DeviceConnectionChangedEventArgs> invocation in Delegate.EnumerateInvocationList(ConnectionChanged))
         {
             try
             {

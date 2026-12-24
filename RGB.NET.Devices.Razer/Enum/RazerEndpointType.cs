@@ -14,14 +14,9 @@ public enum RazerEndpointType
     None = 0,
 
     /// <summary>
-    /// The keyboard endpoint
+    /// The keyboard endpoint, also used by the keyboards of laptops
     /// </summary>
     Keyboard = 1 << 0,
-
-    /// <summary>
-    /// The laptop keyboard endpoint, shares the <see cref="Keyboard"/> endpoint but has a different LED layout
-    /// </summary>
-    LaptopKeyboard = 1 << 1,
 
     /// <summary>
     /// The mouse endpoint

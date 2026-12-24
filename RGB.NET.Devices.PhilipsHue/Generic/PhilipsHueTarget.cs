@@ -1,120 +1,42 @@
 ﻿using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Net;
+using System.Net.Http;
 using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.PhilipsHue;
 
+/// <inheritdoc />
 /// <summary>
 /// Represents the streaming to an entertainment configuration: where the bridge is, its keys and the DTLS session.
 /// </summary>
-/// <remarks>
-/// It outlives the device. A bridge whose address changed is asked at the new one, a device that returns gets its streaming started again.
-/// The start and the end of the streaming are run one after the other through <see cref="Gate"/>.
-/// </remarks>
-[SuppressMessage("Design", "CA1001:Types that own disposable fields should be disposable", Justification = "The semaphore is never waited on through its wait handle and the session is ended by the provider.")]
-internal sealed class PhilipsHueTarget
+internal sealed class PhilipsHueTarget : StreamTarget
 {
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
-    private readonly Action<PhilipsHueTarget> _onStartRequested;
-    private readonly Action<PhilipsHueTarget, Exception> _onStreamFailed;
+    private readonly ILogger _logger;
+    private readonly string _provider;
+
+    private readonly string _applicationKey;
+    private readonly byte[] _clientKey;
 
     private PhilipsHueStream? _stream;
-    private Action? _resend;
-    private int _startCount;
 
-    /// <summary>
-    /// Gets the configured address of the bridge.
-    /// </summary>
-    internal string Address { get; }
+    // Read once, the bridge gives every application key its id
+    private string? _applicationId;
 
-    /// <summary>
-    /// Gets the application key.
-    /// </summary>
-    internal string ApplicationKey { get; }
+    // The streaming was started on the bridge and not stopped since
+    private bool _isStarted;
 
-    /// <summary>
-    /// Gets the decoded client key.
-    /// </summary>
-    internal byte[] ClientKey { get; }
+    private bool _isOtherStreamerReported;
+    private bool _isLossReported;
 
     /// <summary>
     /// Gets the id of the entertainment configuration.
     /// </summary>
     internal string ConfigurationId { get; }
-
-    /// <summary>
-    /// Gets the base address of the API of the bridge.
-    /// </summary>
-    internal Uri BaseAddress
-    {
-        get => Volatile.Read(ref field);
-        private set => Volatile.Write(ref field, value);
-    }
-
-    /// <summary>
-    /// Gets the IPv4 address of the bridge.
-    /// </summary>
-    internal IPAddress IPAddress
-    {
-        get => Volatile.Read(ref field);
-        private set => Volatile.Write(ref field, value);
-    }
-
-    /// <summary>
-    /// Gets the gate the start and the end of the streaming pass one after the other.
-    /// </summary>
-    internal SemaphoreSlim Gate { get; } = new(1, 1);
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the streaming was started on the bridge and not stopped since.
-    /// </summary>
-    /// <remarks>
-    /// Only used while <see cref="Gate"/> is held.
-    /// </remarks>
-    internal bool IsStarted { get; set; }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the streaming has to be started.
-    /// </summary>
-    internal bool IsStartRequested
-    {
-        get => Volatile.Read(ref field);
-        set => Volatile.Write(ref field, value);
-    } = true;
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the bridge answered the last poll.
-    /// </summary>
-    internal bool IsReachable
-    {
-        get => Volatile.Read(ref field);
-        set => Volatile.Write(ref field, value);
-    }
-
-    /// <summary>
-    /// Gets a value indicating whether a device sends to this target.
-    /// </summary>
-    internal bool HasDevice
-    {
-        get
-        {
-            lock (_lock)
-                return _resend != null;
-        }
-    }
-
-    /// <summary>
-    /// Gets a value indicating whether the DTLS session is open.
-    /// </summary>
-    internal bool HasStream => Volatile.Read(ref _stream) != null;
-
-    /// <summary>
-    /// Gets the number of sessions opened so far, a poll that started before a session was opened does not know about it.
-    /// </summary>
-    internal int StartCount => Volatile.Read(ref _startCount);
 
     #endregion
 
@@ -123,77 +45,77 @@ internal sealed class PhilipsHueTarget
     /// <summary>
     /// Initializes a new instance of the <see cref="PhilipsHueTarget"/> class.
     /// </summary>
-    /// <param name="address">The configured address of the bridge.</param>
-    /// <param name="applicationKey">The application key.</param>
-    /// <param name="clientKey">The decoded client key.</param>
-    /// <param name="configurationId">The id of the entertainment configuration.</param>
-    /// <param name="baseAddress">The base address of the API of the bridge.</param>
-    /// <param name="ipAddress">The IPv4 address of the bridge.</param>
+    /// <param name="descriptor">The descriptor of the entertainment configuration.</param>
+    /// <param name="loopGroup">The group of the update-loop writing the device.</param>
+    /// <param name="logger">The logger of the provider.</param>
+    /// <param name="provider">The name of the provider.</param>
     /// <param name="onStartRequested">Called when the streaming has to be started again.</param>
-    /// <param name="onStreamFailed">Called when sending through the session failed, the session is closed then.</param>
-    internal PhilipsHueTarget(string address, string applicationKey, byte[] clientKey, string configurationId, Uri baseAddress, IPAddress ipAddress,
-                              Action<PhilipsHueTarget> onStartRequested, Action<PhilipsHueTarget, Exception> onStreamFailed)
+    internal PhilipsHueTarget(PhilipsHueDeviceDescriptor descriptor, int loopGroup, ILogger logger, string provider, Action<StreamTarget> onStartRequested)
+        : base(descriptor.Address, loopGroup, descriptor.BaseAddress, descriptor.IPAddress, onStartRequested)
     {
-        this.Address = address;
-        this.ApplicationKey = applicationKey;
-        this.ClientKey = clientKey;
-        this.ConfigurationId = configurationId;
-        this.BaseAddress = baseAddress;
-        this.IPAddress = ipAddress;
-        this._onStartRequested = onStartRequested;
-        this._onStreamFailed = onStreamFailed;
+        this._logger = logger;
+        this._provider = provider;
+
+        _applicationKey = descriptor.ApplicationKey;
+        _clientKey = descriptor.ClientKey;
+        ConfigurationId = descriptor.EntertainmentConfigurationId;
     }
 
     #endregion
 
     #region Methods
 
-    /// <summary>
-    /// Sets the addresses of the bridge.
-    /// </summary>
-    /// <param name="baseAddress">The base address of the API of the bridge.</param>
-    /// <param name="ipAddress">The IPv4 address of the bridge.</param>
-    /// <returns><c>true</c> if an address changed; otherwise, <c>false</c>.</returns>
-    internal bool Update(Uri baseAddress, IPAddress ipAddress)
+    /// <inheritdoc />
+    internal override async Task<bool> StartAsync(HttpClient client, CancellationToken cancellationToken)
     {
-        if ((baseAddress == BaseAddress) && ipAddress.Equals(IPAddress)) return false;
+        Uri baseAddress = ApiAddress;
 
-        BaseAddress = baseAddress;
-        IPAddress = ipAddress;
+        // A session that is still open is ended, the bridge accepts a new one only after a new start
+        CloseStream();
+        if (_isStarted)
+        {
+            await PhilipsHueAPI.SetStreamingAsync(client, baseAddress, _applicationKey, ConfigurationId, false, cancellationToken).ConfigureAwait(false);
+            _isStarted = false;
+        }
+
+        // Taking over would end the streaming of the other application
+        PhilipsHueEntertainmentConfigurationResource configuration = await PhilipsHueAPI.GetEntertainmentConfigurationAsync(client, baseAddress, _applicationKey, ConfigurationId, cancellationToken)
+                                                                                        .ConfigureAwait(false);
+        if (string.Equals(configuration.Status, PhilipsHueAPI.STATUS_ACTIVE, StringComparison.OrdinalIgnoreCase))
+        {
+            if (!_isOtherStreamerReported)
+                _logger.StreamedByOtherApplication(_provider, Address);
+
+            _isOtherStreamerReported = true;
+            return false;
+        }
+
+        _isOtherStreamerReported = false;
+        _applicationId ??= await PhilipsHueAPI.GetApplicationIdAsync(client, baseAddress, _applicationKey, cancellationToken).ConfigureAwait(false);
+
+        await PhilipsHueAPI.SetStreamingAsync(client, baseAddress, _applicationKey, ConfigurationId, true, cancellationToken).ConfigureAwait(false);
+        _isStarted = true;
+
+        PhilipsHueStream stream = await PhilipsHueStream.ConnectAsync(new IPEndPoint(IPAddress, PhilipsHueAPI.STREAM_PORT), _applicationId ?? _applicationKey, _clientKey, cancellationToken).ConfigureAwait(false);
+        CountStart();
+        Interlocked.Exchange(ref _stream, stream)?.Dispose();
+        Resend();
+
+        Volatile.Write(ref _isLossReported, false);
         return true;
     }
 
-    /// <summary>
-    /// Requests the streaming to be started again, for example because the device was gone.
-    /// </summary>
-    internal void RequestStart()
+    /// <inheritdoc />
+    internal override async Task RestoreAsync(HttpClient client)
     {
-        IsStartRequested = true;
-        _onStartRequested(this);
+        if (!_isStarted) return;
+
+        await PhilipsHueAPI.SetStreamingAsync(client, ApiAddress, _applicationKey, ConfigurationId, false, CancellationToken.None).ConfigureAwait(false);
+        _isStarted = false;
     }
 
-    /// <summary>
-    /// Sets the session the colors are sent through and lets the device send all colors again.
-    /// </summary>
-    /// <param name="stream">The session.</param>
-    internal void StartStream(PhilipsHueStream stream)
-    {
-        Interlocked.Exchange(ref _stream, stream)?.Dispose();
-        Interlocked.Increment(ref _startCount);
-
-        Action? resend;
-        lock (_lock)
-            resend = _resend;
-
-        // The colors sent while there was no session were dropped
-        resend?.Invoke();
-    }
-
-    /// <summary>
-    /// Closes the session.
-    /// </summary>
-    /// <returns><c>true</c> if a session was open; otherwise, <c>false</c>.</returns>
-    internal bool StopStream()
+    /// <inheritdoc />
+    internal override bool CloseStream()
     {
         PhilipsHueStream? stream = Interlocked.Exchange(ref _stream, null);
         stream?.Dispose();
@@ -219,30 +141,32 @@ internal sealed class PhilipsHueTarget
             if (Interlocked.CompareExchange(ref _stream, null, stream) != stream) return;
 
             stream.Dispose();
-            _onStreamFailed(this, ex);
+            OnStreamLost(ex);
         }
     }
 
     /// <summary>
-    /// Sets the queue that sends to this target.
+    /// Closes the session if it is still open and requests a new one, called when the bridge ended the streaming.
     /// </summary>
-    /// <param name="resend">Lets the queue send all colors again.</param>
-    internal void Attach(Action resend)
+    internal void RestartStream()
     {
-        lock (_lock)
-            _resend = resend;
+        if (CloseStream())
+            OnStreamLost(null);
     }
 
-    /// <summary>
-    /// Removes the queue that sends to this target, if no other queue was attached since.
-    /// </summary>
-    /// <param name="resend">The action the queue was attached with.</param>
-    internal void Detach(Action resend)
+    private void OnStreamLost(Exception? exception)
     {
-        lock (_lock)
-            if (_resend == resend)
-                _resend = null;
+        if (!Interlocked.Exchange(ref _isLossReported, true))
+            _logger.StreamLost(exception, _provider, Address);
+
+        RequestStart();
     }
+
+    /// <inheritdoc />
+    internal override void LogStartFailed(Exception exception) => _logger.StreamingFailed(exception, _provider, Address);
+
+    /// <inheritdoc />
+    internal override void LogRestoreFailed(Exception exception) => _logger.StopFailed(exception, _provider, Address);
 
     #endregion
 }

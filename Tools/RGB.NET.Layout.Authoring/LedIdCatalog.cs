@@ -70,18 +70,6 @@ public static class LedIdCatalog
             yield return entry;
     }
 
-    /// <summary>
-    /// Finds the id name closest to a misspelled one.
-    /// </summary>
-    /// <param name="name">The misspelled name.</param>
-    /// <returns>The closest name or <c>null</c> if none is close enough.</returns>
-    public static string? Suggest(string name)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-
-        return NameSuggestions.Find(name, Names);
-    }
-
     private static IEnumerable<string> GetRange(string? start, string? end, int length)
     {
         if ((start == null) || (end == null)) yield break;

@@ -16,6 +16,7 @@ internal sealed unsafe class FakeMysticLightSdk : NativeFake
     private readonly delegate* unmanaged[Cdecl]<void> _clearColors;
     private readonly delegate* unmanaged[Cdecl]<char*, int*, int, int> _getColors;
     private readonly delegate* unmanaged[Cdecl]<char*, char*, int> _countStyle;
+    private readonly delegate* unmanaged[Cdecl]<char*, int> _getStyleChanges;
 
     /// <summary>
     /// Sets a value indicating whether MSI Center runs. A started one needs the SDK to be initialized again.
@@ -36,6 +37,7 @@ internal sealed unsafe class FakeMysticLightSdk : NativeFake
         _clearColors = (delegate* unmanaged[Cdecl]<void>)GetExport("Fake_ClearColors");
         _getColors = (delegate* unmanaged[Cdecl]<char*, int*, int, int>)GetExport("Fake_GetColors");
         _countStyle = (delegate* unmanaged[Cdecl]<char*, char*, int>)GetExport("Fake_CountStyle");
+        _getStyleChanges = (delegate* unmanaged[Cdecl]<char*, int>)GetExport("Fake_GetStyleChanges");
 
         Reset();
     }
@@ -88,6 +90,15 @@ internal sealed unsafe class FakeMysticLightSdk : NativeFake
     {
         fixed (char* typePtr = type, stylePtr = style)
             return _countStyle(typePtr, stylePtr);
+    }
+
+    /// <summary>
+    /// Gets the number of times the style of a LED of the specified device was set.
+    /// </summary>
+    public int GetStyleChanges(string type)
+    {
+        fixed (char* typePtr = type)
+            return _getStyleChanges(typePtr);
     }
 
     #endregion

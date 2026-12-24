@@ -18,7 +18,7 @@ jobs:
   build:
     uses: ./.github/workflows/build.yml
     with:
-      version: ${{ github.event.inputs.version }}-prerelease.${{ github.event.inputs.increment }}
+      version: ${{ inputs.version }}-prerelease.${{ inputs.increment }}
       pack: true
 
   publish:
@@ -34,7 +34,7 @@ jobs:
         name: RGB.NET-Nugets
         path: nugets
     - name: Nuget Login
-      uses: NuGet/login@v1
+      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
       id: login
       with:
         user: DarthAffe

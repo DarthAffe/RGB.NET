@@ -6,6 +6,11 @@
     <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
+  <!-- The handling of addresses and streams is shared between the network providers -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Network\Network*.cs;..\Shared\Network\ReportedAddresses.cs;..\Shared\Network\Stream*.cs" Link="Network\%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="BouncyCastle.Cryptography" />
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />

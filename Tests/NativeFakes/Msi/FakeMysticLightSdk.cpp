@@ -34,6 +34,7 @@ namespace
     {
         std::wstring type;
         std::vector<Led> leds;
+        int styleChanges = 0;
     };
 
     std::recursive_mutex _lock;
@@ -157,6 +158,7 @@ FAKE_EXPORT int MLAPI_SetLedStyle(BSTR type, DWORD index, BSTR style)
     if ((value != L"Steady") && (value != L"Rainbow") && (value != L"Breathing")) return MLAPI_NOT_SUPPORTED;
 
     device->leds[index].style = value;
+    device->styleChanges++;
     return MLAPI_OK;
 }
 
@@ -246,4 +248,13 @@ FAKE_EXPORT int Fake_CountStyle(const wchar_t *type, const wchar_t *style)
             count++;
 
     return count;
+}
+
+// The number of times the style of a LED of the device was set
+FAKE_EXPORT int Fake_GetStyleChanges(const wchar_t *type)
+{
+    std::lock_guard<std::recursive_mutex> lock(_lock);
+
+    Device *device = Find(type);
+    return device == nullptr ? 0 : device->styleChanges;
 }

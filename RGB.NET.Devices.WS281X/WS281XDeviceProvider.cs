@@ -16,7 +16,7 @@ namespace RGB.NET.Devices.WS281X;
 
 /// <inheritdoc />
 /// <summary>
-/// Represents a device-provider responsible for WS2812B- and WS2811-LED-stripes attached to controllers running one of the sketches of this package.
+/// Represents a device-provider responsible for WS2812B- and WS2811-LED-stripes attached to controllers running the sketch of this package.
 /// </summary>
 /// <remarks>
 /// The controllers are configured in <see cref="WS281XDeviceProviderOptions.DeviceDefinitions"/>.
@@ -84,7 +84,7 @@ public sealed class WS281XDeviceProvider : RGBDeviceProvider<WS281XDeviceProvide
     /// <inheritdoc />
     /// <remarks>
     /// The channels are only known once a controller answered, so the controllers are scanned in every snapshot. A connected one is not asked again.
-    /// A port that stays silent is only opened again when something changed, opening it restarts most Arduinos.
+    /// A port that stays silent is only opened again when something changed or with the fallback poll, opening it restarts most Arduinos.
     /// </remarks>
     protected override IDeviceWatcher<WS281XDeviceDescriptor> CreateWatcher()
         => _watcher = new DeviceChangeWatcher<WS281XDeviceDescriptor>(EnumerateAsync, Options.Watch.FallbackPollInterval,

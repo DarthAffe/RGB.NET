@@ -159,30 +159,9 @@ public sealed class NoiseTexture : AbstractBindable, ITexture
     /// <inheritdoc />
     public Color Sample(in Rectangle normalizedArea)
     {
-        INoise noise = Noise;
-        Scale scale = Scale;
-        int octaves = Octaves;
-        double position = _position;
-
-        Point center = normalizedArea.Center;
-        float x = center.X * scale.Horizontal;
-        float y = center.Y * scale.Vertical;
-
-        float sum = 0;
-        float amplitudeSum = 0;
-        float frequency = 1;
-        float amplitude = 0.5f;
-        for (int octave = 0; octave < octaves; octave++)
-        {
-            (int cellX, float driftX) = Split(DRIFT_X[octave] * position);
-            (int cellY, float driftY) = Split(DRIFT_Y[octave] * position);
-            sum += noise.GetValue(cellX, cellY, (x * frequency) + driftX, (y * frequency) + driftY) * amplitude;
-            amplitudeSum += amplitude;
-            frequency *= 2;
-            amplitude *= 0.5f;
-        }
-
-        return Gradient.GetColor(GetOffset(sum, amplitudeSum, Contrast));
+        Color result = default;
+        Sample(new ReadOnlySpan<Rectangle>(in normalizedArea), new Span<Color>(ref result));
+        return result;
     }
 
     /// <inheritdoc />

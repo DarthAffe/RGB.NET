@@ -232,6 +232,47 @@ public class DdpDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task DevicesOfAReceiverShareItsSequence()
+    {
+        using TestDdpReceiver receiver = new();
+        await using DdpDeviceProvider provider = new(Options(new FakeTimeProvider(), Definition(receiver, 3), Definition(receiver, 2, 3)));
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+        IRGBDevice strip = provider.Devices.Single(x => x.Leds.Count == 3);
+        IRGBDevice shelf = provider.Devices.Single(x => x.Leds.Count == 2);
+
+        // The first packets open the flows of both devices to the receiver
+        await SendAsync(shelf, 100);
+        await SendAsync(strip, 101);
+
+        IRGBDevice[] order = [shelf, shelf, strip, shelf, strip, strip, strip, shelf];
+        int previous = await SendAsync(strip, 102);
+        for (int i = 0; i < order.Length; i++)
+        {
+            int sequence = await SendAsync(order[i], (byte)(i + 1));
+            Assert.AreEqual((previous % 15) + 1, sequence, $"Packet {i}");
+            previous = sequence;
+        }
+
+        async Task<int> SendAsync(IRGBDevice device, byte blue)
+        {
+            SetColors(surface, device, Color.FromRgb(0, 0, blue));
+            return TestDdpReceiver.Sequence(await receiver.ReceiveAsync(x => (TestDdpReceiver.LedCount(x) == device.Leds.Count) && TestDdpReceiver.IsAll(x, 0, 0, blue)));
+        }
+    }
+
+    [TestMethod]
+    public async Task ReceiversAreAlsoFoundOverIPv6()
+    {
+        await using DdpDeviceProvider provider = new(Options(new FakeTimeProvider(), new DdpDeviceDefinition("::1", 3)));
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.HasCount(1, result.Devices);
+        Assert.IsEmpty(result.Problems);
+    }
+
+    [TestMethod]
     public async Task AHeartbeatKeepsTheReceiversInRealtimeMode()
     {
         using TestDdpReceiver receiver = new();

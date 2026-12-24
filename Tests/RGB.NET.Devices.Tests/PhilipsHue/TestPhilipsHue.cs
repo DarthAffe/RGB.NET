@@ -76,6 +76,9 @@ internal sealed class TestPhilipsHue : IAsyncDisposable
     // Unique, so the fakes of one process are told apart by the stream server
     public string ApplicationKey { get; } = $"rgbnet-{Guid.NewGuid():N}";
 
+    // Identifies the application in the stream, null for a bridge that does not tell it
+    public string ApplicationId { get; set; } = Guid.NewGuid().ToString();
+
     public string ClientKey { get; } = Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 
     public string BridgeId { get; set; } = BRIDGE_ID;
@@ -237,6 +240,16 @@ internal sealed class TestPhilipsHue : IAsyncDisposable
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             await WriteJsonAsync(context, """{"errors":[{"description":"unauthorized user"}],"data":[]}""");
+            return;
+        }
+
+        if ((method == "GET") && (path == "/auth/v1"))
+        {
+            if (ApplicationId == null)
+                context.Response.StatusCode = StatusCodes.Status404NotFound;
+            else
+                context.Response.Headers["hue-application-id"] = ApplicationId;
+
             return;
         }
 

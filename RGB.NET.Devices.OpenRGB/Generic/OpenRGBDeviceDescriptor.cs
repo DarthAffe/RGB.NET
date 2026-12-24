@@ -84,6 +84,11 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
     internal ImmutableArray<OpenRGBLed> Leds { get; }
 
     /// <summary>
+    /// Gets the number of LEDs that are left out because there are no ids left for them.
+    /// </summary>
+    internal int SkippedLedCount { get; }
+
+    /// <summary>
     /// Gets the mapping of the LEDs to their index in the device.
     /// </summary>
     internal LedMapping<int> LedMapping { get; }
@@ -93,7 +98,7 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
     #region Constructors
 
     private OpenRGBDeviceDescriptor(string provider, string hardwareKey, string serverKey, string controllerKey, OpenRGBControllerData data, RGBDeviceType deviceType, string model,
-                                    string? zone, string? segment, int ledOffset, ImmutableArray<OpenRGBLed> leds)
+                                    string? zone, string? segment, int ledOffset, LayoutBuilder layout)
         : base(new DeviceId(provider, hardwareKey), deviceType, GetManufacturer(data), model)
     {
         this.ServerKey = serverKey;
@@ -105,10 +110,11 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
         this.Zone = zone;
         this.Segment = segment;
         this.LedOffset = ledOffset;
-        this.Leds = leds;
+        this.Leds = layout.Build();
+        this.SkippedLedCount = layout.SkippedCount;
 
         LedMapping<int> mapping = new();
-        foreach (OpenRGBLed led in leds)
+        foreach (OpenRGBLed led in Leds)
             mapping.Add(led.Id, led.Index);
         LedMapping = mapping.Freeze();
 
@@ -158,7 +164,7 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
 
         if (!splitByZones)
         {
-            LayoutBuilder layout = new(GetInitialLedId(deviceType));
+            LayoutBuilder layout = new(deviceType);
             float y = 0;
             int zoneOffset = 0;
             foreach (OpenRGBZoneData zone in data.Zones)
@@ -167,7 +173,7 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
                 zoneOffset += zone.LedCount;
             }
 
-            yield return new OpenRGBDeviceDescriptor(provider, hardwareKey, serverKey, controllerKey, data, deviceType, model, null, null, 0, layout.Build());
+            yield return new OpenRGBDeviceDescriptor(provider, hardwareKey, serverKey, controllerKey, data, deviceType, model, null, null, 0, layout);
             yield break;
         }
 
@@ -183,10 +189,10 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
             string zoneKey = $"{hardwareKey}/zone:{zoneIndex}";
             if (zone.Segments.IsEmpty)
             {
-                LayoutBuilder layout = new(GetInitialLedId(deviceType));
+                LayoutBuilder layout = new(deviceType);
                 layout.AddZone(data, zone, zoneOffset, 0, 0);
 
-                yield return new OpenRGBDeviceDescriptor(provider, zoneKey, serverKey, controllerKey, data, deviceType, Join(model, zone.Name), zone.Name, null, zoneOffset, layout.Build());
+                yield return new OpenRGBDeviceDescriptor(provider, zoneKey, serverKey, controllerKey, data, deviceType, Join(model, zone.Name), zone.Name, null, zoneOffset, layout);
                 continue;
             }
 
@@ -195,12 +201,12 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
                 OpenRGBSegmentData segment = zone.Segments[segmentIndex];
                 if ((segment.LedCount <= 0) || (segment.Start > (zone.LedCount - segment.LedCount))) continue;
 
-                LayoutBuilder layout = new(GetInitialLedId(deviceType));
+                LayoutBuilder layout = new(deviceType);
                 for (int i = 0; i < segment.LedCount; i++)
                     layout.Add(null, i, LED_SPACING * i, 0);
 
                 yield return new OpenRGBDeviceDescriptor(provider, $"{zoneKey}/segment:{segmentIndex}", serverKey, controllerKey, data, deviceType, Join(model, segment.Name),
-                                                         zone.Name, segment.Name, zoneOffset + segment.Start, layout.Build());
+                                                         zone.Name, segment.Name, zoneOffset + segment.Start, layout);
             }
         }
     }
@@ -256,24 +262,24 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
             _ => RGBDeviceType.Unknown
         };
 
-    private static LedId GetInitialLedId(RGBDeviceType type)
+    private static (LedId first, LedId last) GetLedIds(RGBDeviceType type)
         => type switch
         {
-            RGBDeviceType.Mouse => LedId.Mouse1,
-            RGBDeviceType.Headset => LedId.Headset1,
-            RGBDeviceType.Mousepad => LedId.Mousepad1,
-            RGBDeviceType.LedStripe => LedId.LedStripe1,
-            RGBDeviceType.Mainboard => LedId.Mainboard1,
-            RGBDeviceType.GraphicsCard => LedId.GraphicsCard1,
-            RGBDeviceType.DRAM => LedId.DRAM1,
-            RGBDeviceType.HeadsetStand => LedId.HeadsetStand1,
-            RGBDeviceType.Keypad => LedId.Keypad1,
-            RGBDeviceType.Speaker => LedId.Speaker1,
-            RGBDeviceType.Cooler => LedId.Cooler1,
-            RGBDeviceType.GameController => LedId.GameController1,
-            RGBDeviceType.Chassis => LedId.Chassis1,
-            RGBDeviceType.Keyboard => LedId.Keyboard_Custom1,
-            _ => LedId.Custom1
+            RGBDeviceType.Mouse => (LedId.Mouse1, LedId.Mouse128),
+            RGBDeviceType.Headset => (LedId.Headset1, LedId.Headset128),
+            RGBDeviceType.Mousepad => (LedId.Mousepad1, LedId.Mousepad128),
+            RGBDeviceType.LedStripe => (LedId.LedStripe1, LedId.LedStripe2048),
+            RGBDeviceType.Mainboard => (LedId.Mainboard1, LedId.Mainboard512),
+            RGBDeviceType.GraphicsCard => (LedId.GraphicsCard1, LedId.GraphicsCard128),
+            RGBDeviceType.DRAM => (LedId.DRAM1, LedId.DRAM128),
+            RGBDeviceType.HeadsetStand => (LedId.HeadsetStand1, LedId.HeadsetStand128),
+            RGBDeviceType.Keypad => (LedId.Keypad1, LedId.Keypad128),
+            RGBDeviceType.Speaker => (LedId.Speaker1, LedId.Speaker128),
+            RGBDeviceType.Cooler => (LedId.Cooler1, LedId.Cooler128),
+            RGBDeviceType.GameController => (LedId.GameController1, LedId.GameController128),
+            RGBDeviceType.Chassis => (LedId.Chassis1, LedId.Chassis128),
+            RGBDeviceType.Keyboard => (LedId.Keyboard_Custom1, LedId.Keyboard_Custom128),
+            _ => (LedId.Custom1, LedId.Custom1024)
         };
 
     private static string GetManufacturer(OpenRGBControllerData data) => string.IsNullOrWhiteSpace(data.Vendor) ? DEFAULT_MANUFACTURER : data.Vendor.Trim();
@@ -289,11 +295,21 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
 
     #endregion
 
-    private sealed class LayoutBuilder(LedId initialId)
+    private sealed class LayoutBuilder(RGBDeviceType deviceType)
     {
         private readonly HashSet<LedId> _usedIds = [];
         private readonly ImmutableArray<OpenRGBLed>.Builder _leds = ImmutableArray.CreateBuilder<OpenRGBLed>();
-        private LedId _nextId = initialId;
+        private readonly IEnumerator<LedId> _nextIds = EnumerateLedIds(deviceType).GetEnumerator();
+
+        public int SkippedCount { get; private set; }
+
+        // LEDs that do not fit into the ids of the type continue in the general ones
+        private static IEnumerable<LedId> EnumerateLedIds(RGBDeviceType deviceType)
+        {
+            foreach ((LedId first, LedId last) in new[] { GetLedIds(deviceType), (LedId.Custom1, LedId.Custom1024), (LedId.Unknown1, LedId.Unknown1024) })
+                for (LedId id = first; id <= last; id++)
+                    yield return id;
+        }
 
         /// <summary>
         /// Adds the LEDs of a zone.
@@ -328,11 +344,18 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
         // Names can map to the same id (like the ANSI and ISO enter), the others get the next free id
         public void Add(LedId? id, int index, float x, float y)
         {
-            LedId ledId = id ?? _nextId++;
-            while (!_usedIds.Add(ledId))
-                ledId = _nextId++;
+            while ((id is not { } ledId) || !_usedIds.Add(ledId))
+            {
+                if (!_nextIds.MoveNext())
+                {
+                    SkippedCount++;
+                    return;
+                }
 
-            _leds.Add(new OpenRGBLed(ledId, index, new Point(x, y), LED_SIZE));
+                id = _nextIds.Current;
+            }
+
+            _leds.Add(new OpenRGBLed(id.Value, index, new Point(x, y), LED_SIZE));
         }
 
         public ImmutableArray<OpenRGBLed> Build() => _leds.ToImmutable();

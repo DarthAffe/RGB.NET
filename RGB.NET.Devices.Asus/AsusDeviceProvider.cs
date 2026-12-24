@@ -37,7 +37,6 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
     #region Properties & Fields
 
     private volatile IAuraSdk2? _sdk;
-    private IAuraSyncDeviceCollection? _devices; //HACK DarthAffe 05.04.2021: Due to some researches this might fix the access violation in the asus-sdk
 
     /// <inheritdoc />
     public override bool SupportsControlHandoff => true;
@@ -91,7 +90,6 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
     {
         IAuraSdk2? sdk = _sdk;
         _sdk = null;
-        _devices = null;
 
         if (sdk == null) return ValueTask.CompletedTask;
 
@@ -110,14 +108,12 @@ public sealed class AsusDeviceProvider : RGBDeviceProvider<AsusDeviceProviderOpt
         IAuraSdk2 sdk = _sdk ?? throw new InvalidOperationException("The Aura-SDK is not connected.");
 
         IAuraSyncDeviceCollection devices = sdk.Enumerate(0);
-        _devices = devices;
-
         int count = devices.get_Count();
         List<AsusSdkDevice> sdkDevices = new(count);
         for (int i = 0; i < count; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            sdkDevices.Add(AsusSdkDevice.Read(devices.get_Item(i)));
+            sdkDevices.Add(AsusSdkDevice.Read(devices, i));
         }
 
         return ValueTask.FromResult(AsusDeviceDescriptor.Describe(Name, sdkDevices, Options.KeyboardExtraLedMappings).ToImmutableArray());

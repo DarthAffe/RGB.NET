@@ -11,7 +11,7 @@ namespace RGB.NET.Devices.PlayStation;
 /// </summary>
 /// <remarks>
 /// A report always contains all LEDs, so every write sends the latest colors of all of them.
-/// When the queue is disposed the controller is turned off, so it does not keep the last colors.
+/// When the queue is disposed the controller is turned off if it is open, so it does not keep the last colors.
 /// </remarks>
 internal abstract class PlayStationUpdateQueue : UpdateQueue<int>
 {
@@ -70,6 +70,11 @@ internal abstract class PlayStationUpdateQueue : UpdateQueue<int>
         if (old != connection)
             old.Dispose();
     }
+
+    /// <summary>
+    /// Closes the controller, the next write opens it again.
+    /// </summary>
+    internal void CloseConnection() => Volatile.Read(ref _connection).Close();
 
     /// <inheritdoc />
     protected override UpdateResult Update(in UpdateBatch<int> batch)

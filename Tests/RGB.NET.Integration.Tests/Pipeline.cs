@@ -1,10 +1,8 @@
 ﻿using System;
 using System.Collections.Concurrent;
-using System.Collections.Immutable;
 using System.Linq;
 using System.Threading.Tasks;
 using HPPH;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Time.Testing;
 using RGB.NET.Core;
 using RGB.NET.Devices.Debug;
@@ -147,26 +145,4 @@ internal static class Layouts
                Type = RGBDeviceType.Mouse,
                Leds = [new LedLayout { Id = "Mouse1", Width = 10, Height = 10 }]
            };
-}
-
-internal sealed class TestLogger : ILogger, ILoggerFactory
-{
-    public ConcurrentQueue<(int EventId, LogLevel Level, string Message, Exception Exception)> Entries { get; } = new();
-
-    public IDisposable BeginScope<TState>(TState state) where TState : notnull => null;
-
-    public bool IsEnabled(LogLevel logLevel) => true;
-
-    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
-        => Entries.Enqueue((eventId.Id, logLevel, formatter(state, exception), exception));
-
-    public int Count(int eventId) => Entries.Count(x => x.EventId == eventId);
-
-    public ImmutableArray<string> Errors => [.. Entries.Where(x => x.Level >= LogLevel.Error).Select(x => $"{x.EventId}: {x.Message} {x.Exception}")];
-
-    public ILogger CreateLogger(string categoryName) => this;
-
-    public void AddProvider(ILoggerProvider provider) { }
-
-    public void Dispose() { }
 }

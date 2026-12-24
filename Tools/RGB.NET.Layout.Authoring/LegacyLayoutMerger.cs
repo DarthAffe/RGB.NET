@@ -17,7 +17,13 @@ namespace RGB.NET.Layout.Authoring;
 /// </summary>
 /// <param name="Name">The file name without the extension, like "K95-ISO".</param>
 /// <param name="Layout">The loaded layout.</param>
-public sealed record LegacyLayoutFile(string Name, DeviceLayout Layout);
+public sealed record LegacyLayoutFile(string Name, DeviceLayout Layout)
+{
+    /// <summary>
+    /// Gets a function that changes the image paths of the converted layout, for example if it is saved to another directory. The paths are kept if <c>null</c>.
+    /// </summary>
+    public Func<string, string>? MapImage { get; init; }
+}
 
 /// <summary>
 /// Represents a layout converted by <see cref="LegacyLayoutMerger"/>.
@@ -73,7 +79,7 @@ public static class LegacyLayoutMerger
     {
         (LegacyLayoutFile baseFile, string baseName, _) = members[0];
         List<string> notes = [];
-        DeviceLayout baseLayout = LegacyLayoutConverter.Convert(baseFile.Layout, notes);
+        DeviceLayout baseLayout = Convert(baseFile, notes);
 
         Dictionary<KeyboardLayoutType, LayoutVariant> variants = [];
         List<string> sources = [baseFile.Name];
@@ -83,7 +89,7 @@ public static class LegacyLayoutMerger
         foreach ((LegacyLayoutFile file, _, KeyboardLayoutType type) in members.Skip(1))
         {
             List<string> fileNotes = [];
-            DeviceLayout layout = LegacyLayoutConverter.Convert(file.Layout, fileNotes);
+            DeviceLayout layout = Convert(file, fileNotes);
 
             string? difference = ((type == KeyboardLayoutType.Unknown) || variants.ContainsKey(type))
                                      ? $"there is another file for {(type == KeyboardLayoutType.Unknown ? "the same name" : type)}"
@@ -117,8 +123,7 @@ public static class LegacyLayoutMerger
         }
 
         notes.Insert(0, $"Merged {string.Join(", ", sources.Select(x => $"'{x}'"))} with the variants {string.Join(", ", variants.Keys.Order())}.");
-        DeviceLayout merged = LegacyLayoutConverter.Copy(baseLayout, baseLayout.Image, baseLayout.CustomData, baseLayout.Leds,
-                                                          variants.ToImmutableDictionary(), authors.Count == 0 ? null : string.Join(", ", authors));
+        DeviceLayout merged = baseLayout with { Variants = variants.ToImmutableDictionary(), Author = authors.Count == 0 ? null : string.Join(", ", authors) };
 
         result.Add(new ConvertedLayout(baseName, merged, [.. sources], [.. notes]));
     }
@@ -126,8 +131,14 @@ public static class LegacyLayoutMerger
     private static ConvertedLayout ConvertFile(LegacyLayoutFile file)
     {
         List<string> notes = [];
+        return new ConvertedLayout(file.Name, Convert(file, notes), [file.Name], [.. notes]);
+    }
+
+    // The images are mapped before the files are compared, the same image has the same path then
+    private static DeviceLayout Convert(LegacyLayoutFile file, List<string> notes)
+    {
         DeviceLayout layout = LegacyLayoutConverter.Convert(file.Layout, notes);
-        return new ConvertedLayout(file.Name, layout, [file.Name], [.. notes]);
+        return file.MapImage == null ? layout : LegacyLayoutConverter.MapImages(layout, file.MapImage);
     }
 
     // "K95-ISO" is the ISO file of "K95"
@@ -184,13 +195,10 @@ public static class LegacyLayoutMerger
         => string.Equals(a.Id, b.Id, StringComparison.Ordinal)
         && (a.Shape == b.Shape) && string.Equals(a.ShapeData, b.ShapeData, StringComparison.Ordinal)
         && (a.X == b.X) && (a.Y == b.Y) && (a.Width == b.Width) && (a.Height == b.Height)
-        && string.Equals(a.Image, b.Image, StringComparison.Ordinal) && SameImages(a.Images, b.Images)
+        && LayoutImages.AreSame(a.Image, a.Images, b.Image, b.Images)
         && SameData(a.CustomData, b.CustomData);
 
-    private static bool SameDeviceImages(DeviceLayout a, DeviceLayout b) => string.Equals(a.Image, b.Image, StringComparison.Ordinal) && SameImages(a.Images, b.Images);
-
-    private static bool SameImages(ImmutableDictionary<string, string> a, ImmutableDictionary<string, string> b)
-        => (a.Count == b.Count) && a.All(x => b.TryGetValue(x.Key, out string? image) && string.Equals(x.Value, image, StringComparison.Ordinal));
+    private static bool SameDeviceImages(DeviceLayout a, DeviceLayout b) => LayoutImages.AreSame(a.Image, a.Images, b.Image, b.Images);
 
     private static bool SameData(object? a, object? b)
         => (a, b) switch

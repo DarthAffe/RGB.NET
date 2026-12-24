@@ -6,12 +6,12 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Net.Sockets;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using System.Threading;
 using System.Threading.Tasks;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.PhilipsHue;
 
@@ -41,6 +41,11 @@ internal static class PhilipsHueAPI
     internal const string APPLICATION_KEY_HEADER = "hue-application-key";
 
     /// <summary>
+    /// The header the bridge answers the id of the application in.
+    /// </summary>
+    private const string APPLICATION_ID_HEADER = "hue-application-id";
+
+    /// <summary>
     /// The status of an entertainment configuration an application streams to.
     /// </summary>
     internal const string STATUS_ACTIVE = "active";
@@ -61,14 +66,9 @@ internal static class PhilipsHueAPI
     internal static bool TryGetBaseAddress(string? address, out Uri baseAddress)
     {
         baseAddress = null!;
-        if (string.IsNullOrWhiteSpace(address) || address.Contains('/') || address.Contains('?') || address.Contains('#') || address.Contains('@')) return false;
+        if (!NetworkAddress.TryParse(address, DEFAULT_PORT, out string host, out int port)) return false;
 
-        // The scheme has no default port, so a missing port is -1
-        if (!Uri.TryCreate($"hue://{address}/", UriKind.Absolute, out Uri? uri)) return false;
-        if (uri.HostNameType is not (UriHostNameType.Dns or UriHostNameType.IPv4)) return false;
-        if (uri.Port == 0) return false;
-
-        baseAddress = new UriBuilder(Uri.UriSchemeHttps, uri.DnsSafeHost, uri.Port < 0 ? DEFAULT_PORT : uri.Port, "/").Uri;
+        baseAddress = new UriBuilder(Uri.UriSchemeHttps, host, port, "/").Uri;
         return true;
     }
 
@@ -88,22 +88,7 @@ internal static class PhilipsHueAPI
                                          PooledConnectionIdleTimeout = TimeSpan.FromSeconds(30)
                                      };
 
-        return new HttpClient(handler) { Timeout = timeout };
-    }
-
-    /// <summary>
-    /// Resolves the IPv4 address of the host of the specified address.
-    /// </summary>
-    /// <param name="address">The address of the API.</param>
-    /// <param name="cancellationToken">The token to cancel the lookup.</param>
-    /// <returns>The IPv4 address.</returns>
-    /// <exception cref="SocketException">The host name does not resolve to an IPv4 address.</exception>
-    internal static async Task<IPAddress> ResolveAsync(Uri address, CancellationToken cancellationToken)
-    {
-        if (IPAddress.TryParse(address.DnsSafeHost, out IPAddress? ipAddress)) return ipAddress;
-
-        IPAddress[] addresses = await Dns.GetHostAddressesAsync(address.DnsSafeHost, AddressFamily.InterNetwork, cancellationToken).ConfigureAwait(false);
-        return addresses.Length > 0 ? addresses[0] : throw new SocketException((int)SocketError.HostNotFound);
+        return NetworkClient.Create(timeout, handler);
     }
 
     /// <summary>
@@ -123,6 +108,27 @@ internal static class PhilipsHueAPI
 
         string? bridgeId = response.Data?.FirstOrDefault()?.BridgeId;
         return string.IsNullOrWhiteSpace(bridgeId) ? throw new InvalidDataException("The Philips Hue bridge returned no bridge id.") : bridgeId.Trim().ToLowerInvariant();
+    }
+
+    /// <summary>
+    /// Gets the id of the application with the specified key, it identifies the application in the stream.
+    /// </summary>
+    /// <param name="client">The client sending the request.</param>
+    /// <param name="baseAddress">The base address of the API.</param>
+    /// <param name="applicationKey">The application key.</param>
+    /// <param name="cancellationToken">The token to cancel the request.</param>
+    /// <returns>The id, <c>null</c> if the bridge does not tell it.</returns>
+    /// <exception cref="HttpRequestException">The bridge did not answer.</exception>
+    internal static async Task<string?> GetApplicationIdAsync(HttpClient client, Uri baseAddress, string applicationKey, CancellationToken cancellationToken)
+    {
+        using HttpRequestMessage request = new(HttpMethod.Get, new Uri(baseAddress, "auth/v1"));
+        request.Headers.Add(APPLICATION_KEY_HEADER, applicationKey);
+
+        using HttpResponseMessage response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode || !response.Headers.TryGetValues(APPLICATION_ID_HEADER, out IEnumerable<string>? values)) return null;
+
+        string? applicationId = values.FirstOrDefault();
+        return string.IsNullOrWhiteSpace(applicationId) ? null : applicationId;
     }
 
     /// <summary>

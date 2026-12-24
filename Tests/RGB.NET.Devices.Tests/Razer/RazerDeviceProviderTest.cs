@@ -82,7 +82,6 @@ public class RazerDeviceProviderTest
     public void DevicesOfAnEndpointShareTheirId()
     {
         Assert.AreEqual(Descriptor(RazerEndpointType.Keyboard, LedMappings.Keyboard, "A").Id, Descriptor(RazerEndpointType.Keyboard, LedMappings.Keyboard, "B").Id);
-        Assert.AreEqual(Descriptor(RazerEndpointType.Keyboard, LedMappings.Keyboard).Id, Descriptor(RazerEndpointType.LaptopKeyboard, LedMappings.Keyboard).Id);
         Assert.AreNotEqual(Descriptor(RazerEndpointType.Keyboard, LedMappings.Keyboard).Id, Descriptor(RazerEndpointType.Mouse, LedMappings.Mouse).Id);
     }
 
@@ -147,6 +146,40 @@ public class RazerDeviceProviderTest
     }
 
     [TestMethod]
+    [DataRow(RazerEndpointType.Headset, LedId.Headset1, 1, 5, 10)]
+    [DataRow(RazerEndpointType.Mousepad, LedId.Mousepad1, 1, 20, 10)]
+    [DataRow(RazerEndpointType.Keypad, LedId.Keypad1, 4, 5, 19)]
+    [DataRow(RazerEndpointType.ChromaLink, LedId.Custom1, 1, 5, 10)]
+    public async Task AnEndpointWithoutMappingHasEveryLedOfItsGrid(RazerEndpointType endpoint, LedId first, int rows, int columns, int size)
+    {
+        await using RazerFixture fixture = new(endpoint);
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        IRGBDevice device = fixture.Provider.Devices.Single(x => ((RazerRGBDeviceInfo)x.DeviceInfo).EndpointType == endpoint);
+        CollectionAssert.AreEqual(Enumerable.Range(0, rows * columns).Select(x => (first + x, new Point((x % columns) * size, (x / columns) * size), new Size(size))).ToArray(),
+                                  device.Leds.Select(x => (x.Id, x.Location, x.Size)).ToArray());
+
+        // Every LED has its own key
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+    }
+
+    [TestMethod]
+    [DataRow(RazerEndpointType.Keyboard, 24, 19)]
+    [DataRow(RazerEndpointType.Mouse, 7, 10)]
+    public async Task AMappedEndpointHasTheMappedLedsAtTheirPlaceInTheGrid(RazerEndpointType endpoint, int columns, int size)
+    {
+        LedMapping<int> mapping = endpoint == RazerEndpointType.Keyboard ? LedMappings.Keyboard : LedMappings.Mouse;
+        await using RazerFixture fixture = new(endpoint);
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        IRGBDevice device = fixture.Provider.Devices.Single(x => ((RazerRGBDeviceInfo)x.DeviceInfo).EndpointType == endpoint);
+        CollectionAssert.AreEqual(mapping.OrderBy(x => x.mapping).Select(x => (x.ledId, new Point((x.mapping % columns) * size, (x.mapping / columns) * size), new Size(size))).ToArray(),
+                                  device.Leds.Select(x => (x.Id, x.Location, x.Size)).ToArray());
+    }
+
+    [TestMethod]
     public async Task AReplacedEffectIsDeleted()
     {
         await using RazerFixture fixture = new();
@@ -161,6 +194,47 @@ public class RazerDeviceProviderTest
         fixture.Surface.Update();
         await fixture.WaitUntilAsync(() => fixture.HasShown(device, 0x00FF0000), "the next colors are received");
 
+        Assert.AreEqual(1, fixture.Sdk.EffectCount);
+    }
+
+    [TestMethod]
+    public async Task ADevicePluggedInAgainHasOneEffect()
+    {
+        await using RazerFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+
+        await fixture.UnplugAsync();
+        await fixture.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected, "the device is disconnected");
+        fixture.ClearReceived();
+        await fixture.PlugAsync();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received again");
+        await fixture.Provider.WaitForPendingWritesAsync();
+
+        Assert.AreEqual(1, fixture.Sdk.EffectCount);
+    }
+
+    [TestMethod]
+    public async Task ARestartOfSynapseIsNoticedWhileTheColorsDontChange()
+    {
+        await using RazerFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received");
+
+        // Only the heartbeat writes from here on, it finds the lost session and the colors are sent again in the new one
+        fixture.Sdk.IsRunning = false;
+        fixture.Sdk.IsRunning = true;
+        fixture.ClearReceived();
+
+        await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received again");
+        await fixture.Provider.WaitForPendingWritesAsync();
+        Assert.AreEqual(ProviderState.Ready, fixture.Provider.State);
         Assert.AreEqual(1, fixture.Sdk.EffectCount);
     }
 
@@ -232,7 +306,6 @@ public class RazerDeviceProviderTest
         Dictionary<RazerEndpointType, int> expected = new()
         {
             [RazerEndpointType.Keyboard] = _Defines.KEYBOARD_MAX_LEDS,
-            [RazerEndpointType.LaptopKeyboard] = _Defines.KEYBOARD_MAX_LEDS,
             [RazerEndpointType.Mouse] = _Defines.MOUSE_MAX_LEDS,
             [RazerEndpointType.Headset] = _Defines.HEADSET_MAX_LEDS,
             [RazerEndpointType.Mousepad] = _Defines.MOUSEPAD_MAX_LEDS,

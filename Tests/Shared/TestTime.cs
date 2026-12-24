@@ -2,7 +2,7 @@
 using System.Threading.Tasks;
 using Microsoft.Extensions.Time.Testing;
 
-namespace RGB.NET.Devices.Debug.Tests;
+namespace RGB.NET.Tests;
 
 /// <summary>
 /// Waits for work running on other threads. Nothing depends on how long a step takes, the wall clock only bounds the wait.
@@ -26,13 +26,13 @@ internal static class TestTime
     }
 
     /// <summary>
-    /// Advances the time step by step until the condition is met.
+    /// Advances the time step by step while the condition is met.
     /// The work may continue on another thread, so this does not rely on one step being enough.
     /// </summary>
-    public static async Task AdvanceUntilAsync(FakeTimeProvider time, TimeSpan step, Func<bool> condition)
+    public static async Task AdvanceWhileAsync(FakeTimeProvider time, TimeSpan step, Func<bool> condition)
     {
         DateTime end = DateTime.UtcNow + TIMEOUT;
-        while (!condition())
+        while (condition())
         {
             if (DateTime.UtcNow > end) throw new TimeoutException();
 
@@ -40,4 +40,10 @@ internal static class TestTime
             await Task.Delay(1);
         }
     }
+
+    /// <summary>
+    /// Advances the time step by step until the condition is met.
+    /// </summary>
+    public static Task AdvanceUntilAsync(FakeTimeProvider time, TimeSpan step, Func<bool> condition)
+        => AdvanceWhileAsync(time, step, () => !condition());
 }

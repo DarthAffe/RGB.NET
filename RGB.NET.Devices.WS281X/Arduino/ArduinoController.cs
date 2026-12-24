@@ -21,17 +21,13 @@ internal sealed class ArduinoController : WS281XController
 {
     #region Constants
 
-    // Most Arduinos restart when the port is opened and miss what is sent while they boot, so the version is asked again
+    // Most Arduinos restart when the port is opened and miss what is sent while they boot, so the version is asked again.
+    // Reads keep this timeout, the client repeats them until its own is over
     private static readonly TimeSpan HANDSHAKE_INTERVAL = TimeSpan.FromMilliseconds(250);
 
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
 
     private static readonly byte[] PING = FirmwareProtocol.CreateRequest(FirmwareProtocol.TYPE_VERSION);
-
-    /// <summary>
-    /// The highest number of LEDs of a channel, limited by the stripe <see cref="LedId"/>s.
-    /// </summary>
-    internal const int MAX_LEDS = (LedId.LedStripe2048 - LedId.LedStripe1) + 1;
 
     #endregion
 
@@ -42,6 +38,7 @@ internal sealed class ArduinoController : WS281XController
     private readonly int _baudRate;
 
     private FirmwareClient? _client;
+    private ImmutableArray<FirmwareChannel> _firmwareChannels = [];
     private ImmutableArray<WS281XChannel> _channels = [];
 
     private bool _isPosted;
@@ -69,23 +66,25 @@ internal sealed class ArduinoController : WS281XController
             if (_client != null) return new WS281XScan(_channels, false);
 
         // The serial port only reads synchronously
-        (FirmwareClient client, ImmutableArray<WS281XChannel> channels) = await Task.Run(Connect, CancellationToken.None).ConfigureAwait(false);
+        (FirmwareClient client, FirmwareIdentity identity) = await Task.Run(() => Connect(cancellationToken), CancellationToken.None).ConfigureAwait(false);
         if (cancellationToken.IsCancellationRequested)
         {
             client.Dispose();
             cancellationToken.ThrowIfCancellationRequested();
         }
 
+        ImmutableArray<WS281XChannel> channels = GetChannels(identity);
         lock (_lock)
         {
             _client = client;
+            _firmwareChannels = identity.Channels;
             _channels = channels;
         }
 
         return new WS281XScan(channels, true);
     }
 
-    private (FirmwareClient Client, ImmutableArray<WS281XChannel> Channels) Connect()
+    private (FirmwareClient Client, FirmwareIdentity Identity) Connect(CancellationToken cancellationToken)
     {
         ISerialConnection connection = Context.SerialConnector(_port, _baudRate, HANDSHAKE_INTERVAL);
         FirmwareClient client = new(new SerialFirmwareTransport(connection), HANDSHAKE_INTERVAL);
@@ -93,14 +92,13 @@ internal sealed class ArduinoController : WS281XController
         {
             connection.DiscardInBuffer();
 
-            int version = GetProtocolVersion(client);
+            int version = GetProtocolVersion(client, cancellationToken);
             if (version < FirmwareProtocol.PROTOCOL_VERSION) throw new OutdatedFirmwareException(version);
 
-            connection.ReadTimeout = Context.RequestTimeout;
+            connection.WriteTimeout = Context.RequestTimeout;
             client.Timeout = Context.RequestTimeout;
 
-            FirmwareIdentity identity = client.Identify();
-            return (client, GetChannels(identity));
+            return (client, client.Identify());
         }
         catch
         {
@@ -109,11 +107,13 @@ internal sealed class ArduinoController : WS281XController
         }
     }
 
-    private int GetProtocolVersion(FirmwareClient client)
+    private int GetProtocolVersion(FirmwareClient client, CancellationToken cancellationToken)
     {
         long start = Stopwatch.GetTimestamp();
         while (true)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
             try
             {
                 return client.GetProtocolVersion();
@@ -131,10 +131,10 @@ internal sealed class ArduinoController : WS281XController
             int ledCount = identity.Channels[i].LedCount;
             if (ledCount == 0) continue;
 
-            if (ledCount > MAX_LEDS)
+            if (ledCount > StripeLeds.MAX_LEDS)
             {
-                Context.Logger.TooManyLeds(Context.Provider, Definition.Address, i + 1, ledCount, MAX_LEDS);
-                ledCount = MAX_LEDS;
+                Context.Logger.TooManyLeds(Context.Provider, Definition.Address, i + 1, ledCount, StripeLeds.MAX_LEDS);
+                ledCount = StripeLeds.MAX_LEDS;
             }
 
             channels.Add(new WS281XChannel(i + 1, ledCount));
@@ -232,20 +232,37 @@ internal sealed class ArduinoController : WS281XController
     }
 
     /// <inheritdoc />
-    internal override ValueTask DisconnectAsync()
+    internal override async ValueTask DisconnectAsync()
     {
         FirmwareClient? client;
+        ImmutableArray<FirmwareChannel> channels;
         lock (_lock)
         {
             client = _client;
+            channels = _firmwareChannels;
             _client = null;
+            _firmwareChannels = [];
             _channels = [];
             _isPosted = false;
             _isShowPending = false;
         }
 
-        client?.Dispose();
-        return ValueTask.CompletedTask;
+        if (client != null)
+            await Task.Run(() => TurnOff(client, channels)).ConfigureAwait(false);
+    }
+
+    private static void TurnOff(FirmwareClient client, ImmutableArray<FirmwareChannel> channels)
+    {
+        try
+        {
+            client.TurnOff(channels);
+        }
+        // The port is closed either way
+        catch (Exception) { }
+        finally
+        {
+            client.Dispose();
+        }
     }
 
     #endregion

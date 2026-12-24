@@ -5,6 +5,7 @@ using System.IO;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.Nanoleaf;
 
@@ -40,7 +41,7 @@ public static class NanoleafAuthorization
     {
         Uri baseAddress = GetBaseAddress(address);
 
-        using HttpClient client = new() { Timeout = REQUEST_TIMEOUT };
+        using HttpClient client = NetworkClient.Create(REQUEST_TIMEOUT);
         return await NanoleafAPI.RequestTokenAsync(client, baseAddress, address, cancellationToken).ConfigureAwait(false);
     }
 
@@ -58,7 +59,7 @@ public static class NanoleafAuthorization
         Uri baseAddress = GetBaseAddress(address);
         ArgumentException.ThrowIfNullOrWhiteSpace(authToken);
 
-        using HttpClient client = new() { Timeout = REQUEST_TIMEOUT };
+        using HttpClient client = NetworkClient.Create(REQUEST_TIMEOUT);
         await NanoleafAPI.DeleteTokenAsync(client, NanoleafAPI.GetApiAddress(baseAddress, authToken), cancellationToken).ConfigureAwait(false);
     }
 

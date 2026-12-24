@@ -78,6 +78,11 @@ internal sealed class ProxyClient : IAsyncDisposable
     /// </summary>
     public string ProxyVersion { get; private set; } = "";
 
+    /// <summary>
+    /// Gets whether the connection is closed.
+    /// </summary>
+    public bool IsClosed => Volatile.Read(ref _isClosed) != 0;
+
     #endregion
 
     #region Constructors
@@ -146,17 +151,6 @@ internal sealed class ProxyClient : IAsyncDisposable
     }
 
     /// <summary>
-    /// Gets the device with the specified handle as it is now.
-    /// </summary>
-    /// <param name="handle">The handle.</param>
-    /// <returns>The device, <c>null</c> if the proxy does not have it (anymore).</returns>
-    public ProxyDevice? GetDevice(int handle)
-    {
-        lock (_devicesLock)
-            return _devices.GetValueOrDefault(handle);
-    }
-
-    /// <summary>
     /// Claims the specified device for this session.
     /// </summary>
     /// <remarks>
@@ -200,10 +194,10 @@ internal sealed class ProxyClient : IAsyncDisposable
             if ((isWanted != null) && !isWanted()) return null;
 
             PendingRequest pending = new(replyType);
-            _pending = pending;
 
-            // A close that happened before the request was set up would not fail it
-            if (Volatile.Read(ref _isClosed) != 0) throw CreateClosedException();
+            // A close that happened before the request was set up would not fail it, the full fence keeps both sides from missing each other
+            Interlocked.Exchange(ref _pending, pending);
+            if (IsClosed) throw CreateClosedException();
 
             try
             {
@@ -242,7 +236,7 @@ internal sealed class ProxyClient : IAsyncDisposable
     /// <exception cref="IOException">The connection is closed or the write failed.</exception>
     public void Send(ReadOnlySpan<byte> line)
     {
-        if (Volatile.Read(ref _isClosed) != 0) throw CreateClosedException();
+        if (IsClosed) throw CreateClosedException();
 
         try
         {

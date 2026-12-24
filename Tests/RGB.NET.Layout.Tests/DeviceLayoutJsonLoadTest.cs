@@ -390,6 +390,17 @@ public class DeviceLayoutJsonLoadTest
     }
 
     [TestMethod]
+    public void EscapedCustomDataTest()
+    {
+        DeviceLayout layout = Load("""{ "format": 2, "data": { "\u0041": [ "\uD83D\uDE00", 1, true, null, {} ], "b": "\n" }, "name": "Test" }""");
+
+        JsonElement data = (JsonElement)layout.CustomData!;
+        Assert.AreEqual("\uD83D\uDE00", data.GetProperty("A")[0].GetString());
+        Assert.AreEqual("\n", data.GetProperty("b").GetString());
+        Assert.AreEqual("Test", layout.Name);
+    }
+
+    [TestMethod]
     public void CommentsAndTrailingCommasTest()
     {
         DeviceLayout layout = Load("""
@@ -548,6 +559,10 @@ public class DeviceLayoutJsonLoadTest
     [DataRow("""{ "format": 2, "unit": 20, "leds": [ { "id": "Led1", "x": "\uDC00u" } ] }""", 1, 59)]
     [DataRow("""{ "format": 2, "images": { "\uD83D": "a.png" } }""", 1, 28)]
     [DataRow("""{ "format": 2, "type": [ "\uD800" ] }""", 1, 26)]
+    [DataRow("""{ "format": 2, "data": "\uD800" }""", 1, 24)]
+    [DataRow("""{ "format": 2, "data": { "\u0041": 1, "b": [ {}, "\uDC00" ] } }""", 1, 50)]
+    [DataRow("""{ "format": 2, "data": { "\uD83D": 1 } }""", 1, 26)]
+    [DataRow("""{ "format": 2, "leds": [ { "id": "Led1", "x": 0, "y": 0, "data": [ "\uD800" ] } ] }""", 1, 68)]
     public void InvalidEscapeTest(string json, int line, int position)
     {
         LayoutError error = LoadError(json);
@@ -742,6 +757,34 @@ public class DeviceLayoutJsonLoadTest
                                       """);
 
         Assert.AreEqual((5, 13), (error.Line, error.Position));
+    }
+
+    [TestMethod]
+    [DataRow("""{ "row": { "x": 3e38, "y": 0 }, "leds": [ { "id": "Led1", "w": 3e38 }, "Led2" ] }""", "Led2")]
+    [DataRow("""{ "column": { "x": 0, "y": 3e38 }, "h": 3e38, "leds": [ "Led1", "Led2" ] }""", "Led2")]
+    [DataRow("""{ "grid": { "x": 3e38, "y": 0, "columns": 2, "rows": 1, "pitch": 3e38 }, "leds": [ "Led1", "Led2" ] }""", "Led2")]
+    [DataRow("""{ "ring": { "x": 3e38, "y": 0, "radius": 3e38 }, "leds": [ "Led1", "Led2", "Led3", "Led4" ] }""", "Led2")]
+    [DataRow("""{ "id": "Led1", "x": "300000000000000000000000000000000000000u", "y": 0 }""", "Led1")]
+    [DataRow("""{ "id": "Led1", "x": 0, "y": 0, "h": "300000000000000000000000000000000000000u" }""", "Led1")]
+    public void InfiniteLedTest(string led, string expectedId)
+    {
+        LayoutError error = LoadLedsError(led);
+
+        // The error is at the id of the LED
+        const string LAYOUT_START = """{ "format": 2, "unit": 20, "leds": [ """;
+        Assert.AreEqual($"The position or size of the LED '{expectedId}' is too big.", error.Message);
+        Assert.AreEqual((1, LAYOUT_START.Length + led.IndexOf($"\"{expectedId}\"", StringComparison.Ordinal) + 1), (error.Line, error.Position));
+    }
+
+    [TestMethod]
+    [DataRow("w")]
+    [DataRow("h")]
+    public void InfiniteDeviceSizeTest(string name)
+    {
+        LayoutError error = LoadError($$"""{ "format": 2, "{{name}}": "300000000000000000000000000000000000000u" }""");
+
+        Assert.AreEqual($"'{name}' is too big.", error.Message);
+        Assert.AreEqual((1, 21), (error.Line, error.Position));
     }
 
     [TestMethod]

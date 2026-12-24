@@ -565,6 +565,55 @@ public class RGBDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ASlowSdkCreatingADeviceDoesNotBlockTheCaller()
+    {
+        FakeTimeProvider time = new();
+        using ManualResetEventSlim isCreating = new();
+        using ManualResetEventSlim created = new();
+        await using TestDeviceProvider provider = new(Options(time)) { Present = [new("a")] };
+        await provider.StartAsync();
+        TestDevice device = (TestDevice)provider.Devices.Single();
+        provider.Device = descriptor =>
+        {
+            isCreating.Set();
+            created.Wait(TestTime.TIMEOUT);
+            return TestDevice.CreateForProvider(descriptor.Id, "Slow", provider.Loop());
+        };
+
+        try
+        {
+            provider.ChannelWatcher.Arrive(new TestDescriptor("b"));
+
+            // Not on this thread, the device is created by the one advancing the time
+            _ = Task.Run(() => TestTime.AdvanceUntilAsync(time, STEP, () => isCreating.IsSet));
+            await TestTime.WaitUntilAsync(() => isCreating.IsSet);
+
+            device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
+            device.Commit(false);
+            Task written = await CallAsync(() => provider.WaitForPendingWritesAsync());
+            await written.WaitAsync(TestTime.TIMEOUT);
+            Assert.HasCount(1, device.TestQueue.Batches);
+
+            Task resumed = await CallAsync(() => provider.ResumeControlAsync());
+            Task released = await CallAsync(() => provider.ReleaseControlAsync());
+            Assert.IsFalse(resumed.IsCompleted);
+            Assert.IsFalse(released.IsCompleted);
+
+            created.Set();
+            await resumed.WaitAsync(TestTime.TIMEOUT);
+            await released.WaitAsync(TestTime.TIMEOUT);
+            Assert.IsTrue(provider.Devices.All(x => x.ConnectionState == DeviceConnectionState.Suspended));
+        }
+        finally
+        {
+            created.Set();
+        }
+
+        // Fails if the call itself does not return
+        static async Task<Task> CallAsync(Func<Task> call) => await Task.Factory.StartNew(call).WaitAsync(TimeSpan.FromSeconds(2));
+    }
+
+    [TestMethod]
     public async Task TheTokenOfTheConnectIsCanceledFirstByTheStop()
     {
         CancellationToken token = default;
@@ -628,6 +677,38 @@ public class RGBDeviceProviderTest
         CollectionAssert.AreEqual(new[] { ProviderState.Lost, ProviderState.Connecting, ProviderState.Ready }, states.Select(x => x.NewState).ToArray());
         CollectionAssert.AreEqual(new[] { "connect", "watch", "create a", "watcher disposed", "disconnect", "connect", "watch", "rebind a", "rebound a" }, provider.Calls.ToArray());
         Assert.AreSame(device, provider.Devices.Single());
+    }
+
+    [TestMethod]
+    public async Task SessionsLostRightAfterTheConnectAreRetriedWithAGrowingDelay()
+    {
+        FakeTimeProvider time = new();
+        await using TestDeviceProvider provider = new(Options(time)) { Present = [new("a")], Rebind = (_, _) => true };
+        await provider.StartAsync();
+        IRGBDevice device = provider.Devices.Single();
+
+        for (int i = 0; i < 4; i++)
+            Assert.IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(1 << i), await LoseSessionAsync());
+
+        // A session that lasted starts over, the next delay would be 16 seconds
+        time.Advance(provider.CurrentOptions.SessionRetry.MaxDelay);
+        Assert.IsLessThan(TimeSpan.FromSeconds(8), await LoseSessionAsync());
+
+        async Task<TimeSpan> LoseSessionAsync()
+        {
+            DateTimeOffset lost = time.GetUtcNow();
+            DateTimeOffset connected = lost;
+            provider.Connect = _ =>
+            {
+                connected = time.GetUtcNow();
+                return ValueTask.CompletedTask;
+            };
+
+            provider.LoseSession();
+            await TestTime.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Disconnected);
+            await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => device.ConnectionState == DeviceConnectionState.Connected);
+            return connected - lost;
+        }
     }
 
     [TestMethod]
@@ -736,6 +817,46 @@ public class RGBDeviceProviderTest
 
         Assert.AreEqual(DeviceConnectionState.Disconnected, a.ConnectionState);
         Assert.AreEqual(DeviceConnectionState.Connected, provider.Devices.Single(x => x != a).ConnectionState);
+    }
+
+    [TestMethod]
+    public async Task AProbeFailingBecauseOfARescanKeepsTheSession()
+    {
+        FakeTimeProvider time = new();
+        TestLogger logger = new();
+        TaskCompletionSource isProbing = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        int probes = 0;
+        await using TestDeviceProvider provider = new(Options(time), logger);
+        provider.Watcher = () => new StaticWatcher<TestDescriptor>([new("a")], ProbeAsync, STEP, time);
+
+        await provider.StartAsync();
+        IRGBDevice device = provider.Devices.Single();
+        await TestTime.AdvanceUntilAsync(time, STEP, () => isProbing.Task.IsCompleted);
+        provider.RequestRescan();
+        await TestTime.WaitUntilAsync(() => Volatile.Read(ref probes) >= 3);
+
+        Assert.AreEqual(ProviderState.Ready, provider.State);
+        Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
+        Assert.AreEqual(1, provider.ConnectCount);
+        Assert.AreEqual(0, logger.Entries.Count(x => x.Exception != null));
+
+        // Canceled IO often fails with its own exception
+        async ValueTask<bool> ProbeAsync(TestDescriptor descriptor, CancellationToken cancellationToken)
+        {
+            if (Interlocked.Increment(ref probes) != 2) return true;
+
+            isProbing.SetResult();
+            try
+            {
+                await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
+            }
+            catch (OperationCanceledException ex)
+            {
+                throw new IOException("The operation was aborted.", ex);
+            }
+
+            return true;
+        }
     }
 
     [TestMethod]

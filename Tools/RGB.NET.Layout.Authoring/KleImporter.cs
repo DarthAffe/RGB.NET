@@ -45,13 +45,7 @@ public sealed class KleImportOptions
 /// </summary>
 /// <param name="Layout">The layout, <c>null</c> if the file could not be read.</param>
 /// <param name="Problems">The errors and what was not taken over as it is.</param>
-public sealed record KleImportResult(DeviceLayout? Layout, ImmutableArray<LayoutProblem> Problems)
-{
-    /// <summary>
-    /// Gets a value indicating whether the file could not be imported.
-    /// </summary>
-    public bool HasErrors => Problems.Any(x => x.Severity == LayoutProblemSeverity.Error);
-}
+public sealed record KleImportResult(DeviceLayout? Layout, ImmutableArray<LayoutProblem> Problems);
 
 /// <summary>
 /// Imports keyboards from keyboard-layout-editor.com (KLE), the downloaded JSON or the raw data.

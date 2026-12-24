@@ -23,7 +23,7 @@ internal static class WootingLedMappings
     /// </summary>
     internal const int COLUMNS = 21;
 
-    private static readonly Dictionary<LedId, (int row, int column)> TKL = new()
+    private static readonly LedMapping<(int row, int column)> TKL = new LedMapping<(int row, int column)>
     {
         { LedId.Keyboard_Escape, (0, 0) },
         { LedId.Keyboard_F1, (0, 2) },
@@ -119,9 +119,9 @@ internal static class WootingLedMappings
         { LedId.Keyboard_ArrowLeft, (5, 14) },
         { LedId.Keyboard_ArrowDown, (5, 15) },
         { LedId.Keyboard_ArrowRight, (5, 16) }
-    };
+    }.Freeze();
     
-    private static readonly Dictionary<LedId, (int row, int column)> EIGHTY_PERCENT = new()
+    private static readonly LedMapping<(int row, int column)> EIGHTY_PERCENT = new LedMapping<(int row, int column)>
     {
         { LedId.Keyboard_Escape, (0, 0) },
         { LedId.Keyboard_F1, (0, 1) },
@@ -222,9 +222,9 @@ internal static class WootingLedMappings
         { LedId.Keyboard_ArrowLeft, (5, 14) },
         { LedId.Keyboard_ArrowDown, (5, 15) },
         { LedId.Keyboard_ArrowRight, (5, 16) }
-    };
+    }.Freeze();
 
-    private static readonly Dictionary<LedId, (int row, int column)> FULLSIZE = new()
+    private static readonly LedMapping<(int row, int column)> FULLSIZE = new LedMapping<(int row, int column)>
     {
         { LedId.Keyboard_Escape, (0, 0) },
         { LedId.Keyboard_F1, (0, 2) },
@@ -341,9 +341,9 @@ internal static class WootingLedMappings
         { LedId.Keyboard_ArrowRight, (5, 16) },
         { LedId.Keyboard_Num0, (5, 18) },
         { LedId.Keyboard_NumPeriodAndDelete, (5, 19) }
-    };
+    }.Freeze();
 
-    private static readonly Dictionary<LedId, (int row, int column)> SIXTY_PERCENT = new()
+    private static readonly LedMapping<(int row, int column)> SIXTY_PERCENT = new LedMapping<(int row, int column)>
     {
         { LedId.Keyboard_Escape, (1, 0) },
         { LedId.Keyboard_1, (1, 1) },
@@ -416,9 +416,9 @@ internal static class WootingLedMappings
         { LedId.Keyboard_Application, (5, 11) },
         { LedId.Keyboard_RightCtrl, (5, 12) },
         { LedId.Keyboard_Function, (5, 13) }
-    };
+    }.Freeze();
 
-    private static readonly Dictionary<LedId, (int row, int column)> THREE_KEY_KEYPAD = new()
+    private static readonly LedMapping<(int row, int column)> THREE_KEY_KEYPAD = new LedMapping<(int row, int column)>
     {
         //left (from top to bottom)
         [LedId.LedStripe1] = (1, 0),
@@ -446,16 +446,16 @@ internal static class WootingLedMappings
         [LedId.Keypad1] = (2, 1),
         [LedId.Keypad2] = (2, 3),
         [LedId.Keypad3] = (2, 5),
-    };
+    }.Freeze();
 
-    private static readonly FrozenDictionary<WootingDeviceType, LedMapping<(int row, int column)>> MAPPINGS = new (WootingDeviceType deviceType, Dictionary<LedId, (int row, int column)> table)[]
+    private static readonly FrozenDictionary<WootingDeviceType, LedMapping<(int row, int column)>> MAPPINGS = new (WootingDeviceType deviceType, LedMapping<(int row, int column)> mapping)[]
     {
         (WootingDeviceType.Keyboard, FULLSIZE),
         (WootingDeviceType.KeyboardTKL, TKL),
         (WootingDeviceType.KeyboardSixtyPercent, SIXTY_PERCENT),
         (WootingDeviceType.Keypad3Keys, THREE_KEY_KEYPAD),
         (WootingDeviceType.KeyboardEightyPercent, EIGHTY_PERCENT)
-    }.ToFrozenDictionary(x => x.deviceType, x => Freeze(x.table));
+    }.ToFrozenDictionary(x => x.deviceType, x => x.mapping);
 
     #endregion
 
@@ -476,15 +476,6 @@ internal static class WootingLedMappings
     /// <returns>The index, -1 if the position is outside the matrix.</returns>
     internal static int GetIndex(int row, int column)
         => (row is >= 0 and < ROWS) && (column is >= 0 and < COLUMNS) ? (row * COLUMNS) + column : -1;
-
-    private static LedMapping<(int row, int column)> Freeze(Dictionary<LedId, (int row, int column)> table)
-    {
-        LedMapping<(int row, int column)> mapping = [];
-        foreach ((LedId ledId, (int row, int column) position) in table)
-            mapping.Add(ledId, position);
-
-        return mapping.Freeze();
-    }
 
     #endregion
 }

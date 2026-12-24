@@ -19,6 +19,7 @@ internal sealed unsafe class FakeICUESDK : NativeFake
     private readonly delegate* unmanaged[Cdecl]<byte*, void> _removeDevice;
     private readonly delegate* unmanaged[Cdecl]<void> _loseSession;
     private readonly delegate* unmanaged[Cdecl]<byte*, void> _takeControl;
+    private readonly delegate* unmanaged[Cdecl]<int, void> _setRefusesControl;
     private readonly delegate* unmanaged[Cdecl]<void> _clearColors;
     private readonly delegate* unmanaged[Cdecl]<byte*, LedColor*, int, int> _getColors;
     private readonly delegate* unmanaged[Cdecl]<int> _isConnected;
@@ -35,6 +36,11 @@ internal sealed unsafe class FakeICUESDK : NativeFake
     /// Gets the number of times the control over a device was requested.
     /// </summary>
     public int ControlRequests => _getControlRequests();
+
+    /// <summary>
+    /// Sets a value indicating whether every request for the control over a device is refused.
+    /// </summary>
+    public bool RefusesControl { set => _setRefusesControl(value ? 1 : 0); }
 
     /// <summary>
     /// Gets the number of properties the SDK handed out that are not freed.
@@ -54,6 +60,7 @@ internal sealed unsafe class FakeICUESDK : NativeFake
         _removeDevice = (delegate* unmanaged[Cdecl]<byte*, void>)GetExport("Fake_RemoveDevice");
         _loseSession = (delegate* unmanaged[Cdecl]<void>)GetExport("Fake_LoseSession");
         _takeControl = (delegate* unmanaged[Cdecl]<byte*, void>)GetExport("Fake_TakeControl");
+        _setRefusesControl = (delegate* unmanaged[Cdecl]<int, void>)GetExport("Fake_SetRefusesControl");
         _clearColors = (delegate* unmanaged[Cdecl]<void>)GetExport("Fake_ClearColors");
         _getColors = (delegate* unmanaged[Cdecl]<byte*, LedColor*, int, int>)GetExport("Fake_GetColors");
         _isConnected = (delegate* unmanaged[Cdecl]<int>)GetExport("Fake_IsConnected");

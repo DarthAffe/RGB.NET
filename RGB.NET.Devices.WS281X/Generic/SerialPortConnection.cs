@@ -15,10 +15,10 @@ internal sealed class SerialPortConnection : ISerialConnection
     private readonly SerialPort _serialPort;
 
     /// <inheritdoc />
-    public TimeSpan ReadTimeout
+    public TimeSpan WriteTimeout
     {
-        get => TimeSpan.FromMilliseconds(_serialPort.ReadTimeout);
-        set => _serialPort.ReadTimeout = (int)value.TotalMilliseconds;
+        get => TimeSpan.FromMilliseconds(_serialPort.WriteTimeout);
+        set => _serialPort.WriteTimeout = (int)value.TotalMilliseconds;
     }
 
     #endregion

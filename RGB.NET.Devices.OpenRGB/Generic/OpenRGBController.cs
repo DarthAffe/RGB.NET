@@ -1,4 +1,5 @@
-﻿using System.Collections.Immutable;
+﻿using System;
+using System.Collections.Immutable;
 using System.Threading;
 using RGB.NET.Core;
 
@@ -9,7 +10,7 @@ namespace RGB.NET.Devices.OpenRGB;
 /// </summary>
 /// <remarks>
 /// It holds the colors of all its LEDs, which are sent once per update pass.
-/// The colors are only written and sent on the thread of the update-loop.
+/// The colors are only written and sent on the thread of the update-loop. LEDs no device sets, like the ones of zones that are filtered out, keep the color the server reports.
 /// The server addresses controllers by their index in its list, which changes with the list, so the index is updated with every enumeration.
 /// </remarks>
 internal sealed class OpenRGBController
@@ -24,6 +25,10 @@ internal sealed class OpenRGBController
 
     private readonly byte[] _packet;
     private bool _isDirty;
+
+    // The LEDs set by a device, the others follow the server
+    private readonly bool[] _isSet;
+    private OpenRGBControllerData? _reported;
 
     private readonly int _directModeIndex;
     private readonly ImmutableArray<byte> _directModeData;
@@ -70,6 +75,8 @@ internal sealed class OpenRGBController
         this.LedCount = data.LedNames.Length;
 
         _packet = OpenRGBProtocol.CreateUpdateLedsPacket(LedCount);
+        _isSet = new bool[LedCount];
+        _reported = data;
 
         _directModeIndex = FindDirectMode(data);
         if (_directModeIndex >= 0)
@@ -119,7 +126,28 @@ internal sealed class OpenRGBController
         if ((uint)led >= (uint)LedCount) return;
 
         OpenRGBProtocol.SetLedColor(_packet, led, color);
+        _isSet[led] = true;
         _isDirty = true;
+    }
+
+    /// <summary>
+    /// Updates the colors of the LEDs no device sets.
+    /// </summary>
+    /// <remarks>
+    /// They are sent with the next <see cref="Flush"/> that sends the colors of a device. Can be called on any thread.
+    /// </remarks>
+    /// <param name="data">The data of the controller.</param>
+    public void UpdateReportedColors(OpenRGBControllerData data) => Volatile.Write(ref _reported, data);
+
+    private void ApplyReportedColors()
+    {
+        if (Interlocked.Exchange(ref _reported, null) is not { } data) return;
+
+        ReadOnlySpan<byte> colors = data.Colors.AsSpan();
+        int count = Math.Min(LedCount, colors.Length / 4);
+        for (int led = 0; led < count; led++)
+            if (!_isSet[led])
+                OpenRGBProtocol.SetLedColor(_packet, led, colors.Slice(led * 4, 4));
     }
 
     /// <summary>
@@ -139,6 +167,7 @@ internal sealed class OpenRGBController
         int index = Index;
         if (!_isDirty || (index < 0)) return;
 
+        ApplyReportedColors();
         OpenRGBProtocol.SetDeviceIndex(_packet, (uint)index);
         if (client.TrySendPacket(_packet))
             _isDirty = false;

@@ -50,6 +50,14 @@ public sealed record AsusDeviceDescriptor : DeviceDescriptor
     /// </summary>
     internal IAuraSyncDevice? Device { get; }
 
+    /// <summary>
+    /// Gets the collection the SDK-device is from, <c>null</c> if it was not read from the SDK.
+    /// </summary>
+    /// <remarks>
+    /// Only referenced to keep it alive as long as the device is used.
+    /// </remarks>
+    internal IAuraSyncDeviceCollection? Devices { get; } //HACK DarthAffe 05.04.2021: Due to some researches this might fix the access violation in the asus-sdk
+
     #endregion
 
     #region Constructors
@@ -59,6 +67,7 @@ public sealed record AsusDeviceDescriptor : DeviceDescriptor
     {
         this.AsusDeviceType = device.Type;
         this.Device = device.Device;
+        this.Devices = device.Devices;
         this.LedSize = GetLedSize(DeviceType);
         this.Leds = GetLeds(device, Model, extraMappings);
 

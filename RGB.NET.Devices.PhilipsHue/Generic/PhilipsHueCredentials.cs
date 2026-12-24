@@ -8,7 +8,7 @@ namespace RGB.NET.Devices.PhilipsHue;
 /// <remarks>
 /// <see cref="object.ToString"/> does not show the keys, so they do not end up in logs.
 /// </remarks>
-/// <param name="ApplicationKey">The application key, it authorizes the requests to the API and identifies the application in the stream.</param>
+/// <param name="ApplicationKey">The application key, it authorizes the requests to the API.</param>
 /// <param name="ClientKey">The client key, 32 hex digits. It encrypts the stream.</param>
 public sealed record PhilipsHueCredentials(string ApplicationKey, string ClientKey)
 {

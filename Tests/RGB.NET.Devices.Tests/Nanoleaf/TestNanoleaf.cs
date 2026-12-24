@@ -79,10 +79,23 @@ internal sealed class TestNanoleaf : IAsyncDisposable
 
     public bool IsStreaming { get; private set; }
 
+    // The effect named while the external control is started, Light Panels name "*Dynamic*"
+    public string StreamingEffect { get; set; } = "*ExtControl*";
+
     // Light Panels name the stream endpoint, the later devices use 60222 on their address
     public bool NamesStreamEndPoint { get; set; } = true;
 
     public int ExternalControlFailures { get; set; }
+
+    // The next requests of the info that are refused
+    public int InfoFailures { get; set; }
+
+    // The next info is answered with the state at the request, but only once this completes
+    private TaskCompletionSource _heldInfo;
+    public bool IsInfoHeld => Volatile.Read(ref _heldInfo) == null;
+
+    // The external control is only started once this completes
+    public Task ExternalControlDelay { get; set; } = Task.CompletedTask;
 
     public bool IsPairing { get; set; }
 
@@ -132,6 +145,28 @@ internal sealed class TestNanoleaf : IAsyncDisposable
 
     public TestRequest[] GetRequests(string method, string path) => [.. Requests.Where(x => (x.Method == method) && (x.Path == path))];
 
+    public int ExternalControlStarts => Requests.Count(x => x.Body.Contains("extControl", StringComparison.Ordinal));
+
+    /// <summary>
+    /// Selects an effect in the app, the external control ends.
+    /// </summary>
+    public void PickEffect(string effect)
+    {
+        lock (_lock)
+            (Effect, ColorMode, IsStreaming) = (effect, "effect", false);
+    }
+
+    /// <summary>
+    /// Sets a color in the app, the external control ends.
+    /// </summary>
+    public void PickColor(int hue, int saturation)
+    {
+        lock (_lock)
+            (Hue, Saturation, Effect, ColorMode, IsStreaming) = (hue, saturation, "*Solid*", "hs", false);
+    }
+
+    public TaskCompletionSource HoldInfo() => _heldInfo = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
     private async Task HandleAsync(HttpContext context)
     {
         string body;
@@ -164,7 +199,18 @@ internal sealed class TestNanoleaf : IAsyncDisposable
         switch (method, path[prefix.Length..].Trim('/'))
         {
             case ("GET", ""):
-                await WriteJsonAsync(context, GetInfo());
+                if (InfoFailures > 0)
+                {
+                    InfoFailures--;
+                    context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                    return;
+                }
+
+                string info = GetInfo();
+                if (Interlocked.Exchange(ref _heldInfo, null) is { } held)
+                    await held.Task;
+
+                await WriteJsonAsync(context, info);
                 return;
 
             case ("DELETE", ""):
@@ -236,8 +282,9 @@ internal sealed class TestNanoleaf : IAsyncDisposable
             return;
         }
 
+        await ExternalControlDelay;
         lock (_lock)
-            (Effect, ColorMode, IsStreaming) = ("*ExtControl*", "effect", true);
+            (Effect, ColorMode, IsStreaming) = (StreamingEffect, "effect", true);
 
         if (NamesStreamEndPoint)
             await WriteJsonAsync(context, $$"""{"streamControlIpAddr":"127.0.0.1","streamControlPort":{{StreamPort}},"streamControlProtocol":"udp"}""");

@@ -29,6 +29,14 @@ public class LogitechDeviceProviderTest
     private static string[] ConnectedModels(LogitechFixture fixture)
         => [.. fixture.Provider.Devices.Where(x => x.ConnectionState == DeviceConnectionState.Connected).Select(x => x.DeviceInfo.Model).Order()];
 
+    private static bool HasColors(LogitechFixture fixture, int productId)
+        => productId switch
+        {
+            0xC32B => fixture.Sdk.GetKey(LogitechLedId.ESC) == (100, 0, 0),
+            0xC228 => fixture.Sdk.GetDevice(LogitechDeviceCaps.DeviceRGB) == (100, 0, 0),
+            _ => fixture.Sdk.CountZones(LogitechDeviceType.Keyboard, (100, 0, 0)) == 5
+        };
+
     #endregion
 
     #region Tests
@@ -85,6 +93,90 @@ public class LogitechDeviceProviderTest
         await fixture.WaitUntilAsync(() => ConnectedModels(fixture).SequenceEqual(["G Pro Wireless", "G213", "POWERPLAY"]), "the new wireless device is connected");
         Assert.AreEqual(2, receiver.OpenCount);
         Assert.AreEqual(0, receiver.OpenStreams);
+    }
+
+    [TestMethod]
+    [DataRow(0xC541)]
+    [DataRow(0xC547)]
+    public async Task AReceiverOnlyConnectedToAMouseIsNoKeyboard(int receiverProductId)
+    {
+        await using LogitechFixture fixture = new();
+        fixture.Devices.Add(new TestHidDevice(LogitechDeviceDefinitions.VENDOR_ID, receiverProductId));
+        fixture.Devices.Add(new TestLightspeedReceiver(receiverProductId, 0x407F));
+
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        CollectionAssert.AreEqual(new[] { "G213", "G502 Lightspeed" }, ConnectedModels(fixture));
+    }
+
+    [TestMethod]
+    [DataRow(new int[0], new[] { "G213", "G915 X TKL" }, DisplayName = "Switched off")]
+    [DataRow(new[] { 0x1234 }, new[] { "G213", "G915 X TKL" }, DisplayName = "Unknown")]
+    [DataRow(new[] { 0x407F, 0x1234 }, new[] { "G213", "G502 Lightspeed", "G915 X TKL" }, DisplayName = "Unknown next to a mouse")]
+    [DataRow(new[] { 0x407C }, new[] { "G213", "G915" }, DisplayName = "Known")]
+    public async Task TheKeyboardOfAReceiverIsLoaded(int[] wirelessProductIds, string[] expected)
+    {
+        await using LogitechFixture fixture = new();
+        fixture.Devices.Add(new TestHidDevice(LogitechDeviceDefinitions.VENDOR_ID, 0xC547));
+        fixture.Devices.Add(new TestLightspeedReceiver(0xC547, wirelessProductIds));
+
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        CollectionAssert.AreEqual(expected, ConnectedModels(fixture));
+    }
+
+    [TestMethod]
+    public async Task APowerplayStaysLoadedWithAMouse()
+    {
+        await using LogitechFixture fixture = new();
+        fixture.Devices.Add(new TestHidDevice(LogitechDeviceDefinitions.VENDOR_ID, 0xC53A));
+        fixture.Devices.Add(new TestLightspeedReceiver(0xC53A, 0x407F));
+
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+
+        CollectionAssert.AreEqual(new[] { "G213", "G502 Lightspeed", "POWERPLAY" }, ConnectedModels(fixture));
+    }
+
+    [TestMethod]
+    public async Task AReceiverThatCannotBeOpenedIsAskedAgain()
+    {
+        await using LogitechFixture fixture = new();
+        TestLightspeedReceiver receiver = new(0xC539, 0x4079) { IsPluggedIn = false };
+        fixture.Devices.Add(receiver);
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        CollectionAssert.AreEqual(new[] { "G213" }, ConnectedModels(fixture));
+
+        // Nothing is plugged in or out, it can just be opened now
+        receiver.IsPluggedIn = true;
+
+        await fixture.WaitUntilAsync(() => ConnectedModels(fixture).SequenceEqual(["G Pro Wireless", "G213"]), "the wireless device is connected");
+        Assert.AreEqual(0, receiver.OpenStreams);
+    }
+
+    [TestMethod]
+    // Per key, per device and with zones
+    [DataRow(0xC32B)]
+    [DataRow(0xC228)]
+    [DataRow(0xC336)]
+    public async Task AClosedGHubIsNoticedWhileTheColorsDontChange(int productId)
+    {
+        await using LogitechFixture fixture = new();
+        await fixture.UnplugAsync();
+        fixture.Devices.Add(new TestHidDevice(LogitechDeviceDefinitions.VENDOR_ID, productId));
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        IRGBDevice device = fixture.Provider.Devices.Single();
+        device.Submit([.. Enumerable.Repeat(ProviderFixture.COLOR, device.Leds.Count)]);
+        fixture.Surface.Update();
+        await fixture.Provider.WaitForPendingWritesAsync();
+
+        // Only the heartbeat writes from here on
+        fixture.Sdk.IsRunning = false;
+        await fixture.WaitUntilAsync(() => fixture.Provider.State != ProviderState.Ready, "the session is lost");
+        fixture.ClearReceived();
+        fixture.Sdk.IsRunning = true;
+
+        await fixture.WaitUntilAsync(() => HasColors(fixture, productId), "the colors are received again");
+        Assert.AreEqual(ProviderState.Ready, fixture.Provider.State);
     }
 
     [TestMethod]

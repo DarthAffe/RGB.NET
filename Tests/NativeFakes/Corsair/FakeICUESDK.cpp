@@ -78,6 +78,7 @@ namespace
     CorsairEventHandler _onEvent = nullptr;
     void *_eventContext = nullptr;
     int _controlRequests = 0;
+    bool _refusesControl = false;
     int _openProperties = 0;
 
     // The SDK calls back on its own thread, never on the one of the caller
@@ -467,8 +468,10 @@ CorsairError CorsairRequestControl(const CorsairDeviceId deviceId, CorsairAccess
     Device *device = Find(deviceId);
     if (device == nullptr) return CE_DeviceNotFound;
 
-    // Here the newest request wins, the control taken by another client comes back
     _controlRequests++;
+    if (_refusesControl) return CE_NoControl;
+
+    // Here the newest request wins, the control taken by another client comes back
     device->isControlled = true;
     device->accessLevel = accessLevel;
     device->isTaken = false;
@@ -503,6 +506,7 @@ FAKE_EXPORT void Fake_Reset()
     _onEvent = nullptr;
     _eventContext = nullptr;
     _controlRequests = 0;
+    _refusesControl = false;
     _openProperties = 0;
 
     std::lock_guard<std::mutex> queueLock(_queueLock);
@@ -580,6 +584,13 @@ FAKE_EXPORT void Fake_TakeControl(const char *deviceId)
     Device *device = Find(deviceId);
     if (device != nullptr)
         device->isTaken = true;
+}
+
+// Another client keeps the exclusive control, requests for it fail
+FAKE_EXPORT void Fake_SetRefusesControl(int refusesControl)
+{
+    std::lock_guard<std::recursive_mutex> lock(_lock);
+    _refusesControl = refusesControl != 0;
 }
 
 // Turns all LEDs off, like hardware that lost its colors

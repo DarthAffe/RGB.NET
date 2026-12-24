@@ -9,7 +9,7 @@ namespace RGB.NET.Devices.PlayStation;
 /// Represents the connection to a PlayStation controller.
 /// </summary>
 /// <remarks>
-/// The controller is opened with the first write and closed after a failed one, so the next write opens it again.
+/// The controller is opened with the first write. It is closed after a failed one and when the control is released, the next write opens it again.
 /// On Windows the reports are written through a <see cref="HidRawWriter"/>, through HidSharp if it cannot be opened and on other platforms.
 /// </remarks>
 internal sealed class PlayStationConnection : IDisposable
@@ -115,15 +115,21 @@ internal sealed class PlayStationConnection : IDisposable
         }
     }
 
-    private void Close()
+    /// <summary>
+    /// Closes the controller, it can be opened again.
+    /// </summary>
+    internal void Close()
     {
-        if (OperatingSystem.IsWindows())
-            _rawWriter?.Dispose();
+        lock (_lock)
+        {
+            if (OperatingSystem.IsWindows())
+                _rawWriter?.Dispose();
 
-        _stream?.Dispose();
+            _stream?.Dispose();
 
-        _rawWriter = null;
-        _stream = null;
+            _rawWriter = null;
+            _stream = null;
+        }
     }
 
     /// <inheritdoc />

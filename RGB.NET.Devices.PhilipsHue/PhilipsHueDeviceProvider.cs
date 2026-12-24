@@ -14,6 +14,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.PhilipsHue;
 
@@ -41,24 +42,14 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
 
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
     private readonly ImmutableArray<(PhilipsHueBridgeDefinition Definition, Uri BaseAddress, byte[] ClientKey)> _definitions;
     private readonly X509Certificate2Collection _roots;
 
-    // They outlive the devices, so the streaming can be stopped after a device is gone
-    private readonly Dictionary<DeviceId, PhilipsHueTarget> _targets = [];
-    private readonly Dictionary<DeviceId, int> _loopGroups = [];
+    private readonly StreamControl<PhilipsHueTarget> _control;
 
-    private readonly HashSet<string> _unreachable = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _duplicates = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _startFailures = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _otherStreamers = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _streamLosses = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _chosenConfigurations = new(StringComparer.Ordinal);
-
-    private volatile HttpClient? _client;
-    private CancellationTokenSource? _session;
-    private volatile bool _isControlHeld = true;
+    private readonly ReportedAddresses _unreachable = new();
+    private readonly ReportedAddresses _duplicates = new();
+    private readonly ReportedAddresses _chosenConfigurations = new();
 
     /// <inheritdoc />
     public override bool SupportsControlHandoff => true;
@@ -78,6 +69,7 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
     public PhilipsHueDeviceProvider(PhilipsHueDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("PhilipsHue", options ?? new PhilipsHueDeviceProviderOptions(), loggerFactory)
     {
+        _control = new StreamControl<PhilipsHueTarget>(Options);
         _definitions = [.. Options.BridgeDefinitions.Select(x => PhilipsHueAPI.TryGetBaseAddress(x.Address, out Uri baseAddress) && PhilipsHueDeviceProviderOptions.TryDecodeClientKey(x.ClientKey, out byte[] clientKey)
                                                                      ? (x, baseAddress, clientKey)
                                                                      : throw new ArgumentException($"Invalid bridge definition '{x.Address}'."))];
@@ -92,48 +84,12 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        HttpClient client = PhilipsHueAPI.CreateClient(Options.RequestTimeout, _roots);
-
-        CancellationTokenSource? previous;
-        lock (_lock)
-        {
-            previous = _session;
-            _session = new CancellationTokenSource();
-        }
-
-        previous?.Cancel();
-        previous?.Dispose();
-
-        // A stop ends a release, the base hands the control back with the next start
-        _isControlHeld = true;
-
-        Interlocked.Exchange(ref _client, client)?.Dispose();
+        _control.Connect(PhilipsHueAPI.CreateClient(Options.RequestTimeout, _roots));
         return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
-    {
-        _isControlHeld = false;
-
-        CancellationTokenSource? session;
-        lock (_lock)
-        {
-            session = _session;
-            _session = null;
-        }
-
-        // Starts of the streaming that are still running end first
-        if (session != null)
-            await session.CancelAsync().ConfigureAwait(false);
-
-        HttpClient? client = _client;
-        if (client != null)
-            await StopStreamingAsync(client).ConfigureAwait(false);
-
-        Interlocked.Exchange(ref _client, null)?.Dispose();
-        session?.Dispose();
-    }
+    protected override async ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => await _control.DisconnectAsync().ConfigureAwait(false);
 
     /// <inheritdoc />
     protected override IDeviceWatcher<PhilipsHueDeviceDescriptor> CreateWatcher()
@@ -142,12 +98,10 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
 
     private async ValueTask<ImmutableArray<PhilipsHueDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        HttpClient client = _client ?? throw new InvalidOperationException("The provider is not connected.");
+        HttpClient client = _control.Client;
 
         // A session opened while the bridges are asked is newer than their answers
-        Dictionary<PhilipsHueTarget, int> startCounts;
-        lock (_lock)
-            startCounts = _targets.Values.ToDictionary(x => x, x => x.StartCount);
+        Dictionary<PhilipsHueTarget, int> startCounts = _control.GetTargets().ToDictionary(x => x.Value, x => x.Value.StartCount);
 
         Task<PhilipsHueDeviceDescriptor?>[] probes = new Task<PhilipsHueDeviceDescriptor?>[_definitions.Length];
         for (int i = 0; i < probes.Length; i++)
@@ -173,32 +127,23 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
             descriptors.Add(descriptor);
         }
 
-        List<PhilipsHueTarget> retries = [];
-        List<PhilipsHueTarget> losses = [];
-        lock (_lock)
-            foreach ((DeviceId id, PhilipsHueTarget target) in _targets)
-            {
-                target.IsReachable = present.TryGetValue(id, out PhilipsHueDeviceDescriptor? descriptor);
-                if (descriptor == null) continue;
+        foreach ((DeviceId id, PhilipsHueTarget target) in _control.GetTargets())
+        {
+            target.SetPresent(present.TryGetValue(id, out PhilipsHueDeviceDescriptor? descriptor));
+            if (descriptor == null) continue;
 
-                // The stream goes to the bridge, so it is started again at the new address
-                if (target.Update(descriptor.BaseAddress, descriptor.IPAddress))
-                    target.IsStartRequested = true;
+            // The stream goes to the bridge, so it is started again at the new address
+            if (target.Update(descriptor.BaseAddress, descriptor.IPAddress))
+                target.IsStartRequested = true;
 
-                // The bridge ended the streaming, for example because no colors came for a while
-                else if (!descriptor.IsStreaming && target.HasStream && startCounts.TryGetValue(target, out int startCount) && (startCount == target.StartCount))
-                    losses.Add(target);
+            // A start that failed or waits for another application is tried again
+            if (target.IsStartRequested && target.HasDevice)
+                _control.Start(target);
 
-                // A start that failed or waits for another application is tried again
-                if (target.IsStartRequested && target.HasDevice)
-                    retries.Add(target);
-            }
-
-        foreach (PhilipsHueTarget target in losses)
-            OnStreamLost(target, null);
-
-        foreach (PhilipsHueTarget target in retries)
-            OnStartRequested(target);
+            // The bridge ended the streaming, for example because no colors came for a while
+            else if (!descriptor.IsStreaming && startCounts.TryGetValue(target, out int startCount) && (startCount == target.StartCount))
+                target.RestartStream();
+        }
 
         return descriptors.DrainToImmutable();
     }
@@ -212,23 +157,17 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
             await Task.WhenAll(bridgeId, configurations).ConfigureAwait(false);
 
             (string configurationId, PhilipsHueEntertainmentConfigurationResource configuration) = SelectConfiguration(definition, await configurations.ConfigureAwait(false));
-            IPAddress address = await PhilipsHueAPI.ResolveAsync(baseAddress, cancellationToken).ConfigureAwait(false);
+            IPAddress address = await NetworkAddress.ResolveAsync(baseAddress.DnsSafeHost, cancellationToken).ConfigureAwait(false);
 
             PhilipsHueDeviceDescriptor descriptor = new(Name, definition, clientKey, await bridgeId.ConfigureAwait(false), configurationId, configuration, baseAddress, address);
             if (descriptor.ChannelCount == 0) throw new InvalidDataException($"The entertainment configuration '{descriptor.Model}' has no channels.");
 
-            lock (_lock)
-                _unreachable.Remove(definition.Address);
-
+            _unreachable.Remove(definition.Address);
             return descriptor;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            bool isNew;
-            lock (_lock)
-                isNew = _unreachable.Add(definition.Address);
-
-            if (isNew)
+            if (_unreachable.Add(definition.Address))
                 Logger.BridgeUnreachable(ex, Name, definition.Address);
 
             return null;
@@ -254,16 +193,9 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
                 return byName != 0 ? byName : StringComparer.Ordinal.Compare(x.Id, y.Id);
             });
 
-            if (valid.Count > 1)
-            {
-                bool isNew;
-                lock (_lock)
-                    isNew = _chosenConfigurations.Add(definition.Address);
-
-                if (isNew)
-                    Logger.ConfigurationChosen(Name, definition.Address, PhilipsHueDeviceDescriptor.GetName(valid[0].Configuration),
-                                               string.Join(", ", valid.Select(x => $"'{PhilipsHueDeviceDescriptor.GetName(x.Configuration)}'")));
-            }
+            if ((valid.Count > 1) && _chosenConfigurations.Add(definition.Address))
+                Logger.ConfigurationChosen(Name, definition.Address, PhilipsHueDeviceDescriptor.GetName(valid[0].Configuration),
+                                           string.Join(", ", valid.Select(x => $"'{PhilipsHueDeviceDescriptor.GetName(x.Configuration)}'")));
 
             return valid[0];
         }
@@ -280,200 +212,20 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
         };
     }
 
-    private void OnStartRequested(PhilipsHueTarget target)
-    {
-        if (!_isControlHeld) return;
-
-        CancellationToken cancellationToken;
-        lock (_lock)
-        {
-            if (_session == null) return;
-            cancellationToken = _session.Token;
-        }
-
-        // Called from the poll and the update-loops, which do not wait for the requests
-        _ = Task.Run(() => StartStreamingAsync(target, cancellationToken), CancellationToken.None);
-    }
-
-    private void OnStreamLost(PhilipsHueTarget target, Exception? exception)
-    {
-        if (!target.StopStream() && (exception == null)) return;
-
-        bool isNew;
-        lock (_lock)
-            isNew = _streamLosses.Add(target.Address);
-
-        if (isNew)
-            Logger.StreamLost(exception, Name, target.Address);
-
-        target.RequestStart();
-    }
-
-    private async Task StartStreamingAsync(PhilipsHueTarget target, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await target.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        try
-        {
-            // Started by an earlier request, or the control was released since
-            if (!target.IsStartRequested || !_isControlHeld) return;
-
-            HttpClient? client = _client;
-            if (client == null) return;
-
-            // Cleared first, so a device that is gone meanwhile is started again
-            target.IsStartRequested = false;
-            try
-            {
-                Uri baseAddress = target.BaseAddress;
-
-                // A session that is still open is ended, the bridge accepts a new one only after a new start
-                target.StopStream();
-                if (target.IsStarted)
-                {
-                    await PhilipsHueAPI.SetStreamingAsync(client, baseAddress, target.ApplicationKey, target.ConfigurationId, false, cancellationToken).ConfigureAwait(false);
-                    target.IsStarted = false;
-                }
-
-                // Taking over would end the streaming of the other application
-                PhilipsHueEntertainmentConfigurationResource configuration = await PhilipsHueAPI.GetEntertainmentConfigurationAsync(client, baseAddress, target.ApplicationKey, target.ConfigurationId, cancellationToken)
-                                                                                                .ConfigureAwait(false);
-                if (string.Equals(configuration.Status, PhilipsHueAPI.STATUS_ACTIVE, StringComparison.OrdinalIgnoreCase))
-                {
-                    target.IsStartRequested = true;
-                    ReportOtherStreamer(target);
-                    return;
-                }
-
-                lock (_lock)
-                    _otherStreamers.Remove(target.Address);
-
-                await PhilipsHueAPI.SetStreamingAsync(client, baseAddress, target.ApplicationKey, target.ConfigurationId, true, cancellationToken).ConfigureAwait(false);
-                target.IsStarted = true;
-
-                PhilipsHueStream stream = await PhilipsHueStream.ConnectAsync(new IPEndPoint(target.IPAddress, PhilipsHueAPI.STREAM_PORT), target.ApplicationKey, target.ClientKey, cancellationToken)
-                                                                .ConfigureAwait(false);
-                target.StartStream(stream);
-            }
-            catch
-            {
-                target.IsStartRequested = true;
-                throw;
-            }
-
-            lock (_lock)
-            {
-                _startFailures.Remove(target.Address);
-                _streamLosses.Remove(target.Address);
-            }
-        }
-        catch (Exception ex)
-        {
-            if (cancellationToken.IsCancellationRequested) return;
-
-            bool isNew;
-            lock (_lock)
-                isNew = _startFailures.Add(target.Address);
-
-            if (isNew)
-                Logger.StreamingFailed(ex, Name, target.Address);
-        }
-        finally
-        {
-            target.Gate.Release();
-        }
-    }
-
-    private async Task StopStreamingAsync(HttpClient client)
-    {
-        PhilipsHueTarget[] targets;
-        lock (_lock)
-            targets = [.. _targets.Values];
-
-        await Task.WhenAll(targets.Select(x => StopStreamingAsync(client, x))).ConfigureAwait(false);
-    }
-
-    private async Task StopStreamingAsync(HttpClient client, PhilipsHueTarget target)
-    {
-        // Not cancelled, a release that stops halfway would leave the lights in neither state
-        await target.Gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
-        try
-        {
-            target.StopStream();
-            target.IsStartRequested = true;
-
-            // A bridge that is gone ended the streaming itself
-            if (!target.IsStarted || !target.IsReachable) return;
-
-            await PhilipsHueAPI.SetStreamingAsync(client, target.BaseAddress, target.ApplicationKey, target.ConfigurationId, false, CancellationToken.None).ConfigureAwait(false);
-            target.IsStarted = false;
-        }
-        catch (Exception ex)
-        {
-            Logger.StopFailed(ex, Name, target.Address);
-        }
-        finally
-        {
-            target.Gate.Release();
-        }
-    }
-
-    private void ReportOtherStreamer(PhilipsHueTarget target)
-    {
-        bool isNew;
-        lock (_lock)
-            isNew = _otherStreamers.Add(target.Address);
-
-        if (isNew)
-            Logger.StreamedByOtherApplication(Name, target.Address);
-    }
-
     private void ReportDuplicate(PhilipsHueDeviceDescriptor first, PhilipsHueDeviceDescriptor duplicate)
     {
-        bool isNew;
-        lock (_lock)
-            isNew = _duplicates.Add(duplicate.Address);
-
-        if (isNew)
+        if (_duplicates.Add(duplicate.Address))
             Logger.DuplicateBridge(Name, first.BridgeId, first.Address, duplicate.Address);
     }
 
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(PhilipsHueDeviceDescriptor descriptor)
     {
-        PhilipsHueTarget target;
-        int group;
-        lock (_lock)
-        {
-            if (_targets.TryGetValue(descriptor.Id, out PhilipsHueTarget? known))
-            {
-                known.Update(descriptor.BaseAddress, descriptor.IPAddress);
-                target = known;
-            }
-            else
-            {
-                target = new PhilipsHueTarget(descriptor.Address, descriptor.ApplicationKey, descriptor.ClientKey, descriptor.EntertainmentConfigurationId, descriptor.BaseAddress,
-                                              descriptor.IPAddress, OnStartRequested, OnStreamLost);
-                _targets.Add(descriptor.Id, target);
-            }
+        PhilipsHueTarget target = _control.GetOrAdd(descriptor.Id, loopGroup => new PhilipsHueTarget(descriptor, loopGroup, Logger, Name, _control.Start));
+        target.Update(descriptor.BaseAddress, descriptor.IPAddress);
+        target.SetPresent(true);
 
-            target.IsReachable = true;
-
-            if (!_loopGroups.TryGetValue(descriptor.Id, out group))
-            {
-                group = _loopGroups.Count;
-                _loopGroups.Add(descriptor.Id, group);
-            }
-        }
-
-        DeviceUpdateLoop loop = GetUpdateLoop(group);
+        DeviceUpdateLoop loop = GetUpdateLoop(target.LoopGroup);
         loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
 
         PhilipsHueRGBDevice device = new(descriptor, GetDeviceName(descriptor), new PhilipsHueUpdateQueue(loop, target, descriptor.Channels));
@@ -494,38 +246,13 @@ public sealed class PhilipsHueDeviceProvider : RGBDeviceProvider<PhilipsHueDevic
         && (hueDevice.DeviceInfo.Address == descriptor.Address);
 
     /// <inheritdoc />
-    protected override async ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
-    {
-        _isControlHeld = false;
-
-        HttpClient? client = _client;
-        if (client != null)
-            await StopStreamingAsync(client).ConfigureAwait(false);
-    }
+    protected override async ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken) => await _control.ReleaseAsync().ConfigureAwait(false);
 
     /// <inheritdoc />
     /// <remarks>
-    /// A bridge whose streaming cannot be started is tried again with every poll, it does not fail the resume.
+    /// A bridge whose streaming cannot be started is tried again, it does not fail the resume.
     /// </remarks>
-    protected override async ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken)
-    {
-        _isControlHeld = true;
-
-        CancellationToken sessionToken;
-        PhilipsHueTarget[] targets;
-        lock (_lock)
-        {
-            if (_session == null) return;
-
-            sessionToken = _session.Token;
-            targets = [.. _targets.Values.Where(x => x.HasDevice)];
-        }
-
-        foreach (PhilipsHueTarget target in targets)
-            target.IsStartRequested = true;
-
-        await Task.WhenAll(targets.Select(x => StartStreamingAsync(x, sessionToken))).ConfigureAwait(false);
-    }
+    protected override async ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken) => await _control.ResumeAsync().ConfigureAwait(false);
 
     #endregion
 }

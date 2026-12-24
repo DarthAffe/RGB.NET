@@ -5,13 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using RGB.NET.Core.Provider;
 using RGB.NET.Devices.DMX.E131;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.DMX;
 
@@ -30,18 +29,23 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
     // Shorter than the 2.5 seconds after which the receivers count the source as lost
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
 
+    // DMX has at most 44 updates per second, E1.31 asks its sources not to be faster
+    private static readonly TimeSpan MIN_UPDATE_INTERVAL = TimeSpan.FromSeconds(1.0 / 44.0);
+
     #endregion
 
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
     private readonly ImmutableArray<E131Universe> _universes;
     private readonly ImmutableArray<E131DeviceDescriptor> _descriptors;
 
-    private readonly HashSet<string> _unresolved = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HostProbe _probe;
 
     /// <inheritdoc />
     public override bool SupportsControlHandoff => true;
+
+    /// <inheritdoc />
+    protected override TimeSpan DefaultMinUpdateInterval => MIN_UPDATE_INTERVAL;
 
     #endregion
 
@@ -74,6 +78,7 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
 
         _universes = universeList.DrainToImmutable();
         _descriptors = descriptors.MoveToImmutable();
+        _probe = new HostProbe((ex, hostname) => Logger.ReceiverUnresolved(ex, Name, hostname));
     }
 
     #endregion
@@ -92,53 +97,13 @@ public sealed class DMXDeviceProvider : RGBDeviceProvider<DMXDeviceProviderOptio
         foreach (E131Universe universe in _universes)
             universe.Disconnect();
 
-        lock (_lock)
-            _unresolved.Clear();
-
+        _probe.Reset();
         return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc />
     protected override IDeviceWatcher<E131DeviceDescriptor> CreateWatcher()
-        => new StaticWatcher<E131DeviceDescriptor>(_descriptors, ProbeAsync, Options.Watch.PollInterval, Options.TimeProvider);
-
-    private async ValueTask<bool> ProbeAsync(E131DeviceDescriptor descriptor, CancellationToken cancellationToken)
-    {
-        E131Universe universe = descriptor.Target;
-        try
-        {
-            if (!IPAddress.TryParse(universe.Hostname, out IPAddress? address))
-                address = await ResolveAsync(universe.Hostname, cancellationToken).ConfigureAwait(false);
-
-            universe.SetEndPoint(new IPEndPoint(address, universe.Port));
-
-            lock (_lock)
-                _unresolved.Remove(universe.Hostname);
-
-            return true;
-        }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            bool isNew;
-            lock (_lock)
-                isNew = _unresolved.Add(universe.Hostname);
-
-            if (isNew)
-                Logger.ReceiverUnresolved(ex, Name, universe.Hostname);
-
-            return false;
-        }
-    }
-
-    private static async ValueTask<IPAddress> ResolveAsync(string hostname, CancellationToken cancellationToken)
-    {
-        IPAddress[] addresses = await Dns.GetHostAddressesAsync(hostname, cancellationToken).ConfigureAwait(false);
-
-        // Most receivers only listen on IPv4
-        return addresses.FirstOrDefault(x => x.AddressFamily == AddressFamily.InterNetwork)
-            ?? addresses.FirstOrDefault()
-            ?? throw new SocketException((int)SocketError.HostNotFound);
-    }
+        => new StaticWatcher<E131DeviceDescriptor>(_descriptors, (x, token) => _probe.ProbeAsync(x.Target.Hostname, x.Target.Port, x.Target.SetEndPoint, token), Options.Watch.PollInterval, Options.TimeProvider);
 
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(E131DeviceDescriptor descriptor)

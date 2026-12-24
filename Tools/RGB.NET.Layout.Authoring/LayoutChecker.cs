@@ -25,6 +25,9 @@ public static class LayoutChecker
     /// <summary>
     /// Checks the specified layout file. Images are looked up relative to its directory.
     /// </summary>
+    /// <remarks>
+    /// Images with an absolute path are reported without looking them up, a layout from somebody else could use them to contact another computer.
+    /// </remarks>
     /// <param name="path">The path to the layout file.</param>
     /// <returns>The layout and the problems found.</returns>
     public static LayoutCheckResult Check(string path)
@@ -42,7 +45,7 @@ public static class LayoutChecker
         }
 
         string directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? string.Empty;
-        return Check(content, path, image => File.Exists(Path.Combine(directory, image)));
+        return Check(content, path, image => !Path.IsPathRooted(image) && File.Exists(Path.Combine(directory, image)));
     }
 
     /// <summary>
@@ -160,31 +163,50 @@ public static class LayoutChecker
         private void CheckOverlaps(KeyboardLayoutType variant, IReadOnlyList<LedLayout> leds, HashSet<string> ids, string where)
         {
             for (int i = 0; i < leds.Count; i++)
-                for (int j = i + 1; j < leds.Count; j++)
+            {
+                LedLayout led = leds[i];
+                if (!ids.Contains(led.Id)) continue;
+
+                string? first = null;
+                int others = 0;
+                for (int j = 0; j < leds.Count; j++)
                 {
-                    LedLayout first = leds[i];
-                    LedLayout second = leds[j];
+                    // The boxes are compared first, that is the cheapest and nearly every other LED is somewhere else
+                    LedLayout other = leds[j];
+                    if ((i == j) || !BoxesOverlap(led, other)) continue;
 
                     // A LED defined twice is reported as that
-                    if (string.Equals(first.Id, second.Id, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (string.Equals(led.Id, other.Id, StringComparison.OrdinalIgnoreCase)) continue;
 
-                    // Reported at the later LED, which has to be one of the checked ones
-                    (LedLayout led, LedLayout other) = ids.Contains(second.Id) ? (second, first) : (first, second);
-                    if (!ids.Contains(led.Id) || !Overlap(led, other)) continue;
+                    // Two checked LEDs are reported at the later one
+                    if (((j > i) && ids.Contains(other.Id)) || !ShapesOverlap(led, other)) continue;
 
-                    Add(LayoutProblemKind.Overlap, $"The LED '{led.Id}' overlaps '{other.Id}'{where}.", GetLedLocation(variant, led.Id), led.Id, variant);
+                    if (first == null)
+                        first = other.Id;
+                    else
+                        others++;
                 }
+
+                if (first == null) continue;
+
+                string more = others == 0 ? string.Empty : $" and {others} other{(others == 1 ? string.Empty : "s")}";
+                Add(LayoutProblemKind.Overlap, $"The LED '{led.Id}' overlaps '{first}'{more}{where}.", GetLedLocation(variant, led.Id), led.Id, variant);
+            }
         }
 
-        private bool Overlap(LedLayout a, LedLayout b)
+        private static bool BoxesOverlap(LedLayout a, LedLayout b)
+            => ((Math.Min(a.X + a.Width, b.X + b.Width) - Math.Max(a.X, b.X)) > TOLERANCE)
+            && ((Math.Min(a.Y + a.Height, b.Y + b.Height) - Math.Max(a.Y, b.Y)) > TOLERANCE);
+
+        // For LEDs whose boxes overlap
+        private bool ShapesOverlap(LedLayout a, LedLayout b)
         {
+            if ((a.Shape == Shape.Rectangle) && (b.Shape == Shape.Rectangle)) return true;
+
             float left = Math.Max(a.X, b.X);
             float right = Math.Min(a.X + a.Width, b.X + b.Width);
             float top = Math.Max(a.Y, b.Y);
             float bottom = Math.Min(a.Y + a.Height, b.Y + b.Height);
-            if (((right - left) <= TOLERANCE) || ((bottom - top) <= TOLERANCE)) return false;
-
-            if ((a.Shape == Shape.Rectangle) && (b.Shape == Shape.Rectangle)) return true;
 
             // Points in the middle of a grid over the shared area, so shapes that only touch do not overlap
             for (int i = 0; i < SAMPLES; i++)
@@ -255,7 +277,11 @@ public static class LayoutChecker
             if ((image == null) || (imageExists == null) || !_images.Add(image)) return;
 
             if (!imageExists(image))
-                Add(LayoutProblemKind.MissingImage, $"The image '{image}' does not exist.", location, led, variant);
+                Add(LayoutProblemKind.MissingImage,
+                    Path.IsPathRooted(image)
+                        ? $"The image '{image}' has an absolute path and is not looked up. Use a path relative to the layout file."
+                        : $"The image '{image}' does not exist.",
+                    location, led, variant);
         }
 
         private (int Line, int Position) GetPropertyLocation(string name) => locations.TryGetProperty(name, out (int Line, int Position) location) ? location : (0, 0);

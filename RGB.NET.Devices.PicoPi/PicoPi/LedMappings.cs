@@ -1,4 +1,5 @@
 ﻿using RGB.NET.Core;
+using RGB.NET.Devices.PicoPi.Protocol;
 
 namespace RGB.NET.Devices.PicoPi;
 
@@ -12,7 +13,7 @@ public static class LedMappings
     /// <summary>
     /// The highest number of LEDs of a channel that get an id, limited by the stripe <see cref="LedId"/>s. It is the most the firmware supports.
     /// </summary>
-    public const int MAX_LEDS_PER_CHANNEL = (LedId.LedStripe2048 - LedId.LedStripe1) + 1;
+    public const int MAX_LEDS_PER_CHANNEL = StripeLeds.MAX_LEDS;
 
     #endregion
 

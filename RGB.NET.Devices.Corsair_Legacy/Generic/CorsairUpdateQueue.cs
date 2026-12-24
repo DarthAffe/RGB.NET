@@ -16,7 +16,7 @@ internal sealed unsafe class CorsairUpdateQueue : UpdateQueue<CorsairLedId>
 {
     #region Properties & Fields
 
-    private readonly _CUESDK _sdk;
+    private volatile _CUESDK _sdk;
     private readonly int _deviceIndex;
     private readonly _CorsairLedColor[] _colors;
 
@@ -43,6 +43,12 @@ internal sealed unsafe class CorsairUpdateQueue : UpdateQueue<CorsairLedId>
 
     #region Methods
 
+    /// <summary>
+    /// Writes to the specified SDK from now on.
+    /// </summary>
+    /// <param name="sdk">The SDK used to write the LEDs.</param>
+    internal void Bind(_CUESDK sdk) => _sdk = sdk;
+
     /// <inheritdoc />
     protected override UpdateResult Update(in UpdateBatch<CorsairLedId> batch)
     {
@@ -52,11 +58,12 @@ internal sealed unsafe class CorsairUpdateQueue : UpdateQueue<CorsairLedId>
 
         if (count == 0) return UpdateResult.Ok;
 
+        _CUESDK sdk = _sdk;
         bool success;
         fixed (_CorsairLedColor* colors = _colors)
-            success = _sdk.SetLedsColorsBufferByDeviceIndex(_deviceIndex, count, colors);
+            success = sdk.SetLedsColorsBufferByDeviceIndex(_deviceIndex, count, colors);
 
-        return success ? UpdateResult.Ok : GetResult(_sdk.GetLastError());
+        return success ? UpdateResult.Ok : GetResult(sdk.GetLastError());
     }
 
     /// <summary>

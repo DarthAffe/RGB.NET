@@ -27,6 +27,9 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
 {
     #region Constants
 
+    // The SDK does not tell about a restarted Synapse, a heartbeat notices it while the colors do not change
+    private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(5);
+
     private static readonly NativeLibraryCandidates LIBRARY_CANDIDATES = new NativeLibraryCandidates()
                                                                          .With(OSPlatform.Windows, Architecture.X64, @"%systemroot%\System32\RzChromaSDK.dll", @"%systemroot%\System32\RzChromaSDK64.dll")
                                                                          .With(OSPlatform.Windows, Architecture.X86, @"%systemroot%\SysWOW64\RzChromaSDK.dll");
@@ -130,7 +133,7 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
         RazerEndpointType endpoints = Options.LoadEmulatorDevices;
         ImmutableArray<RazerDeviceDescriptor>.Builder devices = ImmutableArray.CreateBuilder<RazerDeviceDescriptor>();
 
-        if ((endpoints & (RazerEndpointType.Keyboard | RazerEndpointType.LaptopKeyboard)) != 0)
+        if ((endpoints & RazerEndpointType.Keyboard) != 0)
             devices.Add(new RazerDeviceDescriptor(Name, RGBDeviceType.Keyboard, "Emulator Keyboard", new RazerDeviceData(LedMappings.Keyboard, RazerEndpointType.Keyboard)));
 
         if ((endpoints & RazerEndpointType.Mouse) != 0)
@@ -155,12 +158,15 @@ public sealed class RazerDeviceProvider : NativeSdkDeviceProvider<RazerDevicePro
     protected override RGBDevice CreateDevice(RazerDeviceDescriptor descriptor)
     {
         _RazerSDK sdk = _sdk ?? throw new InvalidOperationException("The Razer-SDK is not initialized.");
-        RazerUpdateQueue queue = new(GetUpdateLoop(), sdk, descriptor.Endpoint);
         string deviceName = GetDeviceName(descriptor);
+
+        DeviceUpdateLoop loop = GetUpdateLoop();
+        loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
+        RazerUpdateQueue queue = new(loop, sdk, descriptor.Endpoint);
 
         return descriptor.Endpoint switch
         {
-            RazerEndpointType.Keyboard or RazerEndpointType.LaptopKeyboard => new RazerKeyboardRGBDevice(descriptor, deviceName, queue),
+            RazerEndpointType.Keyboard => new RazerKeyboardRGBDevice(descriptor, deviceName, queue),
             RazerEndpointType.Mouse => new RazerMouseRGBDevice(descriptor, deviceName, queue),
             RazerEndpointType.Headset => new RazerHeadsetRGBDevice(descriptor, deviceName, queue),
             RazerEndpointType.Mousepad => new RazerMousepadRGBDevice(descriptor, deviceName, queue),

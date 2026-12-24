@@ -41,13 +41,13 @@
                     <span class="name">@document.Name</span>
                     @if (document.IsModified)
                     {
-                        <span class="edited">edited</span>
+                        <span class="edited">unsaved</span>
                     }
                     @if (errors > 0)
                     {
                         <span class="pill error">@Count(errors, "error")</span>
                     }
-                    <button type="button" class="close" title="Close" aria-label="@($"Close {document.Name}")" @onclick="() => Close(document)" @onclick:stopPropagation><Icon Name="close" Size="12" /></button>
+                    <button type="button" class="close" title="Close" aria-label="@($"Close {document.Name}")" @onclick="() => CloseAsync(document)" @onclick:stopPropagation><Icon Name="close" Size="12" /></button>
                 </div>
             }
         </nav>

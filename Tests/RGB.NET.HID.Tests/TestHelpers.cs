@@ -1,10 +1,8 @@
 ﻿using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Microsoft.Extensions.Logging;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core.Provider;
 
@@ -58,35 +56,4 @@ internal sealed class WatchReader : IAsyncDisposable
 
         await _enumerator.DisposeAsync();
     }
-}
-
-internal static class TestTime
-{
-    private static readonly TimeSpan TIMEOUT = TimeSpan.FromSeconds(10);
-
-    /// <summary>
-    /// Waits until the condition is met. The wall clock only bounds the wait.
-    /// </summary>
-    public static async Task WaitUntilAsync(Func<bool> condition)
-    {
-        DateTime end = DateTime.UtcNow + TIMEOUT;
-        while (!condition())
-        {
-            if (DateTime.UtcNow > end) throw new TimeoutException();
-
-            await Task.Delay(1);
-        }
-    }
-}
-
-internal sealed class TestLogger : ILogger
-{
-    public ConcurrentQueue<(int EventId, LogLevel Level, Exception Exception)> Entries { get; } = new();
-
-    public IDisposable BeginScope<TState>(TState state) where TState : notnull => null;
-
-    public bool IsEnabled(LogLevel logLevel) => true;
-
-    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
-        => Entries.Enqueue((eventId.Id, logLevel, exception));
 }

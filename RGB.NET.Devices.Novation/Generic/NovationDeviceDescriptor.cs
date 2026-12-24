@@ -43,9 +43,9 @@ public sealed record NovationDeviceDescriptor : DeviceDescriptor
     internal int PortIndex { get; }
 
     /// <summary>
-    /// Gets the LEDs of the device.
+    /// Gets the definition of the device.
     /// </summary>
-    internal LaunchpadLayout Layout { get; }
+    internal NovationDeviceDefinition Definition { get; }
 
     #endregion
 
@@ -58,7 +58,7 @@ public sealed record NovationDeviceDescriptor : DeviceDescriptor
         this.ColorCapabilities = definition.ColorCapabilities;
         this.PortName = portName;
         this.PortIndex = portIndex;
-        this.Layout = definition.Layout;
+        this.Definition = definition;
 
         LedSignature = definition.Layout.Signature;
     }

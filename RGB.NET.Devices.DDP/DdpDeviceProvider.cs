@@ -5,13 +5,12 @@ using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
-using System.Net;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.DDP;
 
@@ -34,11 +33,10 @@ public sealed class DdpDeviceProvider : RGBDeviceProvider<DdpDeviceProviderOptio
 
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
     private readonly ImmutableArray<DdpDeviceDescriptor> _descriptors;
     private readonly Dictionary<DeviceId, int> _loopGroups;
 
-    private readonly HashSet<string> _unresolved = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HostProbe _probe;
 
     /// <inheritdoc />
     public override bool SupportsControlHandoff => true;
@@ -68,6 +66,7 @@ public sealed class DdpDeviceProvider : RGBDeviceProvider<DdpDeviceProviderOptio
 
         _descriptors = descriptors.MoveToImmutable();
         _loopGroups = _descriptors.Select((x, i) => (x.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        _probe = new HostProbe((ex, hostname) => Logger.ReceiverUnresolved(ex, Name, hostname));
     }
 
     #endregion
@@ -83,53 +82,13 @@ public sealed class DdpDeviceProvider : RGBDeviceProvider<DdpDeviceProviderOptio
     /// <inheritdoc />
     protected override ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
     {
-        lock (_lock)
-            _unresolved.Clear();
-
+        _probe.Reset();
         return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc />
     protected override IDeviceWatcher<DdpDeviceDescriptor> CreateWatcher()
-        => new StaticWatcher<DdpDeviceDescriptor>(_descriptors, ProbeAsync, Options.Watch.PollInterval, Options.TimeProvider);
-
-    private async ValueTask<bool> ProbeAsync(DdpDeviceDescriptor descriptor, CancellationToken cancellationToken)
-    {
-        DdpReceiver receiver = descriptor.Receiver;
-        try
-        {
-            if (!IPAddress.TryParse(receiver.Hostname, out IPAddress? address))
-                address = await ResolveAsync(receiver.Hostname, cancellationToken).ConfigureAwait(false);
-
-            receiver.SetEndPoint(new IPEndPoint(address, receiver.Port));
-
-            lock (_lock)
-                _unresolved.Remove(receiver.Hostname);
-
-            return true;
-        }
-        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-        {
-            bool isNew;
-            lock (_lock)
-                isNew = _unresolved.Add(receiver.Hostname);
-
-            if (isNew)
-                Logger.ReceiverUnresolved(ex, Name, receiver.Hostname);
-
-            return false;
-        }
-    }
-
-    private static async ValueTask<IPAddress> ResolveAsync(string hostname, CancellationToken cancellationToken)
-    {
-        IPAddress[] addresses = await Dns.GetHostAddressesAsync(hostname, cancellationToken).ConfigureAwait(false);
-
-        // Most receivers only listen on IPv4
-        return addresses.FirstOrDefault(x => x.AddressFamily == AddressFamily.InterNetwork)
-            ?? addresses.FirstOrDefault()
-            ?? throw new SocketException((int)SocketError.HostNotFound);
-    }
+        => new StaticWatcher<DdpDeviceDescriptor>(_descriptors, (x, token) => _probe.ProbeAsync(x.Receiver.Hostname, x.Receiver.Port, x.Receiver.SetEndPoint, token), Options.Watch.PollInterval, Options.TimeProvider);
 
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(DdpDeviceDescriptor descriptor)

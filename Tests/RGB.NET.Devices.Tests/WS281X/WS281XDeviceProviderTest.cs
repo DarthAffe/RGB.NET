@@ -7,6 +7,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using RGB.NET.Core;
 using RGB.NET.Devices.WS281X;
 using RGB.NET.Devices.WS281X.Arduino;
+using RGB.NET.Devices.WS281X.Protocol;
 
 namespace RGB.NET.Devices.Tests.WS281X;
 
@@ -187,6 +188,71 @@ public class WS281XDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ABootMessageIsNotTakenForAnOutdatedSketch()
+    {
+        using TestHidDeviceList devices = new();
+        using TestArduino arduino = new(3) { WritesMissedWhileBooting = 1, BootMessage = "boot -> 0x0400\r\n" };
+        TestLogger logger = new();
+        await using WS281XDeviceProvider provider = Provider(Options(new FakeTimeProvider(), new ArduinoWS281XDeviceDefinition(PORT)), Ports(arduino), logger);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.HasCount(1, result.Devices);
+        Assert.AreEqual(0, logger.Count(9002));
+    }
+
+    [TestMethod]
+    public async Task WritesMayTakeAsLongAsARequest()
+    {
+        using TestHidDeviceList devices = new();
+        using TestArduino arduino = new(3);
+        await using WS281XDeviceProvider provider = Provider(Options(new FakeTimeProvider(), new ArduinoWS281XDeviceDefinition(PORT)), Ports(arduino));
+
+        await provider.StartAsync();
+
+        // All LEDs of a long stripe take longer than the requests of the handshake
+        Assert.AreEqual(REQUEST_TIMEOUT, arduino.WriteTimeout);
+    }
+
+    [TestMethod]
+    public async Task StoppingDoesNotWaitForAnArduinoThatDoesNotAnswer()
+    {
+        using TestHidDeviceList devices = new();
+        using TestArduino arduino = new(3) { IsHung = true };
+        WS281XDeviceProviderOptions options = Options(new FakeTimeProvider(), new ArduinoWS281XDeviceDefinition(PORT));
+        options.ConnectTimeout = TimeSpan.FromSeconds(30);
+        await using WS281XDeviceProvider provider = Provider(options, Ports(arduino));
+
+        Task start = provider.StartAsync();
+        await WaitUntilAsync(() => arduino.IsOpen, new FakeTimeProvider(), TimeSpan.Zero);
+
+        await provider.StopAsync().WaitAsync(WAIT_TIMEOUT);
+        await start.ContinueWith(_ => { }, TaskScheduler.Default).WaitAsync(WAIT_TIMEOUT);
+
+        Assert.IsFalse(arduino.IsOpen);
+    }
+
+    [TestMethod]
+    public async Task StoppingTurnsTheLedsOff()
+    {
+        using TestHidDeviceList devices = new();
+        using TestArduino arduino = new(2, 0, 1);
+        FakeTimeProvider time = new();
+        await using WS281XDeviceProvider provider = Provider(Options(time, new ArduinoWS281XDeviceDefinition(PORT)), Ports(arduino));
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        foreach (IRGBDevice device in provider.Devices)
+            SetColors(surface, device, Rgb(1, 0, 0));
+        await WaitUntilAsync(() => LastShowIs(arduino, [255, 0, 0, 255, 0, 0], [], [255, 0, 0]), time, TimeSpan.Zero);
+
+        await provider.StopAsync();
+
+        Assert.IsTrue(LastShowIs(arduino, [0, 0, 0, 0, 0, 0], [], [0, 0, 0]));
+        Assert.IsFalse(arduino.IsOpen);
+    }
+
+    [TestMethod]
     public async Task TheChannelsAreShownTogether()
     {
         using TestHidDeviceList devices = new();
@@ -227,6 +293,28 @@ public class WS281XDeviceProviderTest
         // The broken one was shown with the wrong color first
         Assert.IsFalse(arduino.BreaksNextSet);
         Assert.IsGreaterThanOrEqualTo(2, arduino.Shows.Length);
+        Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
+        Assert.AreEqual(1, arduino.OpenCount);
+    }
+
+    [TestMethod]
+    public async Task ALostByteDoesNotCostTheConnection()
+    {
+        using TestHidDeviceList devices = new();
+        using TestArduino arduino = new(4);
+        FakeTimeProvider time = new();
+        await using WS281XDeviceProvider provider = Provider(Options(time, new ArduinoWS281XDeviceDefinition(PORT)), Ports(arduino));
+        await using RGBSurface surface = TestSurface.Create();
+        await surface.AddProviderAsync(provider);
+
+        IRGBDevice device = provider.Devices.Single();
+        arduino.LosesByteOfNextSet = true;
+        SetColors(surface, device, Rgb(0, 1, 0));
+
+        await WaitUntilAsync(() => LastShowIs(arduino, [0, 255, 0, 0, 255, 0, 0, 255, 0, 0, 255, 0]), time, HEARTBEAT_INTERVAL);
+
+        // The SET was refused and the SHOW behind it never answered
+        Assert.IsFalse(arduino.LosesByteOfNextSet);
         Assert.AreEqual(DeviceConnectionState.Connected, device.ConnectionState);
         Assert.AreEqual(1, arduino.OpenCount);
     }
@@ -344,7 +432,7 @@ public class WS281XDeviceProviderTest
 
         ProviderStartResult result = await provider.StartAsync();
 
-        Assert.AreEqual(ArduinoController.MAX_LEDS, result.Devices.Single().Leds.Count);
+        Assert.AreEqual(StripeLeds.MAX_LEDS, result.Devices.Single().Leds.Count);
         Assert.AreEqual(1, logger.Count(9003));
     }
 

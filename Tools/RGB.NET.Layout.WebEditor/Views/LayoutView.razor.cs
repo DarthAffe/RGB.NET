@@ -136,7 +136,6 @@ public partial class LayoutView : IAsyncDisposable
     private double _height;
 
     private LayoutDocument? _shownDocument;
-    private ImmutableArray<string> _shownSelection;
     private LayoutDrag? _drag;
     private EditorTool _shownTool;
 
@@ -213,19 +212,11 @@ public partial class LayoutView : IAsyncDisposable
         {
             _drag = null;
             _measurement = null;
+            _shownDocument = Document;
             _shownTool = Tool;
         }
 
         SyncPathEditor();
-
-        // A LED selected elsewhere, like in the problems, is moved into the view
-        if ((Document != _shownDocument) || (Document.SelectedLeds != _shownSelection))
-        {
-            _shownDocument = Document;
-            _shownSelection = Document.SelectedLeds;
-            if (Document.Selection is [{ } led])
-                viewport.Show(new Rectangle(led.X, led.Y, Math.Max(led.Width, 1), Math.Max(led.Height, 1)));
-        }
     }
 
     /// <inheritdoc />
@@ -602,13 +593,7 @@ public partial class LayoutView : IAsyncDisposable
 
             case DragKind.Resize when drag.HasChange:
                 Rectangle bounds = drag.Bounds;
-                error = Document.ChangeSelection(led =>
-                {
-                    led.X = bounds.Location.X;
-                    led.Y = bounds.Location.Y;
-                    led.Width = bounds.Size.Width;
-                    led.Height = bounds.Size.Height;
-                });
+                error = Document.ChangeSelection(led => led with { X = bounds.Location.X, Y = bounds.Location.Y, Width = bounds.Size.Width, Height = bounds.Size.Height });
                 break;
 
             case DragKind.Box:

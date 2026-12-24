@@ -10,7 +10,8 @@ It is a static page, nothing is uploaded. Layouts and images stay in the browser
 - Images dropped or opened together with a layout are shown. They are found by their path and, as browsers only give file names, by their file name.
 - XML layouts of one device for different physical layouts, like `Model-ANSI.xml` and `Model-ISO.xml`, become one layout with variants.
 - **New** and the start page create a layout from the presets of the [rgbnet-layout](https://www.nuget.org/packages/RGB.NET.Layout.Tool) tool.
-- **Download** saves the layout in the JSON format, named after its model.
+- **Download** saves the layout in the JSON format, named after its model. Layouts marked as unsaved were not downloaded in their current state,
+  the editor asks before they are closed.
 
 ## Editing
 The view draws the device, its image and the LEDs with their ids. LEDs with problems are orange, the problems are the ones `rgbnet-layout check` finds.

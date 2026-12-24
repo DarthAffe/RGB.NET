@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Linq;
 using System.Threading;
@@ -52,7 +53,7 @@ internal sealed class TestMidiPorts : IMidiOutputPorts
 }
 
 /// <summary>
-/// A MIDI output port recording the short messages sent to it.
+/// A MIDI output port recording the messages sent to it.
 /// </summary>
 internal sealed class TestMidiPort(string name, string interfacePath)
 {
@@ -78,6 +79,9 @@ internal sealed class TestMidiPort(string name, string interfacePath)
 
     public int OpenCount { get; private set; }
 
+    // The number of times the port was not opened because it is used
+    public int RefusedCount { get; private set; }
+
     public bool IsOpen
     {
         get
@@ -97,6 +101,20 @@ internal sealed class TestMidiPort(string name, string interfacePath)
         }
     }
 
+    // The system exclusive messages with the number of short messages sent before them
+    private readonly List<(int position, string message)> _sysEx = [];
+    public (int position, string message)[] SysEx
+    {
+        get
+        {
+            lock (_lock)
+                return [.. _sysEx];
+        }
+    }
+
+    // The result of the next system exclusive messages
+    public volatile uint SysExResult;
+
     #endregion
 
     #region Methods
@@ -105,7 +123,11 @@ internal sealed class TestMidiPort(string name, string interfacePath)
     {
         lock (_lock)
         {
-            if (IsUsed || (_openOutputs > 0)) throw new RGBDeviceException($"Failed to open the MIDI port '{Name}': The specified device is already in use.");
+            if (IsUsed || (_openOutputs > 0))
+            {
+                RefusedCount++;
+                throw new RGBDeviceException($"Failed to open the MIDI port '{Name}': The specified device is already in use.");
+            }
 
             _openOutputs++;
             OpenCount++;
@@ -116,7 +138,10 @@ internal sealed class TestMidiPort(string name, string interfacePath)
     public void ClearMessages()
     {
         lock (_lock)
+        {
             _messages.Clear();
+            _sysEx.Clear();
+        }
     }
 
     /// <summary>
@@ -141,6 +166,17 @@ internal sealed class TestMidiPort(string name, string interfacePath)
         return 0;
     }
 
+    private uint SendSysEx(ReadOnlySpan<byte> message)
+    {
+        if (!IsPluggedIn) return MIDIERR_NODEVICE;
+        if (SysExResult != 0) return SysExResult;
+
+        lock (_lock)
+            _sysEx.Add((_messages.Count, Convert.ToHexString(message)));
+
+        return 0;
+    }
+
     private void Close()
     {
         lock (_lock)
@@ -160,6 +196,8 @@ internal sealed class TestMidiPort(string name, string interfacePath)
         #region Methods
 
         public uint Send(uint message) => _isDisposed ? MMSYSERR_INVALHANDLE : port.Send(message);
+
+        public uint SendSysEx(ReadOnlySpan<byte> message) => _isDisposed ? MMSYSERR_INVALHANDLE : port.SendSysEx(message);
 
         public void Dispose()
         {

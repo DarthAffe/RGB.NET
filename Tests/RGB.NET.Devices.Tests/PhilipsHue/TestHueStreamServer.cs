@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Concurrent;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Text;
@@ -13,7 +14,7 @@ namespace RGB.NET.Devices.Tests.PhilipsHue;
 
 /// <summary>
 /// The DTLS side of the fake bridges on 127.0.0.1:2100, the port is fixed like on a real bridge.
-/// One server is shared by all fakes of the process, a session goes to the fake whose application key is its PSK identity.
+/// One server is shared by all fakes of the process, a session goes to the fake whose application id is its PSK identity.
 /// The net10 and net11 runs go side by side, so the bind is retried until the other run released the port.
 /// </summary>
 internal sealed class TestHueStreamServer
@@ -107,7 +108,7 @@ internal sealed class TestHueStreamServer
             }
     }
 
-    internal static TestPhilipsHue FindBridge(byte[] identity) => _bridges.TryGetValue(Encoding.UTF8.GetString(identity), out TestPhilipsHue bridge) ? bridge : null;
+    internal static TestPhilipsHue FindBridge(byte[] identity) => _bridges.Values.FirstOrDefault(x => (x.ApplicationId ?? x.ApplicationKey) == Encoding.UTF8.GetString(identity));
 
     internal void Send(ReadOnlySpan<byte> datagram, IPEndPoint remote)
     {

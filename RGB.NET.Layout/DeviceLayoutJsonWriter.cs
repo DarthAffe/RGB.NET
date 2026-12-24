@@ -133,7 +133,7 @@ internal sealed class DeviceLayoutJsonWriter
         List<string> removed = variant.RemovedLeds.Where(x => baseIds.Contains(x) && !definedIds.Contains(x))
                                       .Distinct(StringComparer.OrdinalIgnoreCase)
                                       .ToList();
-        bool hasImages = variant.HasImages && (!string.Equals(variant.Image, layout.Image, StringComparison.Ordinal) || !SameImages(variant.Images, layout.Images));
+        bool hasImages = variant.HasImages && !LayoutImages.AreSame(variant.Image, variant.Images, layout.Image, layout.Images);
 
         if (variant.Leds.IsEmpty && (removed.Count == 0) && !hasImages) return null;
 
@@ -338,9 +338,6 @@ internal sealed class DeviceLayoutJsonWriter
 
         target.Add("shape", JsonText.String(shape.Data ?? shape.Shape.ToString()));
     }
-
-    private static bool SameImages(ImmutableDictionary<string, string> a, ImmutableDictionary<string, string> b)
-        => (a.Count == b.Count) && a.All(x => b.TryGetValue(x.Key, out string? path) && string.Equals(x.Value, path, StringComparison.Ordinal));
 
     private static void AddImages(JsonTextObject target, string? image, ImmutableDictionary<string, string> images)
     {

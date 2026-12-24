@@ -233,13 +233,19 @@ internal sealed class DeviceLayoutJsonReader
                 case MODELS: device.Models = ReadModels(ref reader); break;
                 case USB_IDS: device.UsbIds = ReadUsbIds(ref reader); break;
                 case TYPE: device.Type = ReadDeviceType(ref reader); break;
-                case W: device.Width = ReadLength(ref reader, name, false); break;
-                case H: device.Height = ReadLength(ref reader, name, false); break;
+                case W:
+                    device.Width = ReadLength(ref reader, name, false);
+                    device.WidthOffset = reader.TokenStartIndex;
+                    break;
+                case H:
+                    device.Height = ReadLength(ref reader, name, false);
+                    device.HeightOffset = reader.TokenStartIndex;
+                    break;
                 case UNIT: device.Unit = ReadUnit(ref reader); break;
                 case SHAPE: device.Shape = ReadShape(ref reader); break;
                 case IMAGE: device.Image = ReadText(ref reader, name); break;
                 case IMAGES: device.Images = ReadImages(ref reader); break;
-                case DATA: device.Data = JsonElement.ParseValue(ref reader); break;
+                case DATA: device.Data = ReadData(ref reader); break;
                 case LEDS: device.Leds = ReadEntries(ref reader); break;
                 case VARIANTS: device.Variants = ReadVariants(ref reader); break;
                 default: throw UnknownProperty(name, nameOffset, "the layout", DEVICE_PROPERTIES);
@@ -559,7 +565,7 @@ internal sealed class DeviceLayoutJsonReader
             case SHAPE: led.Shape = ReadShape(ref reader); return true;
             case IMAGE: led.Image = ReadText(ref reader, name); return true;
             case IMAGES: led.Images = ReadImages(ref reader); return true;
-            case DATA: led.Data = JsonElement.ParseValue(ref reader); return true;
+            case DATA: led.Data = ReadData(ref reader); return true;
             default: return false;
         }
     }
@@ -816,6 +822,21 @@ internal sealed class DeviceLayoutJsonReader
         }
     }
 
+    // The content is free, but text that cannot be decoded would only fail later, for example while saving the layout
+    private JsonElement ReadData(ref Utf8JsonReader reader)
+    {
+        Utf8JsonReader content = reader;
+        JsonElement data = JsonElement.ParseValue(ref reader);
+
+        do
+        {
+            if (content.ValueIsEscaped)
+                GetString(ref content);
+        } while ((content.BytesConsumed < reader.BytesConsumed) && content.Read());
+
+        return data;
+    }
+
     private static int FindInvalidUtf8(ReadOnlySpan<byte> json)
     {
         if (Utf8.IsValid(json)) return -1;
@@ -897,8 +918,8 @@ internal sealed class DeviceLayoutJsonReader
             Type = device.Type,
             Shape = device.Shape.Shape,
             ShapeData = device.Shape.Data,
-            Width = device.Width?.Resolve(unit.Width) ?? 0,
-            Height = device.Height?.Resolve(unit.Height) ?? 0,
+            Width = ResolveSize(device.Width, unit.Width, W, device.WidthOffset),
+            Height = ResolveSize(device.Height, unit.Height, H, device.HeightOffset),
             Unit = unit,
             Image = device.Image,
             Images = device.Images,
@@ -906,6 +927,12 @@ internal sealed class DeviceLayoutJsonReader
             Variants = variants.ToImmutable(),
             CustomData = device.Data
         };
+    }
+
+    private float ResolveSize(Length? length, float unit, string name, long offset)
+    {
+        float size = length?.Resolve(unit) ?? 0;
+        return float.IsFinite(size) ? size : throw CreateError($"'{name}' is too big.", offset);
     }
 
     private LayoutVariant ResolveVariant(VariantData variant, KeyboardLayoutType type, Size unit, Dictionary<string, ResolvedLed> baseIds)
@@ -949,7 +976,7 @@ internal sealed class DeviceLayoutJsonReader
             _locations.AddLed(variant, led.Layout.Id, GetLocation(led.Offset));
     }
 
-    private static List<ResolvedLed> ResolveEntries(List<EntryData> entries, Size unit)
+    private List<ResolvedLed> ResolveEntries(List<EntryData> entries, Size unit)
     {
         List<ResolvedLed> leds = [];
         foreach (EntryData entry in entries)
@@ -972,7 +999,7 @@ internal sealed class DeviceLayoutJsonReader
     }
 
     // The LEDs of a row flow to the right and are aligned at the top, the LEDs of a column flow down and are aligned at the left
-    private static void ResolveFlow(EntryData entry, Size unit, List<ResolvedLed> leds)
+    private void ResolveFlow(EntryData entry, Size unit, List<ResolvedLed> leds)
     {
         bool isRow = entry.Kind == ROW;
         LedData group = entry.Led;
@@ -1001,7 +1028,7 @@ internal sealed class DeviceLayoutJsonReader
     }
 
     // The LEDs of a grid are placed at the top left corner of their cell
-    private static void ResolveGrid(EntryData entry, Size unit, List<ResolvedLed> leds)
+    private void ResolveGrid(EntryData entry, Size unit, List<ResolvedLed> leds)
     {
         GroupData grid = entry.Group!;
         LedData group = entry.Led;
@@ -1047,7 +1074,7 @@ internal sealed class DeviceLayoutJsonReader
     }
 
     // The LEDs of a ring are centered on their point, 0° is at the top
-    private static void ResolveRing(EntryData entry, Size unit, List<ResolvedLed> leds)
+    private void ResolveRing(EntryData entry, Size unit, List<ResolvedLed> leds)
     {
         GroupData ring = entry.Group!;
         LedData group = entry.Led;
@@ -1079,8 +1106,13 @@ internal sealed class DeviceLayoutJsonReader
         => (led.Width?.Resolve(unit.Width) ?? group?.Width?.Resolve(unit.Width) ?? unit.Width,
             led.Height?.Resolve(unit.Height) ?? group?.Height?.Resolve(unit.Height) ?? unit.Height);
 
-    private static ResolvedLed CreateLed(LedData led, float x, float y, float width, float height, (Shape Shape, string? Data)? shape)
-        => new(new LedLayout
+    private ResolvedLed CreateLed(LedData led, float x, float y, float width, float height, (Shape Shape, string? Data)? shape)
+    {
+        // Every length is finite, but units and the sums of a group can exceed the range of a float
+        if (!float.IsFinite(x) || !float.IsFinite(y) || !float.IsFinite(width) || !float.IsFinite(height))
+            throw CreateError($"The position or size of the LED '{led.Id}' is too big.", led.IdOffset);
+
+        return new ResolvedLed(new LedLayout
         {
             Id = led.Id!,
             Shape = shape?.Shape ?? Shape.Rectangle,
@@ -1093,6 +1125,7 @@ internal sealed class DeviceLayoutJsonReader
             Images = led.Images,
             CustomData = led.Data
         }, led.IdOffset);
+    }
 
     #endregion
 
@@ -1195,7 +1228,9 @@ internal sealed class DeviceLayoutJsonReader
         public ImmutableArray<UsbId> UsbIds { get; set; } = [];
         public RGBDeviceType Type { get; set; }
         public Length? Width { get; set; }
+        public long WidthOffset { get; set; }
         public Length? Height { get; set; }
+        public long HeightOffset { get; set; }
         public Size? Unit { get; set; }
         public (Shape Shape, string? Data) Shape { get; set; } = (Core.Shape.Rectangle, null);
         public string? Image { get; set; }

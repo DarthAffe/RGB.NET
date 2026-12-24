@@ -209,6 +209,14 @@ public class LayoutRendererTest
         // Missing images are reported by the checks, broken ones here
         CollectionAssert.AreEqual(new[] { "Broken.png" }, result.UnreadableImages.ToArray());
 
+        // Absolute paths are not opened, only the image given for the device is
+        string absolute = Path.Combine(_root, "Device.png").Replace('\\', '/');
+        DeviceLayout absoluteLayout = Load($$"""{ "format": 2, "w": 100, "h": 50, "image": "{{absolute}}" }""");
+        using SKBitmap notOpened = RenderPng(absoluteLayout, new LayoutRenderOptions { Scale = SCALE, ImageDirectory = _root }, out _);
+        Assert.IsTrue(IsDevice(At(notOpened, 5, 5)));
+        using SKBitmap opened = RenderPng(absoluteLayout, new LayoutRenderOptions { Scale = SCALE, ImageDirectory = _root, DeviceImage = absolute }, out _);
+        Assert.AreEqual(SKColors.Lime, At(opened, 5, 5));
+
         // Without a directory there are no images
         using SKBitmap withoutImages = RenderPng(layout, new LayoutRenderOptions { Scale = SCALE, Labels = false }, out LayoutRenderResult withoutResult);
         Assert.IsTrue(IsDevice(At(withoutImages, 5, 5)));

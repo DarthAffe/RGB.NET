@@ -8,9 +8,9 @@ namespace RGB.NET.Devices.WS281X;
 internal interface ISerialConnection : IDisposable
 {
     /// <summary>
-    /// Gets or sets the time a read waits for data.
+    /// Gets or sets the time a write may take.
     /// </summary>
-    TimeSpan ReadTimeout { get; set; }
+    TimeSpan WriteTimeout { get; set; }
 
     /// <summary>
     /// Discards the received data that was not read yet.
@@ -22,12 +22,13 @@ internal interface ISerialConnection : IDisposable
     /// </summary>
     /// <param name="buffer">The buffer the data is read into.</param>
     /// <returns>The number of bytes read.</returns>
-    /// <exception cref="TimeoutException">Nothing was received within <see cref="ReadTimeout"/>.</exception>
+    /// <exception cref="TimeoutException">Nothing was received within the timeout the connection was opened with.</exception>
     int Read(Span<byte> buffer);
 
     /// <summary>
     /// Writes the specified data.
     /// </summary>
     /// <param name="data">The data.</param>
+    /// <exception cref="TimeoutException">The data was not written within <see cref="WriteTimeout"/>.</exception>
     void Write(ReadOnlySpan<byte> data);
 }

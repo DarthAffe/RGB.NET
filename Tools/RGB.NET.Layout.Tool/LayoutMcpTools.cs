@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Collections.Immutable;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
@@ -24,9 +23,6 @@ namespace RGB.NET.Layout.Tool;
 internal static class LayoutMcpTools
 {
     #region Constants
-
-    // The name of layouts given as text in the problems, like "text(3,5): warning: …"
-    private const string TEXT_SOURCE = "text";
 
     private const string FROM_XML = "xml";
     private const string FROM_KLE = "kle";
@@ -187,7 +183,8 @@ internal static class LayoutMcpTools
 
         string fileName = LayoutFiles.GetFileName(model ?? layoutPreset.Name);
         string path = Directory.Exists(output) ? Path.Combine(output, fileName) : output;
-        Write(path, force, x => File.WriteAllText(x, text));
+        if (OutputFile.Write(path, text, force) is { } problem) throw new McpException(problem.ToString());
+
         return $"Created {path} from the preset {layoutPreset.Name}. Fit it to the device as its comments describe, then look at it with check and render.";
     }
 
@@ -196,7 +193,7 @@ internal static class LayoutMcpTools
                + "XML: Images in the custom data become images of the layout and files for different physical layouts like \"K95-ANSI.xml\" and \"K95-ISO.xml\" "
                + "are merged into one layout with variants. KLE: The downloaded JSON or the raw data, legends become LED ids, a legend can be a LED id as well.")]
     public static string Convert([Description("The format: xml for the deprecated XML layouts or kle for keyboard-layout-editor.com.")] string from = FROM_XML,
-                                 [Description("The paths of the files to convert, absolute or relative to the directory the server was started in. Either files or text.")] string[]? files = null,
+                                 [Description("The paths of the files or directories with files to convert, absolute or relative to the directory the server was started in. Either files or text.")] string[]? files = null,
                                  [Description("The content of a file to convert, if it is not a file. Either files or text.")] string? text = null,
                                  [Description("The directory to write the JSON layouts to. The layouts are returned if not set.")] string? output = null,
                                  [Description(FORCE)] bool force = false,
@@ -207,20 +204,20 @@ internal static class LayoutMcpTools
         from = Normalize(from)?.ToLowerInvariant() ?? FROM_XML;
         text = Normalize(text);
         output = Normalize(output);
+        vendor = Normalize(vendor);
+        model = Normalize(model);
         files = files?.Select(Normalize).OfType<string>().ToArray() is { Length: > 0 } paths ? paths : null;
         if ((files == null) == (text == null)) throw new McpException("Give either files or text to convert.");
 
-        foreach (string file in files ?? [])
-            if (!File.Exists(file))
-                throw new McpException($"{file}: error: The file does not exist.");
-
         if ((output != null) && File.Exists(output)) throw new McpException($"{output}: error: The output has to be a directory, it is a file.");
 
+        // The files are given together on purpose, so they are merged even if they are in different directories
+        LayoutConvertOptions options = new() { Paths = files ?? [], Text = text, OutputDirectory = output, ReturnText = output == null, Force = force, MergeDirectories = true };
         return from switch
         {
-            FROM_XML when (vendor != null) || (model != null) || (map != null) => throw new McpException("vendor, model and map are only used with from kle."),
-            FROM_XML => ConvertXml(files, text, output, force),
-            FROM_KLE => ConvertKle(files, text, output, force, Normalize(vendor), Normalize(model), map),
+            FROM_XML when (vendor != null) || (model != null) || (map is { Count: > 0 }) => throw new McpException("vendor, model and map are only used with from kle."),
+            FROM_XML => ToText(LayoutConverter.ConvertXml(options)),
+            FROM_KLE => ToText(LayoutConverter.ConvertKle(options, new KleImportOptions { Vendor = vendor, Model = model, Map = map ?? [] })),
             _ => throw new McpException($"'{from}' is not a format to convert from, it is either {FROM_XML} or {FROM_KLE}.")
         };
     }
@@ -239,95 +236,28 @@ internal static class LayoutMcpTools
 
     #region Methods
 
-    private static string ConvertXml(string[]? files, string? text, string? output, bool force)
+    // A partly failed call still tells what was converted, only a call that converted nothing fails
+    private static string ToText(IReadOnlyList<LayoutConvertResult> results)
     {
         StringBuilder builder = new();
-        List<LegacyLayoutFile> layouts = [];
-        if (text != null)
+        foreach (LayoutConvertResult result in results)
         {
-            DeviceLayout layout = Load(Encoding.UTF8.GetBytes(text), out bool isXml);
-            if (!isXml) throw new McpException("The layout is already in the JSON format.");
-
-            layouts.Add(new LegacyLayoutFile(string.IsNullOrWhiteSpace(layout.Model) ? "Layout" : layout.Model, layout));
-        }
-        else
-        {
-            // Only files of the same directory are merged by the CLI, here they are given together on purpose
-            foreach (string file in files!)
-            {
-                if (!LayoutFiles.TryLoad(file, out DeviceLayout? layout, out LayoutError? error, out bool isXml))
-                    builder.AppendLine(new LayoutProblem(LayoutProblemSeverity.Error, error.Message, error.Source, error.Line, error.Position).ToString());
-                else if (!isXml)
-                    builder.AppendLine($"{file}: error: The layout is already in the JSON format.");
-                else
-                    layouts.Add(new LegacyLayoutFile(Path.GetFileNameWithoutExtension(file), layout));
-            }
-        }
-
-        if (layouts.Count == 0) throw new McpException(builder.ToString().TrimEnd());
-
-        foreach (ConvertedLayout converted in LegacyLayoutMerger.Merge(layouts))
-        {
-            string sources = text == null ? string.Join(", ", converted.Sources.Select(x => x + ".xml")) : TEXT_SOURCE;
-            string fileName = LayoutFiles.GetFileName(converted.Name);
-            AppendLayout(builder, converted.Layout, sources, fileName, output, force);
-            foreach (string note in converted.Notes)
-                builder.AppendLine($"  {note}");
-        }
-
-        return builder.ToString().TrimEnd();
-    }
-
-    private static string ConvertKle(string[]? files, string? text, string? output, bool force, string? vendor, string? model, Dictionary<string, string>? map)
-    {
-        KleImportOptions options = new() { Vendor = vendor, Model = model, Map = map ?? (IReadOnlyDictionary<string, string>)ImmutableDictionary<string, string>.Empty };
-
-        List<(string Source, string Name, string Text)> inputs = [];
-        if (text != null)
-            inputs.Add((TEXT_SOURCE, model ?? "Keyboard", text));
-        else
-            foreach (string file in files!)
-                inputs.Add((file, model ?? Path.GetFileNameWithoutExtension(file), ReadText(file)));
-
-        StringBuilder builder = new();
-        int converted = 0;
-        foreach ((string source, string name, string content) in inputs)
-        {
-            KleImportResult result = KleImporter.Import(content, source, options);
             foreach (LayoutProblem problem in result.Problems)
                 builder.AppendLine(problem.ToString());
 
-            if (result.Layout == null) continue;
+            if (result.Target == null) continue;
 
-            // The downloaded JSON of KLE is a .json as well
-            string fileName = LayoutFiles.GetFileName(name);
-            if ((output != null) && (source != TEXT_SOURCE) && string.Equals(Path.GetFullPath(Path.Combine(output, fileName)), Path.GetFullPath(source), StringComparison.OrdinalIgnoreCase))
-                throw new McpException($"{Path.Combine(output, fileName)}: error: The layout would overwrite the KLE file. Use another output or model.");
+            builder.AppendLine($"{result.Sources} -> {result.Target}{(result.Text == null ? string.Empty : ":")}");
+            if (result.Text != null)
+                builder.AppendLine(result.Text.TrimEnd());
 
-            AppendLayout(builder, result.Layout, source, fileName, output, force);
-            converted++;
+            foreach (string note in result.Notes)
+                builder.AppendLine($"  {note}");
         }
 
-        if (converted == 0) throw new McpException(builder.ToString().TrimEnd());
+        if (results.All(x => x.Target == null)) throw new McpException(results.Count == 0 ? "There are no files to convert." : builder.ToString().TrimEnd());
 
         return builder.ToString().TrimEnd();
-    }
-
-    // Written to the output directory or added as text
-    private static void AppendLayout(StringBuilder builder, DeviceLayout layout, string sources, string fileName, string? output, bool force)
-    {
-        string text = ToText(layout);
-        if (output == null)
-        {
-            builder.AppendLine($"{sources} -> {fileName}:");
-            builder.AppendLine(text.TrimEnd());
-        }
-        else
-        {
-            string path = Path.Combine(output, fileName);
-            Write(path, force, x => File.WriteAllText(x, text));
-            builder.AppendLine($"{sources} -> {path}");
-        }
     }
 
     private static LayoutCheckResult CheckLayout(string? file, string? text)
@@ -336,7 +266,7 @@ internal static class LayoutMcpTools
         text = Normalize(text);
         if ((file == null) == (text == null)) throw new McpException("Give the layout either as file or as text.");
 
-        if (text != null) return LayoutChecker.Check(Encoding.UTF8.GetBytes(text), TEXT_SOURCE);
+        if (text != null) return LayoutChecker.Check(Encoding.UTF8.GetBytes(text), LayoutConverter.TEXT_SOURCE);
 
         if (!File.Exists(file)) throw new McpException($"{file}: error: The file does not exist.");
         return LayoutChecker.Check(file!);
@@ -345,53 +275,6 @@ internal static class LayoutMcpTools
     // A layout that cannot be loaded is a failed call, the errors are the message
     private static DeviceLayout LoadLayout(LayoutCheckResult result)
         => result.Layout ?? throw new McpException(string.Join('\n', result.Problems.Select(x => x.ToString())));
-
-    private static DeviceLayout Load(byte[] content, out bool isXml)
-    {
-        try
-        {
-            return LayoutFiles.Load(content, TEXT_SOURCE, out isXml);
-        }
-        catch (LayoutException ex)
-        {
-            LayoutError error = ex.Error;
-            throw new McpException(new LayoutProblem(LayoutProblemSeverity.Error, error.Message, error.Source, error.Line, error.Position).ToString());
-        }
-    }
-
-    private static string ToText(DeviceLayout layout)
-    {
-        using MemoryStream stream = new();
-        DeviceLayoutSerializer.Save(layout, stream);
-        return Encoding.UTF8.GetString(stream.ToArray());
-    }
-
-    private static string ReadText(string path)
-    {
-        try
-        {
-            return File.ReadAllText(path);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            throw new McpException($"{path}: error: {ex.Message}");
-        }
-    }
-
-    private static void Write(string path, bool force, Action<string> write)
-    {
-        if (!force && File.Exists(path)) throw new McpException($"{path}: error: The file exists already. Use force to overwrite it.");
-
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-            write(path);
-        }
-        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or IOException or UnauthorizedAccessException)
-        {
-            throw new McpException($"{path}: error: {ex.Message}");
-        }
-    }
 
     private static KeyboardLayoutType ParseVariant(string? variant)
     {

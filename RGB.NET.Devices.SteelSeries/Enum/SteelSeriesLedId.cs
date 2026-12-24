@@ -320,7 +320,7 @@ public enum SteelSeriesLedId
     [APIName("quote")]
     Quote,
     [APIName("backquote")]
-    Backqoute,
+    Backquote,
     [APIName("comma")]
     Comma,
     [APIName("period")]

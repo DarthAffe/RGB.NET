@@ -25,7 +25,7 @@ public sealed class NovationLaunchpadRGBDevice : NovationRGBDevice<NovationLaunc
     internal NovationLaunchpadRGBDevice(NovationDeviceDescriptor descriptor, string deviceName, MidiUpdateQueue queue)
         : base(descriptor, new NovationLaunchpadRGBDeviceInfo(descriptor, deviceName), queue)
     {
-        this._layout = descriptor.Layout;
+        this._layout = descriptor.Definition.Layout;
     }
 
     #endregion

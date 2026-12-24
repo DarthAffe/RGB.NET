@@ -13,6 +13,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.Nanoleaf;
 
@@ -23,7 +24,8 @@ namespace RGB.NET.Devices.Nanoleaf;
 /// <remarks>
 /// The devices are configured in <see cref="NanoleafDeviceProviderOptions.DeviceDefinitions"/> and checked through the Nanoleaf Open API every <see cref="DeviceWatchOptions.PollInterval"/>.
 /// The colors are streamed through the external control of the Open API. Devices that are off are switched on when it starts.
-/// When the control is released or the provider stops the devices show their previous effect again and are switched off if they were.
+/// If another effect is picked while the provider streams, the external control is started again with the next poll.
+/// When the control is released or the provider stops the devices show their previous effect, or the one picked last, again and are switched off if they were.
 /// </remarks>
 public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDeviceProviderOptions, NanoleafDeviceDescriptor>
 {
@@ -39,20 +41,11 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
 
     #region Properties & Fields
 
-    private readonly Lock _lock = new();
     private readonly ImmutableArray<(NanoleafDeviceDefinition Definition, Uri ApiAddress)> _definitions;
+    private readonly StreamControl<NanoleafTarget> _control;
 
-    // They outlive the devices, so the effect shown before can be selected again after a device is gone
-    private readonly Dictionary<DeviceId, NanoleafTarget> _targets = [];
-    private readonly Dictionary<DeviceId, int> _loopGroups = [];
-
-    private readonly HashSet<string> _unreachable = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _duplicates = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _startFailures = new(StringComparer.Ordinal);
-
-    private volatile HttpClient? _client;
-    private CancellationTokenSource? _session;
-    private volatile bool _isControlHeld = true;
+    private readonly ReportedAddresses _unreachable = new();
+    private readonly ReportedAddresses _duplicates = new();
 
     /// <inheritdoc />
     public override bool SupportsControlHandoff => true;
@@ -72,6 +65,7 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
     public NanoleafDeviceProvider(NanoleafDeviceProviderOptions? options = null, ILoggerFactory? loggerFactory = null)
         : base("Nanoleaf", options ?? new NanoleafDeviceProviderOptions(), loggerFactory)
     {
+        _control = new StreamControl<NanoleafTarget>(Options);
         _definitions = [.. Options.DeviceDefinitions.Select(x => NanoleafAPI.TryGetBaseAddress(x.Address, out Uri baseAddress)
                                                                      ? (x, NanoleafAPI.GetApiAddress(baseAddress, x.AuthToken))
                                                                      : throw new ArgumentException($"Invalid device address '{x.Address}'."))];
@@ -84,48 +78,12 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        HttpClient client = new() { Timeout = Options.RequestTimeout };
-
-        CancellationTokenSource? previous;
-        lock (_lock)
-        {
-            previous = _session;
-            _session = new CancellationTokenSource();
-        }
-
-        previous?.Cancel();
-        previous?.Dispose();
-
-        // A stop ends a release, the base hands the control back with the next start
-        _isControlHeld = true;
-
-        Interlocked.Exchange(ref _client, client)?.Dispose();
+        _control.Connect(NetworkClient.Create(Options.RequestTimeout));
         return ValueTask.CompletedTask;
     }
 
     /// <inheritdoc />
-    protected override async ValueTask DisconnectSessionAsync(CancellationToken cancellationToken)
-    {
-        _isControlHeld = false;
-
-        CancellationTokenSource? session;
-        lock (_lock)
-        {
-            session = _session;
-            _session = null;
-        }
-
-        // Starts of the external control that are still running end first
-        if (session != null)
-            await session.CancelAsync().ConfigureAwait(false);
-
-        HttpClient? client = _client;
-        if (client != null)
-            await StopExternalControlAsync(client).ConfigureAwait(false);
-
-        Interlocked.Exchange(ref _client, null)?.Dispose();
-        session?.Dispose();
-    }
+    protected override async ValueTask DisconnectSessionAsync(CancellationToken cancellationToken) => await _control.DisconnectAsync().ConfigureAwait(false);
 
     /// <inheritdoc />
     protected override IDeviceWatcher<NanoleafDeviceDescriptor> CreateWatcher()
@@ -134,7 +92,10 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
 
     private async ValueTask<ImmutableArray<NanoleafDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        HttpClient client = _client ?? throw new InvalidOperationException("The provider is not connected.");
+        HttpClient client = _control.Client;
+
+        // An external control started while the devices are asked is newer than their answers
+        Dictionary<NanoleafTarget, int> startCounts = _control.GetTargets().ToDictionary(x => x.Value, x => x.Value.StartCount);
 
         Task<NanoleafDeviceDescriptor?>[] probes = new Task<NanoleafDeviceDescriptor?>[_definitions.Length];
         for (int i = 0; i < probes.Length; i++)
@@ -158,24 +119,24 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
             descriptors.Add(descriptor);
         }
 
-        List<NanoleafTarget> retries = [];
-        lock (_lock)
-            foreach ((DeviceId id, NanoleafTarget target) in _targets)
-            {
-                target.IsReachable = present.TryGetValue(id, out NanoleafDeviceDescriptor? descriptor);
-                if (descriptor == null) continue;
+        foreach ((DeviceId id, NanoleafTarget target) in _control.GetTargets())
+        {
+            bool wasReachable = target.IsReachable;
+            target.SetPresent(present.TryGetValue(id, out NanoleafDeviceDescriptor? descriptor));
+            if (descriptor == null) continue;
 
-                // The stream goes to the device, so it is started again at the new address
-                if (target.Update(descriptor.ApiAddress, descriptor.IPAddress))
-                    target.IsStartRequested = true;
+            // The stream goes to the device, so it is started again at the new address
+            if (target.Update(descriptor.ApiAddress, descriptor.IPAddress))
+                target.IsStartRequested = true;
 
-                // A start that failed is tried again
-                if (target.IsStartRequested && target.HasDevice)
-                    retries.Add(target);
-            }
+            // A start that failed is tried again
+            if (target.IsStartRequested && target.HasDevice)
+                _control.Start(target);
 
-        foreach (NanoleafTarget target in retries)
-            OnStartRequested(target);
+            // Another effect was picked, for example in the Nanoleaf app. A device that was gone gets its stream started with the rebind
+            else if (wasReachable && descriptor.State.IsPicked && startCounts.TryGetValue(target, out int startCount) && (startCount == target.StartCount))
+                target.TakeBack(descriptor.State);
+        }
 
         return descriptors.DrainToImmutable();
     }
@@ -185,178 +146,40 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
         try
         {
             NanoleafInfo info = await NanoleafAPI.GetInfoAsync(client, apiAddress, cancellationToken).ConfigureAwait(false);
-            IPAddress address = await NanoleafAPI.ResolveAsync(apiAddress, cancellationToken).ConfigureAwait(false);
+            IPAddress address = await NetworkAddress.ResolveAsync(apiAddress.DnsSafeHost, cancellationToken).ConfigureAwait(false);
 
             NanoleafDeviceDescriptor descriptor = new(Name, definition, info, apiAddress, address);
             if (descriptor.PanelCount == 0) throw new InvalidDataException("The device reported no lit panels.");
 
-            lock (_lock)
-                _unreachable.Remove(definition.Address);
-
+            _unreachable.Remove(definition.Address);
             return descriptor;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            bool isNew;
-            lock (_lock)
-                isNew = _unreachable.Add(definition.Address);
-
-            if (isNew)
+            if (_unreachable.Add(definition.Address))
                 Logger.DeviceUnreachable(ex, Name, definition.Address);
 
             return null;
         }
     }
 
-    private void OnStartRequested(NanoleafTarget target)
-    {
-        if (!_isControlHeld) return;
-
-        CancellationToken cancellationToken;
-        lock (_lock)
-        {
-            if (_session == null) return;
-            cancellationToken = _session.Token;
-        }
-
-        // Called from the poll and the update-loops, which do not wait for the requests
-        _ = Task.Run(() => StartExternalControlAsync(target, cancellationToken), CancellationToken.None);
-    }
-
-    private async Task StartExternalControlAsync(NanoleafTarget target, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await target.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
-        }
-
-        try
-        {
-            // Started by an earlier request, or the control was released since
-            if (!target.IsStartRequested || !_isControlHeld) return;
-
-            HttpClient? client = _client;
-            if (client == null) return;
-
-            // Cleared first, so a device that is gone meanwhile is started again
-            target.IsStartRequested = false;
-            try
-            {
-                Uri apiAddress = target.ApiAddress;
-                target.PreviousState ??= NanoleafPreviousState.From(await NanoleafAPI.GetInfoAsync(client, apiAddress, cancellationToken).ConfigureAwait(false));
-
-                await NanoleafAPI.SetPowerAsync(client, apiAddress, true, cancellationToken).ConfigureAwait(false);
-                IPEndPoint endPoint = await NanoleafAPI.StartExternalControlAsync(client, apiAddress, cancellationToken).ConfigureAwait(false)
-                                   ?? new IPEndPoint(target.IPAddress, NanoleafAPI.STREAM_PORT);
-
-                target.StartStream(endPoint);
-            }
-            catch
-            {
-                target.IsStartRequested = true;
-                throw;
-            }
-
-            lock (_lock)
-                _startFailures.Remove(target.Address);
-        }
-        catch (Exception ex)
-        {
-            if (cancellationToken.IsCancellationRequested) return;
-
-            bool isNew;
-            lock (_lock)
-                isNew = _startFailures.Add(target.Address);
-
-            if (isNew)
-                Logger.ExternalControlFailed(ex, Name, target.Address);
-        }
-        finally
-        {
-            target.Gate.Release();
-        }
-    }
-
-    private async Task StopExternalControlAsync(HttpClient client)
-    {
-        NanoleafTarget[] targets;
-        lock (_lock)
-            targets = [.. _targets.Values];
-
-        await Task.WhenAll(targets.Select(x => StopExternalControlAsync(client, x))).ConfigureAwait(false);
-    }
-
-    private async Task StopExternalControlAsync(HttpClient client, NanoleafTarget target)
-    {
-        // Not cancelled, a release that stops halfway would leave the device in neither state
-        await target.Gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
-        try
-        {
-            target.StopStream();
-            target.IsStartRequested = true;
-
-            // A device that is gone lost the external control, it shows its own effect once it is back
-            NanoleafPreviousState? previous = target.PreviousState;
-            if ((previous == null) || !target.IsReachable) return;
-
-            await previous.RestoreAsync(client, target.ApiAddress, CancellationToken.None).ConfigureAwait(false);
-            target.PreviousState = null;
-        }
-        catch (Exception ex)
-        {
-            Logger.RestoreFailed(ex, Name, target.Address);
-        }
-        finally
-        {
-            target.Gate.Release();
-        }
-    }
-
     private void ReportDuplicate(NanoleafDeviceDescriptor first, NanoleafDeviceDescriptor duplicate)
     {
-        bool isNew;
-        lock (_lock)
-            isNew = _duplicates.Add(duplicate.Address);
-
-        if (isNew)
+        if (_duplicates.Add(duplicate.Address))
             Logger.DuplicateDevice(Name, first.Id.ToString(), first.Address, duplicate.Address);
     }
 
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(NanoleafDeviceDescriptor descriptor)
     {
-        NanoleafTarget target;
-        int group;
-        lock (_lock)
-        {
-            if (_targets.TryGetValue(descriptor.Id, out NanoleafTarget? known))
-            {
-                known.Update(descriptor.ApiAddress, descriptor.IPAddress);
-                target = known;
-            }
-            else
-            {
-                target = new NanoleafTarget(descriptor.Address, descriptor.ApiAddress, descriptor.IPAddress, OnStartRequested);
-                _targets.Add(descriptor.Id, target);
-            }
-
-            target.IsReachable = true;
-
-            if (!_loopGroups.TryGetValue(descriptor.Id, out group))
-            {
-                group = _loopGroups.Count;
-                _loopGroups.Add(descriptor.Id, group);
-            }
-        }
+        NanoleafTarget target = _control.GetOrAdd(descriptor.Id, loopGroup => new NanoleafTarget(descriptor, loopGroup, Logger, Name, _control.Start));
+        target.Update(descriptor.ApiAddress, descriptor.IPAddress);
+        target.SetPresent(true);
 
         if (descriptor.ReportedPanelCount > descriptor.PanelCount)
             Logger.TooManyPanels(Name, descriptor.Address, descriptor.ReportedPanelCount, NanoleafDeviceDescriptor.MAX_PANELS);
 
-        DeviceUpdateLoop loop = GetUpdateLoop(group);
+        DeviceUpdateLoop loop = GetUpdateLoop(target.LoopGroup);
         loop.HeartbeatInterval = HEARTBEAT_INTERVAL;
 
         NanoleafRGBDevice device = new(descriptor, GetDeviceName(descriptor), new NanoleafUpdateQueue(loop, target, descriptor.Panels));
@@ -379,38 +202,13 @@ public sealed class NanoleafDeviceProvider : RGBDeviceProvider<NanoleafDevicePro
         && (nanoleafDevice.DeviceInfo.FirmwareVersion == descriptor.FirmwareVersion);
 
     /// <inheritdoc />
-    protected override async ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken)
-    {
-        _isControlHeld = false;
-
-        HttpClient? client = _client;
-        if (client != null)
-            await StopExternalControlAsync(client).ConfigureAwait(false);
-    }
+    protected override async ValueTask ReleaseControlCoreAsync(CancellationToken cancellationToken) => await _control.ReleaseAsync().ConfigureAwait(false);
 
     /// <inheritdoc />
     /// <remarks>
-    /// A device whose external control cannot be started is tried again with every poll, it does not fail the resume.
+    /// A device whose external control cannot be started is tried again, it does not fail the resume.
     /// </remarks>
-    protected override async ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken)
-    {
-        _isControlHeld = true;
-
-        CancellationToken sessionToken;
-        NanoleafTarget[] targets;
-        lock (_lock)
-        {
-            if (_session == null) return;
-
-            sessionToken = _session.Token;
-            targets = [.. _targets.Values.Where(x => x.HasDevice)];
-        }
-
-        foreach (NanoleafTarget target in targets)
-            target.IsStartRequested = true;
-
-        await Task.WhenAll(targets.Select(x => StartExternalControlAsync(x, sessionToken))).ConfigureAwait(false);
-    }
+    protected override async ValueTask ResumeControlCoreAsync(CancellationToken cancellationToken) => await _control.ResumeAsync().ConfigureAwait(false);
 
     #endregion
 }

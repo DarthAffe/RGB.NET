@@ -328,7 +328,7 @@ internal static class LayoutRenderer
 
     #endregion
 
-    // Every image is read once, missing ones are reported by the checks
+    // Every image is read once, missing ones and absolute paths are reported by the checks
     private sealed class ImageCache(string? directory) : IDisposable
     {
         #region Properties & Fields
@@ -342,7 +342,8 @@ internal static class LayoutRenderer
 
         #region Methods
 
-        public SKImage? Get(string? path) => (path == null) || (directory == null) ? null : Load(path, Path.Combine(directory, path));
+        // Absolute paths are not opened, a layout from somebody else could use them to contact another computer
+        public SKImage? Get(string? path) => (path == null) || (directory == null) || Path.IsPathRooted(path) ? null : Load(path, Path.Combine(directory, path));
 
         public SKImage? GetFile(string file) => Load(file, file);
 

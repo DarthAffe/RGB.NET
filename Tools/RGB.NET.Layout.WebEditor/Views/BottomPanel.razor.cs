@@ -38,8 +38,6 @@ public partial class BottomPanel : IAsyncDisposable
     private BottomTab _tab = BottomTab.Source;
     private bool _isOpen = true;
 
-    // Monaco is loaded once the source is shown, it stays while other tabs are shown
-    private bool _isSourceLoaded = true;
     private SourcePane? _source;
     private (int Line, int Position)? _pendingReveal;
 
@@ -96,8 +94,6 @@ public partial class BottomPanel : IAsyncDisposable
     {
         _tab = tab;
         _isOpen = true;
-        if (tab == BottomTab.Source)
-            _isSourceLoaded = true;
     }
 
     private void Toggle() => _isOpen = !_isOpen;

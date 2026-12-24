@@ -6,6 +6,11 @@
     <IsTrimmable>true</IsTrimmable>
   </PropertyGroup>
 
+  <!-- The handling of addresses is shared between the network providers -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Network\NetworkAddress.cs;..\Shared\Network\ReportedAddresses.cs" Link="Network\%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>

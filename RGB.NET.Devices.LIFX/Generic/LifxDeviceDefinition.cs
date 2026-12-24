@@ -1,4 +1,6 @@
-﻿namespace RGB.NET.Devices.LIFX;
+﻿using RGB.NET.Devices.Network;
+
+namespace RGB.NET.Devices.LIFX;
 
 /// <summary>
 /// Represents the configuration of a LIFX-device.
@@ -30,6 +32,18 @@ public sealed class LifxDeviceDefinition(string address, string? manufacturer = 
     /// If <c>null</c> the label set in the LIFX app is used.
     /// </remarks>
     public string? Model { get; } = model;
+
+    #endregion
+
+    #region Methods
+
+    /// <summary>
+    /// Splits <see cref="Address"/> into host and port.
+    /// </summary>
+    /// <param name="host">The host name or IPv4 address.</param>
+    /// <param name="port">The port, <see cref="LifxPacket.DEFAULT_PORT"/> if none is specified.</param>
+    /// <returns><c>true</c> if the address is a valid host name or IPv4 address with an optional port; otherwise, <c>false</c>.</returns>
+    internal bool TryParseAddress(out string host, out int port) => NetworkAddress.TryParse(Address, LifxPacket.DEFAULT_PORT, out host, out port);
 
     #endregion
 }

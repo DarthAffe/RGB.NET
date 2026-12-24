@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Immutable;
 using System.Linq;
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading.Tasks;
@@ -113,6 +114,22 @@ public class CorsairLegacyDeviceProviderTest
         Assert.AreEqual(("id:{TEST-ID}", RGBDeviceType.Cooler, 12, 0), (descriptors[0].Id.HardwareKey, descriptors[0].DeviceType, descriptors[0].Leds.Length, descriptors[0].LedOffset));
         Assert.AreEqual(("id:{TEST-ID}/ch0/0", RGBDeviceType.Fan, 8, 12), (descriptors[1].Id.HardwareKey, descriptors[1].DeviceType, descriptors[1].Leds.Length, descriptors[1].LedOffset));
         Assert.AreEqual(LedId.Cooler12, descriptors[0].LedMapping.LedIds.Max());
+    }
+
+    [TestMethod]
+    public void AChannelStartsBehindAllLedsOfTheChannelsBeforeIt()
+    {
+        // The SDK does not list the devices of the first channel and only one of the second
+        CorsairSdkDevice controller = Device(CorsairDeviceType.CommanderPro, "Commander PRO", Leds(CorsairLedId.CustomDeviceChannel1Led1, 42),
+                                             new CorsairChannel(10, []),
+                                             new CorsairChannel(20, [new CorsairChannelDevice(CorsairChannelDeviceType.FanSP, 8)]),
+                                             Channel((CorsairChannelDeviceType.Strip, 5), (CorsairChannelDeviceType.Strip, 5)));
+
+        CorsairDeviceDescriptor[] descriptors = Describe(controller);
+
+        CollectionAssert.AreEqual(new[] { ("id:{TEST-ID}", 0, 2), ("id:{TEST-ID}/ch1/0", 12, 8), ("id:{TEST-ID}/ch2/0", 32, 5), ("id:{TEST-ID}/ch2/1", 37, 5) },
+                                  descriptors.Select(x => (x.Id.HardwareKey, x.LedOffset, x.Leds.Length)).ToArray());
+        Assert.AreEqual(CorsairLedId.CustomDeviceChannel1Led1 + 32, descriptors[2].LedMapping[LedId.LedStripe1]);
     }
 
     [TestMethod]
@@ -485,6 +502,26 @@ public class CorsairLegacyDeviceProviderTest
 
         await fixture.WaitUntilAsync(() => fixture.HasReceived(device), "the colors are received again");
         Assert.AreEqual(ProviderState.Ready, fixture.Provider.State);
+    }
+
+    [TestMethod]
+    public async Task AReboundDeviceUsesTheReloadedSDK()
+    {
+        await using CorsairLegacyFixture fixture = new();
+        await fixture.Surface.AddProviderAsync(fixture.Provider);
+        CorsairRGBDevice device = (CorsairRGBDevice)fixture.Provider.Devices.Single();
+        _CUESDK oldSdk = GetSdk(device);
+
+        await fixture.LoseSessionAsync();
+        await fixture.WaitUntilAsync(() => device.ConnectionState == DeviceConnectionState.Connected, "the device is connected again");
+
+        // The fake stays loaded by the test, so writing through the freed library would not fail here
+        Assert.AreSame(device, fixture.Provider.Devices.Single());
+        Assert.IsTrue(oldSdk.Library.IsClosed);
+        Assert.IsFalse(GetSdk(device).Library.IsClosed);
+
+        static _CUESDK GetSdk(CorsairRGBDevice device)
+            => (_CUESDK)typeof(CorsairUpdateQueue).GetField("_sdk", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(device.DeviceQueue)!;
     }
 
     [TestMethod]

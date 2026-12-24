@@ -74,10 +74,36 @@ public class SliceSessionTest
     }
 
     [TestMethod]
+    public void IsValidForTest()
+    {
+        LayoutDocument document = Open();
+        document.Select(["Mouse3"]);
+        SliceSession slice = SliceSession.Create(document, Led(document, "Mouse3"));
+        Assert.IsTrue(slice.IsValidFor(document));
+
+        // Another layout can have the same LED
+        Assert.IsFalse(slice.IsValidFor(Open()));
+        Assert.IsFalse(slice.IsValidFor(null));
+
+        // Other changes do not matter
+        document.ChangeDevice(x => x with { Name = "Test" });
+        Assert.IsTrue(slice.IsValidFor(document));
+
+        // The cuts do not fit a LED that changed
+        document.Move(5, 0);
+        Assert.IsFalse(slice.IsValidFor(document));
+        document.Undo();
+        Assert.IsTrue(slice.IsValidFor(document));
+
+        document.Variant = KeyboardLayoutType.ISO;
+        Assert.IsFalse(slice.IsValidFor(document));
+    }
+
+    [TestMethod]
     public void CutTest()
     {
         LayoutDocument document = Open();
-        SliceSession slice = SliceSession.Create(Led(document, "Mouse3"));
+        SliceSession slice = SliceSession.Create(document, Led(document, "Mouse3"));
         Assert.IsTrue(slice.HasImagesOrData);
         Assert.HasCount(1, slice.Pieces);
         Assert.AreEqual("Drag cuts across the shape to slice it.", GetError(slice));
@@ -109,7 +135,8 @@ public class SliceSessionTest
     [TestMethod]
     public void DragEndTest()
     {
-        SliceSession slice = SliceSession.Create(Led(Open(), "Mouse3"));
+        LayoutDocument document = Open();
+        SliceSession slice = SliceSession.Create(document, Led(document, "Mouse3"));
         Cut(slice, 20, -5, 20, 15);
 
         // The end moves, Alt ignores the grid
@@ -135,7 +162,8 @@ public class SliceSessionTest
     [TestMethod]
     public void NumberingTest()
     {
-        SliceSession slice = SliceSession.Create(Led(Open(), "Mouse3"));
+        LayoutDocument document = Open();
+        SliceSession slice = SliceSession.Create(document, Led(document, "Mouse3"));
         Cut(slice, 10, -5, 10, 15);
         Cut(slice, 20, -5, 20, 15);
         Cut(slice, 30, -5, 30, 15);
@@ -174,7 +202,8 @@ public class SliceSessionTest
     [TestMethod]
     public void IdErrorTest()
     {
-        SliceSession slice = SliceSession.Create(Led(Open(), "Mouse3"));
+        LayoutDocument document = Open();
+        SliceSession slice = SliceSession.Create(document, Led(document, "Mouse3"));
         Cut(slice, 20, -5, 20, 15);
 
         slice.SetId(1, "Mouse3");
@@ -189,7 +218,7 @@ public class SliceSessionTest
     public void SplitTest()
     {
         LayoutDocument document = Open();
-        SliceSession slice = SliceSession.Create(Led(document, "Mouse3"));
+        SliceSession slice = SliceSession.Create(document, Led(document, "Mouse3"));
         Cut(slice, 20, -5, 20, 15);
 
         // Mouse2 is taken, Mouse3 is the sliced LED
@@ -218,7 +247,7 @@ public class SliceSessionTest
         // A ring of slanted cuts through a circle, the pieces share their edges but do not overlap
         LayoutDocument document = new("Test", LayoutOrigin.Json, """{ "format": 2, "leds": [ { "id": "Fan1", "x": 3.7, "y": 1.3, "w": 47.3, "h": 31.9, "shape": "Circle" } ] }""",
                                       null, null, [], new ImageLibrary());
-        SliceSession slice = SliceSession.Create(Led(document, "Fan1"));
+        SliceSession slice = SliceSession.Create(document, Led(document, "Fan1"));
         for (int i = 0; i < 7; i++)
         {
             double angle = (i * 0.83) + 0.1;
@@ -240,7 +269,7 @@ public class SliceSessionTest
         LayoutDocument document = Open();
         document.Variant = KeyboardLayoutType.JIS;
 
-        SliceSession slice = SliceSession.Create(Led(document, "Mouse9"));
+        SliceSession slice = SliceSession.Create(document, Led(document, "Mouse9"));
         Cut(slice, 20, 35, 20, 55);
         Assert.IsNull(document.Split(slice.LedId, slice.CreateLeds(out _)));
 

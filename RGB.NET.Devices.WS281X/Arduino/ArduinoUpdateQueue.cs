@@ -1,6 +1,4 @@
-﻿using System;
-using RGB.NET.Core;
-using RGB.NET.Core.Provider;
+﻿using RGB.NET.Core.Provider;
 using RGB.NET.Devices.WS281X.Protocol;
 
 namespace RGB.NET.Devices.WS281X.Arduino;
@@ -45,16 +43,7 @@ internal sealed class ArduinoUpdateQueue : UpdateQueue<int>
     {
         if (batch.Changed.IsEmpty) return _controller.Ping();
 
-        Span<byte> colors = FirmwareProtocol.GetColors(_frame);
-        foreach (LedUpdate<int> update in batch.Changed)
-        {
-            int offset = update.Key * 3;
-            colors[offset] = update.Color.R8;
-            colors[offset + 1] = update.Color.G8;
-            colors[offset + 2] = update.Color.B8;
-        }
-
-        FirmwareProtocol.Seal(_frame);
+        FirmwareProtocol.WriteColors(_frame, batch.Changed);
         return _controller.SendColors(_frame);
     }
 

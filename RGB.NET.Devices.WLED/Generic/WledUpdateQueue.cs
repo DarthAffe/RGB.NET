@@ -28,6 +28,7 @@ internal sealed class WledUpdateQueue : UpdateQueue<int>
     private readonly WledTarget _target;
     private readonly Socket _socket;
     private readonly DdpFrame _frame;
+    private byte _sequence;
 
     #endregion
 
@@ -59,7 +60,7 @@ internal sealed class WledUpdateQueue : UpdateQueue<int>
             _frame.SetColor(update.Key, update.Color);
 
         // UDP packets can get lost, so every write sends all LEDs
-        _frame.Send(_socket, _target.Address);
+        _frame.Send(_socket, _target.Address, ref _sequence);
 
         return UpdateResult.Ok;
     }

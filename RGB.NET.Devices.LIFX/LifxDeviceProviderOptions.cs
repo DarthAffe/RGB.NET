@@ -79,7 +79,7 @@ public sealed class LifxDeviceProviderOptions : RGBDeviceProviderOptions
         {
             if (definition == null)
                 problems.Add(Invalid(nameof(DeviceDefinitions), $"{nameof(DeviceDefinitions)} cannot contain null."));
-            else if (!LifxAddress.TryParse(definition.Address, out _, out _))
+            else if (!definition.TryParseAddress(out _, out _))
                 problems.Add(new OptionsProblem(definition, nameof(LifxDeviceDefinition.Address), $"'{definition.Address}' is not a host name or IPv4 address with an optional port."));
         }
     }

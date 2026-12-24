@@ -189,10 +189,29 @@ public class FirmwareProtocolTest
     [TestMethod]
     public void TheV1SketchIsRecognizedByItsPrompt()
     {
-        TestTransport transport = Transport([FirmwareProtocol.V1_PROMPT]);
+        TestTransport transport = Transport([FirmwareProtocol.V1_PROMPT], [FirmwareProtocol.V1_PROMPT]);
         using FirmwareClient client = new(transport, TIMEOUT);
 
         Assert.AreEqual(1, client.GetProtocolVersion());
+    }
+
+    [TestMethod]
+    public void ASinglePromptIsNotTheV1Sketch()
+    {
+        TestTransport transport = Transport([FirmwareProtocol.V1_PROMPT], Vector("VERSION_RESPONSE"));
+        using FirmwareClient client = new(transport, TIMEOUT);
+
+        Assert.AreEqual(2, client.GetProtocolVersion());
+        Assert.HasCount(2, transport.Written);
+    }
+
+    [TestMethod]
+    public void AReadThatTimesOutEarlierIsRepeated()
+    {
+        TestTransport transport = Transport([], Vector("VERSION_RESPONSE"));
+        using FirmwareClient client = new(transport, TIMEOUT);
+
+        Assert.AreEqual(2, client.GetProtocolVersion());
     }
 
     [TestMethod]
@@ -201,6 +220,7 @@ public class FirmwareProtocolTest
         using TestHidStream stream = new();
         byte[] v1Answer = new byte[REPORT_LENGTH];
         v1Answer[1] = 1;
+        stream.Reads.Enqueue(v1Answer);
         stream.Reads.Enqueue(v1Answer);
         using FirmwareClient client = new(new HidFirmwareTransport(stream, REPORT_LENGTH, REPORT_LENGTH), TIMEOUT);
 
@@ -333,6 +353,9 @@ public class FirmwareProtocolTest
     {
         public List<byte[]> Written { get; } = [];
 
+        /// <summary>
+        /// Gets what is read one after another, an empty one is a read that times out.
+        /// </summary>
         public Queue<byte[]> Reads { get; } = new();
 
         /// <summary>
@@ -345,6 +368,8 @@ public class FirmwareProtocolTest
         internal override int Read(Span<byte> buffer)
         {
             byte[] data = Reads.Count > 0 ? Reads.Dequeue() : Endless?.Invoke() ?? throw new TimeoutException();
+            if (data.Length == 0) throw new TimeoutException();
+
             data.CopyTo(buffer);
             return data.Length;
         }

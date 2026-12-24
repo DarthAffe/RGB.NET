@@ -16,6 +16,11 @@ public sealed class CorsairRGBDevice : RGBDevice<CorsairRGBDeviceInfo, CorsairLe
     private readonly ImmutableArray<CorsairLedPosition> _leds;
     private readonly LedMapping<CorsairLedId> _ledMapping;
 
+    /// <summary>
+    /// Gets the queue writing this device.
+    /// </summary>
+    internal CorsairUpdateQueue DeviceQueue => (CorsairUpdateQueue)Queue;
+
     #endregion
 
     #region Constructors

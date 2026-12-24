@@ -151,23 +151,12 @@ public static class PropertyEdits
 
         if (ParseLength(text, isVertical ? view.Unit.Height : view.Unit.Width, name, isSize, out float value) is { } error) return error;
 
-        return document.ChangeSelection(led =>
+        return document.ChangeSelection(led => length switch
         {
-            switch (length)
-            {
-                case LedLength.X:
-                    led.X = value;
-                    break;
-                case LedLength.Y:
-                    led.Y = value;
-                    break;
-                case LedLength.Width:
-                    led.Width = value;
-                    break;
-                default:
-                    led.Height = value;
-                    break;
-            }
+            LedLength.X => led with { X = value },
+            LedLength.Y => led with { Y = value },
+            LedLength.Width => led with { Width = value },
+            _ => led with { Height = value }
         });
     }
 
@@ -181,11 +170,7 @@ public static class PropertyEdits
     {
         ArgumentNullException.ThrowIfNull(document);
 
-        return document.ChangeSelection(led =>
-        {
-            led.ShapeData = shape == Shape.Custom ? led.ShapeData ?? DEFAULT_PATH : null;
-            led.Shape = shape;
-        });
+        return document.ChangeSelection(led => led with { Shape = shape, ShapeData = shape == Shape.Custom ? led.ShapeData ?? DEFAULT_PATH : null });
     }
 
     /// <summary>
@@ -202,11 +187,7 @@ public static class PropertyEdits
         string path = text.Trim();
         if (!ShapePath.TryParse(path, out _, out string? error)) return error;
 
-        return document.ChangeSelection(led =>
-        {
-            led.Shape = Shape.Custom;
-            led.ShapeData = path;
-        });
+        return document.ChangeSelection(led => led with { Shape = Shape.Custom, ShapeData = path });
     }
 
     /// <summary>
@@ -222,13 +203,7 @@ public static class PropertyEdits
         ArgumentNullException.ThrowIfNull(text);
 
         string? path = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-        return document.ChangeSelection(led =>
-        {
-            if (imageSet == null)
-                led.Image = path;
-            else
-                led.Images = path == null ? led.Images.Remove(imageSet) : led.Images.SetItem(imageSet, path);
-        });
+        return document.ChangeSelection(led => imageSet == null ? led with { Image = path } : led with { Images = SetImage(led.Images, imageSet, path) });
     }
 
     /// <summary>
@@ -244,26 +219,13 @@ public static class PropertyEdits
         ArgumentNullException.ThrowIfNull(text);
 
         string? value = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-        return document.ChangeDevice(device =>
+        return document.ChangeDevice(device => field switch
         {
-            switch (field)
-            {
-                case DeviceText.Name:
-                    device.Name = value;
-                    break;
-                case DeviceText.Description:
-                    device.Description = value;
-                    break;
-                case DeviceText.Author:
-                    device.Author = value;
-                    break;
-                case DeviceText.Vendor:
-                    device.Vendor = value;
-                    break;
-                default:
-                    device.Model = value;
-                    break;
-            }
+            DeviceText.Name => device with { Name = value },
+            DeviceText.Description => device with { Description = value },
+            DeviceText.Author => device with { Author = value },
+            DeviceText.Vendor => device with { Vendor = value },
+            _ => device with { Model = value }
         });
     }
 
@@ -285,17 +247,12 @@ public static class PropertyEdits
         foreach (string name in text.Split([',', ';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             string? match = names.FirstOrDefault(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase));
-            if (match == null)
-            {
-                // A third of the letters can be wrong
-                string? suggestion = names.Where(x => Distance(x, name) <= Math.Max(1, name.Length / 3)).MinBy(x => Distance(x, name));
-                return $"'{name}' is no device type.{(suggestion == null ? null : $" Did you mean '{suggestion}'?")}";
-            }
+            if (match == null) return $"'{name}' is no device type.{NameSuggestions.GetHint(name, names)}";
 
             type |= Enum.Parse<RGBDeviceType>(match);
         }
 
-        return document.ChangeDevice(device => device.Type = type);
+        return document.ChangeDevice(device => device with { Type = type });
     }
 
     /// <summary>
@@ -310,7 +267,7 @@ public static class PropertyEdits
         ArgumentNullException.ThrowIfNull(text);
 
         ImmutableArray<string> models = [.. text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase)];
-        return document.ChangeDevice(device => device.Models = models);
+        return document.ChangeDevice(device => device with { Models = models });
     }
 
     /// <summary>
@@ -334,7 +291,7 @@ public static class PropertyEdits
                 usbIds.Add(usbId);
         }
 
-        return document.ChangeDevice(device => device.UsbIds = [.. usbIds]);
+        return document.ChangeDevice(device => device with { UsbIds = [.. usbIds] });
     }
 
     /// <summary>
@@ -356,13 +313,7 @@ public static class PropertyEdits
          && (ParseLength(text, isHeight ? layout.Unit.Height : layout.Unit.Width, isHeight ? "The height" : "The width", true, out value) is { } error))
             return error;
 
-        return document.ChangeDevice(device =>
-        {
-            if (isHeight)
-                device.Height = value;
-            else
-                device.Width = value;
-        });
+        return document.ChangeDevice(device => isHeight ? device with { Height = value } : device with { Width = value });
     }
 
     /// <summary>
@@ -390,7 +341,7 @@ public static class PropertyEdits
         };
         if (unit == default) return "The unit has to be its size in mm, like 19.05, or its width and height, like 19.05 × 17.";
 
-        return document.ChangeDevice(device => device.Unit = unit);
+        return document.ChangeDevice(device => device with { Unit = unit });
     }
 
     /// <summary>
@@ -406,13 +357,7 @@ public static class PropertyEdits
         ArgumentNullException.ThrowIfNull(text);
 
         string? path = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-        return document.ChangeDevice(device =>
-        {
-            if (imageSet == null)
-                device.Image = path;
-            else
-                device.Images = path == null ? device.Images.Remove(imageSet) : device.Images.SetItem(imageSet, path);
-        });
+        return document.ChangeDevice(device => imageSet == null ? device with { Image = path } : device with { Images = SetImage(device.Images, imageSet, path) });
     }
 
     /// <summary>
@@ -434,16 +379,10 @@ public static class PropertyEdits
         if ((document.Layout is not { } layout) || !layout.Variants.TryGetValue(type, out LayoutVariant? variant)) return "Show a variant to set its image.";
 
         string? path = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
-        LayoutVariant changed = new()
-        {
-            Image = imageSet == null ? path : variant.Image,
-            Images = imageSet == null ? variant.Images : path == null ? variant.Images.Remove(imageSet) : variant.Images.SetItem(imageSet, path),
-            Leds = variant.Leds,
-            RemovedLeds = variant.RemovedLeds
-        };
+        LayoutVariant changed = imageSet == null ? variant with { Image = path } : variant with { Images = SetImage(variant.Images, imageSet, path) };
 
         bool isEmpty = !changed.HasImages && changed.Leds.IsEmpty && changed.RemovedLeds.IsEmpty;
-        return document.ChangeDevice(device => device.Variants = isEmpty ? device.Variants.Remove(type) : device.Variants.SetItem(type, changed));
+        return document.ChangeDevice(device => device with { Variants = isEmpty ? device.Variants.Remove(type) : device.Variants.SetItem(type, changed) });
     }
 
     /// <summary>
@@ -456,11 +395,7 @@ public static class PropertyEdits
     {
         ArgumentNullException.ThrowIfNull(document);
 
-        return document.ChangeDevice(device =>
-        {
-            device.ShapeData = shape == Shape.Custom ? device.ShapeData ?? DEFAULT_PATH : null;
-            device.Shape = shape;
-        });
+        return document.ChangeDevice(device => device with { Shape = shape, ShapeData = shape == Shape.Custom ? device.ShapeData ?? DEFAULT_PATH : null });
     }
 
     /// <summary>
@@ -477,12 +412,11 @@ public static class PropertyEdits
         string path = text.Trim();
         if (!ShapePath.TryParse(path, out _, out string? error)) return error;
 
-        return document.ChangeDevice(device =>
-        {
-            device.Shape = Shape.Custom;
-            device.ShapeData = path;
-        });
+        return document.ChangeDevice(device => device with { Shape = Shape.Custom, ShapeData = path });
     }
+
+    private static ImmutableDictionary<string, string> SetImage(ImmutableDictionary<string, string> images, string imageSet, string? path)
+        => path == null ? images.Remove(imageSet) : images.SetItem(imageSet, path);
 
     private static string? ParseLength(string text, float unit, string name, bool isSize, out float value)
     {
@@ -490,26 +424,6 @@ public static class PropertyEdits
             return $"{(name.Length == 1 ? $"'{name}'" : name)} has to be a length in mm, {LENGTH_HINT}.";
 
         return isSize && (value < 0) ? $"{name} cannot be negative." : null;
-    }
-
-    // The number of letters to change to get from one name to the other
-    private static int Distance(string a, string b)
-    {
-        a = a.ToLowerInvariant();
-        b = b.ToLowerInvariant();
-
-        int[] previous = [.. Enumerable.Range(0, b.Length + 1)];
-        int[] current = new int[b.Length + 1];
-        for (int i = 1; i <= a.Length; i++)
-        {
-            current[0] = i;
-            for (int j = 1; j <= b.Length; j++)
-                current[j] = Math.Min(Math.Min(current[j - 1], previous[j]) + 1, previous[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-
-            (previous, current) = (current, previous);
-        }
-
-        return previous[b.Length];
     }
 
     #endregion

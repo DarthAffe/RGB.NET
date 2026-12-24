@@ -11,10 +11,17 @@ namespace RGB.NET.Devices.LIFX;
 /// </remarks>
 internal sealed class LifxTarget
 {
+    #region Constants
+
+    // UDP packets can get lost, a light that misses all of them stays dark
+    private const int PREPARED_WRITES = 3;
+
+    #endregion
+
     #region Properties & Fields
 
     private volatile Endpoint _current;
-    private int _isPreparationRequested;
+    private int _remainingPreparations;
 
     /// <summary>
     /// Gets the current endpoint.
@@ -54,15 +61,23 @@ internal sealed class LifxTarget
     }
 
     /// <summary>
-    /// Requests that the device is switched on and its firmware effect is stopped with the next write.
+    /// Requests that the device is switched on and its firmware effect is stopped with the next three writes.
     /// </summary>
-    internal void RequestPreparation() => Volatile.Write(ref _isPreparationRequested, 1);
+    internal void RequestPreparation() => Volatile.Write(ref _remainingPreparations, PREPARED_WRITES);
 
     /// <summary>
-    /// Takes the request of <see cref="RequestPreparation"/>.
+    /// Takes one of the writes requested by <see cref="RequestPreparation"/>.
     /// </summary>
     /// <returns><c>true</c> if the device needs to be prepared; otherwise, <c>false</c>.</returns>
-    internal bool TakePreparation() => Interlocked.Exchange(ref _isPreparationRequested, 0) != 0;
+    internal bool TakePreparation()
+    {
+        int remaining = Volatile.Read(ref _remainingPreparations);
+        if (remaining == 0) return false;
+
+        // A new request in between is kept
+        Interlocked.CompareExchange(ref _remainingPreparations, remaining - 1, remaining);
+        return true;
+    }
 
     #endregion
 

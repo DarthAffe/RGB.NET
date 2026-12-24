@@ -84,34 +84,22 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
     /// <inheritdoc />
     protected override IDeviceWatcher<MsiDeviceDescriptor> CreateWatcher() => new EnumerateOnceWatcher<MsiDeviceDescriptor>(EnumerateAsync);
 
-    /// <remarks>
-    /// The LEDs only show the colors in the steady style, so every LED is switched to it once per connection.
-    /// </remarks>
     private ValueTask<ImmutableArray<MsiDeviceDescriptor>> EnumerateAsync(CancellationToken cancellationToken)
     {
-        _MsiSDK sdk = _sdk ?? throw new InvalidOperationException("The Mystic Light SDK is not connected.");
+        _MsiSDK sdk = GetSdk();
 
         int result = sdk.GetDeviceInfo(out ImmutableArray<MsiSdkDevice> devices);
         if (result != _MsiSDK.MLAPI_OK) throw sdk.CreateException(result, "Failed to read the MSI devices.");
 
-        ImmutableArray<MsiDeviceDescriptor> descriptors = [.. MsiDeviceDescriptor.Describe(Name, devices)];
-        foreach (MsiDeviceDescriptor descriptor in descriptors)
-            for (int i = 0; i < descriptor.LedCount; i++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-
-                result = sdk.SetLedStyle(descriptor.MsiDeviceType, i, LED_STYLE);
-                if (result != _MsiSDK.MLAPI_OK)
-                    Logger.LedStyleNotSet(Name, LED_STYLE, descriptor.MsiDeviceType, i, result, sdk.GetErrorMessage(result));
-            }
-
-        return ValueTask.FromResult(descriptors);
+        return ValueTask.FromResult(MsiDeviceDescriptor.Describe(Name, devices).ToImmutableArray());
     }
 
     /// <inheritdoc />
     protected override RGBDevice CreateDevice(MsiDeviceDescriptor descriptor)
     {
-        _MsiSDK sdk = _sdk ?? throw new InvalidOperationException("The Mystic Light SDK is not connected.");
+        _MsiSDK sdk = GetSdk();
+        SetLedStyle(sdk, descriptor);
+
         return new MsiRGBDevice(descriptor, GetDeviceName(descriptor), new MsiUpdateQueue(GetUpdateLoop(), sdk, descriptor));
     }
 
@@ -119,7 +107,28 @@ public sealed class MsiDeviceProvider : NativeSdkDeviceProvider<MsiDeviceProvide
     /// <remarks>
     /// The SDK type is part of the id and the number of LEDs part of the <see cref="DeviceDescriptor.LedSignature"/>, so a device with another number of LEDs is replaced before.
     /// </remarks>
-    protected override bool TryRebind(RGBDevice device, MsiDeviceDescriptor descriptor) => device is MsiRGBDevice;
+    protected override bool TryRebind(RGBDevice device, MsiDeviceDescriptor descriptor)
+    {
+        if (device is not MsiRGBDevice) return false;
+
+        SetLedStyle(GetSdk(), descriptor);
+        return true;
+    }
+
+    /// <remarks>
+    /// The LEDs only show the colors in the steady style.
+    /// </remarks>
+    private void SetLedStyle(_MsiSDK sdk, MsiDeviceDescriptor descriptor)
+    {
+        for (int i = 0; i < descriptor.LedCount; i++)
+        {
+            int result = sdk.SetLedStyle(descriptor.MsiDeviceType, i, LED_STYLE);
+            if (result != _MsiSDK.MLAPI_OK)
+                Logger.LedStyleNotSet(Name, LED_STYLE, descriptor.MsiDeviceType, i, result, sdk.GetErrorMessage(result));
+        }
+    }
+
+    private _MsiSDK GetSdk() => _sdk ?? throw new InvalidOperationException("The Mystic Light SDK is not connected.");
 
     #endregion
 }

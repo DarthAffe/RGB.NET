@@ -63,14 +63,6 @@ public class AuthoringTest
     }
 
     [TestMethod]
-    public void SuggestTest()
-    {
-        Assert.AreEqual("Keyboard_Escape", LedIdCatalog.Suggest("Keyboard_Escap"));
-        Assert.AreEqual("Keyboard_Escape", LedIdCatalog.Suggest("keyboard_escape"));
-        Assert.IsNull(LedIdCatalog.Suggest("Something"));
-    }
-
-    [TestMethod]
     public void TableTest()
     {
         DeviceLayout layout = new()
@@ -108,6 +100,7 @@ public class AuthoringTest
     public void SchemaTest()
     {
         Assert.AreEqual(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "DeviceLayout.v2.schema.json")), LayoutSchema.Text);
+        Assert.Contains($"\"$id\": \"{LayoutSchema.Url}\"", LayoutSchema.Text);
     }
 
     #endregion

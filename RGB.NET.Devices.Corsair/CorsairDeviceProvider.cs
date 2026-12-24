@@ -118,8 +118,7 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
             SessionDetails = new CorsairSessionDetails(details);
 
             _control.Connect(sdk);
-            lock (_failedDevices)
-                _failedDevices.Clear();
+            _failedDevices.Clear();
 
             error = SubscribeForEvents(sdk);
             if (error != CorsairError.Success)
@@ -250,19 +249,13 @@ public sealed class CorsairDeviceProvider : NativeSdkDeviceProvider<CorsairDevic
         try
         {
             CorsairSdkDevice device = CorsairSdkDevice.Read(sdk, info);
-            lock (_failedDevices)
-                _failedDevices.Remove(sdkDeviceId);
-
+            _failedDevices.Remove(sdkDeviceId);
             return device;
         }
         // A lost session ends the enumeration, a single broken device does not
         catch (CUEException ex) when (ex.Error != CorsairError.NotConnected)
         {
-            bool isFirstFailure;
-            lock (_failedDevices)
-                isFirstFailure = _failedDevices.Add(sdkDeviceId);
-
-            if (isFirstFailure)
+            if (_failedDevices.Add(sdkDeviceId))
                 Logger.DeviceReadFailed(ex, Name, info.model.ToString(), sdkDeviceId);
 
             return null;

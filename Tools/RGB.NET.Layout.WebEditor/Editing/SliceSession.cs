@@ -59,6 +59,8 @@ public sealed class SliceSession
 {
     #region Properties & Fields
 
+    private readonly LayoutDocument _document;
+    private readonly LedLayout _led;
     private readonly List<(ShapePoint A, ShapePoint B)> _cuts = [];
     private readonly List<int> _clicked = [];
     private readonly Dictionary<int, string> _typedIds = [];
@@ -75,7 +77,7 @@ public sealed class SliceSession
     /// <summary>
     /// Gets the id of the sliced LED.
     /// </summary>
-    public string LedId { get; }
+    public string LedId => _led.Id;
 
     /// <summary>
     /// Gets the shape of the LED in mm.
@@ -149,9 +151,10 @@ public sealed class SliceSession
 
     #region Constructors
 
-    private SliceSession(LedLayout led, ShapeOutline outline)
+    private SliceSession(LayoutDocument document, LedLayout led, ShapeOutline outline)
     {
-        LedId = led.Id;
+        _document = document;
+        _led = led;
         Outline = outline;
         HasImagesOrData = (led.Image != null) || !led.Images.IsEmpty || (led.CustomData != null);
         _firstId = led.Id;
@@ -165,14 +168,26 @@ public sealed class SliceSession
     /// <summary>
     /// Starts slicing the shape of a LED.
     /// </summary>
+    /// <param name="document">The layout of the LED.</param>
     /// <param name="led">The LED.</param>
     /// <returns>The slicing, <c>null</c> if the path of the LED is invalid.</returns>
-    public static SliceSession? Create(LedLayout led)
+    public static SliceSession? Create(LayoutDocument document, LedLayout led)
     {
+        ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(led);
 
-        return PathEditor.GetOutline(led) is { } outline ? new SliceSession(led, outline) : null;
+        return PathEditor.GetOutline(led) is { } outline ? new SliceSession(document, led, outline) : null;
     }
+
+    /// <summary>
+    /// Checks if the slicing can go on: its layout is shown and the LED still has the shape and the position the cuts were made for.
+    /// </summary>
+    /// <param name="shown">The shown layout.</param>
+    /// <returns><c>true</c> if the slicing fits the shown layout; otherwise, <c>false</c>.</returns>
+    public bool IsValidFor(LayoutDocument? shown)
+        => (shown == _document)
+        && (shown.View?.Leds.FirstOrDefault(x => string.Equals(x.Id, _led.Id, StringComparison.OrdinalIgnoreCase)) is { } led)
+        && ((led.X, led.Y, led.Width, led.Height, led.Shape, led.ShapeData) == (_led.X, _led.Y, _led.Width, _led.Height, _led.Shape, _led.ShapeData));
 
     /// <summary>
     /// Starts dragging a new cut or an end of one.

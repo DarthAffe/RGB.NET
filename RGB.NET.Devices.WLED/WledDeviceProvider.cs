@@ -8,12 +8,12 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
-using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using RGB.NET.Core;
 using RGB.NET.Core.Provider;
+using RGB.NET.Devices.Network;
 
 namespace RGB.NET.Devices.WLED;
 
@@ -33,9 +33,6 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
     // Shorter than the realtime timeout of WLED, DDP has no timeout of its own
     private static readonly TimeSpan HEARTBEAT_INTERVAL = TimeSpan.FromSeconds(1);
 
-    // The info of WLED is a few KiB, a host at the address that sends more is not one
-    private const int MAX_RESPONSE_SIZE = 256 * 1024;
-
     #endregion
 
     #region Properties & Fields
@@ -47,9 +44,9 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
     private readonly Dictionary<DeviceId, WledTarget> _targets = [];
     private readonly Dictionary<DeviceId, int> _loopGroups = [];
 
-    private readonly HashSet<string> _unreachable = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _outdated = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _duplicates = new(StringComparer.Ordinal);
+    private readonly ReportedAddresses _unreachable = new();
+    private readonly ReportedAddresses _outdated = new();
+    private readonly ReportedAddresses _duplicates = new();
 
     private volatile HttpClient? _client;
 
@@ -78,9 +75,7 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
     /// <inheritdoc />
     protected override ValueTask ConnectSessionAsync(CancellationToken cancellationToken)
     {
-        HttpClient client = new() { Timeout = Options.RequestTimeout, MaxResponseContentBufferSize = MAX_RESPONSE_SIZE };
-
-        Interlocked.Exchange(ref _client, client)?.Dispose();
+        Interlocked.Exchange(ref _client, NetworkClient.Create(Options.RequestTimeout))?.Dispose();
         return ValueTask.CompletedTask;
     }
 
@@ -143,59 +138,32 @@ public sealed class WledDeviceProvider : RGBDeviceProvider<WledDeviceProviderOpt
                 return null;
             }
 
-            IPAddress address = await ResolveAsync(baseAddress, cancellationToken).ConfigureAwait(false);
+            IPAddress address = await NetworkAddress.ResolveAsync(baseAddress.DnsSafeHost, cancellationToken).ConfigureAwait(false);
             WledDeviceDescriptor descriptor = new(Name, definition, info, new IPEndPoint(address, WledUpdateQueue.DDP_PORT));
 
-            lock (_lock)
-            {
-                _unreachable.Remove(definition.Address);
-                _outdated.Remove(definition.Address);
-            }
-
+            _unreachable.Remove(definition.Address);
+            _outdated.Remove(definition.Address);
             return descriptor;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
-            bool isNew;
-            lock (_lock)
-                isNew = _unreachable.Add(definition.Address);
-
-            if (isNew)
+            if (_unreachable.Add(definition.Address))
                 Logger.DeviceUnreachable(ex, Name, definition.Address);
 
             return null;
         }
     }
 
-    private static async Task<IPAddress> ResolveAsync(Uri baseAddress, CancellationToken cancellationToken)
-    {
-        if (IPAddress.TryParse(baseAddress.DnsSafeHost, out IPAddress? address)) return address;
-
-        // WLED is only reachable over IPv4
-        IPAddress[] addresses = await Dns.GetHostAddressesAsync(baseAddress.DnsSafeHost, AddressFamily.InterNetwork, cancellationToken).ConfigureAwait(false);
-        return addresses.Length > 0 ? addresses[0] : throw new SocketException((int)SocketError.HostNotFound);
-    }
-
     private void ReportOutdated(string address, string version)
     {
-        bool isNew;
-        lock (_lock)
-        {
-            _unreachable.Remove(address);
-            isNew = _outdated.Add(address);
-        }
-
-        if (isNew)
+        _unreachable.Remove(address);
+        if (_outdated.Add(address))
             Logger.DdpNotSupported(Name, address, version, WledAPI.DDP_VERSION.ToString());
     }
 
     private void ReportDuplicate(WledDeviceDescriptor first, WledDeviceDescriptor duplicate)
     {
-        bool isNew;
-        lock (_lock)
-            isNew = _duplicates.Add(duplicate.Address);
-
-        if (isNew)
+        if (_duplicates.Add(duplicate.Address))
             Logger.DuplicateDevice(Name, first.Id.ToString(), first.Address, duplicate.Address);
     }
 
