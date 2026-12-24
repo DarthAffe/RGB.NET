@@ -153,6 +153,30 @@ public class OpenRGBDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ControlCharactersOfAControllerDoNotAffectTheOthers()
+    {
+        TestController nameless = Mouse() with { Location = "", Serial = "\u0002", Name = "Vendor\u0001 Mouse" };
+        await using TestOpenRGBServer server = new() { Controllers = [Mouse() with { Serial = "\u0001\u007FM" }, nameless, Keyboard()] };
+        TestLogger logger = new();
+        await using OpenRGBDeviceProvider provider = new(Options(server), logger);
+
+        ProviderStartResult result = await provider.StartAsync();
+
+        Assert.AreEqual(ProviderState.Ready, result.State);
+        string serverKey = $"127.0.0.1:{server.Port}";
+        CollectionAssert.AreEquivalent(new[] { $"server:{serverKey}/location:HID: /dev/hidraw2", $"server:{serverKey}/name:Vendor Mouse", $"server:{serverKey}/location:HID: /dev/hidraw1/serial:KB1" },
+                                       result.Devices.Select(x => x.Id.HardwareKey).ToArray());
+        Assert.AreEqual(1, server.ConnectionCount);
+
+        // The value is readable in the log, and only logged once
+        await server.SendDeviceListUpdatedAsync();
+        await WaitUntilAsync(() => server.Packets.Count(x => x.Command == TestOpenRGBServer.REQUEST_CONTROLLER_DATA) >= 6);
+        await provider.StopAsync();
+        Assert.AreEqual(2, logger.Count(7010));
+        Assert.IsTrue(logger.Entries.Any(x => (x.EventId == 7010) && x.Message.Contains(@"serial: '\u0001\u007FM'")));
+    }
+
+    [TestMethod]
     public async Task DevicesWithoutDirectModeCanBeIncluded()
     {
         await using TestOpenRGBServer server = new() { Controllers = [Fan()] };

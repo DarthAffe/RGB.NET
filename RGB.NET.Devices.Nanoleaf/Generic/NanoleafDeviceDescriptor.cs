@@ -133,9 +133,12 @@ public sealed record NanoleafDeviceDescriptor : DeviceDescriptor
     /// Normalizes the specified serial number.
     /// </summary>
     /// <param name="serialNumber">The serial number reported by the device.</param>
-    /// <returns>The serial number in upper case, <c>null</c> if it is empty.</returns>
+    /// <returns>The serial number in upper case, <c>null</c> if it is empty or contains control characters.</returns>
     internal static string? NormalizeSerialNumber(string? serialNumber)
-        => string.IsNullOrWhiteSpace(serialNumber) ? null : serialNumber.Trim().ToUpperInvariant();
+    {
+        string? trimmed = serialNumber?.Trim();
+        return DeviceId.IsValidHardwareKey(trimmed) ? trimmed!.ToUpperInvariant() : null;
+    }
 
     private static string GetName(string? name, string fallback) => string.IsNullOrWhiteSpace(name) ? fallback : name;
 

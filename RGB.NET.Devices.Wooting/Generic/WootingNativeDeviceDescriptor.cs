@@ -59,10 +59,11 @@ public sealed record WootingNativeDeviceDescriptor : WootingDeviceDescriptor
         Dictionary<string, int> ordinals = new(StringComparer.Ordinal);
         foreach (WootingSdkDevice device in devices)
         {
-            int ordinal = ordinals.GetValueOrDefault(device.Model);
-            ordinals[device.Model] = ordinal + 1;
+            string model = DeviceId.RemoveControlCharacters(device.Model);
+            int ordinal = ordinals.GetValueOrDefault(model);
+            ordinals[model] = ordinal + 1;
 
-            descriptors.Add(new WootingNativeDeviceDescriptor(provider, $"model:{device.Model}/{ordinal}", device, session));
+            descriptors.Add(new WootingNativeDeviceDescriptor(provider, $"model:{model}/{ordinal}", device, session));
         }
 
         return descriptors.DrainToImmutable();

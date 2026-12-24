@@ -2,6 +2,7 @@
 // ReSharper disable UnusedMember.Global
 
 using System;
+using System.Linq;
 using System.Text.Json.Serialization;
 
 namespace RGB.NET.Core;
@@ -71,6 +72,29 @@ public readonly record struct DeviceId : ISpanFormattable, ISpanParsable<DeviceI
         => value.ContainsAnyInRange('\u0000', '\u001F') || value.ContainsAnyInRange('\u007F', '\u009F');
 
     private static bool IsValidPart(ReadOnlySpan<char> value) => !value.IsWhiteSpace() && !ContainsControlCharacters(value);
+
+    /// <summary>
+    /// Checks whether the specified value can be used as hardware key.
+    /// </summary>
+    /// <remarks>
+    /// Providers should check everything a device reports before using it, a broken serial number would otherwise fail the constructor.
+    /// </remarks>
+    /// <param name="value">The value to check.</param>
+    /// <returns><c>true</c> if the value is not empty, not only white-space and contains no control characters; otherwise, <c>false</c>.</returns>
+    public static bool IsValidHardwareKey(ReadOnlySpan<char> value) => IsValidPart(value);
+
+    /// <summary>
+    /// Removes the control characters from the specified value, so it can be used as part of a hardware key.
+    /// </summary>
+    /// <param name="value">The value, for example the name a device reports.</param>
+    /// <returns>The value without control characters. It can be empty.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="value"/> is <c>null</c>.</exception>
+    public static string RemoveControlCharacters(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        return ContainsControlCharacters(value) ? string.Concat(value.Where(x => !char.IsControl(x))) : value;
+    }
 
     /// <summary>
     /// Parses a <see cref="DeviceId"/> from its string representation "Provider:HardwareKey".

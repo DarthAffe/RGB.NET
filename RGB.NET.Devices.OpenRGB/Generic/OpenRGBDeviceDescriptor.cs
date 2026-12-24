@@ -216,22 +216,29 @@ public sealed record OpenRGBDeviceDescriptor : DeviceDescriptor
     /// </summary>
     /// <remarks>
     /// It is made of its location and serial, or its name if it has neither.
+    /// A location or serial with control characters is left out, it is garbage that could change with every start. They are removed from the name.
     /// Controllers with the same key on one server get "#2", "#3" … appended by the provider in the order the server reports them.
     /// </remarks>
     /// <param name="data">The data of the controller.</param>
     /// <returns>The key.</returns>
     internal static string GetControllerKey(OpenRGBControllerData data)
     {
-        string location = data.Location.Trim();
-        string serial = data.Serial.Trim();
+        string location = GetKeyPart(data.Location);
+        string serial = GetKeyPart(data.Serial);
 
         return (location.Length, serial.Length) switch
         {
-            (0, 0) => $"name:{data.Name.Trim()}",
+            (0, 0) => $"name:{DeviceId.RemoveControlCharacters(data.Name).Trim()}",
             (_, 0) => $"location:{location}",
             (0, _) => $"serial:{serial}",
             _ => $"location:{location}/serial:{serial}"
         };
+    }
+
+    private static string GetKeyPart(string value)
+    {
+        string trimmed = value.Trim();
+        return DeviceId.IsValidHardwareKey(trimmed) ? trimmed : string.Empty;
     }
 
     /// <summary>

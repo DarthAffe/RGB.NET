@@ -85,7 +85,7 @@ public sealed record NovationDeviceDescriptor : DeviceDescriptor
             NovationDeviceDefinition? definition = NovationDeviceDefinition.Find(name);
             if (definition == null) continue;
 
-            string key = ports.GetInterfacePath(index) is { } path ? $"path:{path}" : $"model:{name}";
+            string key = DeviceId.RemoveControlCharacters(ports.GetInterfacePath(index) is { } path ? $"path:{path}" : $"model:{name}");
             int ordinal = ordinals.GetValueOrDefault(key);
             ordinals[key] = ordinal + 1;
 

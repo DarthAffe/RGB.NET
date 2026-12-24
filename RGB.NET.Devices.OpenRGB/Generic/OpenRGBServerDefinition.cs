@@ -39,7 +39,7 @@ public sealed class OpenRGBServerDefinition(string host, int port = OpenRGBDevic
     {
         if (string.IsNullOrWhiteSpace(Host)) return new OptionsProblem(this, nameof(Host), $"The {nameof(Host)} of a server cannot be empty.");
         if ((Port <= 0) || (Port > ushort.MaxValue)) return new OptionsProblem(this, nameof(Port), $"The {nameof(Port)} of the server at '{Host}' needs to be between 1 and {ushort.MaxValue}.");
-        if (string.IsNullOrWhiteSpace(Key) || Key.AsSpan().ContainsAnyInRange('\u0000', '\u001F') || Key.AsSpan().ContainsAnyInRange('\u007F', '\u009F')) return new OptionsProblem(this, nameof(Key), $"The {nameof(Key)} of the server at '{Host}' cannot be empty or contain control characters.");
+        if (!DeviceId.IsValidHardwareKey(Key)) return new OptionsProblem(this, nameof(Key), $"The {nameof(Key)} of the server at '{Host}' cannot be empty or contain control characters.");
 
         return null;
     }

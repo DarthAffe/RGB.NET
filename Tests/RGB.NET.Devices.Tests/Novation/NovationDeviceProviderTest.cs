@@ -215,6 +215,16 @@ public class NovationDeviceProviderTest
     }
 
     [TestMethod]
+    public void ControlCharactersAreNoPartOfTheKey()
+    {
+        TestMidiPorts ports = new();
+        ports.Add("Launchpad S");
+        ports.Add("\u0001Launchpad S");
+
+        CollectionAssert.AreEqual(new[] { "model:Launchpad S/0", "model:Launchpad S/1" }, Describe(ports).Select(x => x.Id.HardwareKey).ToArray());
+    }
+
+    [TestMethod]
     public void TheMessageContainsTheVelocity()
     {
         Assert.AreEqual(0x00055190u, new NovationLedKey(0x90, 81).CreateMessage(5));
