@@ -10,12 +10,19 @@ namespace RGB.NET.Devices.OpenRGB;
 /// Represents a connection to an OpenRGB server.
 /// </summary>
 /// <remarks>
-/// A single task reads everything the server sends. Requests are sent one after another, since the protocol matches replies only by their packet id.
-/// Writes are thread safe. A request that is not answered in time, a failed write or a closed connection close the client, which is reported once through the closed callback.
-/// Canceling a request only stops the caller from waiting. The next request is sent once the canceled one is answered.
+/// A single task reads everything the server sends. Requests are sent one after another, since the protocol matches replies only by their packet id and device index.
+/// Writes are thread safe. A failed write, a closed connection or a controller count that is not answered in time close the client, which is reported once through the closed callback.
+/// Controller data that is not answered does not close it, the server ignores requests for controllers it no longer has.
+/// Canceling a request only stops the caller from waiting. The next request is sent once the canceled one is answered or timed out.
 /// </remarks>
 internal sealed class OpenRGBClient : IAsyncDisposable
 {
+    #region Constants
+
+    private static readonly TimeSpan RESEND_INTERVAL = TimeSpan.FromMilliseconds(100);
+
+    #endregion
+
     #region Properties & Fields
 
     private int _isClosed;
@@ -27,7 +34,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _requestTimeout;
     private readonly SemaphoreSlim _requestLock = new(1, 1);
-    private volatile PendingRequest? _pending;
+    private PendingRequest? _pending;
 
     private readonly CancellationTokenSource _readCts = new();
     private Task? _readTask;
@@ -39,6 +46,12 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     /// Gets the protocol version both sides speak.
     /// </summary>
     public uint ProtocolVersion { get; private set; }
+
+    private int _deviceListVersion;
+    /// <summary>
+    /// Gets the number of times the server reported that its devices changed.
+    /// </summary>
+    public int DeviceListVersion => Volatile.Read(ref _deviceListVersion);
 
     /// <summary>
     /// Gets a bool indicating whether the connection is closed.
@@ -143,7 +156,8 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     {
         try
         {
-            byte[] reply = await RequestAsync(0, OpenRGBCommand.RequestProtocolVersion, OpenRGBProtocol.CreateUInt32Data(OpenRGBProtocol.MAX_PROTOCOL_VERSION), false, cancellationToken).ConfigureAwait(false);
+            PendingRequest request = new(0, OpenRGBCommand.RequestProtocolVersion, OpenRGBProtocol.CreateUInt32Data(OpenRGBProtocol.MAX_PROTOCOL_VERSION));
+            byte[]? reply = await RequestAsync(request, cancellationToken).ConfigureAwait(false);
             return Math.Min(OpenRGBProtocol.ReadUInt32Reply(reply), OpenRGBProtocol.MAX_PROTOCOL_VERSION);
         }
         // Servers of protocol version 0 do not answer it
@@ -158,9 +172,11 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     /// </summary>
     /// <param name="cancellationToken">The token to cancel the request.</param>
     /// <returns>The number of controllers.</returns>
+    /// <exception cref="TimeoutException">The server did not answer in time, the connection is closed.</exception>
     public async Task<int> GetControllerCountAsync(CancellationToken cancellationToken)
     {
-        byte[] reply = await RequestAsync(0, OpenRGBCommand.RequestControllerCount, [], true, cancellationToken).ConfigureAwait(false);
+        PendingRequest request = new(0, OpenRGBCommand.RequestControllerCount, []) { ClosesOnTimeout = true };
+        byte[]? reply = await RequestAsync(request, cancellationToken).ConfigureAwait(false);
 
         uint count = OpenRGBProtocol.ReadUInt32Reply(reply);
         if (count > ushort.MaxValue) throw new InvalidDataException($"The server reported {count} controllers.");
@@ -172,19 +188,23 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     /// Requests the data of a controller.
     /// </summary>
     /// <param name="index">The index of the controller.</param>
+    /// <param name="deviceListVersion">The <see cref="DeviceListVersion"/> the index belongs to, <c>null</c> to wait for the reply even if the devices change.</param>
     /// <param name="cancellationToken">The token to cancel the request.</param>
-    /// <returns>The data of the reply, to be parsed with <see cref="OpenRGBControllerData.Parse"/> and the <see cref="ProtocolVersion"/>.</returns>
-    public Task<byte[]> GetControllerDataAsync(int index, CancellationToken cancellationToken)
+    /// <returns>
+    /// The data of the reply, to be parsed with <see cref="OpenRGBControllerData.Parse"/> and the <see cref="ProtocolVersion"/>; <c>null</c> if the devices changed before it arrived.
+    /// </returns>
+    /// <exception cref="TimeoutException">The server did not answer in time, the connection stays open.</exception>
+    public Task<byte[]?> GetControllerDataAsync(int index, int? deviceListVersion, CancellationToken cancellationToken)
     {
         byte[] data = ProtocolVersion == 0 ? [] : OpenRGBProtocol.CreateUInt32Data(ProtocolVersion);
-        return RequestAsync((uint)index, OpenRGBCommand.RequestControllerData, data, true, cancellationToken);
+        return RequestAsync(new PendingRequest((uint)index, OpenRGBCommand.RequestControllerData, data) { DeviceListVersion = deviceListVersion, IsResent = true }, cancellationToken);
     }
 
-    private async Task<byte[]> RequestAsync(uint deviceIndex, OpenRGBCommand command, byte[] data, bool closeOnTimeout, CancellationToken cancellationToken)
+    private async Task<byte[]?> RequestAsync(PendingRequest pending, CancellationToken cancellationToken)
     {
         await _requestLock.WaitAsync(cancellationToken).ConfigureAwait(false);
 
-        Task<byte[]> request = SendRequestAsync(deviceIndex, command, data, closeOnTimeout);
+        Task<byte[]?> request = SendRequestAsync(pending);
         try
         {
             return await request.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -198,37 +218,55 @@ internal sealed class OpenRGBClient : IAsyncDisposable
     }
 
     // Holds the request lock until the reply arrived, so a late one is not taken for the one of the next request
-    private async Task<byte[]> SendRequestAsync(uint deviceIndex, OpenRGBCommand command, byte[] data, bool closeOnTimeout)
+    private async Task<byte[]?> SendRequestAsync(PendingRequest pending)
     {
         try
         {
-            PendingRequest pending = new(command);
-            _pending = pending;
+            Interlocked.Exchange(ref _pending, pending);
 
-            // A close that happened before the request was set up would not fail it
+            // A close or a change of the devices that happened before the request was set up would not end it
             if (Volatile.Read(ref _isClosed) != 0) throw CreateClosedException();
+            if ((pending.DeviceListVersion is { } version) && (version != DeviceListVersion)) return null;
 
             try
             {
-                Send(deviceIndex, command, data);
-                return await pending.Reply.Task.WaitAsync(_requestTimeout, _timeProvider).ConfigureAwait(false);
+                Send(pending.DeviceIndex, pending.Command, pending.Data);
+
+                Task<byte[]?> reply = pending.Reply.Task.WaitAsync(_requestTimeout, _timeProvider);
+                if (pending.IsResent)
+                    await ResendUntilCompletedAsync(pending, reply).ConfigureAwait(false);
+
+                return await reply.ConfigureAwait(false);
             }
             catch (TimeoutException ex)
             {
                 // A late reply would be taken for the one of the next request
-                if (closeOnTimeout)
+                if (pending.ClosesOnTimeout)
                     Close(ex);
 
-                throw new TimeoutException($"The OpenRGB server did not answer the request {command} within {_requestTimeout}.", ex);
+                throw new TimeoutException($"The OpenRGB server did not answer the request {pending.Command} within {_requestTimeout}.", ex);
             }
             finally
             {
-                _pending = null;
+                Volatile.Write(ref _pending, null);
             }
         }
         finally
         {
             _requestLock.Release();
+        }
+    }
+
+    // OpenRGB 1.1 can miss a request right after its devices changed and only answers it once it gets another one
+    private async Task ResendUntilCompletedAsync(PendingRequest pending, Task reply)
+    {
+        for (TimeSpan interval = RESEND_INTERVAL;; interval *= 2)
+        {
+            await reply.WaitAsync(interval, _timeProvider).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            if (reply.IsCompleted) return;
+
+            try { Send(pending.DeviceIndex, pending.Command, pending.Data); }
+            catch (IOException) { return; /* the closed connection fails the reply */ }
         }
     }
 
@@ -295,22 +333,24 @@ internal sealed class OpenRGBClient : IAsyncDisposable
             while (true)
             {
                 await ReceiveAsync(header, cancellationToken).ConfigureAwait(false);
-                OpenRGBProtocol.ReadHeader(header, out OpenRGBCommand command, out int size);
+                OpenRGBProtocol.ReadHeader(header, out uint deviceIndex, out OpenRGBCommand command, out int size);
 
                 byte[] data = size == 0 ? [] : new byte[size];
                 await ReceiveAsync(data, cancellationToken).ConfigureAwait(false);
 
                 if (command == OpenRGBCommand.DeviceListUpdated)
                 {
+                    Interlocked.Increment(ref _deviceListVersion);
+
                     try { _onDeviceListUpdated(this); }
                     catch { /* the handler only schedules work, it never stops reading */ }
+
+                    // The controller might be gone, the server would not answer
+                    if (Volatile.Read(ref _pending) is { DeviceListVersion: not null } outdated)
+                        outdated.Reply.TrySetResult(null);
                 }
-                else
-                {
-                    PendingRequest? pending = _pending;
-                    if ((pending != null) && (pending.Command == command))
-                        pending.Reply.TrySetResult(data);
-                }
+                else if ((Volatile.Read(ref _pending) is { } pending) && (pending.Command == command) && (pending.DeviceIndex == deviceIndex))
+                    pending.Reply.TrySetResult(data);
             }
         }
         catch (Exception ex)
@@ -338,7 +378,7 @@ internal sealed class OpenRGBClient : IAsyncDisposable
         try { _stream.Dispose(); }
         catch { /* it is closed anyway */ }
 
-        _pending?.Reply.TrySetException(CreateClosedException(reason));
+        Volatile.Read(ref _pending)?.Reply.TrySetException(CreateClosedException(reason));
 
         if (!_isDisposing)
         {
@@ -369,10 +409,21 @@ internal sealed class OpenRGBClient : IAsyncDisposable
 
     #endregion
 
-    private sealed class PendingRequest(OpenRGBCommand command)
+    private sealed class PendingRequest(uint deviceIndex, OpenRGBCommand command, byte[] data)
     {
+        public uint DeviceIndex { get; } = deviceIndex;
+
         public OpenRGBCommand Command { get; } = command;
 
-        public TaskCompletionSource<byte[]> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public byte[] Data { get; } = data;
+
+        // Ends the request with null once the devices change, null to keep waiting
+        public int? DeviceListVersion { get; init; }
+
+        public bool IsResent { get; init; }
+
+        public bool ClosesOnTimeout { get; init; }
+
+        public TaskCompletionSource<byte[]?> Reply { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 }

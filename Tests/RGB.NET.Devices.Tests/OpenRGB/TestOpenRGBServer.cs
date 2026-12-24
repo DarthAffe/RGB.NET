@@ -56,6 +56,16 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
     public bool IgnoresControllerData { get; set; }
 
     /// <summary>
+    /// A server that does not answer requests for the controller count.
+    /// </summary>
+    public bool IgnoresControllerCount { get; set; }
+
+    /// <summary>
+    /// The number of requests for controller data that are not answered, like the ones OpenRGB 1.1 misses after its devices changed.
+    /// </summary>
+    public int MissedControllerDataRequests { get; set; }
+
+    /// <summary>
     /// Holds back the replies to requests for controller data until it completes, none if it is not set.
     /// </summary>
     public Task ControllerDataGate
@@ -170,7 +180,7 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
                         await SendAsync(connection, 0, command, UInt32(ProtocolVersion));
                         break;
 
-                    case REQUEST_CONTROLLER_COUNT:
+                    case REQUEST_CONTROLLER_COUNT when !IgnoresControllerCount:
                         await SendAsync(connection, 0, command, UInt32((uint)Controllers.Count));
                         break;
 
@@ -189,10 +199,19 @@ internal sealed class TestOpenRGBServer : IAsyncDisposable
                             return;
                         }
 
+                        if (MissedControllerDataRequests > 0)
+                        {
+                            MissedControllerDataRequests--;
+                            break;
+                        }
+
                         if (ControllerDataGate is { } gate)
                             await gate.WaitAsync(_cts.Token);
 
-                        await SendAsync(connection, deviceIndex, command, Controllers[(int)deviceIndex].Serialize(protocolVersion));
+                        // OpenRGB does not answer indices it does not know
+                        List<TestController> controllers = Controllers;
+                        if (deviceIndex < controllers.Count)
+                            await SendAsync(connection, deviceIndex, command, controllers[(int)deviceIndex].Serialize(protocolVersion));
                         break;
                 }
             }

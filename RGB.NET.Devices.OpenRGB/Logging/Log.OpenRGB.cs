@@ -29,4 +29,10 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 7007, Level = LogLevel.Warning, Message = "Device '{Device}' has more LEDs than there are LED ids, {Count} of them are left out.")]
     public static partial void LedsSkipped(this ILogger logger, DeviceId device, int count);
+
+    [LoggerMessage(EventId = 7008, Level = LogLevel.Debug, Message = "The device list of the OpenRGB server '{Server}' changed while provider '{Provider}' read it. It is read again.")]
+    public static partial void DeviceListChangedWhileRead(this ILogger logger, string provider, string server);
+
+    [LoggerMessage(EventId = 7009, Level = LogLevel.Warning, Message = "The OpenRGB server '{Server}' did not send a controller requested by provider '{Provider}'. The device list is read again.")]
+    public static partial void ControllerNotAnswered(this ILogger logger, Exception exception, string provider, string server);
 }

@@ -75,13 +75,15 @@ internal static class OpenRGBProtocol
     /// Reads the header of a packet.
     /// </summary>
     /// <param name="header">The header, <see cref="HEADER_SIZE"/> bytes.</param>
+    /// <param name="deviceIndex">The index of the controller the packet is for.</param>
     /// <param name="command">The id of the packet.</param>
     /// <param name="size">The size of the data following the header.</param>
     /// <exception cref="InvalidDataException">The header is not the one of an OpenRGB packet or announces too much data.</exception>
-    public static void ReadHeader(ReadOnlySpan<byte> header, out OpenRGBCommand command, out int size)
+    public static void ReadHeader(ReadOnlySpan<byte> header, out uint deviceIndex, out OpenRGBCommand command, out int size)
     {
         if (!header[..4].SequenceEqual(Magic)) throw new InvalidDataException("The server sent a packet that is not an OpenRGB packet.");
 
+        deviceIndex = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
         command = (OpenRGBCommand)BinaryPrimitives.ReadUInt32LittleEndian(header[8..]);
         uint dataSize = BinaryPrimitives.ReadUInt32LittleEndian(header[12..]);
         if (dataSize > MAX_PACKET_SIZE) throw new InvalidDataException($"The server announced a packet of {dataSize} bytes.");

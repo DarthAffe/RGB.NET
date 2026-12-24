@@ -26,6 +26,12 @@ namespace RGB.NET.Devices.OpenRGB;
 /// </remarks>
 public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProviderOptions, OpenRGBDeviceDescriptor>
 {
+    #region Constants
+
+    private const int MAX_INTERRUPTED_READS = 10;
+
+    #endregion
+
     #region Properties & Fields
 
     private readonly Lock _lock = new();
@@ -41,6 +47,7 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
     private readonly List<Task> _reconnects = [];
 
     private volatile ChannelWatcher<OpenRGBDeviceDescriptor>? _watcher;
+    private int _isRefreshRequested;
 
     #endregion
 
@@ -230,6 +237,9 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
 
     private void RequestRefresh()
     {
+        // OpenRGB reports every single device it detects, one refresh covers all until it starts
+        if (Interlocked.Exchange(ref _isRefreshRequested, 1) != 0) return;
+
         if (Options.Watch.Enabled)
             _watcher?.RequestSnapshot();
         else
@@ -262,6 +272,8 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
         await _enumerationLock.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
+            Interlocked.Exchange(ref _isRefreshRequested, 0);
+
             List<(OpenRGBServer Server, OpenRGBClient Client)> connected = [];
             foreach (OpenRGBServer server in _servers)
                 if (server.Client is { } client)
@@ -296,18 +308,65 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
         }
     }
 
+    // The list can change at any time, so it is read again until all replies belong to the same one
+    private async Task<(byte[][] replies, int deviceListVersion)> ReadControllersAsync(OpenRGBServer server, OpenRGBClient client, CancellationToken cancellationToken)
+    {
+        bool hasTimedOut = false;
+        for (int interrupted = 0;; interrupted++)
+        {
+            // A list that does not settle is read as it is, the change is picked up by the next refresh
+            int deviceListVersion = client.DeviceListVersion;
+            int? expectedVersion = interrupted < MAX_INTERRUPTED_READS ? deviceListVersion : null;
+
+            try
+            {
+                if (await TryReadControllersAsync(client, expectedVersion, cancellationToken).ConfigureAwait(false) is { } replies)
+                    return (replies, deviceListVersion);
+
+                Logger.DeviceListChangedWhileRead(Name, server.Key);
+            }
+            catch (TimeoutException ex) when (!client.IsClosed)
+            {
+                // Controllers that are gone are not answered, the count tells whether the server still responds
+                if (hasTimedOut)
+                {
+                    client.Abort(ex);
+                    throw;
+                }
+
+                hasTimedOut = true;
+                Logger.ControllerNotAnswered(ex, Name, server.Key);
+            }
+        }
+    }
+
+    private static async Task<byte[][]?> TryReadControllersAsync(OpenRGBClient client, int? deviceListVersion, CancellationToken cancellationToken)
+    {
+        byte[][] replies = new byte[await client.GetControllerCountAsync(cancellationToken).ConfigureAwait(false)][];
+        for (int index = 0; index < replies.Length; index++)
+        {
+            if (await client.GetControllerDataAsync(index, deviceListVersion, cancellationToken).ConfigureAwait(false) is not { } reply) return null;
+            replies[index] = reply;
+        }
+
+        return (deviceListVersion == null) || (deviceListVersion == client.DeviceListVersion) ? replies : null;
+    }
+
     private async Task<OpenRGBDeviceDescriptor[]> EnumerateServerAsync(OpenRGBServer server, OpenRGBClient client, CancellationToken cancellationToken)
     {
+        (byte[][] replies, int deviceListVersion) = await ReadControllersAsync(server, client, cancellationToken).ConfigureAwait(false);
+
+        // A reply from a connection that was replaced in between does not describe the current server
+        if (client != server.Client) throw new IOException($"The connection to the OpenRGB server '{server.Key}' was replaced while its devices were read.");
+
         Dictionary<string, OpenRGBController> previous = server.ControllersByKey;
         Dictionary<string, OpenRGBController> controllers = new(StringComparer.Ordinal);
         List<OpenRGBDeviceDescriptor> descriptors = [];
         HashSet<DeviceId> moved = [];
 
-        int count = await client.GetControllerCountAsync(cancellationToken).ConfigureAwait(false);
-        for (int index = 0; index < count; index++)
+        for (int index = 0; index < replies.Length; index++)
         {
-            byte[] reply = await client.GetControllerDataAsync(index, cancellationToken).ConfigureAwait(false);
-            if (TryDescribe(server, index, reply, client.ProtocolVersion, controllers) is not (string key, OpenRGBControllerData data, OpenRGBDeviceDescriptor[] described)) continue;
+            if (TryDescribe(server, index, replies[index], client.ProtocolVersion, controllers) is not (string key, OpenRGBControllerData data, OpenRGBDeviceDescriptor[] described)) continue;
 
             OpenRGBController controller = previous.TryGetValue(key, out OpenRGBController? known) && known.Matches(data) ? known : new OpenRGBController(key, index, data);
             controller.Index = index;
@@ -323,15 +382,16 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
             }
         }
 
-        // A reply from a connection that was replaced in between does not describe the current server
-        if (client != server.Client) throw new IOException($"The connection to the OpenRGB server '{server.Key}' was replaced while its devices were read.");
-
         foreach (OpenRGBController controller in previous.Values)
             if (!controllers.TryGetValue(controller.Key, out OpenRGBController? current) || (current != controller))
                 controller.Index = -1;
 
         server.ControllersByKey = controllers;
         server.Controllers = [.. controllers.Values];
+
+        // Changed since it was read, the indices are unknown again
+        if (deviceListVersion != client.DeviceListVersion)
+            server.InvalidateIndices();
 
         // Devices writing to another controller or offset now have to send all their LEDs again
         if (moved.Count > 0)

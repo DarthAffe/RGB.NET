@@ -62,7 +62,7 @@ public sealed class OpenRGBDeviceProviderOptions : RGBDeviceProviderOptions
     /// Gets or sets the time the server may take to answer a request.
     /// </summary>
     /// <remarks>
-    /// A server that does not answer in time is treated as lost.
+    /// A server that does not answer in time is treated as lost. If only the data of a device is missing, the device list is read again once, since the device might be gone.
     /// </remarks>
     public TimeSpan RequestTimeout { get; set; } = TimeSpan.FromSeconds(2);
 
