@@ -365,17 +365,13 @@ public class DeviceReconcileTest
         await provider.StartAsync();
         ConcurrentQueue<DevicesChangedEventArgs> changes = Record(provider);
         IRGBDevice device = provider.Devices.Single();
-        DateTimeOffset disconnected = default;
-        device.ConnectionChanged += (_, args) =>
-        {
-            if (args.NewState == DeviceConnectionState.Disconnected)
-                disconnected = time.GetUtcNow();
-        };
 
+        // Before the departure, the event is raised after the timer started
+        DateTimeOffset departed = time.GetUtcNow();
         provider.ChannelWatcher.Depart(device.Id);
         await TestTime.AdvanceUntilAsync(time, STEP, () => provider.Devices.IsEmpty);
 
-        Assert.IsTrue((time.GetUtcNow() - disconnected) >= TimeSpan.FromSeconds(30));
+        Assert.IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(30), time.GetUtcNow() - departed);
         Assert.AreEqual(DeviceConnectionState.Removed, device.ConnectionState);
         CollectionAssert.AreEqual(new[] { device }, changes.Single().Removed.ToArray());
         Assert.Contains("dispose a", provider.Calls);
@@ -427,9 +423,15 @@ public class DeviceReconcileTest
     public async Task RepeatedWriteFailuresDisconnectAndRequestASnapshotAfterTheReconnectDelay()
     {
         FakeTimeProvider time = new();
-        await using TestDeviceProvider provider = await StartAsync(time, "a");
+        TestLogger logger = new();
+        await using TestDeviceProvider provider = new(Options(time), logger) { Present = [new("a")] };
+        await provider.StartAsync();
         TestDevice device = (TestDevice)provider.Devices.Single();
         ConcurrentQueue<DeviceConnectionChangedEventArgs> states = Record(device);
+
+        // Logged before the delay starts, the event is raised after it
+        ConcurrentQueue<(DateTimeOffset Time, int EnumerateCount)> disconnects = new();
+        logger.Logged = id => { if (id == 2033) disconnects.Enqueue((time.GetUtcNow(), provider.EnumerateCount)); };
 
         // The device is gone, but the watcher did not notice
         provider.Present = [];
@@ -437,9 +439,9 @@ public class DeviceReconcileTest
         device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
 
-        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => !states.IsEmpty);
-        Assert.AreEqual(1, provider.EnumerateCount);
-        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => provider.EnumerateCount == 2);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => !states.IsEmpty && (provider.EnumerateCount == 2));
+        Assert.AreEqual(1, disconnects.Single().EnumerateCount);
+        Assert.IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(1), time.GetUtcNow() - disconnects.Single().Time);
 
         // The loop may retry once more before the device is paused
         Assert.IsTrue(device.TestQueue.Batches.Count >= provider.CurrentOptions.Watch.FailuresUntilDisconnected);
@@ -451,34 +453,34 @@ public class DeviceReconcileTest
     public async Task ADeviceThatCannotBeWrittenIsConnectedAgainWithAGrowingDelay()
     {
         FakeTimeProvider time = new();
-        await using TestDeviceProvider provider = await StartAsync(time, "a");
-        provider.Rebind = (_, _) => true;
+        TestLogger logger = new();
+        ConcurrentQueue<DateTimeOffset> disconnects = new();
+        ConcurrentQueue<DateTimeOffset> rebinds = new();
+        await using TestDeviceProvider provider = new(Options(time), logger) { Present = [new("a")] };
+        provider.Rebind = (_, _) =>
+        {
+            rebinds.Enqueue(time.GetUtcNow());
+            return true;
+        };
+        await provider.StartAsync();
         TestDevice device = (TestDevice)provider.Devices.Single();
-        ConcurrentQueue<(DeviceConnectionState State, DateTimeOffset Time)> states = new();
-        device.ConnectionChanged += (_, args) => states.Enqueue((args.NewState, time.GetUtcNow()));
+
+        // Logged before the delay starts, the event is raised after it
+        logger.Logged = id => { if (id == 2033) disconnects.Enqueue(time.GetUtcNow()); };
 
         // Present, but every write fails
         device.TestQueue.Result = UpdateResult.Retry;
         device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
-        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => states.Count >= 6);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => logger.Count(2034) >= 3);
 
-        (DeviceConnectionState State, DateTimeOffset Time)[] changes = [.. states];
-        TimeSpan[] delays = new TimeSpan[3];
-        for (int i = 0; i < delays.Length; i++)
-        {
-            Assert.AreEqual(DeviceConnectionState.Disconnected, changes[i * 2].State);
-            Assert.AreEqual(DeviceConnectionState.Connected, changes[(i * 2) + 1].State);
-            delays[i] = changes[(i * 2) + 1].Time - changes[i * 2].Time;
-        }
+        AssertReconnectDelays(logger, 1, 2, 4);
 
-        // 1 s, 2 s and 4 s, plus the debounce of the snapshot
-        for (int i = 0; i < delays.Length; i++)
-        {
-            TimeSpan expected = TimeSpan.FromSeconds(1 << i);
-            Assert.IsGreaterThanOrEqualTo(expected, delays[i]);
-            Assert.IsLessThan(expected + TimeSpan.FromSeconds(1), delays[i]);
-        }
+        // No upper bound, the time advances independent of the provider
+        DateTimeOffset[] starts = [.. disconnects];
+        DateTimeOffset[] ends = [.. rebinds];
+        for (int i = 0; i < 3; i++)
+            Assert.IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(1 << i), ends[i] - starts[i]);
     }
 
     [TestMethod]
@@ -486,42 +488,43 @@ public class DeviceReconcileTest
     {
         FakeTimeProvider time = new();
         SetBackClock clock = new(time);
-        await using TestDeviceProvider provider = new(new RGBDeviceProviderOptions { TimeProvider = clock }) { Present = [new("a")], Rebind = (_, _) => true };
+        TestLogger logger = new();
+        await using TestDeviceProvider provider = new(new RGBDeviceProviderOptions { TimeProvider = clock }, logger) { Present = [new("a")], Rebind = (_, _) => true };
         await provider.StartAsync();
         TestDevice device = (TestDevice)provider.Devices.Single();
-        ConcurrentQueue<DateTimeOffset> disconnects = new();
-        device.ConnectionChanged += (_, args) => { if (args.NewState == DeviceConnectionState.Disconnected) disconnects.Enqueue(time.GetUtcNow()); };
 
         device.TestQueue.Result = UpdateResult.Retry;
         device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
-        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => !disconnects.IsEmpty);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => logger.Count(2039) >= 1);
         device.TestQueue.Result = UpdateResult.Ok;
 
-        clock.Offset = TimeSpan.FromMinutes(-10);
+        // Far more than the wait can advance before its timeout
+        TimeSpan setBack = TimeSpan.FromHours(1);
+        DateTimeOffset start = time.GetUtcNow();
+        clock.Offset = -setBack;
         await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => device.ConnectionState == DeviceConnectionState.Connected);
 
-        // The delay of 1 s, plus the debounce of the snapshot
-        Assert.IsLessThan(TimeSpan.FromSeconds(2), time.GetUtcNow() - disconnects.Single());
+        Assert.IsLessThan(setBack, time.GetUtcNow() - start);
     }
 
     [TestMethod]
     public async Task ASuccessfulWriteStartsTheReconnectDelayOver()
     {
         FakeTimeProvider time = new();
-        await using TestDeviceProvider provider = await StartAsync(time, "a");
-        provider.Rebind = (_, _) => true;
+        TestLogger logger = new();
+        await using TestDeviceProvider provider = new(Options(time), logger) { Present = [new("a")], Rebind = (_, _) => true };
+        await provider.StartAsync();
         TestDevice device = (TestDevice)provider.Devices.Single();
-        ConcurrentQueue<(DeviceConnectionState State, DateTimeOffset Time)> states = new();
-        device.ConnectionChanged += (_, args) => states.Enqueue((args.NewState, time.GetUtcNow()));
         using ManualResetEventSlim succeeded = new();
 
         device.TestQueue.Result = UpdateResult.Retry;
         device.Leds[0].Color = new Core.Color(1f, 1, 0, 0);
         device.Commit(false);
-        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => states.Count == 3);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => logger.Count(2039) >= 2);
 
-        // The second reconnect writes fine
+        // The second reconnect writes fine, a write from before the disconnect does not count
+        await device.TestQueue.WaitForWriteAsync();
         device.TestQueue.Result = UpdateResult.Ok;
         provider.Loop().WriteSucceeded += _ => succeeded.Set();
         await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => succeeded.IsSet);
@@ -529,11 +532,9 @@ public class DeviceReconcileTest
         device.TestQueue.Result = UpdateResult.Retry;
         device.Leds[0].Color = new Core.Color(1f, 0, 0, 1);
         device.Commit(false);
-        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => states.Count == 6);
+        await TestTime.AdvanceUntilAsync(time, TimeSpan.FromMilliseconds(100), () => logger.Count(2039) >= 3);
 
-        (DeviceConnectionState State, DateTimeOffset Time)[] changes = [.. states];
-        Assert.IsGreaterThanOrEqualTo(TimeSpan.FromSeconds(2), changes[3].Time - changes[2].Time);
-        Assert.IsLessThan(TimeSpan.FromSeconds(2), changes[5].Time - changes[4].Time);
+        AssertReconnectDelays(logger, 1, 2, 1);
     }
 
     [TestMethod]
@@ -654,6 +655,17 @@ public class DeviceReconcileTest
         RGBDeviceProviderOptions options = new() { TimeProvider = time };
         configure?.Invoke(options);
         return options;
+    }
+
+    /// <summary>
+    /// Checks the first delays the provider started, there might be more by the time the test looks at them.
+    /// </summary>
+    private static void AssertReconnectDelays(TestLogger logger, params int[] seconds)
+    {
+        string[] delays = [.. logger.Entries.Where(x => x.EventId == 2039).Select(x => x.Message).Take(seconds.Length)];
+        Assert.HasCount(seconds.Length, delays);
+        for (int i = 0; i < seconds.Length; i++)
+            Assert.Contains($" in {TimeSpan.FromSeconds(seconds[i])} (", delays[i]);
     }
 
     private static ConcurrentQueue<DevicesChangedEventArgs> Record(IRGBDeviceProvider provider)
