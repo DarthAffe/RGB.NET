@@ -507,6 +507,9 @@ public class LifxDeviceProviderTest
         lifx.Receive(x => true);
 
         SetColors(surface, device, Rgb(0, 0, 1));
+
+        // The loop needs to wait for the interval before the time is moved on, otherwise its timer can start too late
+        await Task.Delay(200);
         time.Advance(TimeSpan.FromMilliseconds(interval - 1));
         await Task.Delay(200);
         Assert.IsFalse(lifx.ReceiveAvailable().Any(x => (TestLifx.GetType(x) == 501) && (FirstColor(x, 2) == BLUE)));

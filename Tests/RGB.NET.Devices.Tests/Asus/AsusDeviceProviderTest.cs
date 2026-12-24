@@ -64,6 +64,14 @@ public class AsusDeviceProviderTest
     }
 
     [TestMethod]
+    public void ControlCharactersAreNoPartOfTheKey()
+    {
+        AsusDeviceDescriptor[] descriptors = Describe(Device(AsusDeviceType.DRAM_RGB, "DRAM", 8), Device(AsusDeviceType.DRAM_RGB, "DR\u0001AM", 8));
+
+        CollectionAssert.AreEqual(new[] { "model:DRAM/0", "model:DRAM/1" }, descriptors.Select(x => x.Id.HardwareKey).ToArray());
+    }
+
+    [TestMethod]
     [DataRow(AsusDeviceType.MB_RGB, RGBDeviceType.Mainboard, LedId.Mainboard1)]
     [DataRow(AsusDeviceType.MB_ADDRESABLE, RGBDeviceType.LedStripe, LedId.LedStripe1)]
     [DataRow(AsusDeviceType.VGA_RGB, RGBDeviceType.GraphicsCard, LedId.GraphicsCard1)]

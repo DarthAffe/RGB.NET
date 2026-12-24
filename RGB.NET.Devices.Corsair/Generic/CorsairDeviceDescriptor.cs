@@ -13,7 +13,7 @@ namespace RGB.NET.Devices.Corsair;
 /// Represents the description of a Corsair-device.
 /// </summary>
 /// <remarks>
-/// The hardware key is the serial number of the iCUE device, or its SDK id if it has none.
+/// The hardware key is the serial number of the iCUE device, or its SDK id if it has none or one with control characters.
 /// Devices connected to a channel, like the fans of a controller, are separate devices with the key "{controller key}/ch{channel}/{index}".
 /// </remarks>
 public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
@@ -129,7 +129,7 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
     /// <param name="device">The device.</param>
     /// <returns>The hardware key.</returns>
     internal static string GetHardwareKey(CorsairSdkDevice device)
-        => string.IsNullOrWhiteSpace(device.Serial) ? $"id:{device.Id}" : $"serial:{device.Serial}";
+        => DeviceId.IsValidHardwareKey(device.Serial) ? $"serial:{device.Serial}" : $"id:{DeviceId.RemoveControlCharacters(device.Id)}";
 
     private static ImmutableArray<CorsairLedPosition> GetLeds(CorsairSdkDevice device, int offset, int count)
     {

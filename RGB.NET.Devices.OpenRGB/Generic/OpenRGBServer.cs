@@ -57,6 +57,11 @@ internal sealed class OpenRGBServer
     /// </summary>
     public HashSet<int> FailedControllers { get; } = [];
 
+    /// <summary>
+    /// Gets the keys of the controllers that reported control characters, so they are logged once.
+    /// </summary>
+    public HashSet<string> GarbledControllers { get; } = new(StringComparer.Ordinal);
+
     #endregion
 
     #region Constructors
@@ -86,6 +91,7 @@ internal sealed class OpenRGBServer
         Controllers = [];
         ControllersByKey = new Dictionary<string, OpenRGBController>(StringComparer.Ordinal);
         FailedControllers.Clear();
+        GarbledControllers.Clear();
     }
 
     /// <summary>

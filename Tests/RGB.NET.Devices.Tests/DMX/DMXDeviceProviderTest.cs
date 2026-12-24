@@ -343,6 +343,9 @@ public class DMXDeviceProviderTest
 
         // 44 updates per second are one every 22.7 ms
         SetColor(surface, device, Rgb(0, 0, 1));
+
+        // The loop needs to wait for the interval before the time is moved on, otherwise its timer can start too late
+        await Task.Delay(200);
         time.Advance(TimeSpan.FromMilliseconds(22));
         await Task.Delay(200);
         Assert.IsFalse(receiver.HasPacket);

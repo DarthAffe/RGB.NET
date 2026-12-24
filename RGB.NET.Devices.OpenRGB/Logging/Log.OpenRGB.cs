@@ -35,4 +35,7 @@ internal static partial class Log
 
     [LoggerMessage(EventId = 7009, Level = LogLevel.Warning, Message = "The OpenRGB server '{Server}' did not send a controller requested by provider '{Provider}'. The device list is read again.")]
     public static partial void ControllerNotAnswered(this ILogger logger, Exception exception, string provider, string server);
+
+    [LoggerMessage(EventId = 7010, Level = LogLevel.Warning, Message = "The controller {Index} of the OpenRGB server '{Server}' reported control characters to provider '{Provider}' (name: '{Name}', location: '{Location}', serial: '{Serial}'). They are left out of the id of its devices.")]
+    public static partial void ControllerGarbled(this ILogger logger, string provider, string server, int index, string name, string location, string serial);
 }

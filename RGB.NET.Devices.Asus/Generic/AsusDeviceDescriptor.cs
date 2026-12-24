@@ -96,10 +96,11 @@ public sealed record AsusDeviceDescriptor : DeviceDescriptor
         Dictionary<string, int> ordinals = new(StringComparer.Ordinal);
         foreach (AsusSdkDevice device in devices)
         {
-            int ordinal = ordinals.GetValueOrDefault(device.Name);
-            ordinals[device.Name] = ordinal + 1;
+            string name = DeviceId.RemoveControlCharacters(device.Name);
+            int ordinal = ordinals.GetValueOrDefault(name);
+            ordinals[name] = ordinal + 1;
 
-            yield return new AsusDeviceDescriptor(provider, $"model:{device.Name}/{ordinal}", device, extraMappings);
+            yield return new AsusDeviceDescriptor(provider, $"model:{name}/{ordinal}", device, extraMappings);
         }
     }
 

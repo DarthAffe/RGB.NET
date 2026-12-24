@@ -35,6 +35,27 @@ public class DeviceIdTest
         Assert.ThrowsExactly<ArgumentException>(() => new DeviceId("RGB.NET", "key\u0085"));
     }
 
+    [TestMethod]
+    [DataRow("serial:1A2B3C", true)]
+    [DataRow("a: b/ö", true)]
+    [DataRow(null, false)]
+    [DataRow("", false)]
+    [DataRow(" ", false)]
+    [DataRow("key\0", false)]
+    [DataRow("\u001Fkey", false)]
+    [DataRow("k\u007Fey", false)]
+    [DataRow("key\u009F", false)]
+    public void IsValidHardwareKeyTest(string value, bool expected) => Assert.AreEqual(expected, DeviceId.IsValidHardwareKey(value));
+
+    [TestMethod]
+    public void RemoveControlCharactersTest()
+    {
+        Assert.AreEqual("a key", DeviceId.RemoveControlCharacters("a key"));
+        Assert.AreEqual("a key", DeviceId.RemoveControlCharacters("\0a\u001F k\u007Fey\u009F\n"));
+        Assert.AreEqual("", DeviceId.RemoveControlCharacters("\u0001"));
+        Assert.ThrowsExactly<ArgumentNullException>(() => DeviceId.RemoveControlCharacters(null));
+    }
+
     #endregion
 
     #region Equality

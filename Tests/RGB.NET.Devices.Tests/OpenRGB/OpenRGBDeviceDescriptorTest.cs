@@ -45,6 +45,20 @@ public class OpenRGBDeviceDescriptorTest
     }
 
     [TestMethod]
+    public void ControlCharactersAreNoPartOfTheKey()
+    {
+        TestController controller = TestController.Create(6, "Vendor\u0001 Mouse", "HID: /dev/hidraw2", "M1", true, new TestZone("Body", 2));
+
+        Assert.AreEqual("location:HID: /dev/hidraw2", OpenRGBDeviceDescriptor.GetControllerKey(Data(controller with { Serial = "M\u00011" })));
+        Assert.AreEqual("serial:M1", OpenRGBDeviceDescriptor.GetControllerKey(Data(controller with { Location = "HID\u007F" })));
+        Assert.AreEqual("name:Vendor Mouse", OpenRGBDeviceDescriptor.GetControllerKey(Data(controller with { Location = "\u0002", Serial = "\u0003" })));
+        Assert.AreEqual("location:HID: /dev/hidraw2/serial:M1", OpenRGBDeviceDescriptor.GetControllerKey(Data(controller with { Serial = "M1\r\n" })));
+
+        // The reported values stay as they are
+        Assert.AreEqual("M\u00011", Describe(controller with { Serial = "M\u00011" }).Single().Serial);
+    }
+
+    [TestMethod]
     public void TheDeviceDescribesItsTypeAndModel()
     {
         TestController controller = TestController.Create(6, "Vendor Mouse", "HID: /dev/hidraw2", "M1", true, new TestZone("Body", 2));

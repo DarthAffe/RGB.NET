@@ -80,6 +80,17 @@ public class WootingGrpcDeviceProviderTest
     }
 
     [TestMethod]
+    public void ControlCharactersAreNoPartOfTheKey()
+    {
+        WootingGrpcDeviceDescriptor[] descriptors = [.. WootingGrpcDeviceDescriptor.Describe("WootingGrpc", [
+            TestWootingService.Device(7, "", RgbDeviceType.SixtyPercent, "Wooting 60HE"),
+            TestWootingService.Device(8, "A02\u0001", RgbDeviceType.SixtyPercent, "Wooting\u007F 60HE")
+        ])];
+
+        CollectionAssert.AreEqual(new[] { "model:Wooting 60HE/0", "model:Wooting 60HE/1" }, descriptors.Select(x => x.Id.HardwareKey).ToArray());
+    }
+
+    [TestMethod]
     [DataRow((int)RgbDeviceType.Tkl, WootingDeviceType.KeyboardTKL)]
     [DataRow((int)RgbDeviceType.FullSize, WootingDeviceType.Keyboard)]
     [DataRow((int)RgbDeviceType.SixtyPercent, WootingDeviceType.KeyboardSixtyPercent)]

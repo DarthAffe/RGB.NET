@@ -61,11 +61,12 @@ public sealed record WootingGrpcDeviceDescriptor : WootingDeviceDescriptor
             if (device.DeviceType == RgbDeviceType.None) continue;
 
             string key;
-            if (string.IsNullOrWhiteSpace(device.SerialNumber))
+            if (!DeviceId.IsValidHardwareKey(device.SerialNumber))
             {
-                int ordinal = ordinals.GetValueOrDefault(device.ModelName);
-                ordinals[device.ModelName] = ordinal + 1;
-                key = $"model:{device.ModelName}/{ordinal}";
+                string model = DeviceId.RemoveControlCharacters(device.ModelName);
+                int ordinal = ordinals.GetValueOrDefault(model);
+                ordinals[model] = ordinal + 1;
+                key = $"model:{model}/{ordinal}";
             }
             else
                 key = $"serial:{device.SerialNumber}";

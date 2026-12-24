@@ -41,6 +41,8 @@ public class CorsairDeviceProviderTest
         Assert.AreEqual(new DeviceId("Corsair", "serial:SERIAL1"), descriptor.Id);
         Assert.AreEqual("{TEST-ID}", descriptor.SdkDeviceId);
         Assert.AreEqual(new DeviceId("Corsair", "id:{TEST-ID}"), Describe(device with { Serial = " " }).Single().Id);
+        Assert.AreEqual(new DeviceId("Corsair", "id:{TEST-ID}"), Describe(device with { Serial = "S\u0001" }).Single().Id);
+        Assert.AreEqual(new DeviceId("Corsair", "id:{ID}"), Describe(device with { Serial = "", Id = "{\u0001ID}" }).Single().Id);
     }
 
     [TestMethod]

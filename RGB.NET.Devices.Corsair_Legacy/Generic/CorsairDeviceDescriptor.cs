@@ -13,7 +13,7 @@ namespace RGB.NET.Devices.CorsairLegacy;
 /// Represents the description of a Corsair-device.
 /// </summary>
 /// <remarks>
-/// The hardware key is the id the CUE-SDK reports for the device, or its model and its position among the devices of this model if it has none.
+/// The hardware key is the id the CUE-SDK reports for the device, or its model and its position among the devices of this model if it has none or one with control characters.
 /// Devices connected to a channel of a DIY-device, like the fans of a controller, are separate devices with the key "{controller key}/ch{channel}/{index}".
 /// </remarks>
 public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
@@ -107,18 +107,19 @@ public sealed partial record CorsairDeviceDescriptor : DeviceDescriptor
     /// <returns>The descriptions.</returns>
     internal static IEnumerable<CorsairDeviceDescriptor> Describe(string provider, IEnumerable<CorsairSdkDevice> devices)
     {
-        // Devices without id are told apart by their order
+        // Devices without a usable id are told apart by their order
         Dictionary<string, int> ordinals = new(StringComparer.Ordinal);
         foreach (CorsairSdkDevice device in devices)
         {
             string model = GetModel(device.Model);
 
             string key;
-            if (string.IsNullOrWhiteSpace(device.Id))
+            if (!DeviceId.IsValidHardwareKey(device.Id))
             {
-                int ordinal = ordinals.GetValueOrDefault(model);
-                ordinals[model] = ordinal + 1;
-                key = $"model:{model}/{ordinal}";
+                string name = DeviceId.RemoveControlCharacters(model);
+                int ordinal = ordinals.GetValueOrDefault(name);
+                ordinals[name] = ordinal + 1;
+                key = $"model:{name}/{ordinal}";
             }
             else
                 key = $"id:{device.Id}";

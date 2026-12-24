@@ -408,9 +408,11 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
         try
         {
             OpenRGBControllerData data = OpenRGBControllerData.Parse(reply, protocolVersion);
-            server.FailedControllers.Remove(index);
-
-            if (!Options.IncludeDevicesWithoutDirectMode && (OpenRGBController.FindDirectMode(data) < 0)) return null;
+            if (!Options.IncludeDevicesWithoutDirectMode && (OpenRGBController.FindDirectMode(data) < 0))
+            {
+                server.FailedControllers.Remove(index);
+                return null;
+            }
 
             // Controllers sharing a location and serial are told apart by their order
             string baseKey = OpenRGBDeviceDescriptor.GetControllerKey(data);
@@ -418,10 +420,18 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
             for (int i = 2; controllers.ContainsKey(key); i++)
                 key = $"{baseKey}#{i}";
 
+            string name = data.Name.Trim();
+            string location = data.Location.Trim();
+            string serial = data.Serial.Trim();
+            if ((name + location + serial).Any(char.IsControl) && server.GarbledControllers.Add(key))
+                Logger.ControllerGarbled(Name, server.Key, index, EscapeControlCharacters(name), EscapeControlCharacters(location), EscapeControlCharacters(serial));
+
             OpenRGBDeviceDescriptor[] described = [.. OpenRGBDeviceDescriptor.Describe(Name, server.Key, key, data, Options.PerZoneDeviceTypes)];
+            server.FailedControllers.Remove(index);
             return described.Length > 0 ? (key, data, described) : null;
         }
-        catch (InvalidDataException ex)
+        // A single broken controller does not take down the others
+        catch (Exception ex)
         {
             if (server.FailedControllers.Add(index))
                 Logger.ControllerReadFailed(ex, Name, server.Key, index);
@@ -429,6 +439,8 @@ public sealed class OpenRGBDeviceProvider : RGBDeviceProvider<OpenRGBDeviceProvi
             return null;
         }
     }
+
+    private static string EscapeControlCharacters(string value) => string.Concat(value.Select(x => char.IsControl(x) ? $"\\u{(int)x:X4}" : x.ToString()));
 
     // Devices can lose their mode without the server noticing, like after a wake or when the server detects its devices again
     private void ActivateDirectModeAgain(ImmutableArray<OpenRGBDeviceDescriptor>.Builder descriptors)

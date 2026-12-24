@@ -48,6 +48,10 @@ public class WootingDeviceProviderTest
     #region Tests
 
     [TestMethod]
+    public void ControlCharactersAreNoPartOfTheKey()
+        => CollectionAssert.AreEqual(new[] { "model:Wooting 60HE/0", "model:Wooting 60HE/1" }, Describe(Device(0, "Wooting 60HE"), Device(1, "Wooting\u0001 60HE")).Select(x => x.Id.HardwareKey).ToArray());
+
+    [TestMethod]
     public void EveryDeviceTypeHasAFrozenMapping()
     {
         foreach (WootingDeviceType deviceType in Enum.GetValues<WootingDeviceType>())

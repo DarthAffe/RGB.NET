@@ -56,6 +56,14 @@ public class CorsairLegacyDeviceProviderTest
     }
 
     [TestMethod]
+    public void ControlCharactersAreNoPartOfTheKey()
+    {
+        CorsairSdkDevice mouse = Device(CorsairDeviceType.Mouse, "M65", Leds(CorsairLedId.B1, 2)) with { Id = "{ID\u0001}" };
+
+        CollectionAssert.AreEqual(new[] { "model:M65/0", "model:M65/1" }, Describe(mouse, mouse with { Model = "M\u007F65" }).Select(x => x.Id.HardwareKey).ToArray());
+    }
+
+    [TestMethod]
     public void TheDeviceDescribesItsTypeAndModel()
     {
         CorsairDeviceDescriptor descriptor = Describe(Device(CorsairDeviceType.Mousepad, "MM800 DEMO", Leds(CorsairLedId.Zone1, 15))).Single();

@@ -256,6 +256,18 @@ public class NanoleafDeviceProviderTest
     }
 
     [TestMethod]
+    public async Task ASerialNumberWithControlCharactersIsNotTheKey()
+    {
+        await using TestNanoleaf nanoleaf = new() { SerialNumber = "S18374\u0001" };
+        await using NanoleafDeviceProvider provider = new(Options(new FakeTimeProvider(), nanoleaf));
+
+        IRGBDevice device = (await provider.StartAsync()).Devices.Single();
+
+        Assert.AreEqual(new DeviceId("Nanoleaf", $"address:{nanoleaf.Address}"), device.Id);
+        Assert.IsNull(((NanoleafRGBDeviceInfo)device.DeviceInfo).SerialNumber);
+    }
+
+    [TestMethod]
     public async Task TheDefinitionOverridesTheNames()
     {
         await using TestNanoleaf nanoleaf = new();
